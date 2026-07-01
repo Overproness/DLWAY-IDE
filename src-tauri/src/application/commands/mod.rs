@@ -1,0 +1,36 @@
+//! All #[tauri::command] handlers, grouped by domain. Registered in lib.rs.
+
+pub mod ai;
+pub mod ai_agent;
+pub mod ai_patch;
+pub mod ai_project;
+pub mod ane;
+pub mod antigravity;
+pub mod auth;
+pub mod cursor;
+pub mod debug;
+pub mod editor;
+pub mod extensions;
+pub mod file;
+pub mod git;
+pub mod inference;
+pub mod kortex;
+pub mod lsp;
+pub mod mcp;
+pub mod model;
+pub mod module;
+pub mod performance;
+pub mod port;
+pub mod pytorch;
+pub mod remote;
+pub mod specs;
+pub mod system;
+pub mod terminal;
+pub mod test;
+pub mod vector;
+pub mod visual;
+pub mod voice;
+pub mod web;
+pub mod window;
+pub mod workspace;
+pub mod workspace_settings;
