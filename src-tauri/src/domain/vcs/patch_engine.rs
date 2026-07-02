@@ -34,7 +34,7 @@ impl PatchEngine {
     }
 
     /// Parse content for SEARCH/REPLACE blocks.
-    /// Supports the "Hades-Kortex" miracle format:
+    /// Supports the "DLWAY-Kortex" miracle format:
     /// <<<< SEARCH
     /// [existing code]
     /// ====

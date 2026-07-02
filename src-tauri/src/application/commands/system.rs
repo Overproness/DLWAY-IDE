@@ -73,17 +73,3 @@ pub fn set_yolo_mode(state: State<'_, EditorState>, enabled: bool) {
     state.ai.engine.set_yolo_mode(enabled);
 }
 
-#[tauri::command]
-pub fn start_mitm_server() -> Result<(), String> {
-    Ok(())
-}
-
-#[tauri::command]
-pub fn stop_mitm_server() -> Result<(), String> {
-    Ok(())
-}
-
-#[tauri::command]
-pub fn get_mitm_status() -> String {
-    "idle".to_string()
-}

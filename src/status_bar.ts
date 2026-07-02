@@ -2,14 +2,9 @@ import { invoke } from './tauri_bridge.ts';
 
 export function initStatusBar() {
     const modelSelector = document.getElementById("model-selector");
-    const deviceSelector = document.getElementById("device-selector");
 
     if (modelSelector) {
         modelSelector.onclick = () => switchModel();
-    }
-
-    if (deviceSelector) {
-        deviceSelector.onclick = () => switchDevice();
     }
 
     // Poll process stats sparingly — each invoke allocates in the webview.
@@ -31,25 +26,6 @@ async function switchModel() {
         await invoke("set_ai_model", { model: nextModel });
     } catch (e) {
         console.error("Failed to set model:", e);
-    }
-}
-
-async function switchDevice() {
-    try {
-        const devices = await invoke<string[]>("adb_list_devices");
-        if (devices.length === 0) {
-            alert("No Android devices found via ADB.");
-            return;
-        }
-
-        const device = prompt(`Select Device:\n${devices.join("\n")}`, devices[0]);
-        if (device) {
-            const deviceSpan = document.getElementById("current-device");
-            if (deviceSpan) deviceSpan.innerText = device;
-            await invoke("set_active_device", { device });
-        }
-    } catch (e) {
-        console.error("Failed to list devices:", e);
     }
 }
 

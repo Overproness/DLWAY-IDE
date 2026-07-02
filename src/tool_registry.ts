@@ -205,7 +205,7 @@ export const FileWriteTool: ToolDef = {
                 content: input.content,
             });
             const p = String(input.file_path || '');
-            if (/\.(md|markdown)$/i.test(p) && (/\/reports\//i.test(p.replace(/\\/g, '/')) || /PENTEST-REPORT/i.test(p))) {
+            if (/\.(md|markdown)$/i.test(p) && (/\/reports\//i.test(p.replace(/\\/g, '/')) || /PROJECT-REPORT/i.test(p))) {
                 window.dispatchEvent(new CustomEvent('ide:open-markdown-preview', {
                     detail: { path: p },
                 }));
@@ -1199,7 +1199,7 @@ export const SkillTool: ToolDef = {
         } catch {
             /* fall through */
         }
-        return fail(`Skill not found: ${name}. Try Claude-Red names like offensive-sqli, offensive-xss, offensive-ssrf.`);
+        return fail(`Skill not found: ${name}. Try an installed skill name from the skill store.`);
     },
 };
 
@@ -1282,13 +1282,13 @@ export const CreateCanvasTool: ToolDef = {
     description: `Render an interactive visual canvas (dashboard) in the IDE instead of a wall of text. Use when presenting data-heavy results: scan findings, audits, comparisons, progress reports, metrics, task plans. The canvas opens as an editor tab and persists as a workspace artifact.
 Pass a flat JSON spec with "title" and "blocks". Block types:
 - {"type":"stats","items":[{"label":"Critical","value":3,"tone":"danger"}]}  — metric cards (tones: success|warning|danger|info|accent|neutral)
-- {"type":"table","title":"Findings","columns":["Severity","Issue"],"rows":[["High","XSS in /search"]]}  — sortable table
+- {"type":"table","title":"Findings","columns":["Severity","Issue"],"rows":[["High","Unhandled edge case"]]}  — sortable table
 - {"type":"chart","chart":"bar|line|pie","title":"...","labels":["Mon","Tue"],"series":[{"name":"Requests","values":[120,340]}]}
 - {"type":"callout","tone":"warning","title":"...","content":"markdown text"}
 - {"type":"progress","items":[{"label":"Coverage","value":72}]}
 - {"type":"todo","items":[{"text":"Fix auth bypass","done":false}]}
 - {"type":"kv","pairs":[{"key":"Target","value":"https://example.com"}]}
-- {"type":"timeline","items":[{"title":"Recon","status":"done"},{"title":"Exploit","status":"active"}]}
+- {"type":"timeline","items":[{"title":"Inspect","status":"done"},{"title":"Implement","status":"active"}]}
 - {"type":"markdown","content":"## Notes\\n..."}
 - {"type":"code","language":"rust","content":"..."}
 Reuse the same "id" to update an existing canvas in place (e.g. live progress).`,
@@ -1683,7 +1683,7 @@ export const AIRefactorTool: ToolDef = {
 // ---------------------------------------------------------------------------
 export const AIDebugTool: ToolDef = {
     name: 'ai_debug_code',
-    description: `Analyze code for bugs, errors, and issues. Provides detailed diagnosis of problems along with fixed code. Can identify logic errors, race conditions, memory leaks, and security vulnerabilities.`,
+    description: `Analyze code for bugs, errors, and issues. Provides detailed diagnosis of problems along with fixed code. Can identify logic errors, race conditions, memory leaks, and reliability issues.`,
     inputSchema: {
         type: 'object',
         properties: {
@@ -1894,8 +1894,8 @@ export const ProjectRulesTool: ToolDef = {
             },
             rules_file: {
                 type: 'string',
-                description: 'Path to rules file (defaults to .hades/rules.md).',
-                default: '.hades/rules.md',
+                description: 'Path to rules file (defaults to .dlway/rules.md).',
+                default: '.dlway/rules.md',
             },
         },
         required: ['action'],
@@ -1903,7 +1903,7 @@ export const ProjectRulesTool: ToolDef = {
     execute: async (input, _ctx) => {
         try {
             if (input.action === 'get') {
-                const rulesPath = input.rules_file || '.hades/rules.md';
+                const rulesPath = input.rules_file || '.dlway/rules.md';
                 try {
                     const content = await invoke<string>('read_file', { path: rulesPath });
                     return ok({ rules: content, path: rulesPath });
@@ -1911,7 +1911,7 @@ export const ProjectRulesTool: ToolDef = {
                     return ok({ rules: '', path: rulesPath, exists: false });
                 }
             } else if (input.action === 'set' && input.rules) {
-                const rulesPath = input.rules_file || '.hades/rules.md';
+                const rulesPath = input.rules_file || '.dlway/rules.md';
                 await invoke('write_file_content', {
                     path: rulesPath,
                     content: input.rules,
@@ -1920,9 +1920,9 @@ export const ProjectRulesTool: ToolDef = {
             } else if (input.action === 'list') {
                 return ok({
                     rules_files: [
-                        '.hades/rules.md',
-                        '.hades/patterns.md',
-                        '.hades/decisions.md',
+                        '.dlway/rules.md',
+                        '.dlway/patterns.md',
+                        '.dlway/decisions.md',
                         'CLAUDE.md',
                         'AGENTS.md',
                     ],
@@ -1940,7 +1940,7 @@ export const ProjectRulesTool: ToolDef = {
 // ---------------------------------------------------------------------------
 export const PRAIReviewTool: ToolDef = {
     name: 'ai_pr_review',
-    description: `AI review of a code diff. Pass diff_content (e.g. output of \`git diff\`); the configured model analyzes it for correctness, security, performance and style issues and returns a review with a verdict (approve / request_changes). Large diffs are truncated to keep small local models coherent.`,
+    description: `AI review of a code diff. Pass diff_content (e.g. output of \`git diff\`); the configured model analyzes it for correctness, reliability, performance and style issues and returns a review with a verdict (approve / request_changes). Large diffs are truncated to keep small local models coherent.`,
     inputSchema: {
         type: 'object',
         properties: {
@@ -1955,7 +1955,7 @@ export const PRAIReviewTool: ToolDef = {
             focus_areas: {
                 type: 'array',
                 items: { type: 'string' },
-                description: 'Areas to focus on (security, performance, style, etc.).',
+                description: 'Areas to focus on (reliability, performance, style, etc.).',
             },
         },
     },
@@ -2153,7 +2153,7 @@ const AgMarkTaskDoneTool: ToolDef = {
 
 const AgPhaseWrapTool: ToolDef = {
     name: 'ag_phase_wrap',
-    description: 'After completing a task or phase, call this to write a Phase-Wrap entry to `.hades/state.md`. Summarize what was implemented, tests written, and any decisions made.',
+    description: 'After completing a task or phase, call this to write a Phase-Wrap entry to `.dlway/state.md`. Summarize what was implemented, tests written, and any decisions made.',
     inputSchema: {
         type: 'object',
         properties: {
@@ -2166,7 +2166,7 @@ const AgPhaseWrapTool: ToolDef = {
     execute: async ({ root, task_id, notes }) => {
         try {
             await invoke('ag_phase_wrap', { root, taskId: task_id, notes });
-            return ok(`Phase-Wrap written to .hades/state.md for ${task_id}`);
+            return ok(`Phase-Wrap written to .dlway/state.md for ${task_id}`);
         } catch (e: any) {
             return fail(`ag_phase_wrap failed: ${e.message || e}`);
         }
@@ -2370,7 +2370,7 @@ export async function executeToolCall(
     const canonical = canonicalToolName(toolCall.name);
     const tool = getToolByName(toolCall.name) || getToolByName(canonical);
     if (!tool) {
-        // Full Rust catalog (security audits, apex, ag tasks, etc.) — not duplicated in TS registry.
+        // Full Rust catalog (code review, apex, ag tasks, etc.) — not duplicated in TS registry.
         try {
             const data = await invoke<any>('call_tool', {
                 name: canonical,
@@ -2405,3 +2405,11 @@ export async function executeToolCall(
         };
     }
 }
+
+
+
+
+
+
+
+

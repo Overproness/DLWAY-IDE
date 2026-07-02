@@ -26,11 +26,6 @@ use crate::workflow_engine::WorkflowEngine;
 /// Tools always exposed to local Ollama models (which have small context
 /// windows and degrade with large tool lists). This is the single source of
 /// truth — the autonomous loop's tool filter references it.
-///
-/// IMPORTANT: the offensive-security tools at the end are a CORE IDE strength.
-/// Removing them would gut the red-team / pentest / bug-bounty playbooks. A
-/// regression test (`tests::ollama_essentials_keep_offensive_tools`) enforces
-/// their presence.
 pub(crate) const OLLAMA_ESSENTIAL_TOOLS: &[&str] = &[
     // Frontend/Cursor-style schemas passed in from src/tool_registry.ts.
     "bash", "file_read", "file_write", "file_edit", "glob",
@@ -47,32 +42,10 @@ pub(crate) const OLLAMA_ESSENTIAL_TOOLS: &[&str] = &[
     "find_by_name", "get_directory_structure",
     "search_codebase", "find_symbols", "run_command",
     "verify_implementation",
-    "dev_cargo_diagnostics", "get_lsp_diagnostics", "save_knowledge_brief",
-    "secrets_scan", "project_rules",
+    "get_lsp_diagnostics", "save_knowledge_brief",
+    "project_rules",
     // AIM VFS zero-grep tools — always available for local models
     "aim_pack_context", "aim_query_spans",
-    // Offensive security tools — CORE IDE STRENGTH. Always available
-    // even on small local models. Stripping these would gut the
-    // red-team/pentest/bug-bounty playbooks documented in the
-    // system prompt's CYBERSECURITY OPERATIONS section.
-    "weaponize_env", "deep_security_audit", "sec_distro_inventory", "apex_red_team_scan", "apex_quick_check",
-    "apex_threat_anticipate", "apex_simulate_attack", "apex_pentest_report",
-    "binary_mach_o_scanner", "file_entropy_analysis", "network_port_scanner",
-    "extract_strings", "hex_dump", "apex_scan_url",
-    // Pentest generators + recon — must stay visible to local models
-    "reverse_shell_generate", "security_listener_generate", "payload_encode",
-    "shellcode_recipe_generate", "csp_bypass_analyze", "exploit_lookup", "network_scan",
-    "security_scan", "audit_dependencies", "disassemble", "get_binary_info",
-    // Common model alias names (resolved via tool_aliases.rs, kept in schema filter)
-    "run_terminal_cmd", "run_command", "nmap", "searchsploit", "vuln_hunt",
-    // Live web pentest / bug-bounty against a target URL. Without these, a local
-    // security model (e.g. sec-eng-neuraldevil) gets NO web tooling — the first
-    // essential-tools retain stripped them before the domain filter could keep
-    // them, so "find security bugs in <url>" had nothing to drive the browser.
-    "web_security_audit", "browser_open", "browser_navigate",
-    "browser_screenshot", "browser_read_dom",
-    // 3-stage AI vuln-hunting pipeline (HackerOne #1-KR methodology).
-    "ai_vuln_hunt",
 ];
 
 use super::types::*;
@@ -132,7 +105,7 @@ pub struct Sentient {
     pub(crate) project_files_cache: tokio::sync::Mutex<Option<String>>,
     pub(crate) workspace_memory_cache: tokio::sync::Mutex<Option<String>>,
     pub(crate) global_brain_cache: tokio::sync::Mutex<Option<String>>,
-    pub harness: Arc<hades_harness::ReasoningLoop>,
+    pub harness: Arc<dlway_harness::ReasoningLoop>,
     pub airi: Arc<tokio::sync::Mutex<Option<crate::airi_bridge::AiriBridge>>>,
     /// Shared with EditorState::tool_permission_senders.
     /// The frontend resolves dangerous-tool approvals by sending the bool here.
@@ -245,7 +218,7 @@ impl Sentient {
             project_files_cache: tokio::sync::Mutex::new(None),
             workspace_memory_cache: tokio::sync::Mutex::new(None),
             global_brain_cache: tokio::sync::Mutex::new(None),
-            harness: Arc::new(hades_harness::ReasoningLoop::new(&root_path)),
+            harness: Arc::new(dlway_harness::ReasoningLoop::new(&root_path)),
             airi: Arc::new(tokio::sync::Mutex::new(None)),
             permission_senders: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
         }
@@ -277,7 +250,7 @@ impl Sentient {
         *m = model;
     }
 
-    pub fn get_hades_harness(&self) -> Option<Arc<crate::hades_harness::HadesHarness>> {
+    pub fn get_dlway_harness(&self) -> Option<Arc<crate::dlway_harness::DlwayHarness>> {
         let h_lock = self.app_handle.read().ok()?;
         h_lock.as_ref().map(|h| {
             let state: tauri::State<crate::EditorState> = h.state();
@@ -286,7 +259,7 @@ impl Sentient {
     }
 
     /// Verifies if a code modification (patch or write) is valid according to the compiler.
-    pub(crate) async fn verify_code_change(&self, tool_name: &str, args: &Value) -> Result<Option<Vec<hades_harness::Diagnostic>>> {
+    pub(crate) async fn verify_code_change(&self, tool_name: &str, args: &Value) -> Result<Option<Vec<dlway_harness::Diagnostic>>> {
         let path_str = match tool_name {
             "patch_file_content" | "write_to_file" | "search_replace_edit" => args["path"].as_str(),
             _ => return Ok(None),
@@ -575,7 +548,7 @@ impl Sentient {
         // Action verbs that usually require a tool call
         let verbs = [
             "write", "create", "generate", "make", "build", "implement", "add", "edit", "patch", "fix", 
-            "refactor", "delete", "remove", "run", "execute", "launch", "invoke", "fuzz", "exploit", 
+            "refactor", "delete", "remove", "run", "execute", "launch", "invoke", 
             "scan", "recon", "enumerate", "inject", "craft", "attack", "brute", "crack", "deploy", 
             "install", "compile", "test", "verify", "push", "commit", "merge", "rebase", "checkout", 
             "shell", "apply", "save", "persist"
@@ -600,40 +573,6 @@ fn _assert_sentient_sync() {
 mod tests {
     use super::OLLAMA_ESSENTIAL_TOOLS;
 
-    /// REGRESSION GUARD: offensive-security tools must remain available to
-    /// local Ollama models. They are a core IDE strength; dropping them from
-    /// the essential set would hide them from small models and break the
-    /// red-team / pentest / bug-bounty workflows.
-    #[test]
-    pub(crate) fn ollama_essentials_keep_offensive_tools() {
-        for tool in [
-            "weaponize_env",
-            "apex_red_team_scan",
-            "apex_quick_check",
-            "apex_threat_anticipate",
-            "apex_simulate_attack",
-            "apex_pentest_report",
-            "apex_scan_url",
-            "binary_mach_o_scanner",
-            "file_entropy_analysis",
-            "network_port_scanner",
-            "extract_strings",
-            "hex_dump",
-            "secrets_scan",
-            "reverse_shell_generate",
-            "exploit_lookup",
-            "network_scan",
-            "web_security_audit",
-            "ai_vuln_hunt",
-            "deep_security_audit",
-        ] {
-            assert!(
-                OLLAMA_ESSENTIAL_TOOLS.contains(&tool),
-                "{tool} must stay in OLLAMA_ESSENTIAL_TOOLS (offensive-security strength)"
-            );
-        }
-    }
-
     /// The AIM zero-grep tools must also stay available to local models.
     #[test]
     pub(crate) fn ollama_essentials_keep_aim_tools() {
@@ -641,3 +580,5 @@ mod tests {
         assert!(OLLAMA_ESSENTIAL_TOOLS.contains(&"aim_query_spans"));
     }
 }
+
+

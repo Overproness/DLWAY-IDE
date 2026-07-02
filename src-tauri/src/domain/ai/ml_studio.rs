@@ -1,4 +1,4 @@
-//! ML Studio — dataset prep, training jobs, inference for `.hades/ml/` projects.
+//! ML Studio — dataset prep, training jobs, inference for `.dlway/ml/` projects.
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -120,7 +120,7 @@ pub struct MlRunMetrics {
 }
 
 fn ml_root(root: &str) -> PathBuf {
-    PathBuf::from(root).join(".hades").join("ml")
+    PathBuf::from(root).join(".dlway").join("ml")
 }
 
 fn scripts_dir() -> PathBuf {
@@ -225,7 +225,7 @@ pub async fn ml_studio_init(root: String) -> Result<serde_json::Value, String> {
     if !readme.exists() {
         std::fs::write(
             &readme,
-            "# HADES ML Studio\n\nA friend of AI engineers — train, experiment, and export without leaving the IDE.\n\nPlace CSV datasets in `data/` or images in `data/images/<class>/`. Use PyTorch ML Studio to prepare, train, compare runs, and infer.\n",
+            "# DLWAY ML Studio\n\nA friend of AI engineers — train, experiment, and export without leaving the IDE.\n\nPlace CSV datasets in `data/` or images in `data/images/<class>/`. Use PyTorch ML Studio to prepare, train, compare runs, and infer.\n",
         )
         .map_err(|e| e.to_string())?;
     }
@@ -308,8 +308,8 @@ train.to_csv(data / "train.csv", index=False)
 val.to_csv(data / "val.csv", index=False)
 manifest = {{
     "source_csv": str(src),
-    "train_csv": ".hades/ml/data/train.csv",
-    "val_csv": ".hades/ml/data/val.csv",
+    "train_csv": ".dlway/ml/data/train.csv",
+    "val_csv": ".dlway/ml/data/val.csv",
     "target_column": "{target}",
     "embed_model": "{embed_model}",
     "rows_train": len(train),
@@ -981,7 +981,7 @@ async fn ml_studio_train_remote(
 
     let ml_local = ml_root(root);
     let remote_ml = format!(
-        "{}/.hades/ml",
+        "{}/.dlway/ml",
         worker.remote_root.trim_end_matches('/')
     );
     let target = format!("{}@{}", worker.user, worker.host);

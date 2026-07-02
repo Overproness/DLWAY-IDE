@@ -1,0 +1,7 @@
+{
+    "name": "dlway-extension-api",
+    "version": "0.1.0",
+    "description": "Typed API surface for DLWAY IDE extensions (v1)",
+    "types": "index.d.ts",
+    "license": "MIT"
+}

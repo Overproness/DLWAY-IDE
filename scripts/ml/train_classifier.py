@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train a small tabular classifier from .hades/ml/manifest.json (PyTorch)."""
+"""Train a small tabular classifier from .dlway/ml/manifest.json (PyTorch)."""
 import json
 import subprocess
 import sys
@@ -71,7 +71,7 @@ def save_checkpoint(run_dir: Path, model, opt, epoch, history, best_val_loss, be
 
 def main():
     root = Path(sys.argv[1])
-    ml = root / ".hades" / "ml"
+    ml = root / ".dlway" / "ml"
     manifest_path = ml / "manifest.json"
     cfg_path = ml / "config.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

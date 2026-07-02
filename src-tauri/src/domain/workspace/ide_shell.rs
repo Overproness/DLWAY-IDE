@@ -1,15 +1,15 @@
-//! HADES IDE shell resolver — our own Git Bash / PortableGit bundle (not Hermes subprocess).
+//! DLWAY IDE shell resolver — our own Git Bash / PortableGit bundle (not Hermes subprocess).
 //!
 //! Bundle layout (same as Git for Windows portable):
-//!   `{HADES_HOME}/git/bin/bash.exe` + `usr/bin/` on PATH for grep, sed, ssh, etc.
+//!   `{DLWAY_HOME}/git/bin/bash.exe` + `usr/bin/` on PATH for grep, sed, ssh, etc.
 //!
-//! On first launch, copies bundled PortableGit from installer resources to HADES_HOME.
+//! On first launch, copies bundled PortableGit from installer resources to DLWAY_HOME.
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-pub fn hades_home() -> PathBuf {
-    if let Ok(h) = std::env::var("HADES_HOME") {
+pub fn dlway_home() -> PathBuf {
+    if let Ok(h) = std::env::var("DLWAY_HOME") {
         if !h.trim().is_empty() {
             return PathBuf::from(h.trim());
         }
@@ -17,25 +17,25 @@ pub fn hades_home() -> PathBuf {
     #[cfg(windows)]
     {
         if let Ok(local) = std::env::var("LOCALAPPDATA") {
-            return PathBuf::from(local).join("HADES");
+            return PathBuf::from(local).join("DLWAY");
         }
     }
     if let Ok(home) = std::env::var("USERPROFILE") {
-        return PathBuf::from(home).join(".hades");
+        return PathBuf::from(home).join(".dlway");
     }
     if let Ok(home) = std::env::var("HOME") {
-        return PathBuf::from(home).join(".hades");
+        return PathBuf::from(home).join(".dlway");
     }
-    PathBuf::from(".hades")
+    PathBuf::from(".dlway")
 }
 
 fn portable_git_root() -> PathBuf {
-    if let Ok(p) = std::env::var("HADES_PORTABLE_GIT_DIR") {
+    if let Ok(p) = std::env::var("DLWAY_PORTABLE_GIT_DIR") {
         if !p.trim().is_empty() {
             return PathBuf::from(p.trim());
         }
     }
-    hades_home().join("git")
+    dlway_home().join("git")
 }
 
 /// Bundled PortableGit shipped inside the IDE installer (see `bundles/portable-git`).
@@ -109,7 +109,7 @@ fn copy_dir_all(src: &Path, dst: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Copy bundled PortableGit into `%LOCALAPPDATA%\\HADES\\git` if missing.
+/// Copy bundled PortableGit into `%LOCALAPPDATA%\\DLWAY\\git` if missing.
 pub fn ensure_portable_git_installed() -> Result<bool, String> {
     let dest = portable_git_root();
     let bash = dest.join("bin").join("bash.exe");
@@ -119,7 +119,7 @@ pub fn ensure_portable_git_installed() -> Result<bool, String> {
     let Some(src) = repo_bundles_git() else {
         return Ok(false);
     };
-    std::fs::create_dir_all(hades_home()).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(dlway_home()).map_err(|e| e.to_string())?;
     if dest.exists() {
         let _ = std::fs::remove_dir_all(&dest);
     }
@@ -136,12 +136,12 @@ fn rg_exe_name() -> &'static str {
 }
 
 fn portable_ripgrep_root() -> PathBuf {
-    if let Ok(p) = std::env::var("HADES_RG_DIR") {
+    if let Ok(p) = std::env::var("DLWAY_RG_DIR") {
         if !p.trim().is_empty() {
             return PathBuf::from(p.trim());
         }
     }
-    hades_home().join("ripgrep")
+    dlway_home().join("ripgrep")
 }
 
 /// Bundled ripgrep shipped inside the IDE installer (`bundles/ripgrep/rg.exe`).
@@ -188,7 +188,7 @@ fn repo_bundles_ripgrep() -> Option<PathBuf> {
     None
 }
 
-/// Copy bundled `rg` into `%LOCALAPPDATA%\\HADES\\ripgrep` on first launch.
+/// Copy bundled `rg` into `%LOCALAPPDATA%\\DLWAY\\ripgrep` on first launch.
 pub fn ensure_ripgrep_installed() -> Result<bool, String> {
     let dest_dir = portable_ripgrep_root();
     let dest = dest_dir.join(rg_exe_name());
@@ -202,7 +202,7 @@ pub fn ensure_ripgrep_installed() -> Result<bool, String> {
     if !src.is_file() {
         return Ok(false);
     }
-    std::fs::create_dir_all(hades_home()).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(dlway_home()).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&dest_dir).map_err(|e| e.to_string())?;
     std::fs::copy(&src, &dest).map_err(|e| e.to_string())?;
     #[cfg(unix)]
@@ -219,7 +219,7 @@ pub fn ensure_ripgrep_installed() -> Result<bool, String> {
 
 /// Resolve bundled or installed ripgrep — preferred over system PATH.
 pub fn resolve_rg_exe() -> Option<PathBuf> {
-    if let Ok(p) = std::env::var("HADES_RG_PATH") {
+    if let Ok(p) = std::env::var("DLWAY_RG_PATH") {
         let pb = PathBuf::from(p.trim());
         if file_exists(&pb) {
             return Some(pb);
@@ -240,7 +240,7 @@ pub fn resolve_rg_exe() -> Option<PathBuf> {
 
 /// Resolve Git Bash executable for agent + IDE terminal.
 pub fn resolve_git_bash_exe() -> Option<PathBuf> {
-    if let Ok(p) = std::env::var("HADES_GIT_BASH_PATH") {
+    if let Ok(p) = std::env::var("DLWAY_GIT_BASH_PATH") {
         let pb = PathBuf::from(p.trim());
         if file_exists(&pb) {
             return Some(pb);
@@ -346,13 +346,13 @@ pub fn augmented_path_for_git_bash() -> Option<String> {
 pub fn ide_shell_status() -> Result<Value, String> {
     let git_bash = resolve_git_bash_exe();
     let sh = resolve_sh_exe();
-    let home = hades_home();
+    let home = dlway_home();
     let bundle = portable_git_root();
     let bundled = repo_bundles_git();
     let rg = resolve_rg_exe();
     let rg_bundle = repo_bundles_ripgrep();
     Ok(json!({
-        "hadesHome": home.to_string_lossy(),
+        "dlwayHome": home.to_string_lossy(),
         "portableGitDir": bundle.to_string_lossy(),
         "ripgrepDir": portable_ripgrep_root().to_string_lossy(),
         "gitBash": git_bash.as_ref().map(|p| p.to_string_lossy().to_string()),
@@ -364,7 +364,7 @@ pub fn ide_shell_status() -> Result<Value, String> {
         "bundledSource": bundled.as_ref().map(|p| p.to_string_lossy().to_string()),
         "ripgrepBundledSource": rg_bundle.as_ref().map(|p| p.to_string_lossy().to_string()),
         "pathExtensions": git_bash_path_extensions().iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>(),
-        "installHint": "PortableGit + ripgrep ship with the IDE installer and auto-copy to %LOCALAPPDATA%\\HADES\\ on first launch."
+        "installHint": "PortableGit + ripgrep ship with the IDE installer and auto-copy to %LOCALAPPDATA%\\DLWAY\\ on first launch."
     }))
 }
 
@@ -372,7 +372,7 @@ pub fn ide_shell_status() -> Result<Value, String> {
 pub fn ide_git_bash_path() -> Result<Value, String> {
     Ok(json!({
         "path": resolve_git_bash_exe().map(|p| p.to_string_lossy().to_string()),
-        "hadesHome": hades_home().to_string_lossy(),
+        "dlwayHome": dlway_home().to_string_lossy(),
     }))
 }
 

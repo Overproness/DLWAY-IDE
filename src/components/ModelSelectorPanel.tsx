@@ -129,7 +129,7 @@ const ModelSelectorPanel: React.FC = () => {
                         style={{ cursor: 'pointer', width: 16, height: 16 }}
                     />
                     <label htmlFor="apply-to-all" style={{ cursor: 'pointer', fontSize: 12, margin: 0, flex: 1 }}>
-                        Apply to all specialist engines (architect, threat, perf, etc.)
+                        Apply to all specialist engines (architect, review, perf, etc.)
                     </label>
                 </div>
 
@@ -186,3 +186,4 @@ const ModelSelectorPanel: React.FC = () => {
 };
 
 export default ModelSelectorPanel;
+

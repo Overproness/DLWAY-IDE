@@ -231,7 +231,7 @@ pub async fn enterprise_seed_cyber_policy(
     org_name: Option<String>,
 ) -> Result<EnterprisePolicy, String> {
     let mut policy = crate::enterprise_governance::default_cyber_enterprise_policy(
-        org_name.as_deref().unwrap_or("Security Team"),
+        org_name.as_deref().unwrap_or("Governance Team"),
     );
     if let Some(existing) = std::fs::read_to_string(policy_path(&state.config_dir))
         .ok()
@@ -277,8 +277,8 @@ pub async fn enterprise_init_engagement(
     for sub in [
         format!("reports/{id}"),
         format!("recon/{id}"),
-        format!("exploits/{id}"),
-        format!("payloads/{id}"),
+        format!("artifacts/{id}"),
+        format!("assets/{id}"),
     ] {
         let p = root.join(&sub);
         std::fs::create_dir_all(&p).map_err(|e| e.to_string())?;
@@ -297,7 +297,7 @@ pub async fn enterprise_init_engagement(
     Ok(json!({
         "engagement_id": id,
         "targets": targets,
-        "paths": ["reports", "recon", "exploits", "payloads"]
+        "paths": ["reports", "artifacts", "assets"]
     }))
 }
 
@@ -319,8 +319,8 @@ pub async fn enterprise_export_sarif(
         "runs": [{
             "tool": {
                 "driver": {
-                    "name": "HADES IDE",
-                    "informationUri": "https://github.com/H4D3ZS/vscodium-rust-ide-saas",
+                    "name": "DLWAY IDE",
+                    "informationUri": "https://github.com/Overproness/DLWAY-IDE",
                     "version": env!("CARGO_PKG_VERSION"),
                 }
             },
@@ -377,3 +377,4 @@ fn collect_report_findings(dir: &Path, out: &mut Vec<Value>) {
         }));
     }
 }
+

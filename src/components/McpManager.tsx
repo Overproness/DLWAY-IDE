@@ -81,7 +81,7 @@ const McpManager: React.FC = () => {
             <div className="settings-section">
                 <div className="settings-section-title">MCP Servers</div>
                 <div className="settings-item-description" style={{ marginBottom: '16px' }}>
-                    Connect Project Hades to external tools and data sources using the Model Context Protocol.
+                    Connect Project DLWAY to external tools and data sources using the Model Context Protocol.
                 </div>
 
                 {/* ── Marketplace: browse + one-click install popular MCP servers ── */}

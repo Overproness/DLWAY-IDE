@@ -279,7 +279,7 @@ const RightSidebar: React.FC = () => {
 
         // ── AIRI "companion" stack — OPT-IN (default OFF) ─────────────────────
         // Voice/TTS, cognitive-core (5s loop), digital-life (+ spoken greeting),
-        // consciousness, biology, and the security threat-monitor were loading +
+        // consciousness, biology, and background monitors were loading +
         // running on EVERY launch — inflating memory and startup with zero benefit
         // to core IDE/agent coding. The editor, agent chat, and terminal do not
         // need any of it. Enable with localStorage 'airi.companion' = '1'.
@@ -563,7 +563,7 @@ const RightSidebar: React.FC = () => {
                     lastThought: airiConsciousness.getState().thoughts.slice(-1)[0]?.content,
                 },
             };
-            emit('hades-sync', syncPayload).catch(err => console.error('[HADES] Sync Broadcast Failed:', err));
+            emit('dlway-sync', syncPayload).catch(err => console.error('[DLWAY] Sync Broadcast Failed:', err));
         })();
         return () => { cancelled = true; };
     }, [messages, aiStatus, isAgentThinking]);
@@ -2293,3 +2293,4 @@ const RightSidebar: React.FC = () => {
 };
 
 export default RightSidebar;
+

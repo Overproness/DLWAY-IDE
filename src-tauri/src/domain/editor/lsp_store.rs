@@ -1,7 +1,7 @@
 //! User LSP store — install, enable/disable, uninstall custom language servers.
 //!
-//! Registry: `{HADES_HOME}/lsp/user/registry.json`
-//! Installs: `{HADES_HOME}/lsp/user/installed/{id}/`
+//! Registry: `{DLWAY_HOME}/lsp/user/registry.json`
+//! Installs: `{DLWAY_HOME}/lsp/user/installed/{id}/`
 
 use crate::ide_shell;
 use crate::lsp_bundle::ResolvedLaunch;
@@ -36,7 +36,7 @@ struct LspUserRegistry {
 }
 
 pub fn user_lsp_home() -> PathBuf {
-    ide_shell::hades_home().join("lsp").join("user")
+    ide_shell::dlway_home().join("lsp").join("user")
 }
 
 fn installed_root() -> PathBuf {

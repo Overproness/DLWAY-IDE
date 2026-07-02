@@ -1,4 +1,4 @@
-# Resolve an Ollama model name (e.g. "hades:latest", "qwen2.5-coder-abliterate:7b",
+# Resolve an Ollama model name (e.g. "dlway:latest", "qwen2.5-coder-abliterate:7b",
 # "HammerAI/neuraldaredevil-abliterated:latest") to the absolute path of its GGUF
 # blob on disk. Optionally hardlinks the blob to a friendly path so llama-server
 # logs read sanely.
@@ -13,14 +13,14 @@
 # mediaType "application/vnd.ollama.image.model".
 #
 # Usage:
-#   .\tools\resolve-ollama-model.ps1 -Model hades:latest
+#   .\tools\resolve-ollama-model.ps1 -Model dlway:latest
 #   .\tools\resolve-ollama-model.ps1 -Model qwen2.5-coder-abliterate:7b -Namespace huihui_ai
-#   .\tools\resolve-ollama-model.ps1 -Model hades:latest -LinkTo C:\models\hades.gguf
+#   .\tools\resolve-ollama-model.ps1 -Model dlway:latest -LinkTo C:\models\dlway.gguf
 #
 # Emits the resolved blob path to stdout so it pipes cleanly into
 # launch-kortex.ps1:
 #
-#   $modelPath = .\tools\resolve-ollama-model.ps1 -Model hades:latest -Quiet
+#   $modelPath = .\tools\resolve-ollama-model.ps1 -Model dlway:latest -Quiet
 #   .\tools\launch-kortex.ps1 -ModelPath $modelPath
 
 param(

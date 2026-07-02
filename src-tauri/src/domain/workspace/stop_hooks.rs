@@ -24,7 +24,7 @@ impl Default for StopHooksConfig {
 }
 
 fn hooks_path(root: &str) -> std::path::PathBuf {
-    Path::new(root).join(".hades").join("stop_hooks.json")
+    Path::new(root).join(".dlway").join("stop_hooks.json")
 }
 
 pub fn load_stop_hooks(root: &str) -> StopHooksConfig {
@@ -66,8 +66,8 @@ pub fn run_stop_hooks(root: &str, agent_summary: &str) -> Vec<(String, bool, Str
         } else {
             cmd.args(["-c", &hook.command]);
         }
-        cmd.env("HADES_ROOT", root);
-        cmd.env("HADES_AGENT_SUMMARY", agent_summary);
+        cmd.env("DLWAY_ROOT", root);
+        cmd.env("DLWAY_AGENT_SUMMARY", agent_summary);
         let ok = cmd
             .output()
             .map(|o| {

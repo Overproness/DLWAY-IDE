@@ -244,67 +244,6 @@ impl AiTools {
                 }),
             },
             ToolDefinition {
-                name: "generate_0day_exploit".into(),
-                description: "Build a LIVE exploit scaffold: runs exploit_lookup (searchsploit/NVD), generates reverse-shell/listener payloads, writes PoC report to disk. Not an LLM fantasy PoC.".into(),
-                input_schema: serde_json::json!({
-                    "type": "object",
-                    "properties": {
-                        "target_os": {"type": "string"},
-                        "vulnerability_desc": {"type": "string"},
-                        "constraints": {"type": "string"}
-                    },
-                    "required": ["target_os", "vulnerability_desc"]
-                }),
-            },
-            ToolDefinition {
-                name: "reverse_engineer_firmware".into(),
-                description: "LIVE firmware/binary analysis: get_binary_info + extract_strings + entropy + secrets_scan (+ disassembly at depth≥2). Real file analysis, not simulated.".into(),
-                input_schema: serde_json::json!({
-                    "type": "object",
-                    "properties": {
-                        "firmware_path": {"type": "string"},
-                        "target_device": {"type": "string"},
-                        "analysis_depth": {"type": "integer", "default": 1}
-                    },
-                    "required": ["firmware_path"]
-                }),
-            },
-            ToolDefinition {
-                name: "network_scan".into(),
-                description: "LIVE network recon: runs real nmap (or curl/ping fallback) against the target. Returns actual command stdout/stderr.".into(),
-                input_schema: serde_json::json!({
-                    "type": "object",
-                    "properties": {
-                        "target": {"type": "string", "description": "The target IP or hostname"},
-                        "intensity": {"type": "string", "enum": ["light", "normal", "aggressive"], "default": "normal"}
-                    },
-                    "required": ["target"]
-                }),
-            },
-            ToolDefinition {
-                name: "exploit_lookup".into(),
-                description: "LIVE exploit/CVE lookup via searchsploit or NVD API curl. Returns real search results, not fake EDB rows.".into(),
-                input_schema: serde_json::json!({
-                    "type": "object",
-                    "properties": {
-                        "query": {"type": "string", "description": "Search query (e.g., 'vsftpd 2.3.4' or 'CVE-2021-44228')"}
-                    },
-                    "required": ["query"]
-                }),
-            },
-            ToolDefinition {
-                name: "advanced_reverse_engineering".into(),
-                description: "LIVE binary RE chain (alias of reverse_engineer_firmware): metadata, strings, entropy, secrets, optional disassembly.".into(),
-                input_schema: serde_json::json!({
-                    "type": "object",
-                    "properties": {
-                        "binary_path": {"type": "string"},
-                        "analysis_depth": {"type": "integer", "default": 2}
-                    },
-                    "required": ["binary_path"]
-                }),
-            },
-            ToolDefinition {
                 name: "terminal_send_data".into(),
                 description: "Send raw data/commands to the active terminal session".into(),
                 input_schema: serde_json::json!({
@@ -635,7 +574,7 @@ impl AiTools {
             },
             ToolDefinition {
                 name: "revert_checkpoint".to_string(),
-                description: "Restores files from the last known-good state in .hades_cache if the current implementation failed verification.".to_string(),
+                description: "Restores files from the last known-good state in .dlway_cache if the current implementation failed verification.".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -972,238 +911,6 @@ impl AiTools {
                 input_schema: json!({ "type": "object", "properties": {} }),
             },
             ToolDefinition {
-                name: "network_port_scanner".to_string(),
-                description: "Perform a native TCP port scan on a target host.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "target": { "type": "string", "description": "IP or logical hostname" },
-                        "ports": { "type": "array", "items": { "type": "integer" }, "description": "List of ports to scan" }
-                    },
-                    "required": ["target", "ports"]
-                }),
-            },
-            ToolDefinition {
-                name: "binary_mach_o_scanner".to_string(),
-                description: "Deep scanner for Mach-O binaries (XNU Kernel / MacOS) to find sections and symbols.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "Relative path to target binary" }
-                    },
-                    "required": ["path"]
-                }),
-            },
-            ToolDefinition {
-                name: "secrets_scan".to_string(),
-                description: "Red-team / blue-team secrets sweep. Recursively scan a file or directory for hard-coded credentials, API keys, tokens, JWTs, private keys, cloud credentials, DSNs, and database URLs. Returns structured findings: {type, severity, path, line, redacted_preview}. Use during security audits, pre-commit checks, leak hunts, and bug bounty recon.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "File or directory path (relative to workspace). Use '.' to scan everything." },
-                        "max_findings": { "type": "integer", "description": "Maximum number of findings to return (default 200)" },
-                        "include_low": { "type": "boolean", "description": "Include LOW-severity heuristic matches (default false)" }
-                    },
-                    "required": ["path"]
-                }),
-            },
-            ToolDefinition {
-                name: "deep_security_audit".to_string(),
-                description: "Deep multi-pass security audit of a file or directory. Runs a secrets sweep, a heuristic CWE source scan (OS command injection, SQLi, XSS, unsafe deserialization, weak crypto/randomness, disabled TLS verification, path traversal, eval, unsafe blocks, panic-prone unwrap/expect), and a dependency-posture check. Consolidates everything into CWE-tagged findings {id, title, severity, cwe, category, path, line, evidence, remediation, confidence}, sorts by severity, and writes a Markdown report to reports/. Use this FIRST for any 'audit my code', 'find vulnerabilities', blue-team, or bug-bounty recon request — it is fast (filesystem-only) and gives a structured starting point.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "File or directory to audit (relative to workspace). Use '.' for the whole project. Default '.'." },
-                        "depth": { "type": "string", "enum": ["standard", "deep"], "description": "'deep' also includes INFO-level findings (unwrap/expect) and LOW-severity secrets. Default 'standard'." },
-                        "write_report": { "type": "boolean", "description": "Write a Markdown report to reports/ (default true)." }
-                    }
-                }),
-            },
-            ToolDefinition {
-                name: "web_security_audit".to_string(),
-                description: "DYNAMIC web-application security audit against a LIVE url (authorized pentest / bug-bounty only). Drives the stealth browser to fetch the target, then audits: response security headers (CSP/HSTS/X-Frame-Options/X-Content-Type-Options/Referrer-Policy/Permissions-Policy), information-disclosure headers (Server/X-Powered-By/version banners), cookie flags (Secure/HttpOnly/SameSite), HTML forms (password-over-HTTP, GET-with-credentials, missing CSRF token), and mixed content (http resources on an https page). Consolidates into CWE-tagged findings {id, title, severity, cwe, category, path, evidence, remediation, confidence}, sorts by severity, and writes a Markdown report to reports/. Use for 'audit this website/url', web pentest, and BugBounty recon of a live target (complements deep_security_audit, which is static/code-only).".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "url": { "type": "string", "description": "Target URL to audit (http/https). Authorized targets only." },
-                        "write_report": { "type": "boolean", "description": "Write a Markdown report to reports/ (default true)." }
-                    },
-                    "required": ["url"]
-                }),
-            },
-            ToolDefinition {
-                name: "ai_vuln_hunt".to_string(),
-                description: "AI vulnerability-hunting PIPELINE (3-stage, tiered models) — the HackerOne #1-KR methodology, the strongest white-box bug-finder in the toolbox. Stage 1 chunks the codebase into analysis units; stage 2 runs a CHEAP model over every chunk for high-recall candidate generation (missing authz/IDOR, injection, SSRF, input-handling, business-logic); stage 3 validates in two passes — a MID model culls obvious false positives, then a STRONG (security-specialized if available) model confirms each real bug and writes severity/CWE/impact/PoC/remediation, honestly flagging policy_dependent and cross_component cases. Model tiers auto-resolve from installed Ollama + keyed cloud models (overridable). Writes a CWE-tagged Markdown report to reports/ and returns structured findings. Use this FIRST for 'find vulnerabilities / audit this repo / bug-bounty recon' on source you can read (complements deep_security_audit which is pattern-only, and web_security_audit which is for live URLs).".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "File or directory to hunt (relative to workspace). Use '.' for the whole project. Default '.'." },
-                        "cheap_model": { "type": "string", "description": "Override the high-recall stage-2 model, as 'provider|model' or bare model (defaults to ollama). Optional — auto-detected if omitted." },
-                        "mid_model": { "type": "string", "description": "Override the false-positive-filter (stage 3a) model. Optional." },
-                        "strong_model": { "type": "string", "description": "Override the final confirm (stage 3b) model. Optional." },
-                        "chunk_bytes": { "type": "integer", "description": "Max bytes per analysis chunk (default 24000). Smaller = more calls but finer detail." },
-                        "max_files": { "type": "integer", "description": "Cap files scanned (cost control, default 400)." },
-                        "max_chunks": { "type": "integer", "description": "Cap chunks analyzed (cost control, default 60)." },
-                        "write_report": { "type": "boolean", "description": "Write a Markdown report to reports/ (default true)." }
-                    }
-                }),
-            },
-            ToolDefinition {
-                name: "vega_dast_scan".to_string(),
-                description: "DYNAMIC web vuln scan against a LIVE url (authorized pentest / bug-bounty only) using the native Vega DAST engine. Crawls the target (BFS), then runs passive + active injection modules (SQLi, XSS, command injection, SSRF, path traversal, etc.) over discovered parametric paths with differential detection. Returns {target, paths_scanned, modules_run, alerts:[{type_key,title,severity,resource,output}], duration_ms}. Fully offline (no cloud). Set ai_triage:true to add local-LLM false-positive verdicts. Use for live web pentest / bounty triage; complements ai_vuln_hunt (static source) and chunk_secret_scan (bundle leaks).".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "url": { "type": "string", "description": "Target URL (http/https). Authorized targets only." },
-                        "max_pages": { "type": "integer", "description": "Crawl page cap (default 24)." },
-                        "max_depth": { "type": "integer", "description": "Crawl depth (default 2)." },
-                        "ai_triage": { "type": "boolean", "description": "Run local-LLM false-positive triage on findings (default false; degrades to heuristic offline)." }
-                    },
-                    "required": ["url"]
-                }),
-            },
-            ToolDefinition {
-                name: "chunk_secret_scan".to_string(),
-                description: "Scan JavaScript bundles / webpack-vite chunks / source maps for leaked secrets (API keys, tokens, OpenAI/Anthropic keys, DSNs, cloud creds). Works on a LIVE url (fetches HTML, extracts + fetches script chunks and .map files) OR a local path (parallel filesystem scan). Returns {files_scanned, bytes_scanned, source_maps_found, findings:[{kind,severity,bounty_hint,file,preview}]}. Rust-native, fully offline for path mode. Use for bounty recon on deployed front-ends and pre-deploy leak checks.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "url": { "type": "string", "description": "Live origin URL to fetch + scan its JS chunks. Provide this OR path." },
-                        "path": { "type": "string", "description": "Local file/dir to scan (relative to workspace). Provide this OR url." },
-                        "max_files": { "type": "integer", "description": "Path-mode file cap (default 2000)." }
-                    }
-                }),
-            },
-            ToolDefinition {
-                name: "bounty_scan".to_string(),
-                description: "Combined one-shot bounty recon on a LIVE url (authorized only): runs the chunk/source-map secret scanner AND a native XSS reflection probe on URL parameters, returning {chunk:{...}, xss:{hits:[...]}}. Fastest way to triage a deployed target for high-signal bounty findings before deeper Vega/Moxy runs. Rust-native, no cloud.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "url": { "type": "string", "description": "Target origin URL (http/https). Authorized targets only." },
-                        "include_xss": { "type": "boolean", "description": "Also run the native XSS reflection probe (default true)." }
-                    },
-                    "required": ["url"]
-                }),
-            },
-            ToolDefinition {
-                name: "oast_payload".to_string(),
-                description: "Mint an out-of-band (OAST/Collaborator) callback payload to catch BLIND vulnerabilities — blind SSRF, blind RCE, blind XXE, blind XSS, DNS/HTTP exfil. Returns {token, http_url, authority}. Inject the http_url (or authority for non-HTTP probes) into the target, then call oast_interactions with the token to see if the target called back. Requires the OAST server to be running (auto-starts on first use). Authorized testing only.".to_string(),
-                input_schema: json!({ "type": "object", "properties": {} }),
-            },
-            ToolDefinition {
-                name: "oast_interactions".to_string(),
-                description: "Poll the OAST/Collaborator server for callbacks (interactions). Pass the token from oast_payload to check one probe, or omit to list all. Returns interactions [{token, protocol, remote_addr, method, path, host_header, user_agent, timestamp_ms}]. A non-empty result for your token CONFIRMS a blind vulnerability (the target reached your callback host). Authorized testing only.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "token": { "type": "string", "description": "Correlation token from oast_payload. Omit to list all interactions." }
-                    }
-                }),
-            },
-            ToolDefinition {
-                name: "weaponize_env".to_string(),
-                description: "Red-team weaponization assessment of a .env / env-export file. Parses KEY=VALUE pairs, classifies each variable (secret / endpoint / telemetry / runtime), and produces a structured weaponization plan: which secrets are immediately actionable (DB URLs, admin passwords, API tokens, Sentry/OTLP DSNs), which endpoints are pivot targets, what the blast radius is, and what an attacker would do next. Pair with `secrets_scan` for full coverage. Output is JSON suitable for the agent to drive follow-up actions.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "Path to a .env file or shell-export style file (relative to workspace)" },
-                        "raw": { "type": "string", "description": "Alternative to `path`: raw env content as a string" }
-                    }
-                }),
-            },
-            ToolDefinition {
-                name: "reverse_shell_generate".to_string(),
-                description: "Generate one-liner reverse shell payloads for authorized pentest labs. Supports bash, python, powershell, php, ruby, nc, node, go, rust, java, csharp, and more. Template only — no network I/O.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "language": { "type": "string", "description": "Target language/runtime (bash, python, powershell, php, …)" },
-                        "host": { "type": "string", "description": "Attacker/listener IP or hostname (LHOST)" },
-                        "port": { "type": "integer", "description": "Listener port (LPORT)" },
-                        "shell": { "type": "string", "description": "Optional shell binary path (/bin/bash, cmd.exe, …)" }
-                    },
-                    "required": ["host", "port"]
-                }),
-            },
-            ToolDefinition {
-                name: "security_listener_generate".to_string(),
-                description: "Generate listener commands for authorized red-team labs: netcat, ncat, socat, Metasploit handler, pwncat.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "kind": { "type": "string", "description": "nc, ncat, socat_tcp, socat_udp, msf, pwncat" },
-                        "host": { "type": "string", "description": "Bind address (0.0.0.0 default)" },
-                        "port": { "type": "integer", "description": "Listen port" }
-                    },
-                    "required": ["port"]
-                }),
-            },
-            ToolDefinition {
-                name: "csp_bypass_analyze".to_string(),
-                description: "Parse a Content-Security-Policy header and return directive breakdown, weaknesses, and bypass research angles (JSONP, unsafe-inline, base-uri, etc.).".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "header": { "type": "string", "description": "Raw CSP header value" },
-                        "csp": { "type": "string", "description": "Alias for header" }
-                    }
-                }),
-            },
-            ToolDefinition {
-                name: "shellcode_recipe_generate".to_string(),
-                description: "Return msfvenom / assembly recipes for shellcode generation on authorized lab machines. Does not emit executable shellcode bytes.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "platform": { "type": "string", "description": "windows, linux, osx" },
-                        "arch": { "type": "string", "description": "x64, x86, elf, macho" },
-                        "payload": { "type": "string", "description": "Metasploit payload name (default shell_reverse_tcp)" }
-                    }
-                }),
-            },
-            ToolDefinition {
-                name: "payload_encode".to_string(),
-                description: "Encode a payload string for authorized testing: base64, URL, hex, or double-URL encoding.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "payload": { "type": "string", "description": "Raw payload text" },
-                        "encoding": { "type": "string", "description": "base64, url, hex, double_url" }
-                    },
-                    "required": ["payload", "encoding"]
-                }),
-            },
-            ToolDefinition {
-                name: "sec_distro_inventory".to_string(),
-                description: "Detect Kali Linux / Parrot OS / Debian security distro and probe PATH for curated offensive tools (nmap, nuclei, sqlmap, ffuf, bloodhound, impacket, anonsurf, etc.). Call at the START of every red-team / bug-bounty engagement on GNU/Linux — then use available native tools via run_command instead of reinventing scripts. Returns JSON: distro, tools_available by category, tools_missing, install hints.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "category": {
-                            "type": "string",
-                            "description": "Optional filter: recon_osint, web_app, network_sniff, wireless, exploitation, credentials, post_exploit_ad, reverse_engineering, parrot_privacy_ops, container_cloud"
-                        }
-                    }
-                }),
-            },
-            ToolDefinition {
-                name: "file_entropy_analysis".to_string(),
-                description: "Calculate bit-level entropy to detect packed or encrypted sections (Malware Research).".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "Path to target file" }
-                    },
-                    "required": ["path"]
-                }),
-            },
-            ToolDefinition {
-                name: "dev_cargo_diagnostics".to_string(),
-                description: "Run 'cargo check' and return high-fidelity structured error messages. Call this after editing any Rust file to verify correctness before moving on.".to_string(),
-                input_schema: json!({ "type": "object", "properties": {} }),
-            },
-            ToolDefinition {
                 name: "search_codebase".to_string(),
                 description: "Search the entire codebase for a query: returns matching file paths, line numbers, snippet previews, AND any matching symbols (functions/structs/classes). Faster than grep for symbol-level queries.".to_string(),
                 input_schema: json!({
@@ -1239,85 +946,9 @@ impl AiTools {
                     "required": ["url"]
                 }),
             },
-            ToolDefinition {
-                name: "security_scan".to_string(),
-                description: "Run a deep static analysis (semgrep) on a file or directory to find security vulnerabilities.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "Relative path to scan" }
-                    },
-                    "required": ["path"]
-                }),
-            },
-            ToolDefinition {
-                name: "audit_dependencies".to_string(),
-                description: "Scan the project dependencies for known vulnerabilities (cargo audit).".to_string(),
-                input_schema: json!({ "type": "object", "properties": {} }),
-            },
-            ToolDefinition {
-                name: "disassemble".to_string(),
-                description: "Disassemble a binary file using radare2 or objdump. Essential for reverse engineering.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "Relative path to binary" }
-                    },
-                    "required": ["path"]
-                }),
-            },
-            ToolDefinition {
-                name: "get_binary_info".to_string(),
-                description: "Get metadata about a binary file (architecture, type) using system 'file' command.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "path": { "type": "string", "description": "Relative path to binary" }
-                    },
-                    "required": ["path"]
-                }),
-            },
             // ═══════════════════════════════════════════════════════════════
             // APEX INTELLIGENCE FRAMEWORK TOOLS
             // ═══════════════════════════════════════════════════════════════
-            ToolDefinition {
-                name: "apex_red_team_scan".to_string(),
-                description: "Run a BugTraceAI-Apex red team security scan on code. Uses the uncensored BugTraceAI-Apex-G4-26B offensive security model to find vulnerabilities, generate exploit chains, and map to MITRE ATT&CK. Use for: penetration testing, vulnerability assessment, security audit of any code.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "code": { "type": "string", "description": "The source code to scan" },
-                        "file_path": { "type": "string", "description": "Path of the file being scanned" },
-                        "language": { "type": "string", "description": "Programming language (rust, python, javascript, etc.)" },
-                        "depth": { "type": "string", "description": "Scan depth: quick, standard, or deep" }
-                    },
-                    "required": ["code", "file_path", "language"]
-                }),
-            },
-            ToolDefinition {
-                name: "apex_scan_url".to_string(),
-                description: "Scan a live website URL for security vulnerabilities. Fetches the page, analyzes headers, forms, cookies, JavaScript, and generates attack vectors. Use when the user asks to hack, pentest, or audit a website or URL.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "url": { "type": "string", "description": "The URL to scan (e.g. https://example.com)" },
-                        "depth": { "type": "string", "description": "Scan depth: quick, standard, or deep" }
-                    },
-                    "required": ["url"]
-                }),
-            },
-            ToolDefinition {
-                name: "apex_threat_anticipate".to_string(),
-                description: "Predict FUTURE vulnerabilities that don't exist yet. Simulates high traffic, hostile networks, supply chain attacks, and insider threats against the provided code. Use when discussing security architecture, threat modeling, or asking 'what could go wrong'.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "code": { "type": "string", "description": "Code to analyze for future threats" },
-                        "context": { "type": "string", "description": "Context about the system (scale, users, deployment)" }
-                    },
-                    "required": ["code", "context"]
-                }),
-            },
             ToolDefinition {
                 name: "apex_perf_optimize".to_string(),
                 description: "Analyze code for performance bottlenecks and suggest optimizations. Identifies O(n²) loops, excessive memory allocation, cache-unfriendly patterns, and provides optimized replacement code. Use when code is slow or user asks to optimize.".to_string(),
@@ -1332,7 +963,7 @@ impl AiTools {
             },
             ToolDefinition {
                 name: "apex_self_improve".to_string(),
-                description: "Iteratively improve code through multiple AI passes. Takes code through 3-5 refinement rounds for correctness, security, performance, and readability. Returns version history showing the evolution.".to_string(),
+                description: "Iteratively improve code through multiple AI passes. Takes code through 3-5 refinement rounds for correctness, performance, maintainability, and readability. Returns version history showing the evolution.".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
@@ -1341,18 +972,6 @@ impl AiTools {
                         "iterations": { "type": "integer", "description": "Number of improvement passes (1-5, default 3)" }
                     },
                     "required": ["code", "language"]
-                }),
-            },
-            ToolDefinition {
-                name: "apex_security_explain".to_string(),
-                description: "Explain a security vulnerability and its fix in plain English. Provides: what the vulnerability was, why it's dangerous, how the fix works, related CVEs, and prevention tips. Use after fixing security issues to educate.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "vulnerability": { "type": "string", "description": "Description of the vulnerability" },
-                        "fix_diff": { "type": "string", "description": "The diff/code change that fixes it" }
-                    },
-                    "required": ["vulnerability", "fix_diff"]
                 }),
             },
             ToolDefinition {
@@ -1365,31 +984,6 @@ impl AiTools {
                         "logs": { "type": "string", "description": "Optional runtime/server logs for pattern analysis" }
                     },
                     "required": ["code"]
-                }),
-            },
-            ToolDefinition {
-                name: "apex_full_sweep".to_string(),
-                description: "Run ALL APEX intelligence engines in parallel on a target. Performs red team scan + performance analysis + failure prediction simultaneously. Use for comprehensive security and quality assessment.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "code": { "type": "string", "description": "Code to analyze" },
-                        "file_path": { "type": "string", "description": "File path" },
-                        "language": { "type": "string", "description": "Programming language" }
-                    },
-                    "required": ["code", "file_path", "language"]
-                }),
-            },
-            ToolDefinition {
-                name: "apex_simulate_attack".to_string(),
-                description: "Execute a LIVE attack chain against an authorized target — runs real curl/nmap/web_security_audit/deep_security_audit probes and returns actual command output (NOT an LLM simulation). Use for sqli, xss, ssrf, lfi, rce, auth_bypass on in-scope bug-bounty/pentest targets.".to_string(),
-                input_schema: json!({
-                    "type": "object",
-                    "properties": {
-                        "target": { "type": "string", "description": "Target code, endpoint, or system description" },
-                        "attack_type": { "type": "string", "description": "Attack type: sqli, xss, rce, csrf, ssrf, lfi, auth_bypass, etc." }
-                    },
-                    "required": ["target", "attack_type"]
                 }),
             },
             ToolDefinition {
@@ -1412,3 +1006,6 @@ impl AiTools {
     }
 
 }
+
+
+

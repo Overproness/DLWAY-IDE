@@ -110,7 +110,7 @@ const EnterprisePanel: React.FC = () => {
         setBusy(true);
         invoke('enterprise_init_engagement', { engagementId: id, targets })
             .then(() => {
-                setMsg(`Engagement "${id}" initialized — reports/recon/exploits folders created.`);
+                setMsg(`Engagement "${id}" initialized — reports workspace folders created.`);
                 refresh();
             })
             .catch((e) => setMsg(String(e)))
@@ -170,7 +170,7 @@ const EnterprisePanel: React.FC = () => {
                 style={inputStyle}
             />
 
-            <h3 style={{ fontSize: 13, fontWeight: 600, margin: '16px 0 8px' }}>Engagement (pentest scope)</h3>
+            <h3 style={{ fontSize: 13, fontWeight: 600, margin: '16px 0 8px' }}>Engagement context</h3>
             <div style={{ fontSize: 11, opacity: 0.65, marginBottom: 8 }}>
                 Current: {policy.engagement_id || '—'} · Targets: {policy.engagement_targets.join(', ') || 'none'}
             </div>
@@ -243,3 +243,5 @@ const EnterprisePanel: React.FC = () => {
 };
 
 export default EnterprisePanel;
+
+

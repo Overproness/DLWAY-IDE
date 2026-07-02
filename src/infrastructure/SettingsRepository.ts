@@ -79,10 +79,10 @@ export async function set(key: string, value: unknown): Promise<void> {
     notifyChange(key, value);
 }
 
-/** Settings changes fan out to listeners (extension host forwards to hades.settings.onChange). */
+/** Settings changes fan out to listeners (extension host forwards to dlway.settings.onChange). */
 function notifyChange(key: string, value: unknown): void {
     try {
-        window.dispatchEvent(new CustomEvent('hades:settings-changed', { detail: { key, value } }));
+        window.dispatchEvent(new CustomEvent('dlway:settings-changed', { detail: { key, value } }));
     } catch {
         /* non-browser context (tests) */
     }

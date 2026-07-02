@@ -41,7 +41,7 @@ const ManusMissionPanel: React.FC = () => {
                 query: query.trim(),
                 targetUrl: url.trim() || undefined,
                 workspaceRoot: activeRoot || undefined,
-                runCodebaseAudit: codebaseAudit && !!activeRoot,
+                runCodebaseAnalysis: codebaseAudit && !!activeRoot,
                 onStep: (step) => setSteps(prev => {
                     const i = prev.findIndex(s => s.id === step.id);
                     if (i < 0) return [...prev, step];
@@ -92,11 +92,11 @@ const ManusMissionPanel: React.FC = () => {
                     className="manus-input manus-input-single"
                     value={url}
                     onChange={e => setUrl(e.target.value)}
-                    placeholder="https://example.com — triggers scrape + live security audit"
+                    placeholder="https://example.com — triggers scrape + page summary"
                 />
                 <label className="manus-check">
                     <input type="checkbox" checked={codebaseAudit} onChange={e => setCodebaseAudit(e.target.checked)} />
-                    Run codebase security scan when workspace is open
+                    Include workspace context when a folder is open
                 </label>
                 <div className="manus-actions">
                     <button className="manus-run-btn" onClick={() => void run()} disabled={running || !query.trim()}>
@@ -138,3 +138,5 @@ const ManusMissionPanel: React.FC = () => {
 };
 
 export default ManusMissionPanel;
+
+

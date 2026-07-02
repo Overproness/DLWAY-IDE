@@ -1,8 +1,8 @@
-﻿# HADES-KORTEX Cloud Server Setup
+﻿# DLWAY-KORTEX Cloud Server Setup
 # Run this ONCE on your AMD MI300X cloud server
 
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "  HADES-KORTEX Cloud Server Setup     " -ForegroundColor Cyan
+Write-Host "  DLWAY-KORTEX Cloud Server Setup     " -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "This script helps you set up Ollama on your cloud server." -ForegroundColor Gray

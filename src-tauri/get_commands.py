@@ -1,7 +1,7 @@
 import re
 import os
 
-src_dir = r'c:\Users\HADES\Desktop\vscodium-rust\src-tauri\src'
+src_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'src')
 commands = []
 
 for root, dirs, files in os.walk(src_dir):

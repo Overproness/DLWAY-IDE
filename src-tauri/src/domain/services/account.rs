@@ -20,7 +20,3 @@ impl AccountManager {
 pub fn require_feature_at(_config_dir: &Path, _feature: &str) -> Result<(), String> {
     Ok(())
 }
-
-pub fn require_security_suite(_config_dir: &Path) -> Result<(), String> {
-    Ok(())
-}

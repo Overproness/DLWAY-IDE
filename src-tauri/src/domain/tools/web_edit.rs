@@ -6,7 +6,6 @@ use std::fs;
 use std::sync::Arc;
 use tauri::{Emitter, Manager};
 use super::registry::AiTools;
-use crate::binary_analyzer::BinaryAnalyzer;
 
 impl AiTools {
     pub(crate) async fn search_codebase(&self, args: Value) -> Result<Value> {
@@ -1063,7 +1062,7 @@ impl AiTools {
             self.memory_store.update_vfs_cache(full_path.clone(), content).await;
         }
         
-        // HADES SYNAPSE: Record the architectural impact + notify Monaco to reload
+        // DLWAY SYNAPSE: Record the architectural impact + notify Monaco to reload
         {
             let h_lock = self.app_handle.lock().await;
             if let Some(h) = h_lock.as_ref() {
@@ -2033,31 +2032,6 @@ impl AiTools {
             "path": path_str,
             "message": "File restored from last known-good shadow checkpoint."
         }))
-    }
-
-    pub async fn handle_research_tool(&self, name: &str, args: Value) -> Result<Value> {
-        let root = self.root_path.lock().await.clone();
-        
-        match name {
-            "security_scan" => {
-                Err(anyhow!("This tool was removed from this build."))
-            },
-            "audit_dependencies" => {
-                Err(anyhow!("This tool was removed from this build."))
-            },
-            "disassemble" => {
-                let path_str = args["path"].as_str().ok_or_else(|| anyhow!("Missing path"))?;
-                let full_path = self.validate_path(&root, path_str)?;
-                let result = BinaryAnalyzer::disassemble(&full_path).map_err(|e| anyhow!(e))?;
-                Ok(json!({ "disassembly": result }))
-            },
-            "get_binary_info" => {
-                let path_str = args["path"].as_str().ok_or_else(|| anyhow!("Missing path"))?;
-                let full_path = self.validate_path(&root, path_str)?;
-                BinaryAnalyzer::get_info(&full_path).map_err(|e| anyhow!(e))
-            },
-            _ => Err(anyhow!("Unknown research tool: {}", name))
-        }
     }
 
 }

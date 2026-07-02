@@ -22,7 +22,7 @@ pub struct CursorIgnoreSet {
 
 #[derive(Clone, Copy, Debug)]
 pub enum IgnoreScope {
-    /// Indexing only: `.cursorindexingignore`, `.gitignore`, `.hadesignore`
+    /// Indexing only: `.cursorindexingignore`, `.gitignore`, `.dlwayignore`
     Indexing,
     /// AI tool access: indexing ignores + `.cursorignore`
     AiAccess,
@@ -48,9 +48,9 @@ fn relative_to_root(root: &Path, path: &Path) -> Option<PathBuf> {
 impl CursorIgnoreSet {
     pub fn load(root: &Path, scope: IgnoreScope) -> Self {
         let mut names: Vec<&str> = match scope {
-            IgnoreScope::Indexing => vec![".hadesignore", ".cursorindexingignore", ".gitignore"],
+            IgnoreScope::Indexing => vec![".dlwayignore", ".cursorindexingignore", ".gitignore"],
             IgnoreScope::AiAccess => vec![
-                ".hadesignore",
+                ".dlwayignore",
                 ".cursorindexingignore",
                 ".cursorignore",
                 ".gitignore",

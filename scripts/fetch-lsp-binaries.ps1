@@ -76,7 +76,7 @@ if ((Test-Path -LiteralPath $wrapper) -and $nodeExe) {
         $nodeZipPath = Join-Path $env:TEMP $nodeZip
         Write-Host "Downloading Node $nodeVer ..."
         Invoke-WebRequest -Uri $nodeUrl -OutFile $nodeZipPath -UseBasicParsing
-        $extractTmp = Join-Path $env:TEMP "hades-node-$nodeVer"
+        $extractTmp = Join-Path $env:TEMP "dlway-node-$nodeVer"
         if (Test-Path $extractTmp) { Remove-Item -Recurse -Force $extractTmp -ErrorAction SilentlyContinue }
         Expand-Archive -Path $nodeZipPath -DestinationPath $extractTmp -Force
         Remove-Item $nodeZipPath -Force -ErrorAction SilentlyContinue
@@ -124,7 +124,7 @@ if ((Test-Path -LiteralPath $pyWrapper) -and $nodeExe) {
     Write-Host "  OK: $pyWrapper"
 }
 
-# ── Kotlin Language Server (Android / Kotlin Gradle) ────────────────────────
+# ── Kotlin Language Server ────────────────────────
 try {
     $klsDir = Join-Path $Root "kotlin-language-server"
     $klsExe = Join-Path $klsDir "kotlin-language-server.exe"
@@ -150,7 +150,7 @@ try {
     Write-Warning "kotlin-language-server fetch failed: $_"
 }
 
-# ── JDTLS + JRE 17 (Java / Android) ─────────────────────────────────────────
+# ── JDTLS + JRE 17 (Java) ─────────────────────────────────────────
 try {
     $jdtlsDir = Join-Path $Root "jdtls"
     $jreDir = Join-Path $Root "jre"
@@ -432,7 +432,8 @@ try {
 Write-Host ""
 Write-Host "Stacks covered:"
 Write-Host "  Rust, TS/JS, Python, Go, C/C++, C#, Ruby, PHP, Lua, Bash"
-Write-Host "  HTML/CSS/JSON, Kotlin, Java/Android, Flutter/Dart, Elixir, R, Swift"
+Write-Host "  HTML/CSS/JSON, Kotlin, Java, Flutter/Dart, Elixir, R, Swift"
 Write-Host ""
 Write-Host "Done. Bundled LSP binaries in: $Root"
 Write-Host 'Ship with installer via tauri.conf.json bundle.resources binaries/*'
+

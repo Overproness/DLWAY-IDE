@@ -13,7 +13,7 @@ pub fn gradle_module_for_test_path(rel: &str) -> String {
     "app".to_string()
 }
 
-/// Standard Android unit-test Gradle task for a module.
+/// Standard Gradle unit-test task for a module.
 pub fn gradle_unit_test_task(module: &str) -> String {
     format!(":{module}:testDebugUnitTest")
 }
@@ -98,3 +98,4 @@ mod tests {
         assert_eq!(ga[0], "test");
     }
 }
+

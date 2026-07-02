@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run inference with a trained .hades/ml model checkpoint."""
+"""Run inference with a trained .dlway/ml model checkpoint."""
 import json
 import sys
 from pathlib import Path

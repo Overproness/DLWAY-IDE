@@ -1,6 +1,6 @@
 /**
  * Cross-platform host path helpers — replaces the legacy hardcoded
- * `C:\Users\HADES\...` defaults so the IDE works for any user on
+ * `C:\Users\DLWAY\...` defaults so the IDE works for any user on
  * Windows, macOS, and Linux.
  */
 import { homeDir } from '@tauri-apps/api/path';

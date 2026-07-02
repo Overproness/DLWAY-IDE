@@ -65,14 +65,6 @@ export async function searchWebStealth(query: string): Promise<string> {
     return parts.join('\n');
 }
 
-export async function auditUrlSecurity(url: string): Promise<string> {
-    const report = await invoke<unknown>('call_tool', {
-        name: 'apex_scan_url',
-        arguments: { url },
-    });
-    return typeof report === 'string' ? report : JSON.stringify(report, null, 2);
-}
-
 export async function openBrowserTo(url: string): Promise<void> {
     if (url.trim()) {
         await navigateStealth(url);

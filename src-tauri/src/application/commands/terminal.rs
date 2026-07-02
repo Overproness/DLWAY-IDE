@@ -50,7 +50,7 @@ fn resolve_shell_exe(requested: &str) -> String {
         let req = requested.to_lowercase();
         if req.contains("bash") || req == "sh" || req == "sh.exe" {
             if let Some(bash) = crate::ide_shell::resolve_git_bash_exe() {
-                println!("[Term] Using HADES Git Bash: {}", bash.display());
+                println!("[Term] Using DLWAY Git Bash: {}", bash.display());
                 return bash.to_string_lossy().to_string();
             }
         }

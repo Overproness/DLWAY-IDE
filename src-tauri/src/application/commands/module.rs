@@ -1,4 +1,4 @@
-//! Tauri commands for HADES optional module installer.
+//! Tauri commands for DLWAY optional module installer.
 
 use crate::module_registry;
 use serde_json::Value;

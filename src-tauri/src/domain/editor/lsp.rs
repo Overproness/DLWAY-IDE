@@ -200,7 +200,7 @@ impl LspClient {
                     "workspaceEdit": { "documentChanges": true }
                 }
             },
-            "clientInfo": { "name": "Hades-Kortex", "version": "1.0" }
+            "clientInfo": { "name": "DLWAY-Kortex", "version": "1.0" }
         }));
 
         println!("[LSP] Server '{}' started (id={})", command, id);

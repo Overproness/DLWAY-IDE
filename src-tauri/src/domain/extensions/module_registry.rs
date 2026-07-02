@@ -1,4 +1,4 @@
-//! HADES optional modules — install from GitHub catalog without bloating the core IDE.
+//! DLWAY optional modules — install from GitHub catalog without bloating the core IDE.
 
 use crate::ide_shell;
 use reqwest::Client;
@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const DEFAULT_CATALOG_URL: &str =
-    "https://raw.githubusercontent.com/H4D3ZS/vscodium-rust-ide-saas/mac_dev/catalog/hades-modules.json";
+    "https://raw.githubusercontent.com/Overproness/DLWAY-IDE/main/catalog/dlway-modules.json";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ModuleCategory {
@@ -97,7 +97,7 @@ struct ModuleRegistry {
 }
 
 pub fn modules_home() -> PathBuf {
-    ide_shell::hades_home().join("modules")
+    ide_shell::dlway_home().join("modules")
 }
 
 fn installed_root() -> PathBuf {
@@ -109,7 +109,7 @@ fn registry_path() -> PathBuf {
 }
 
 fn bundled_catalog_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../catalog/hades-modules.json")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../catalog/dlway-modules.json")
 }
 
 fn load_registry() -> ModuleRegistry {
@@ -166,7 +166,7 @@ pub async fn fetch_catalog(url: Option<String>) -> Result<ModuleCatalog, String>
 
     let client = Client::builder()
         .timeout(std::time::Duration::from_secs(30))
-        .user_agent("HADES-IDE-ModuleInstaller/1.0")
+        .user_agent("DLWAY-IDE-ModuleInstaller/1.0")
         .build()
         .map_err(|e| e.to_string())?;
 
@@ -539,8 +539,9 @@ mod tests {
         let cat = load_bundled_catalog().expect("catalog");
         assert!(!cat.modules.is_empty());
         assert!(cat.modules.iter().any(|m| m.id == "flutter-sentinel"));
-        assert!(cat.modules.iter().any(|m| m.id == "moxy-dast"));
+        assert!(cat.modules.iter().any(|m| m.id == "docs-workflow"));
         assert!(cat.modules.iter().any(|m| m.id == "chunk-secret-scanner"));
         assert!(cat.modules.iter().any(|m| m.id == "dissectx-pro"));
     }
 }
+

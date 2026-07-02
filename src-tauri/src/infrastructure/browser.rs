@@ -459,7 +459,7 @@ fn get_content_summary_internal(html: &str, text: &str) -> Value {
     })
 }
 
-/// Quick security-header audit used to enrich navigate results for pentest.
+/// Quick response-header summary used to enrich navigate results.
 fn missing_security_headers(headers: &Value) -> Vec<String> {
     const SEC: &[&str] = &[
         "content-security-policy",
@@ -523,7 +523,7 @@ pub async fn browser_navigate(state: tauri::State<'_, std::sync::Arc<BrowserStat
     let headers = r.get("headers").cloned().unwrap_or_else(|| json!({}));
     let missing = missing_security_headers(&headers);
     let missing_str = if missing.is_empty() { "none".to_string() } else { missing.join(", ") };
-    Ok(format!("Navigated to {url} (HTTP {status}). Missing security headers: {missing_str}"))
+    Ok(format!("Navigated to {url} (HTTP {status}). Missing common response headers: {missing_str}"))
 }
 
 #[tauri::command]
@@ -599,4 +599,6 @@ pub async fn browser_close(state: tauri::State<'_, std::sync::Arc<BrowserState>>
     state.stop_sidecar().await;
     Ok("Browser closed".to_string())
 }
+
+
 

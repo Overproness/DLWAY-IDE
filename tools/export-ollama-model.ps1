@@ -4,14 +4,14 @@
 # so it can be used with direct llama.cpp inference
 
 $OLLAMA_MODEL_NAME = "llama3"  # Change this to your model name
-$OUTPUT_PATH = "C:\Users\HADES\Desktop\models"
+$OUTPUT_PATH = "$env:USERPROFILE\Desktop\models"
 
 Write-Host "=== Ollama to GGUF Export Tool ===" -ForegroundColor Cyan
 Write-Host ""
 
 # Step 1: Find the model blob
 Write-Host "Step 1: Finding model in Ollama registry..." -ForegroundColor Yellow
-$OLLAMA_BLOBS = "C:\Users\HADES\.ollama\models\blobs"
+$OLLAMA_BLOBS = "$env:USERPROFILE\.ollama\models\blobs"
 
 if (Test-Path $OLLAMA_BLOBS) {
     $blobs = Get-ChildItem -Path $OLLAMA_BLOBS | Sort-Object LastWriteTime -Descending
@@ -33,7 +33,7 @@ Write-Host "Step 2: Export model using Ollama show command..." -ForegroundColor 
 
 # Step 2: Export the model
 # Ollama doesn't directly export to GGUF, so we need to use ollama show
-$manifestPath = "C:\Users\HADES\.ollama\models\manifests\registry.ollama.ai\library\$OLLAMA_MODEL_NAME\latest"
+$manifestPath = "$env:USERPROFILE\.ollama\models\manifests\registry.ollama.ai\library\$OLLAMA_MODEL_NAME\latest"
 
 if (Test-Path $manifestPath) {
     $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
@@ -72,9 +72,9 @@ if (Test-Path $manifestPath) {
                 Write-Host ""
                 Write-Host "Then in VSCodium-Rust:" -ForegroundColor Cyan
                 Write-Host "  1. Open Settings > Inference Backend"
-                Write-Host "  2. Select 'llama.cpp + HADES'"
+                Write-Host "  2. Select 'llama.cpp + DLWAY'"
                 Write-Host "  3. Set Model Path to: $outputFile"
-                Write-Host "  4. Enable HADES Bridge"
+                Write-Host "  4. Enable DLWAY Bridge"
                 Write-Host "  5. Click Save Settings"
             } else {
                 Write-Host "Error: Could not find blob file for digest $digest" -ForegroundColor Red

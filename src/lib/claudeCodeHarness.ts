@@ -16,7 +16,7 @@ export interface ClaudeCodeHarnessFeature {
     id: string;
     name: string;
     claudeRef: string;
-    hadesPath: string;
+    dlwayPath: string;
     status: HarnessFeatureStatus;
 }
 
@@ -26,56 +26,56 @@ export const CLAUDE_CODE_HARNESS: ClaudeCodeHarnessFeature[] = [
         id: 'query-loop',
         name: 'Agent query loop',
         claudeRef: 'claude-map/query.ts → queryLoop',
-        hadesPath: 'src-tauri/src/ai_engine.rs',
+        dlwayPath: 'src-tauri/src/ai_engine.rs',
         status: 'wired',
     },
     {
         id: 'verify-before-done',
         name: 'Verify before done',
         claudeRef: 'claude-map/constants/prompts.ts',
-        hadesPath: 'src-tauri/src/agent_harness.rs + verify gate in ai_engine.rs',
+        dlwayPath: 'src-tauri/src/agent_harness.rs + verify gate in ai_engine.rs',
         status: 'wired',
     },
     {
         id: 'stuck-loop',
         name: 'Stuck / repeat-tool guard',
         claudeRef: 'claude-map/query.ts death-spiral guards',
-        hadesPath: 'agent_harness.rs detect_stuck_loop',
+        dlwayPath: 'agent_harness.rs detect_stuck_loop',
         status: 'wired',
     },
     {
         id: 'tool-result-budget',
         name: 'Tool result budget',
         claudeRef: 'claurst query apply_tool_result_budget',
-        hadesPath: 'agent_harness.rs apply_tool_result_budget',
+        dlwayPath: 'agent_harness.rs apply_tool_result_budget',
         status: 'wired',
     },
     {
         id: 'shadow-verify',
         name: 'Shadow VFS + cargo check',
         claudeRef: 'claude-map/skills/bundled/verify.ts',
-        hadesPath: 'hades_harness.rs, ai_tools verify_implementation',
+        dlwayPath: 'dlway_harness.rs, ai_tools verify_implementation',
         status: 'wired',
     },
     {
         id: 'claurst-backend',
         name: 'Claurst external agent',
         claudeRef: 'claurst run_query_loop',
-        hadesPath: 'src/claurst/bridge.ts, agentBackend=claurst',
+        dlwayPath: 'src/claurst/bridge.ts, agentBackend=claurst',
         status: 'partial',
     },
     {
         id: 'stop-hooks',
         name: 'User Stop hooks',
         claudeRef: 'claude-map/query/stopHooks.ts',
-        hadesPath: '—',
+        dlwayPath: '—',
         status: 'reference-only',
     },
     {
         id: 'streaming-tool-exec',
         name: 'Streaming tool executor',
         claudeRef: 'claude-map/services/tools/StreamingToolExecutor.ts',
-        hadesPath: '—',
+        dlwayPath: '—',
         status: 'reference-only',
     },
 ];

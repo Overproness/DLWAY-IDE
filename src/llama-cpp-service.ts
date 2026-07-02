@@ -2,7 +2,7 @@
  * Llama.cpp Backend Integration for VSCodium-Rust
  * 
  * Provides direct llama.cpp inference as an alternative to Ollama.
- * Integrates with HADES Bridge for 8GB VRAM optimization.
+ * Integrates with DLWAY Bridge for 8GB VRAM optimization.
  */
 
 import { useStore } from './store';
@@ -14,8 +14,8 @@ export interface LlamaCppConfig {
   nThreads: number;
   nCtx: number;  // Context size
   batchSize: number;
-  hadesEnabled: boolean;
-  hadesGistPath?: string;
+  dlwayEnabled: boolean;
+  dlwayGistPath?: string;
 }
 
 export interface LlamaCppStatus {
@@ -33,8 +33,8 @@ const DEFAULT_CONFIG: LlamaCppConfig = {
   nThreads: 8,
   nCtx: 4096,
   batchSize: 512,
-  hadesEnabled: true,
-  hadesGistPath: '',
+  dlwayEnabled: true,
+  dlwayGistPath: '',
 };
 
 class LlamaCppService {
@@ -202,10 +202,10 @@ class LlamaCppService {
   }
 
   /**
-   * Enable/disable HADES Bridge integration
+   * Enable/disable DLWAY Bridge integration
    */
-  setHadesEnabled(enabled: boolean) {
-    this.config.hadesEnabled = enabled;
+  setDlwayEnabled(enabled: boolean) {
+    this.config.dlwayEnabled = enabled;
     this.saveConfig();
   }
 
@@ -232,10 +232,10 @@ class LlamaCppService {
     console.log('Starting llama.cpp server...');
     console.log('Model:', this.config.modelPath);
     console.log('NGPU layers:', this.config.ngl);
-    console.log('HADES:', this.config.hadesEnabled ? 'enabled' : 'disabled');
+    console.log('DLWAY:', this.config.dlwayEnabled ? 'enabled' : 'disabled');
 
     // In production, this would spawn the llama.cpp server process
-    // with HADES Bridge integration
+    // with DLWAY Bridge integration
     throw new Error('Server start not implemented - start llama.cpp externally');
   }
 

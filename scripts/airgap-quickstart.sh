@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Air-gap quickstart for HADES IDE — local Ollama + optional AIM proxy + offline models.
+# Air-gap quickstart for DLWAY IDE — local Ollama + optional AIM proxy + offline models.
 set -euo pipefail
 
-echo "=== HADES IDE air-gap stack ==="
+echo "=== DLWAY IDE air-gap stack ==="
 
 if ! command -v ollama >/dev/null 2>&1; then
   echo "Install Ollama first: https://ollama.com"
@@ -41,4 +41,5 @@ echo "  KV cache:   $HOME/.kortex/kvcache"
 echo ""
 echo "In IDE: Settings → Enterprise → Seed cyber defaults"
 echo "        Settings → Inference → Local Ollama"
-echo "        Agent mode → Bug Bounty"
+echo "        Agent mode → Agent"
+

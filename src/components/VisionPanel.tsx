@@ -21,7 +21,7 @@ const VisionPanel: React.FC = () => {
     setResult(null);
 
     try {
-      const prompt = customPrompt || 'Analyze this mobile app screen for UI issues and errors.';
+      const prompt = customPrompt || 'Analyze this application screen for UI issues and errors.';
       
       const analysisResult = await invoke<VisionResult>('airi_vision_analyze_screen', {
         prompt: prompt,
@@ -81,7 +81,7 @@ const VisionPanel: React.FC = () => {
           color: 'var(--vscode-descriptionForeground)',
           margin: 0
         }}>
-          AI-powered mobile QA using Qwen2.5-VL
+          AI-powered visual QA using Qwen2.5-VL
         </p>
       </div>
 
@@ -269,9 +269,9 @@ const VisionPanel: React.FC = () => {
         }}>
           <div>
             <div style={{ fontSize: '48px', marginBottom: '16px' }}>👁️</div>
-            <div>Capture and analyze emulator screens</div>
+            <div>Capture and analyze application screens</div>
             <div style={{ fontSize: '11px', opacity: 0.6, marginTop: '8px' }}>
-              Uses Qwen2.5-VL for AI-powered mobile QA
+              Uses Qwen2.5-VL for AI-powered visual QA
             </div>
           </div>
         </div>
@@ -308,3 +308,7 @@ const analyzeButtonStyle: React.CSSProperties = {
 };
 
 export default VisionPanel;
+
+
+
+

@@ -43,23 +43,12 @@ pub fn classify_tool(name: &str) -> ToolLevel {
         | "multi_replace_file_content" | "apply_patch" | "create_directory"
         | "rename_path" | "git_add" | "git_stash" => ToolLevel::Caution,
 
-        // Offensive security analysis tools — read-only by design.
-        // These produce reports/findings but do NOT execute attacks. Misclassifying
-        // them as Dangerous would gate every red-team scan behind a dialog and
-        // gut the IDE's core offensive security strength. Keep Safe.
-        //   - apex_red_team_scan: BugTraceAI vulnerability analysis (report only)
-        //   - weaponize_env: parses .env files, returns attack_plan JSON (no execution)
-        //   - secrets_scan: regex over file content (read-only)
-        //   - binary_mach_o_scanner, file_entropy_analysis, network_port_scanner:
-        //       all produce data, no exploitation
-        // The actual attack execution happens via `run_command` which IS Dangerous.
-
         // Everything else is read-only / safe
         _ => ToolLevel::Safe,
     }
 }
 
-/// IDA Pro / Ghidra MCP tools that mutate the IDB or run arbitrary code.
+/// External MCP tools that mutate project state or run arbitrary code.
 fn is_mcp_mutation_tool(name: &str) -> bool {
     matches!(
         name,
@@ -246,31 +235,6 @@ mod tests {
     fn is_caution(name: &str) -> bool { matches!(classify_tool(name), ToolLevel::Caution) }
     fn is_dangerous(name: &str) -> bool { matches!(classify_tool(name), ToolLevel::Dangerous) }
 
-    /// REGRESSION GUARD: the offensive-security analysis tools are a core IDE
-    /// strength and MUST stay Safe (analysis-only, no execution). If anyone
-    /// re-classifies them as Dangerous, every red-team scan would block behind
-    /// a permission dialog — this test fails first.
-    #[test]
-    fn offensive_security_tools_stay_safe() {
-        for tool in [
-            "apex_red_team_scan",
-            "weaponize_env",
-            "secrets_scan",
-            "binary_mach_o_scanner",
-            "file_entropy_analysis",
-            "network_port_scanner",
-            "extract_strings",
-            "hex_dump",
-            "apex_quick_check",
-            "apex_threat_anticipate",
-            "apex_simulate_attack",
-            "apex_pentest_report",
-            "apex_scan_url",
-        ] {
-            assert!(is_safe(tool), "{tool} must be Safe (analysis-only), not gated");
-        }
-    }
-
     /// Code-executing / irreversible tools must always prompt (Dangerous).
     #[test]
     fn destructive_tools_are_dangerous() {
@@ -308,9 +272,9 @@ mod tests {
         }
     }
 
-    /// IDA/Ghidra MCP mutation tools must prompt before patching IDB or running py_eval.
+    /// MCP mutation tools must prompt before writing external tool state or running code.
     #[test]
-    fn ida_mcp_mutation_tools_are_gated() {
+    fn mcp_mutation_tools_are_gated() {
         assert!(is_dangerous("patch_asm"));
         assert!(is_dangerous("py_eval"));
         assert!(is_dangerous("dbg_write"));
@@ -329,3 +293,5 @@ mod tests {
         }
     }
 }
+
+

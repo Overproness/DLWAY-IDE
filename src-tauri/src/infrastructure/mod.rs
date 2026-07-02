@@ -13,7 +13,6 @@ pub mod platform;
 pub mod process_ext;
 pub mod vfs_bridge;
 pub mod airi_bridge;
-pub mod binary_analyzer;
 pub mod claurst_bridge;
 pub mod ghost_runtime;
 pub mod hermes_gateway;

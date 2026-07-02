@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { invoke } from '../../tauri_bridge';
 import { useStore } from '../../store';
 import {
-    auditUrlSecurity,
     openBrowserTo,
     openResearchTerminal,
     scrapeUrl,
@@ -46,10 +45,6 @@ const ResearchCenter: React.FC = () => {
     const [researchQuery, setResearchQuery] = useState('');
     const [researchResult, setResearchResult] = useState<string | null>(null);
     const [isResearching, setIsResearching] = useState(false);
-
-    const [auditUrlInput, setAuditUrlInput] = useState('');
-    const [auditResult, setAuditResult] = useState<string | null>(null);
-    const [isAuditing, setIsAuditing] = useState(false);
 
     const onAnalyze = async () => {
         if (!activeEditorPath) return;
@@ -118,26 +113,10 @@ const ResearchCenter: React.FC = () => {
         }
     };
 
-    const onSecurityAudit = async () => {
-        const url = auditUrlInput.trim();
-        if (!url) return;
-        setIsAuditing(true);
-        setStatus(`Security audit: ${url}…`);
-        try {
-            const report = await auditUrlSecurity(url);
-            setAuditResult(report.slice(0, 16000));
-            setStatus('Security audit complete.');
-        } catch (e: unknown) {
-            setStatus(`Audit failed: ${e instanceof Error ? e.message : String(e)}`);
-        } finally {
-            setIsAuditing(false);
-        }
-    };
-
     const onOpenBrowser = async () => {
         setStatus('Opening live browser…');
         try {
-            await openBrowserTo(scrapeUrlInput.trim() || auditUrlInput.trim());
+            await openBrowserTo(scrapeUrlInput.trim());
             setStatus('Browser ready — agent can navigate & screenshot.');
         } catch (e: unknown) {
             setStatus(`Browser failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -165,7 +144,7 @@ const ResearchCenter: React.FC = () => {
                 query: missionQuery.trim(),
                 targetUrl: missionUrl.trim() || undefined,
                 workspaceRoot: activeRoot || undefined,
-                runCodebaseAudit: !!activeRoot,
+                runCodebaseAnalysis: false,
                 onStep: (step) => setMissionSteps(prev => {
                     const idx = prev.findIndex(s => s.id === step.id);
                     if (idx < 0) return [...prev, step];
@@ -195,13 +174,13 @@ const ResearchCenter: React.FC = () => {
                 <input
                     value={missionQuery}
                     onChange={e => setMissionQuery(e.target.value)}
-                    placeholder="Research query — e.g. CVE-2024-1234 exploit mitigations"
+                    placeholder="Research query - e.g. framework docs, release notes, API behavior"
                     style={inputStyle}
                 />
                 <input
                     value={missionUrl}
                     onChange={e => setMissionUrl(e.target.value)}
-                    placeholder="Optional target URL for scrape + security audit"
+                    placeholder="Optional target URL for scrape + page summary"
                     style={{ ...inputStyle, marginTop: 8 }}
                 />
                 <ActionButton onClick={onRunMission} disabled={missionRunning} color="#a78bfa" full>
@@ -241,27 +220,11 @@ const ResearchCenter: React.FC = () => {
             </div>
 
             <div className="glass-panel" style={panelStyle}>
-                <SectionHeader icon="shield" color="#f87171" title="Security Audit (live page)" />
-                <input
-                    type="url"
-                    value={auditUrlInput}
-                    onChange={e => setAuditUrlInput(e.target.value)}
-                    placeholder="https://target.app — XSS, auth, injection scan"
-                    style={inputStyle}
-                    onKeyDown={e => e.key === 'Enter' && onSecurityAudit()}
-                />
-                <ActionButton onClick={onSecurityAudit} disabled={isAuditing} color="#f87171" full>
-                    {isAuditing ? 'AUDITING…' : 'RUN SECURITY AUDIT'}
-                </ActionButton>
-                {auditResult && <ResultBox text={auditResult} />}
-            </div>
-
-            <div className="glass-panel" style={panelStyle}>
                 <SectionHeader icon="search" color="#a78bfa" title="Web Search" />
                 <textarea
                     value={researchQuery}
                     onChange={e => setResearchQuery(e.target.value)}
-                    placeholder="Search the web for docs, CVEs, patterns…"
+                    placeholder="Search the web for docs, examples, and implementation patterns..."
                     style={{ ...inputStyle, minHeight: 56, resize: 'none', marginBottom: 8 }}
                 />
                 <ActionButton onClick={onWebSearch} disabled={isResearching} color="#a78bfa" full>
@@ -376,3 +339,7 @@ const iconBtn: React.CSSProperties = {
 };
 
 export default ResearchCenter;
+
+
+
+

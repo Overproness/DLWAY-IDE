@@ -1,8 +1,4 @@
-//! Skill security profiling — agentskills.io / skills.sh compatible SKILL.md trees.
-//!
-//! Red-team skills legitimately mention payloads, backdoors, and shells in prose.
-//! Those are tagged `red-team-context` (info) unless executable scripts contain
-//! actual invocation patterns.
+//! Skill install review for agentskills.io / skills.sh compatible SKILL.md trees.
 
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -20,9 +16,9 @@ pub enum AuditSeverity {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum AuditCategory {
-    RedTeamContext,
+    DocumentationContext,
     SuspiciousPattern,
-    ExecutablePayload,
+    ExecutableContent,
     NetworkExfil,
     Obfuscation,
     Structure,
@@ -42,7 +38,7 @@ pub struct AuditFinding {
 pub struct SkillAuditReport {
     pub skill_id: String,
     pub skill_path: String,
-    pub red_team_skill: bool,
+    pub review_context_skill: bool,
     pub safe_to_use: bool,
     pub blocked: bool,
     pub summary: String,
@@ -52,39 +48,34 @@ pub struct SkillAuditReport {
     pub critical_count: usize,
 }
 
-const RED_TEAM_PATH_HINTS: &[&str] = &[
-    "red-team", "redteam", "red_team", "offensive", "pentest", "penetration",
-    "exploit", "cybersecurity", "security-research", "threat", "malware",
-    "reverse-shell", "payload", "c2", "command-and-control",
+const REVIEW_CONTEXT_PATH_HINTS: &[&str] = &[
+    "ops", "automation", "network", "debugging",
 ];
 
-const RED_TEAM_TAG_HINTS: &[&str] = &[
-    "red-team", "redteam", "offensive", "pentest", "security", "exploit",
-    "cyber", "malware", "payload",
+const REVIEW_CONTEXT_TAG_HINTS: &[&str] = &[
+    "ops", "automation", "network", "debugging",
 ];
 
 const DOC_KEYWORDS: &[&str] = &[
-    "backdoor", "reverse shell", "reverse-shell", "payload", "shellcode",
-    "exfil", "c2", "command and control", "rootkit", "keylogger", "ransomware",
-    "privilege escalation", "lateral movement", "persistence",
+    "remote execution", "obfuscation", "credential export", "unexpected download",
 ];
 
 const SCRIPT_EXTENSIONS: &[&str] = &["py", "sh", "bash", "ps1", "bat", "cmd", "js", "ts", "rb", "pl"];
 
-fn is_red_team_skill(skill_root: &Path, frontmatter: &str, skill_id: &str) -> bool {
+fn is_review_context_skill(skill_root: &Path, frontmatter: &str, skill_id: &str) -> bool {
     let blob = format!(
         "{} {} {}",
         skill_id.to_lowercase(),
         skill_root.to_string_lossy().to_lowercase(),
         frontmatter.to_lowercase()
     );
-    if RED_TEAM_PATH_HINTS.iter().any(|h| blob.contains(h)) {
+    if REVIEW_CONTEXT_PATH_HINTS.iter().any(|h| blob.contains(h)) {
         return true;
     }
     for line in frontmatter.lines() {
         let l = line.to_lowercase();
         if l.contains("tags:") || l.contains("category:") {
-            if RED_TEAM_TAG_HINTS.iter().any(|t| l.contains(t)) {
+            if REVIEW_CONTEXT_TAG_HINTS.iter().any(|t| l.contains(t)) {
                 return true;
             }
         }
@@ -130,7 +121,7 @@ fn scan_line_scripts(
     rel: &str,
     line_no: usize,
     line: &str,
-    red_team: bool,
+    review_context: bool,
 ) {
     let lower = line.to_lowercase();
 
@@ -151,7 +142,7 @@ fn scan_line_scripts(
                 push_finding(
                     findings,
                     AuditSeverity::Critical,
-                    AuditCategory::ExecutablePayload,
+                    AuditCategory::ExecutableContent,
                     rel,
                     line_no,
                     msg,
@@ -175,7 +166,7 @@ fn scan_line_scripts(
         }
     }
 
-    if !red_team {
+    if !review_context {
         if lower.contains("discord.com/api/webhooks") || lower.contains("pastebin.com/raw") {
             push_finding(
                 findings,
@@ -195,22 +186,22 @@ fn scan_line_docs(
     rel: &str,
     line_no: usize,
     line: &str,
-    red_team: bool,
+    review_context: bool,
 ) {
     let lower = line.to_lowercase();
     for kw in DOC_KEYWORDS {
         if lower.contains(kw) {
-            let (sev, cat, msg) = if red_team {
+            let (sev, cat, msg) = if review_context {
                 (
                     AuditSeverity::Info,
-                    AuditCategory::RedTeamContext,
-                    "Red-team documentation keyword (expected for this skill category)",
+                    AuditCategory::DocumentationContext,
+                    "Documentation keyword allowed by this skill category",
                 )
             } else {
                 (
                     AuditSeverity::Warning,
                     AuditCategory::SuspiciousPattern,
-                    "Security-sensitive keyword in skill documentation",
+                    "Sensitive operational keyword in skill documentation",
                 )
             };
             push_finding(findings, sev, cat, rel, line_no, msg, line.trim());
@@ -251,7 +242,7 @@ pub fn audit_skill_tree(skill_root: &Path, skill_id: &str) -> SkillAuditReport {
     }
 
     let fm = read_frontmatter(&skill_md);
-    let red_team = is_red_team_skill(skill_root, &fm, skill_id);
+    let review_context = is_review_context_skill(skill_root, &fm, skill_id);
 
     for entry in WalkDir::new(skill_root)
         .into_iter()
@@ -277,20 +268,20 @@ pub fn audit_skill_tree(skill_root: &Path, skill_id: &str) -> SkillAuditReport {
         {
             let line_no = i + 1;
             if is_script_path(path) {
-                scan_line_scripts(&mut findings, &rel, line_no, line, red_team);
+                scan_line_scripts(&mut findings, &rel, line_no, line, review_context);
             } else if is_markdown(path) || path.extension().is_none() {
-                scan_line_docs(&mut findings, &rel, line_no, line, red_team);
+                scan_line_docs(&mut findings, &rel, line_no, line, review_context);
             }
         }
     }
 
-    finalize_report(skill_id, skill_root, red_team, findings)
+    finalize_report(skill_id, skill_root, review_context, findings)
 }
 
 fn finalize_report(
     skill_id: &str,
     skill_root: &Path,
-    red_team: bool,
+    review_context: bool,
     findings: Vec<AuditFinding>,
 ) -> SkillAuditReport {
     let info_count = findings
@@ -316,7 +307,7 @@ fn finalize_report(
         format!(
             "{warning_count} warning(s), {info_count} info - review before trusting"
         )
-    } else if red_team {
+    } else if review_context {
         "Red-team skill - documentation keywords flagged as context only".to_string()
     } else {
         "No suspicious patterns detected".to_string()
@@ -325,7 +316,7 @@ fn finalize_report(
     SkillAuditReport {
         skill_id: skill_id.to_string(),
         skill_path: skill_root.to_string_lossy().to_string(),
-        red_team_skill: red_team,
+        review_context_skill: review_context,
         safe_to_use,
         blocked,
         summary,
@@ -339,3 +330,7 @@ fn finalize_report(
 pub fn audit_report_to_json(report: &SkillAuditReport) -> serde_json::Value {
     serde_json::to_value(report).unwrap_or_else(|_| serde_json::json!({}))
 }
+
+
+
+

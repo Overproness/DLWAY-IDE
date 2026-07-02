@@ -38,7 +38,7 @@ extern "C" {
     pub fn ane_bridge_free(kernel: *mut ANEKernelHandle);
 }
 
-// MIL Header for iOS 18 (latest ANE MIL format).
+// MIL header for the current ANE MIL format.
 // NOTE the double brace `({{` — dict literals wrap entries in an outer brace;
 // a single `({` is rejected by ANECCompile with InvalidMILProgram.
 // Verbatim from the proven-working ANE/training/test_dynamic_matmul.m.

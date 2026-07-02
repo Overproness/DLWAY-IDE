@@ -45,7 +45,7 @@ pub async fn embed_text(text: String, model: Option<String>) -> Result<Vec<f32>,
 
 /// Real HTTP probe for security testing: returns status, response headers,
 /// body, and round-trip time. Used by the offensive-security module to do
-/// genuine header/XSS/SQLi-timing/IDOR checks instead of simulated ones.
+/// genuine header and response checks instead of simulated ones.
 #[tauri::command]
 pub async fn http_probe(url: String, method: Option<String>) -> Result<Value, String> {
     let client = Client::builder()
@@ -122,3 +122,5 @@ pub async fn web_search(query: String, num_results: Option<usize>) -> Result<Val
 
     Ok(json!(results))
 }
+
+

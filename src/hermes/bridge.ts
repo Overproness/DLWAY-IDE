@@ -11,7 +11,7 @@ export interface HermesIntegrationStatus {
 }
 
 export interface IdeShellStatus {
-    hadesHome: string;
+    dlwayHome: string;
     portableGitDir: string;
     gitBash?: string;
     sh?: string;

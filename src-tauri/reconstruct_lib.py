@@ -1,7 +1,7 @@
 import re
 import os
 
-src_dir = r'c:\Users\HADES\Desktop\vscodium-rust\src-tauri\src'
+src_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'src')
 commands_by_file = {}
 
 for root, dirs, files in os.walk(src_dir):
@@ -15,7 +15,7 @@ for root, dirs, files in os.walk(src_dir):
                 if cmds:
                     commands_by_file[file] = cmds
 
-lib_path = r'c:\Users\HADES\Desktop\vscodium-rust\src-tauri\src\lib.rs'
+lib_path = os.path.join(src_dir, 'lib.rs')
 
 with open(lib_path, 'r', encoding='utf-8') as f:
     lib_content = f.read()

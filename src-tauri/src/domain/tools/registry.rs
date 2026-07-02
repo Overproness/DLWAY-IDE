@@ -53,7 +53,7 @@ pub(crate) fn push_activity(log: &Arc<std::sync::Mutex<Vec<String>>>, kind: &str
 /// Best-effort JSON extraction from a model reply that may wrap the payload in
 /// ```json fences or surround it with prose. Tries the whole string, then the
 /// widest `[...]` array slice, then the widest `{...}` object slice. Used by the
-/// AI vuln-hunt pipeline where small local models rarely return clean JSON.
+/// AI review pipeline where small local models rarely return clean JSON.
 pub(crate) fn extract_json_loose(text: &str) -> Option<Value> {
     let mut t = text.trim();
     if let Some(rest) = t.strip_prefix("```json") { t = rest; }
@@ -99,7 +99,7 @@ pub(crate) fn model_size_hint(model: &str) -> u32 {
 }
 
 /// True if a model id looks like a general code/reasoning model.
-pub(crate) fn is_security_model(model: &str) -> bool {
+pub(crate) fn is_code_model(model: &str) -> bool {
     let lc = model.to_lowercase();
     ["coder", "code", "reason", "instruct", "chat"]
         .iter().any(|k| lc.contains(k))
@@ -166,11 +166,6 @@ impl AiTools {
             "aim_pack_context" | "aim_query_spans" => {
                 crate::account::require_feature_at(&dir, "neural_vfs").map_err(|e| anyhow!(e))
             }
-            "reverse_shell_generate" | "security_listener_generate" | "csp_bypass_analyze"
-            | "shellcode_recipe_generate" | "payload_encode"
-            | "network_port_scanner" | "binary_mach_o_scanner" => {
-                crate::account::require_security_suite(&dir).map_err(|e| anyhow!(e))
-            }
             "spawn_subagent" | "browser_subagent" => {
                 crate::account::require_feature_at(&dir, "agentic").map_err(|e| anyhow!(e))
             }
@@ -217,3 +212,4 @@ impl AiTools {
     }
 
 }
+

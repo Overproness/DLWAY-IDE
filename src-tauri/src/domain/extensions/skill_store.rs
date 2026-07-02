@@ -1,6 +1,6 @@
-//! HADES Skill Store — user-installed agentskills.io / skills.sh compatible skills.
+//! DLWAY Skill Store — user-installed agentskills.io / skills.sh compatible skills.
 //!
-//! Installed under `{HADES_HOME}/skills/installed/` with registry + security audit.
+//! Installed under `{DLWAY_HOME}/skills/installed/` with registry + install review.
 
 use crate::ide_shell;
 use crate::skill_audit::{audit_report_to_json, audit_skill_tree, SkillAuditReport};
@@ -19,7 +19,7 @@ pub struct SkillInstallRecord {
     pub install_source: String,
     pub installed_at: String,
     pub path: String,
-    pub red_team_skill: bool,
+    pub review_context_skill: bool,
     pub safe_to_use: bool,
     pub blocked: bool,
     pub audit_summary: String,
@@ -34,7 +34,7 @@ struct SkillRegistry {
 }
 
 pub fn skills_home() -> PathBuf {
-    ide_shell::hades_home().join("skills")
+    ide_shell::dlway_home().join("skills")
 }
 
 pub fn installed_dir() -> PathBuf {
@@ -224,7 +224,7 @@ fn record_from_audit(
         install_source: install_source.to_string(),
         installed_at: chrono::Utc::now().to_rfc3339(),
         path: skill_root.to_string_lossy().to_string(),
-        red_team_skill: report.red_team_skill,
+        review_context_skill: report.review_context_skill,
         safe_to_use: report.safe_to_use,
         blocked: report.blocked,
         audit_summary: report.summary.clone(),
@@ -459,7 +459,7 @@ pub fn skill_store_refresh() -> Result<Value, String> {
             continue;
         }
         let report = audit_skill_tree(&path, &rec.id);
-        rec.red_team_skill = report.red_team_skill;
+        rec.review_context_skill = report.review_context_skill;
         rec.safe_to_use = report.safe_to_use;
         rec.blocked = report.blocked;
         rec.audit_summary = report.summary.clone();
@@ -504,3 +504,5 @@ mod tests {
         assert_eq!(roots[0], tmp.path());
     }
 }
+
+

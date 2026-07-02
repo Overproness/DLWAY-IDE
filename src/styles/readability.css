@@ -20,7 +20,7 @@ body {
     color: var(--vscode-foreground);
 }
 
-/* ── Panel tabs (Problems, Terminal, Logcat, …) ── */
+/* ── Panel tabs (Problems, Terminal, Logs, …) ── */
 .panel-tab {
     color: var(--readability-subtle) !important;
     font-weight: 500;
@@ -190,3 +190,4 @@ textarea::placeholder,
 .text-subtle {
     color: var(--readability-subtle);
 }
+

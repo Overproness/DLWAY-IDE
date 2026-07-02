@@ -34,18 +34,6 @@ const ALIAS_MAP: Record<string, string> = {
     // Web
     web_fetch: 'web_fetch', read_url_content: 'web_fetch', fetch_url: 'web_fetch',
     internet_search: 'web_search', research: 'web_search', browse: 'web_search',
-    // Pentest
-    nmap: 'network_port_scanner', port_scan: 'network_port_scanner', scan_ports: 'network_port_scanner',
-    nmap_scan: 'network_scan', host_scan: 'network_scan', network_recon: 'network_scan',
-    searchsploit: 'exploit_lookup', exploit_search: 'exploit_lookup', cve_lookup: 'exploit_lookup',
-    live_attack: 'apex_simulate_attack', apex_execute_attack: 'apex_simulate_attack',
-    attack_simulation: 'apex_simulate_attack',
-    vuln_hunt: 'ai_vuln_hunt', bug_hunt: 'ai_vuln_hunt', vuln_scan: 'deep_security_audit',
-    security_audit: 'deep_security_audit', web_audit: 'web_security_audit', url_audit: 'web_security_audit',
-    red_team: 'apex_red_team_scan', pentest_scan: 'apex_red_team_scan',
-    reverse_shell: 'reverse_shell_generate', rev_shell: 'reverse_shell_generate',
-    weaponize: 'weaponize_env', kali_tools: 'sec_distro_inventory', sec_distro: 'sec_distro_inventory',
-    find_secrets: 'secrets_scan', secret_scan: 'secrets_scan',
     // Dev
     cargo_check: 'dev_cargo_diagnostics', diagnostics: 'dev_cargo_diagnostics', check: 'dev_cargo_diagnostics',
     verify: 'verify_implementation', build: 'verify_implementation', test: 'verify_implementation',

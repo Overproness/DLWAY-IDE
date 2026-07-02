@@ -53,7 +53,7 @@ impl ContextIndexer {
         }
     }
 
-    /// Re-read `.hadesignore` / `.cursorignore` / `.cursorindexignore` / `.gitignore`. Called
+    /// Re-read `.dlwayignore` / `.cursorignore` / `.cursorindexignore` / `.gitignore`. Called
     /// at the top of each index cycle so edits to the ignore files take
     /// effect on the next pass.
     fn refresh_ignores(&self) {
@@ -91,7 +91,7 @@ impl ContextIndexer {
                                 // If the user edited `.cursorignore`, refresh
                                 // the cached matcher so subsequent events
                                 // honor the new rules immediately.
-                                if event.paths.iter().any(|p| p.file_name().map(|n| n == ".hadesignore" || n == ".cursorignore" || n == ".cursorindexignore" || n == ".gitignore").unwrap_or(false)) {
+                                if event.paths.iter().any(|p| p.file_name().map(|n| n == ".dlwayignore" || n == ".cursorignore" || n == ".cursorindexignore" || n == ".gitignore").unwrap_or(false)) {
                                     let fresh = IgnoreSet::load(&root);
                                     if let Ok(mut w) = ignore_set.write() {
                                         *w = fresh;
@@ -194,7 +194,7 @@ impl ContextIndexer {
         // Use a bounded Rayon thread count to avoid simultaneous file reads filling RAM.
         // Default Rayon pool = num_cpus. On 16-core machines, 16 files × 1MB = 16MB peak.
         // That's acceptable; the real cap above (2000 files) is the main safeguard.
-        let embedder = hades_harness::PythagoreanEmbedder::new(1536);
+        let embedder = dlway_harness::PythagoreanEmbedder::new(1536);
 
         // 2. Process in parallel using Rayon
         paths.par_iter().for_each(|path: &PathBuf| {

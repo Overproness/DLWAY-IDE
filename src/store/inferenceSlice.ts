@@ -16,15 +16,13 @@ export interface InferenceSlice {
     llamaCppStatus: 'idle' | 'checking' | 'running' | 'error';
     llamaCppModelPath: string;
     llamaCppNgl: number;
-    llamaCppHadesEnabled: boolean;
+    llamaCppDlwayEnabled: boolean;
     inferenceBackend: 'ollama' | 'llama-cpp' | 'openai';
     availableModels: any[];
     isPullingModel: boolean;
     pullProgress: number;
     webuiSessions: { session_id: string; provider: string; display_name: string; has_token: boolean; is_active: boolean }[];
     activeWebuiSessionId: string | null;
-    mitmStatus: 'idle' | 'running' | 'error';
-    mitmLogs: string[];
     mcpServers: any[];
     aiStatus: 'alive' | 'dead';
     tokenUsage: number;
@@ -52,15 +50,12 @@ export interface InferenceSlice {
     setLlamaCppUrl: (url: string) => void;
     setLlamaCppModelPath: (path: string) => void;
     setLlamaCppNgl: (ngl: number) => void;
-    setLlamaCppHadesEnabled: (v: boolean) => void;
+    setLlamaCppDlwayEnabled: (v: boolean) => void;
     checkLlamaCppStatus: () => Promise<void>;
     refreshAvailableModels: (provider?: string) => Promise<void>;
     refreshWebuiSessions: (provider?: string) => Promise<void>;
     switchWebuiSession: (sessionId: string) => Promise<void>;
     deleteWebuiSession: (sessionId: string) => Promise<void>;
-    startMitm: () => Promise<void>;
-    stopMitm: () => Promise<void>;
-    addMitmLog: (log: string) => void;
     addMcpServer: (name: string, config: any) => Promise<void>;
     removeMcpServer: (name: string) => Promise<void>;
     listMcpServers: () => Promise<void>;
@@ -128,15 +123,13 @@ export const createInferenceSlice: StateCreator<AppState, [], [], InferenceSlice
     llamaCppStatus: 'idle',
     llamaCppModelPath: localStorage.getItem('llamaCppModelPath') || '',
     llamaCppNgl: parseInt(localStorage.getItem('llamaCppNgl') || '99'),
-    llamaCppHadesEnabled: localStorage.getItem('llamaCppHadesEnabled') !== 'false',
+    llamaCppDlwayEnabled: localStorage.getItem('llamaCppDlwayEnabled') !== 'false',
     inferenceBackend: (localStorage.getItem('inferenceBackend') as 'ollama' | 'llama-cpp' | 'openai') || 'ollama',
     availableModels: [],
     isPullingModel: false,
     pullProgress: 0,
     webuiSessions: [],
     activeWebuiSessionId: null,
-    mitmStatus: 'idle',
-    mitmLogs: [],
     mcpServers: [],
     aiStatus: 'alive',
     tokenUsage: 0,
@@ -250,7 +243,7 @@ export const createInferenceSlice: StateCreator<AppState, [], [], InferenceSlice
     },
     setLlamaCppModelPath: (path) => { localStorage.setItem('llamaCppModelPath', path); set({ llamaCppModelPath: path }); },
     setLlamaCppNgl: (ngl) => { localStorage.setItem('llamaCppNgl', ngl.toString()); set({ llamaCppNgl: ngl }); },
-    setLlamaCppHadesEnabled: (enabled) => { localStorage.setItem('llamaCppHadesEnabled', enabled.toString()); set({ llamaCppHadesEnabled: enabled }); },
+    setLlamaCppDlwayEnabled: (enabled) => { localStorage.setItem('llamaCppDlwayEnabled', enabled.toString()); set({ llamaCppDlwayEnabled: enabled }); },
     checkLlamaCppStatus: async () => {
         set({ llamaCppStatus: 'checking' });
         try {
@@ -363,7 +356,7 @@ export const createInferenceSlice: StateCreator<AppState, [], [], InferenceSlice
             const sessions: any = await invoke('list_webui_sessions', { provider: provider || null });
             set({ webuiSessions: sessions || [] });
             const active = sessions?.find((s: any) => s.is_active);
-            if (active) { set({ activeWebuiSessionId: active.session_id }); try { localStorage.setItem(`hades.webui.account.${active.provider}`, active.display_name || 'default'); } catch { } }
+            if (active) { set({ activeWebuiSessionId: active.session_id }); try { localStorage.setItem(`dlway.webui.account.${active.provider}`, active.display_name || 'default'); } catch { } }
             else if (sessions?.length > 0) { set({ activeWebuiSessionId: sessions[0].session_id }); }
             else set({ activeWebuiSessionId: null });
         } catch { }
@@ -379,15 +372,6 @@ export const createInferenceSlice: StateCreator<AppState, [], [], InferenceSlice
         try { await invoke('delete_webui_session', { sessionId }); await get().refreshWebuiSessions(); } catch { }
     },
 
-    startMitm: async () => {
-        try { set({ mitmStatus: 'running' }); await invoke('start_mitm_server'); get().addMitmLog('Proxy server started on port 8080'); }
-        catch (e: any) { set({ mitmStatus: 'error' }); get().addMitmLog(`Error: ${e}`); }
-    },
-    stopMitm: async () => {
-        try { await invoke('stop_mitm_server'); set({ mitmStatus: 'idle' }); get().addMitmLog('Proxy server stopped'); }
-        catch (e: any) { get().addMitmLog(`Error stopping server: ${e}`); }
-    },
-    addMitmLog: (log) => set((s) => ({ mitmLogs: [...s.mitmLogs, `[${new Date().toLocaleTimeString()}] ${log}`].slice(-100) })),
     addMcpServer: async (name, config) => {
         await invoke('add_mcp_server', { name, config });
         await get().listMcpServers();

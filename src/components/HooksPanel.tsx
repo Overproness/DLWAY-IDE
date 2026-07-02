@@ -55,7 +55,7 @@ const BUILTIN_HOOKS: HookDef[] = [
     },
 ];
 
-const HOOKS_STORAGE_KEY = 'hades.hooks';
+const HOOKS_STORAGE_KEY = 'dlway.hooks';
 const DISK_TRIGGERS = new Set(['on_save', 'on_file_create', 'manual']);
 
 function kiroToHookDef(h: KiroHookFile): HookDef | null {

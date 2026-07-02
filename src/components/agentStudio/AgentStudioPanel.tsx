@@ -26,7 +26,7 @@ const AgentStudioPanel: React.FC<AgentStudioPanelProps> = ({ activeSubView, onSu
             }}>
                 <i className="codicon codicon-rocket" style={{ fontFamily: 'codicon', fontSize: 14, color: '#007aff' }} />
                 <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.04em' }}>AGENT STUDIO</span>
-                <span style={{ fontSize: 10, opacity: 0.45, marginLeft: 4 }}>specs · research · security</span>
+                <span style={{ fontSize: 10, opacity: 0.45, marginLeft: 4 }}>specs · research · automation</span>
             </div>
             <div style={{
                 display: 'flex', gap: 2, padding: '4px 8px', overflowX: 'auto',
@@ -82,3 +82,4 @@ const StudioLoading: React.FC<{ label: string }> = ({ label }) => (
 );
 
 export default AgentStudioPanel;
+

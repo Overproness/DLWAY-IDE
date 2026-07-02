@@ -286,7 +286,7 @@ pub fn scan_antigravity_layout(root: &Path) -> AntigravityLayoutScan {
         specs_root_count: specs_root,
         kiro_specs_count: kiro_specs,
         rules_count: rules,
-        has_state: root.join(".hades").join("state.md").is_file(),
+        has_state: root.join(".dlway").join("state.md").is_file(),
     }
 }
 

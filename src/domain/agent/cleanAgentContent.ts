@@ -23,10 +23,7 @@ const TOOL_LABELS: Record<string, string> = {
     semantic_search: 'Semantic search',
     find_symbols: 'Finding symbols',
     create_directory: 'Creating directory',
-    deep_security_audit: 'Security audit',
-    web_security_audit: 'Web security audit',
     secrets_scan: 'Scanning secrets',
-    weaponize_env: 'Assessing .env',
     browser_open: 'Opening browser',
     browser_navigate: 'Navigating',
     browser_read_dom: 'Reading page',
@@ -137,18 +134,11 @@ export function formatCursorActivityLine(
         const cmd = String(args.command || detail || '').slice(0, 60);
         return cmd ? `Ran \`${cmd}\`` : 'Ran shell command';
     }
-    if (name.includes('web_security_audit') || name.includes('apex_scan')) {
-        const url = args.url || args.target;
-        return url ? `Audited ${String(url)}` : 'Web security audit';
-    }
     if (name.includes('browser_navigate')) {
         return `Navigated to ${args.url || title}`;
     }
     if (name.includes('browser_open')) {
         return 'Opened stealth browser';
-    }
-    if (name.includes('sec_distro_inventory')) {
-        return 'Inventoried Kali/Parrot tools';
     }
 
     const base = title || getToolLabel(tool || 'tool');
@@ -299,3 +289,4 @@ export function summarizeToolResult(name: string, result: string, args?: any): s
     }
     return head.slice(0, 200) || getToolLabel(name);
 }
+

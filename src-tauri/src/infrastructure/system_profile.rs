@@ -6,7 +6,7 @@
 //! workspace-level LSP auto-start. All of those remain available on demand —
 //! lite mode changes *when* they start, never whether the user can use them.
 //!
-//! Override detection with `HADES_LITE=1` (force lite) or `HADES_LITE=0`
+//! Override detection with `DLWAY_LITE=1` (force lite) or `DLWAY_LITE=0`
 //! (force full), regardless of detected RAM.
 
 use serde::Serialize;
@@ -20,7 +20,7 @@ pub const LITE_RAM_THRESHOLD_GB: f64 = 9.0;
 pub struct SystemProfile {
     pub total_ram_gb: f64,
     pub lite_mode: bool,
-    /// "env" when forced via HADES_LITE, otherwise "detected".
+    /// "env" when forced via DLWAY_LITE, otherwise "detected".
     pub source: &'static str,
     pub threshold_gb: f64,
 }
@@ -30,7 +30,7 @@ static PROFILE: OnceLock<SystemProfile> = OnceLock::new();
 pub fn get() -> &'static SystemProfile {
     PROFILE.get_or_init(|| {
         let total_ram_gb = detect_total_ram_gb();
-        let (lite_mode, source) = match std::env::var("HADES_LITE").ok().as_deref() {
+        let (lite_mode, source) = match std::env::var("DLWAY_LITE").ok().as_deref() {
             Some("1") | Some("true") => (true, "env"),
             Some("0") | Some("false") => (false, "env"),
             _ => (

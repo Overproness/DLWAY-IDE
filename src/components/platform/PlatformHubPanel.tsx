@@ -25,7 +25,7 @@ const PlatformHubPanel: React.FC = () => {
     const cursorSummary = useMemo(() => paritySummary(), []);
 
     const shippedAgent = useMemo(
-        () => AGENT_FIRST_IDE_FEATURES.filter((f) => f.tier === 'hades-advantage' || f.tier === 'wired'),
+        () => AGENT_FIRST_IDE_FEATURES.filter((f) => f.tier === 'dlway-advantage' || f.tier === 'wired'),
         [],
     );
     const roadmapAgent = useMemo(
@@ -59,7 +59,7 @@ const PlatformHubPanel: React.FC = () => {
                 </p>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
                     <Pill label="Cursor shipped" value={String(cursorSummary.done)} color={STATUS_COLOR.done} />
-                    <Pill label="HADES edge" value={String(agentSummary['hades-advantage'])} color={TIER_COLOR['hades-advantage']} />
+                    <Pill label="DLWAY edge" value={String(agentSummary['dlway-advantage'])} color={TIER_COLOR['dlway-advantage']} />
                     <Pill label="Agent wired" value={String(agentSummary.wired)} color={TIER_COLOR.wired} />
                     <Pill label="Roadmap items" value={String(roadmapAgent.length + cursorSummary.partial + cursorSummary.missing)} color="#79c0ff" />
                 </div>
@@ -72,7 +72,7 @@ const PlatformHubPanel: React.FC = () => {
 
             {tab === 'shipped' && (
                 <>
-                    <Section title="HADES differentiators & wired agent stack">
+                    <Section title="DLWAY differentiators & wired agent stack">
                         <AgentTable features={shippedAgent} />
                     </Section>
                     <Section title="Cursor-class features (shipped)">

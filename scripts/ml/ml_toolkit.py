@@ -227,7 +227,7 @@ def cmd_gallery(_args):
 
 def cmd_hpo(args):
     root = Path(args.root)
-    ml = root / ".hades" / "ml"
+    ml = root / ".dlway" / "ml"
     cfg = json.loads((ml / "config.json").read_text(encoding="utf-8"))
     manifest = json.loads((ml / "manifest.json").read_text(encoding="utf-8"))
     train_df = pd.read_csv(root / manifest["train_csv"])
@@ -317,7 +317,7 @@ def cmd_hpo(args):
 
 def cmd_lr_finder(args):
     root = Path(args.root)
-    ml = root / ".hades" / "ml"
+    ml = root / ".dlway" / "ml"
     manifest = json.loads((ml / "manifest.json").read_text(encoding="utf-8"))
     train_df = pd.read_csv(root / manifest["train_csv"])
     target = manifest["target_column"]
@@ -480,7 +480,7 @@ def cmd_export_onnx(args):
 
 def cmd_augment_preview(args):
     root = Path(args.root)
-    ml = root / ".hades" / "ml"
+    ml = root / ".dlway" / "ml"
     manifest_path = ml / "manifest.json"
     previews = []
     image_dir = ml / "data" / "images"
@@ -543,7 +543,7 @@ def cmd_augment_preview(args):
             rows.append({"original": orig, "augmented": aug, "target": str(row[target])})
         previews = [{"kind": "tabular", "rows": rows, "note": "Gaussian noise (+5%) on numeric features"}]
     else:
-        previews = [{"kind": "error", "message": "Prepare dataset first or add images under .hades/ml/data/images/<class>/"}]
+        previews = [{"kind": "error", "message": "Prepare dataset first or add images under .dlway/ml/data/images/<class>/"}]
     out = {"previews": previews}
     (ml / "augment_preview.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     print(json.dumps(out))
@@ -551,7 +551,7 @@ def cmd_augment_preview(args):
 
 def cmd_load_pretrained(args):
     root = Path(args.root)
-    ml = root / ".hades" / "ml"
+    ml = root / ".dlway" / "ml"
     models_dir = ml / "models"
     models_dir.mkdir(parents=True, exist_ok=True)
     model_id = args.model_id
@@ -604,7 +604,7 @@ def cmd_load_pretrained(args):
 
 def cmd_compare_runs(args):
     root = Path(args.root)
-    runs_dir = root / ".hades" / "ml" / "runs"
+    runs_dir = root / ".dlway" / "ml" / "runs"
     run_ids = [r.strip() for r in args.runs.split(",") if r.strip()]
     series = []
     for rid in run_ids:

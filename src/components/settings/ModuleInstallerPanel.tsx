@@ -11,13 +11,6 @@ import type { CatalogModuleRow, ModuleCategory } from '../../store/moduleSlice';
 
 const CATEGORY_ORDER = [
     'dev-tools',
-    'web-pentest',
-    'pentest',
-    'red-team',
-    'malware-re',
-    'secret-intel',
-    'mobile-security',
-    'osint-recon',
     'tech-industry',
     'documentation',
     'performance',
@@ -98,8 +91,8 @@ const ModuleInstallerPanel: React.FC = () => {
             <div style={{ marginBottom: 16 }}>
                 <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>Extension Modules</div>
                 <p className="settings-section-subtitle" style={{ margin: 0 }}>
-                    Keep the IDE lean — install pentest, ML, docs, and mobile security tools on demand.
-                    Modules are fetched from the H4D3ZS GitHub catalog and stored under your HADES home directory.
+                    Keep the IDE lean — install ML, documentation, productivity, and compliance tools on demand.
+                    Modules are fetched from the DLWAY GitHub catalog and stored under your DLWAY home directory.
                 </p>
             </div>
 
@@ -257,3 +250,5 @@ function ModuleRow({
 }
 
 export default ModuleInstallerPanel;
+
+

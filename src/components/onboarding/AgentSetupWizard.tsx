@@ -4,7 +4,7 @@ import { useStore } from '../../store';
 
 const SETUP_KEY = 'agent.setup.done';
 
-type Persona = 'dev' | 'bounty' | 'ml';
+type Persona = 'dev' | 'workflow' | 'ml';
 
 const PERSONAS: { id: Persona; title: string; desc: string; mode: string; modelHint: string }[] = [
     {
@@ -15,10 +15,10 @@ const PERSONAS: { id: Persona; title: string; desc: string; mode: string; modelH
         modelHint: 'Local: `ollama pull gemma4:12b` — strong SWE + agentic on 16 GB. Cloud: Community AI or BugTraceAI.',
     },
     {
-        id: 'bounty',
-        title: 'Bug bounty / pentest',
-        desc: 'Offensive tooling, browser recon, structured reports.',
-        mode: 'BugBounty',
+        id: 'workflow',
+        title: 'Workflow automation',
+        desc: 'Autonomous planning, browser research, structured reports.',
+        mode: 'Agent',
         modelHint: 'Use BugTraceAI or Community AI cloud — not “Antigravity” (that is workflow memory, not a model).',
     },
     {
@@ -115,14 +115,14 @@ const AgentSetupWizard: React.FC = () => {
                     <div className="ollama-wizard-body">
                         <ul className="ollama-wizard-list">
                             <li>
-                                <strong>Mode → {chosen.mode}</strong> — set in the chat toolbar pill (Bug Bounty, Harness, Sentient…).
+                                <strong>Mode → {chosen.mode}</strong> — set in the chat toolbar pill (Agent, Harness, Sentient…).
                             </li>
                             <li>
                                 <strong>Model</strong> — second pill in chat; must be a real Ollama/Community AI model.
                             </li>
                             <li>{chosen.modelHint}</li>
                             <li>
-                                <strong>YOLO / AUTO</strong> — auto-approve tools during autonomous runs (on for Bug Bounty).
+                                <strong>YOLO / AUTO</strong> — auto-approve tools during autonomous runs.
                             </li>
                         </ul>
                         <div className="ollama-wizard-actions">
@@ -149,3 +149,10 @@ const AgentSetupWizard: React.FC = () => {
 };
 
 export default AgentSetupWizard;
+
+
+
+
+
+
+

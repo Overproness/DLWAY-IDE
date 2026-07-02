@@ -1,4 +1,4 @@
-﻿import type { StateCreator } from 'zustand';
+import type { StateCreator } from 'zustand';
 import type { AppState } from './index';
 import {
     type ProviderName, type FeatureName, type ModelSelection, type ModelSelectionOptions,
@@ -116,7 +116,7 @@ export const createSettingsSlice: StateCreator<AppState, [], [], SettingsSlice> 
         try {
             const saved = localStorage.getItem('kortex.backend');
             if (saved) return saved;
-            const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.userAgent);
+            const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgent);
             return isMac ? 'metal' : 'vulkan';
         } catch { return 'vulkan'; }
     })(),
@@ -212,4 +212,5 @@ export const createSettingsSlice: StateCreator<AppState, [], [], SettingsSlice> 
     setReasoningEnabled: (v) => { try { localStorage.setItem('reasoning.enabled', v ? '1' : '0'); } catch { } set({ isReasoningEnabled: v }); },
     importFromEditor: async (source) => { try { const { invoke } = await import('@tauri-apps/api/core'); await invoke('import_editor_settings', { source }); } catch { } },
 });
+
 

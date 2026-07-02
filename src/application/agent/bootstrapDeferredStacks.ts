@@ -9,11 +9,11 @@ export function scheduleDeferredHeavyStacks(): void {
     scheduled = true;
 
     scheduleDeferredInit(async () => {
-        const [{ bootstrapOfflineCyberStack }, { bootstrapEnterpriseGovernance }] = await Promise.all([
-            import('./bootstrapOfflineCyberStack'),
+        const [{ bootstrapOfflineAgentStack }, { bootstrapEnterpriseGovernance }] = await Promise.all([
+            import('./bootstrapOfflineAgentStack'),
             import('../enterprise/bootstrapEnterpriseGovernance'),
         ]);
-        await bootstrapOfflineCyberStack({ heavy: true });
+        await bootstrapOfflineAgentStack({ heavy: true });
         await bootstrapEnterpriseGovernance();
     }, HEAVY_STACK_DEFER_MS);
 }

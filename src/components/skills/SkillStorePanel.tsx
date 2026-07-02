@@ -157,11 +157,10 @@ const SkillStorePanel: React.FC = () => {
             </div>
 
             <div className="settings-card" style={{ marginBottom: 16 }}>
-                <div className="settings-card-title">Security profiling</div>
+                <div className="settings-card-title">Install review</div>
                 <p style={{ opacity: 0.75, margin: '0 0 10px' }}>
-                    Each skill is scanned for executable payloads, obfuscation, and exfil patterns. Red-team /
-                    pentest skills downgrade keyword hits (backdoor, payload, reverse shell) to <strong>info</strong>{' '}
-                    instead of false-positive blocks. Critical findings block install unless Force is checked.
+                    Each skill is reviewed for executable code, obfuscation, and suspicious network behavior.
+                    Critical findings block install unless Force is checked.
                 </p>
                 {selectedAudit && <AuditDetail report={selectedAudit} onClose={() => setSelectedAudit(null)} />}
             </div>
@@ -250,3 +249,6 @@ const AuditDetail: React.FC<{ report: SkillAuditReport; onClose: () => void }> =
 );
 
 export default SkillStorePanel;
+
+
+

@@ -30,8 +30,8 @@ let attached = false;
 
 function boundedWebUiCache(): Record<string, string> {
     const w = window as any;
-    if (!w.__hadesWebUiResponseCache) w.__hadesWebUiResponseCache = {};
-    const cache = w.__hadesWebUiResponseCache as Record<string, string>;
+    if (!w.__dlwayWebUiResponseCache) w.__dlwayWebUiResponseCache = {};
+    const cache = w.__dlwayWebUiResponseCache as Record<string, string>;
     const keys = Object.keys(cache);
     while (keys.length > MAX_WEBUI_RESPONSE_CACHE_ENTRIES) {
         delete cache[keys[0]];
@@ -82,7 +82,7 @@ export async function attachAgentStreamSubscriber(): Promise<void> {
             void notifyAgentComplete({
                 reason: 'mission',
                 mode,
-                detail: 'Deliverables ready — review reports/ exploits/ recon/',
+                detail: 'Deliverables ready — review reports/ for outputs',
             });
         }
         import('../../application/agent/syncAgentMessages').then(m => m.scheduleChatHistorySync()).catch(() => {});
@@ -254,7 +254,7 @@ export async function attachAgentStreamSubscriber(): Promise<void> {
             kind: 'tool_result',
             tool: 'mission',
             title: '✓ Mission complete',
-            detail: `${mode} finished — review reports/ exploits/ recon/ for deliverables`,
+            detail: `${mode} finished — review reports/ for deliverables`,
             success: true,
         });
         const root = state.activeRoot;
@@ -303,3 +303,5 @@ export async function attachAgentStreamSubscriber(): Promise<void> {
         });
     });
 }
+
+

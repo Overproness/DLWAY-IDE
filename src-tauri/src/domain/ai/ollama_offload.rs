@@ -106,7 +106,7 @@ pub fn clamp_num_ctx(recommended: usize) -> usize {
 
 // ─── Concurrency gate ────────────────────────────────────────────────────────
 
-/// Max simultaneous batch-engine generations (APEX sweep, red team).
+/// Max simultaneous batch-engine generations (APEX sweep).
 /// Interactive chat is NOT gated by this — it must stay responsive.
 pub fn max_parallel_engines() -> usize {
     match tier() {
@@ -267,3 +267,4 @@ mod tests {
         assert!(v["total_ram_gb"].as_f64().unwrap_or(0.0) > 0.5);
     }
 }
+

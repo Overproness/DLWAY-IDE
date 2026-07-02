@@ -77,7 +77,7 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
     { id: 'keybindings', label: 'Keyboard Shortcuts', section: 'keyboard', icon: 'keyboard', panel: 'keybindings', keywords: ['keys', 'shortcuts', 'chords', 'bindings'] },
 
     // ── Advanced ────────────────────────────────────────────────────────
-    { id: 'apex', label: 'APEX Intelligence', section: 'advanced', icon: 'circuit-board', panel: 'apex', keywords: ['engines', 'architect', 'threat', 'red team', 'specialist'] },
+    { id: 'apex', label: 'APEX Intelligence', section: 'advanced', icon: 'circuit-board', panel: 'apex', keywords: ['engines', 'architect', 'review', 'specialist'] },
     { id: 'airi-core', label: 'Sentient Core', section: 'advanced', icon: 'beaker', panel: 'airi-core', keywords: ['airi', 'consciousness', 'biology', 'autonomous'] },
     { id: 'ane', label: 'ANE Acceleration', section: 'advanced', icon: 'rocket', panel: 'ane', keywords: ['neural engine', 'apple silicon', 'npu', 'similarity', 'hardware'] },
     { id: 'kortex', label: 'Kortex / AIM', section: 'advanced', icon: 'database', panel: 'kortex', keywords: ['aim', 'memory map', 'proxy', 'weight'] },
@@ -98,7 +98,7 @@ export const LEGACY_CATEGORY_MAP: Record<string, string> = {
     lsp: 'lsp', 'skill-store': 'skill-store', modules: 'modules', platform: 'platform',
     pytorch: 'pytorch', ollama: 'ollama', steering: 'steering', hooks: 'hooks',
     'ag-hooks': 'ag-hooks', workflow: 'workflow', mcps: 'mcps', airi: 'airi-core',
-    apex: 'apex', ane: 'ane', 'model-selection': 'model-selection', hades: 'kortex',
+    apex: 'apex', ane: 'ane', 'model-selection': 'model-selection', kortex: 'kortex',
     memory: 'memory', voice: 'voice', avatar: 'avatar', privacy: 'privacy',
     account: 'account', enterprise: 'enterprise', editor: 'editor', theme: 'theme',
     keybindings: 'keybindings',
@@ -124,3 +124,4 @@ export function itemsForSection(section: SettingsSectionId): SettingsItem[] {
 export function findItem(id: string): SettingsItem | undefined {
     return SETTINGS_ITEMS.find((it) => it.id === id);
 }
+

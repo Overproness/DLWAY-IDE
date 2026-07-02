@@ -77,13 +77,13 @@ impl RulesEngine {
                 }
             }
         }
-        let soul_hades = root.join(".hades").join("SOUL.md");
-        if soul_hades.is_file() {
-            if let Ok(content) = fs::read_to_string(&soul_hades) {
+        let soul_dlway = root.join(".dlway").join("SOUL.md");
+        if soul_dlway.is_file() {
+            if let Ok(content) = fs::read_to_string(&soul_dlway) {
                 rules.push(AgentRule {
-                    name: "soul-hades".to_string(),
+                    name: "soul-dlway".to_string(),
                     content,
-                    file_path: soul_hades,
+                    file_path: soul_dlway,
                     description: Some("Hermes-style stable persona".to_string()),
                     globs: None,
                     always_apply: Some(true),

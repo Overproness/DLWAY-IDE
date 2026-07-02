@@ -1,6 +1,5 @@
 //! Bundled language servers — shipped in `binaries/lsp/` or auto-downloaded to
-//! `{app_config}/lsp/`. Covers Rust, TS/JS (web + React Native), Python, Go,
-//! Kotlin, Java/Android (jdtls), Flutter/Dart, and Swift (macOS / PATH).
+//! `{app_config}/lsp/`. Covers Rust, TS/JS, Python, Go, Kotlin, Java (jdtls), Dart, and Swift.
 
 use std::collections::hash_map::DefaultHasher;
 use std::fs::{self, File};
@@ -63,9 +62,9 @@ impl BundledLspId {
             Self::Python => "Python (pyright)",
             Self::Go => "Go (gopls)",
             Self::Kotlin => "Kotlin",
-            Self::Java => "Java / Android (jdtls)",
+            Self::Java => "Java (jdtls)",
             Self::Dart => "Dart / Flutter",
-            Self::Swift => "Swift / iOS",
+            Self::Swift => "Swift",
             Self::Cpp => "C / C++ (clangd)",
             Self::CSharp => "C# / .NET",
             Self::Ruby => "Ruby",
@@ -85,10 +84,10 @@ impl BundledLspId {
             Self::TypeScript => &["Web", "React", "Next.js", "React Native", "Node", "Vue"],
             Self::Python => &["Python", "Django", "FastAPI"],
             Self::Go => &["Go"],
-            Self::Kotlin => &["Kotlin", "Android (Gradle)"],
-            Self::Java => &["Java", "Android", "Spring"],
+            Self::Kotlin => &["Kotlin", "Gradle"],
+            Self::Java => &["Java", "Spring"],
             Self::Dart => &["Flutter", "Dart"],
-            Self::Swift => &["Swift", "iOS", "macOS"],
+            Self::Swift => &["Swift", "macOS"],
             Self::Cpp => &["C", "C++", "CMake", "Embedded"],
             Self::CSharp => &["C#", ".NET", "Unity", "ASP.NET"],
             Self::Ruby => &["Ruby", "Rails"],
@@ -580,34 +579,15 @@ fn package_json_deps(root: &Path) -> String {
 }
 
 fn is_react_native(root: &Path) -> bool {
-    let pj = package_json_deps(root);
-    pj.contains("react-native") || pj.contains("expo")
-}
-
-fn is_android_gradle(root: &Path) -> bool {
-    for name in ["build.gradle", "build.gradle.kts", "settings.gradle.kts"] {
-        let p = root.join(name);
-        if p.is_file()
-            && (file_contains(&p, "com.android.application")
-                || file_contains(&p, "com.android.library")
-                || file_contains(&p, "android {"))
-        {
-            return true;
-        }
-    }
-    if workspace_has(root, "AndroidManifest.xml") {
-        return true;
-    }
-    workspace_has(root, "app/build.gradle") || workspace_has(root, "app/build.gradle.kts")
+    let _ = root;
+    false
 }
 
 fn uses_kotlin_gradle(root: &Path) -> bool {
     for name in ["build.gradle", "build.gradle.kts", "settings.gradle.kts"] {
         let p = root.join(name);
         if p.is_file()
-            && (file_contains(&p, "org.jetbrains.kotlin")
-                || file_contains(&p, "kotlin-android")
-                || file_contains(&p, "kotlin(\"android\")"))
+            && (file_contains(&p, "org.jetbrains.kotlin"))
         {
             return true;
         }
@@ -640,12 +620,7 @@ pub fn workspace_lsp_candidates(root: &Path) -> Vec<(BundledLspId, u8, &'static 
     if workspace_has(root, "pubspec.yaml") {
         scores.push((BundledLspId::Dart, 98, "pubspec.yaml (Flutter/Dart)"));
     }
-    if is_android_gradle(root) {
-        if uses_kotlin_gradle(root) {
-            scores.push((BundledLspId::Kotlin, 96, "Android Gradle + Kotlin"));
-        }
-        scores.push((BundledLspId::Java, 94, "Android / Java Gradle"));
-    } else if workspace_has(root, "build.gradle") || workspace_has(root, "build.gradle.kts") {
+    if workspace_has(root, "build.gradle") || workspace_has(root, "build.gradle.kts") {
         if uses_kotlin_gradle(root) {
             scores.push((BundledLspId::Kotlin, 92, "Gradle + Kotlin"));
         }
@@ -915,7 +890,7 @@ pub fn bundled_or_error(id: BundledLspId, config_dir: &Path) -> Result<(), Strin
 /// Ensure the IDE-managed server for this workspace is present (download if needed).
 pub async fn ensure_workspace_lsp(root: &Path, config_dir: &Path) -> Result<ResolvedLaunch, String> {
     let id = workspace_lsp_id(root).ok_or(
-        "No language server mapping for this workspace. Open a Rust, TS/JS, Flutter, Android, Java, Kotlin, Go, Python, or Swift project.",
+        "No language server mapping for this workspace. Open a Rust, TS/JS, Dart, Java, Kotlin, Go, Python, or Swift project.",
     )?;
 
     match id {
@@ -986,3 +961,4 @@ pub fn bundle_status(config_dir: &Path) -> serde_json::Value {
     }
     serde_json::json!({ "servers": servers, "managed": true })
 }
+

@@ -41,6 +41,6 @@ export async function bootstrapAgentRuntime(): Promise<void> {
     }, 2_500);
 
     // Local defaults only — zero network/Rust heavy work on critical path.
-    const { applyOfflineCyberDefaults } = await import('./bootstrapOfflineCyberStack');
-    applyOfflineCyberDefaults();
+    const { applyOfflineAgentDefaults } = await import('./bootstrapOfflineAgentStack');
+    applyOfflineAgentDefaults();
 }

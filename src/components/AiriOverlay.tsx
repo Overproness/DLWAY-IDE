@@ -180,7 +180,7 @@ export const AiriOverlay: React.FC = () => {
             ));
         }).then(u => subs.push(u)).catch(() => { });
 
-        listen<any>('hades://verity', (e) => {
+        listen<any>('dlway://verity', (e) => {
             const score = e.payload?.score ?? 1.0;
             setVerity(score);
             if (score < 1.0) {

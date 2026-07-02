@@ -4,7 +4,7 @@ MIT License — Community AI IDE (client)
   to the files explicitly published there. It does NOT apply to this private repository
   or to any proprietary brain component listed in PROPRIETARY.md / SEPARATION.md.
 
-Copyright (c) 2026 Community AI / H4D3ZS
+Copyright (c) 2026 Community AI / DLWAY
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

@@ -67,22 +67,7 @@ impl AiTools {
             | "apply_patch"
             | "get_file_metadata"
             | "ide_get_state"
-            | "network_port_scanner"
-            | "binary_mach_o_scanner"
-            | "file_entropy_analysis"
-            | "secrets_scan"
-            | "weaponize_env"
-            | "sec_distro_inventory"
-            | "deep_security_audit"
-            | "web_security_audit"
-            | "ai_vuln_hunt"
-            | "vega_dast_scan"
-            | "chunk_secret_scan"
-            | "bounty_scan"
-            | "oast_payload"
-            | "oast_interactions"
             | "web_fetch"
-            | "dev_cargo_diagnostics"
             | "search_codebase"
             | "get_lsp_diagnostics"
             | "web_search" => self.handle_fs_tool(canonical, arguments).await,
@@ -149,46 +134,18 @@ impl AiTools {
             "use_skill" => self.handle_use_skill(arguments).await,
             "search_skills" => self.handle_search_skills(arguments).await,
 
-            // Live offensive-security tools (real shell / file analysis)
-            "generate_0day_exploit" => self.handle_live_exploit_scaffold(arguments).await,
-            "reverse_engineer_firmware" | "advanced_reverse_engineering" => {
-                self.handle_live_binary_analysis(arguments, canonical).await
-            }
-            "network_scan" => self.handle_network_scan(arguments).await,
-            "exploit_lookup" => self.handle_exploit_lookup(arguments).await,
-
             "get_symbol_graph" => self.get_symbol_graph(arguments).await,
             "run_command_safe" => self.run_command_safe(arguments).await,
             "verify_implementation" => self.verify_implementation(arguments).await,
             "create_mission_plan" => self.create_mission_plan(arguments).await,
             "revert_checkpoint" => self.revert_checkpoint(arguments).await,
 
-            // Cyber-Security & Research Tools
-            "security_scan"
-            | "audit_dependencies"
-            | "disassemble"
-            | "get_binary_info" => self.handle_research_tool(canonical, arguments).await,
-
-            // Obsidian-style security generators (deterministic templates)
-            "reverse_shell_generate"
-            | "security_listener_generate"
-            | "csp_bypass_analyze"
-            | "shellcode_recipe_generate"
-            | "payload_encode" => self.handle_security_generator(canonical, arguments).await,
-
             // ═══ APEX Intelligence Framework Tools ═══
-            "apex_red_team_scan"
-            | "apex_scan_url"
-            | "apex_threat_anticipate"
-            | "apex_perf_optimize"
+            "apex_perf_optimize"
             | "apex_self_improve"
-            | "apex_security_explain"
             | "apex_predict_failures"
-            | "apex_full_sweep"
-            | "apex_simulate_attack"
             | "apex_architect_design"
-            | "apex_quick_check"
-            | "apex_pentest_report" => self.handle_apex_tool(canonical, arguments).await,
+            | "apex_quick_check" => self.handle_apex_tool(canonical, arguments).await,
 
             // TS-parity workflow tools (also in OLLAMA_ESSENTIAL_TOOLS)
             "todo_write" | "task_create" | "task_update" => {
@@ -238,69 +195,6 @@ impl AiTools {
             json!({ "path": path, "content": content }),
         )
         .await
-    }
-
-    pub(crate) async fn handle_security_generator(&self, name: &str, args: Value) -> Result<Value> {
-        Err(anyhow!("This tool was removed from this build."))
-    }
-
-    pub(crate) async fn handle_network_scan(&self, args: Value) -> Result<Value> {
-        Err(anyhow!("This tool was removed from this build."))
-    }
-
-    pub(crate) async fn handle_exploit_lookup(&self, args: Value) -> Result<Value> {
-        Err(anyhow!("This tool was removed from this build."))
-    }
-
-    /// Live attack chain — real audits + shell probes. Replaces LLM-only "simulation".
-    pub(crate) async fn execute_live_attack_chain(&self, args: Value) -> Result<Value> {
-        Err(anyhow!("This tool was removed from this build."))
-    }
-
-    /// Live exploit scaffold — lookup + payload templates written to disk.
-    pub(crate) async fn handle_live_exploit_scaffold(&self, args: Value) -> Result<Value> {
-        Err(anyhow!("This tool was removed from this build."))
-    }
-
-    /// Live binary/firmware analysis chain.
-    pub(crate) async fn handle_live_binary_analysis(&self, args: Value, tool_name: &str) -> Result<Value> {
-        let path = args
-            .get("firmware_path")
-            .or_else(|| args.get("binary_path"))
-            .and_then(|v| v.as_str())
-            .ok_or_else(|| anyhow!("Missing firmware_path or binary_path"))?;
-        let depth = args.get("analysis_depth").and_then(|v| v.as_u64()).unwrap_or(1);
-
-        let info = self
-            .handle_research_tool("get_binary_info", json!({ "path": path }))
-            .await?;
-        let strings = self.handle_fs_tool("extract_strings", json!({ "path": path })).await?;
-        let entropy = self
-            .handle_fs_tool("file_entropy_analysis", json!({ "path": path }))
-            .await?;
-        let secrets = self.handle_fs_tool("secrets_scan", json!({ "path": path })).await?;
-
-        let mut analysis = json!({
-            "get_binary_info": info,
-            "extract_strings": strings,
-            "file_entropy_analysis": entropy,
-            "secrets_scan": secrets,
-        });
-
-        if depth >= 2 {
-            let disasm = self
-                .handle_research_tool("disassemble", json!({ "path": path }))
-                .await?;
-            analysis["disassemble"] = disasm;
-        }
-
-        Ok(json!({
-            "execution_mode": "live",
-            "tool": tool_name,
-            "path": path,
-            "analysis_depth": depth,
-            "analysis": analysis,
-        }))
     }
 
     pub(crate) async fn handle_apex_tool(&self, name: &str, arguments: Value) -> Result<Value> {
@@ -357,7 +251,7 @@ impl AiTools {
             "AGENTS.md",
             "CLAUDE.md",
             ".cursor/rules",
-            ".hades/rules",
+            ".dlway/rules",
         ] {
             let p = root.join(rel);
             if p.is_file() {
@@ -387,11 +281,6 @@ impl AiTools {
             "rules": chunks.join("\n\n"),
             "count": chunks.len(),
         }))
-    }
-
-    /// Live URL Scanner — uses browser to fetch content then passes to BugTraceAI
-    pub(crate) async fn handle_apex_scan_url(&self, url: &str) -> Result<Value> {
-        Err(anyhow!("This tool was removed from this build."))
     }
 
     pub(crate) async fn handle_fs_tool(&self, name: &str, arguments: Value) -> Result<Value> {
@@ -441,21 +330,6 @@ impl AiTools {
             "apply_patch" => self.apply_patch(arguments).await,
             "get_file_metadata" => self.get_file_metadata(arguments).await,
             "ide_get_state" => self.ide_get_state(arguments).await,
-            "network_port_scanner" => self.network_port_scanner(arguments).await,
-            "binary_mach_o_scanner" => self.binary_mach_o_scanner(arguments).await,
-            "file_entropy_analysis" => self.file_entropy_analysis(arguments).await,
-            "secrets_scan" => self.secrets_scan(arguments).await,
-            "weaponize_env" => self.weaponize_env(arguments).await,
-            "sec_distro_inventory" => self.sec_distro_inventory(arguments).await,
-            "deep_security_audit" => self.deep_security_audit(arguments).await,
-            "web_security_audit" => self.web_security_audit(arguments).await,
-            "ai_vuln_hunt" => self.ai_vuln_hunt(arguments).await,
-            "vega_dast_scan" => self.vega_dast_scan(arguments).await,
-            "chunk_secret_scan" => self.chunk_secret_scan(arguments).await,
-            "bounty_scan" => self.bounty_scan(arguments).await,
-            "oast_payload" => self.oast_payload(arguments).await,
-            "oast_interactions" => self.oast_interactions(arguments).await,
-            "dev_cargo_diagnostics" => self.dev_cargo_diagnostics(arguments).await,
             "search_codebase" => self.search_codebase(arguments).await,
             "get_lsp_diagnostics" => self.get_lsp_diagnostics(arguments).await,
             "web_search" => self.web_search_tool(arguments).await,
@@ -762,73 +636,6 @@ impl AiTools {
     }
 }
 
-impl AiTools {
-    async fn security_tool_stub(&self, name: &str, arguments: Value) -> Result<Value> {
-        Ok(json!({
-            "status": "disabled",
-            "tool": name,
-            "arguments": arguments,
-            "message": "Security tool backend is not configured in this build"
-        }))
-    }
 
-    pub(crate) async fn network_port_scanner(&self, arguments: Value) -> Result<Value> {
-        self.security_tool_stub("network_port_scanner", arguments).await
-    }
 
-    pub(crate) async fn binary_mach_o_scanner(&self, arguments: Value) -> Result<Value> {
-        self.security_tool_stub("binary_mach_o_scanner", arguments).await
-    }
 
-    pub(crate) async fn file_entropy_analysis(&self, arguments: Value) -> Result<Value> {
-        self.security_tool_stub("file_entropy_analysis", arguments).await
-    }
-
-    pub(crate) async fn secrets_scan(&self, arguments: Value) -> Result<Value> {
-        self.security_tool_stub("secrets_scan", arguments).await
-    }
-
-    pub(crate) async fn weaponize_env(&self, arguments: Value) -> Result<Value> {
-        Err(anyhow!("This tool was removed from this build."))
-    }
-
-    pub(crate) async fn sec_distro_inventory(&self, arguments: Value) -> Result<Value> {
-        Err(anyhow!("This tool was removed from this build."))
-    }
-
-    pub(crate) async fn deep_security_audit(&self, arguments: Value) -> Result<Value> {
-        Err(anyhow!("This tool was removed from this build."))
-    }
-
-    pub(crate) async fn web_security_audit(&self, arguments: Value) -> Result<Value> {
-        self.security_tool_stub("web_security_audit", arguments).await
-    }
-
-    pub(crate) async fn ai_vuln_hunt(&self, arguments: Value) -> Result<Value> {
-        self.security_tool_stub("ai_vuln_hunt", arguments).await
-    }
-
-    pub(crate) async fn vega_dast_scan(&self, arguments: Value) -> Result<Value> {
-        self.security_tool_stub("vega_dast_scan", arguments).await
-    }
-
-    pub(crate) async fn chunk_secret_scan(&self, arguments: Value) -> Result<Value> {
-        self.security_tool_stub("chunk_secret_scan", arguments).await
-    }
-
-    pub(crate) async fn bounty_scan(&self, arguments: Value) -> Result<Value> {
-        self.security_tool_stub("bounty_scan", arguments).await
-    }
-
-    pub(crate) async fn oast_payload(&self, arguments: Value) -> Result<Value> {
-        self.security_tool_stub("oast_payload", arguments).await
-    }
-
-    pub(crate) async fn oast_interactions(&self, arguments: Value) -> Result<Value> {
-        self.security_tool_stub("oast_interactions", arguments).await
-    }
-
-    pub(crate) async fn dev_cargo_diagnostics(&self, arguments: Value) -> Result<Value> {
-        self.security_tool_stub("dev_cargo_diagnostics", arguments).await
-    }
-}

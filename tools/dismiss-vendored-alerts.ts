@@ -30,7 +30,7 @@ interface DependabotAlert {
     dependency?: { manifest_path?: string };
 }
 
-const REPO = process.env.GITHUB_REPO || 'H4D3ZS/vscodium-rust';
+const REPO = process.env.GITHUB_REPO || 'Overproness/DLWAY-IDE';
 const TOKEN = process.env.GITHUB_TOKEN;
 const APPLY = process.argv.includes('--apply');
 

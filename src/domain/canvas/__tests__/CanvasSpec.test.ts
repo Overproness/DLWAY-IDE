@@ -14,7 +14,7 @@ describe('normalizeCanvasSpec — happy path', () => {
             title: 'Findings',
             blocks: [
                 { type: 'stats', items: [{ label: 'Critical', value: 3, tone: 'danger' }] },
-                { type: 'table', columns: ['Sev', 'Issue'], rows: [['High', 'XSS']] },
+                { type: 'table', columns: ['Sev', 'Issue'], rows: [['High', 'Logic bug']] },
             ],
         });
         expect(spec).not.toBeNull();
@@ -115,3 +115,4 @@ describe('normalizeCanvasSpec — small-model tolerance', () => {
         expect(normalizeCanvasSpec(42)).toBeNull();
     });
 });
+

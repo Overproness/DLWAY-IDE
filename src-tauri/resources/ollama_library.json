@@ -19,7 +19,7 @@
   {"name": "starcoder2:7b", "ram_gb": 8, "tags": ["coding"], "desc": "BigCode StarCoder2 for fill-in-the-middle tasks."},
   {"name": "starcoder2:15b", "ram_gb": 16, "tags": ["coding"], "desc": "Larger StarCoder2 for repo-scale context."},
   {"name": "nomic-embed-text", "ram_gb": 2, "tags": ["embedding"], "desc": "Embeddings for local RAG (not for agent chat)."},
-  {"name": "qwen2.5vl:7b", "ram_gb": 10, "tags": ["vision", "multimodal"], "desc": "Vision model for screenshot / emulator grounding."},
+  {"name": "qwen2.5vl:7b", "ram_gb": 10, "tags": ["vision", "multimodal"], "desc": "Vision model for screenshot grounding."},
   {"name": "llava:7b", "ram_gb": 10, "tags": ["vision", "multimodal"], "desc": "Light vision assistant for UI debugging."},
   {"name": "dolphin-mixtral:8x7b", "ram_gb": 32, "tags": ["chat", "uncensored"], "desc": "Uncensored research workflows (authorized use only)."},
   {"name": "wizardcoder:13b", "ram_gb": 12, "tags": ["coding"], "desc": "WizardCoder variant for instruction-following code."},
@@ -30,3 +30,4 @@
   {"name": "magicoder:7b", "ram_gb": 8, "tags": ["coding"], "desc": "Magicoder instruct for competitive programming style."},
   {"name": "openchat:7b", "ram_gb": 8, "tags": ["chat"], "desc": "OpenChat fine-tune; conversational assistant."}
 ]
+

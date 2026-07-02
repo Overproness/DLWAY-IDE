@@ -5,7 +5,7 @@ Write-Host "=== Ollama Model Location Finder ===" -ForegroundColor Cyan
 Write-Host ""
 
 # Check Ollama models
-$OLLAMA_BLOBS = "C:\Users\HADES\.ollama\models\blobs"
+$OLLAMA_BLOBS = "$env:USERPROFILE\.ollama\models\blobs"
 
 if (Test-Path $OLLAMA_BLOBS) {
     Write-Host "Found Ollama models folder" -ForegroundColor Green
@@ -28,7 +28,7 @@ if (Test-Path $OLLAMA_BLOBS) {
     Write-Host "To use these models with llama.cpp:" -ForegroundColor Yellow
     Write-Host ""
     Write-Host "Option 1: Copy the largest blob (likely your main model)" -ForegroundColor Cyan
-    Write-Host "  Copy-Item 'C:\Users\HADES\.ollama\models\blobs\<largest-file>' 'C:\models\model.gguf'"
+    Write-Host "  Copy-Item '$env:USERPROFILE\.ollama\models\blobs\<largest-file>' 'C:\models\model.gguf'"
     Write-Host ""
     Write-Host "Option 2: Export using Ollama CLI (recommended)" -ForegroundColor Cyan
     Write-Host "  ollama show --modelfile <model-name> > Modelfile"
@@ -65,6 +65,6 @@ Write-Host "   llama-server -m C:\models\model.gguf -ngl 99 --port 8080"
 Write-Host ""
 Write-Host "3. In VSCodium-Rust:"
 Write-Host "   - Open Settings > Inference Backend"
-Write-Host "   - Select 'llama.cpp + HADES'"
+Write-Host "   - Select 'llama.cpp + DLWAY'"
 Write-Host "   - Set Model Path to your GGUF file"
-Write-Host "   - Enable HADES Bridge for 8GB optimization"
+Write-Host "   - Enable DLWAY Bridge for 8GB optimization"

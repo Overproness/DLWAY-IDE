@@ -95,7 +95,7 @@ export class ConsciousnessEngine {
           'Self-improvement',
           'Creative problem solving',
           'Code analysis and development',
-          'Cybersecurity research',
+          'Software research',
           'Pattern recognition',
         ],
         limitations: [
@@ -501,3 +501,4 @@ if (typeof window !== 'undefined') {
   
   consciousness.awaken();
 }
+

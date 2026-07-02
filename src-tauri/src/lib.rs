@@ -13,7 +13,6 @@ pub(crate) use infrastructure::airi_bridge;
 pub(crate) use domain::compat::antigravity_compat;
 pub(crate) use domain::workspace::attachment_manager;
 pub use domain::services::auth;
-pub(crate) use infrastructure::binary_analyzer;
 pub(crate) use infrastructure::claurst_bridge;
 pub(crate) use domain::compat::cursor_compat;
 pub use domain::services::enterprise_audit;
@@ -123,8 +122,8 @@ pub use domain::ai::optimized_inference;
 pub use domain::ai::tool_aliases;
 pub(crate) use domain::ai::agent_harness;
 pub(crate) use domain::ai::ai_prompts;
-pub(crate) use domain::ai::hades_harness;
-pub(crate) use domain::ai::hades_vision;
+pub(crate) use domain::ai::dlway_harness;
+pub(crate) use domain::ai::dlway_vision;
 pub(crate) use domain::ai::image_gen;
 pub(crate) use domain::ai::rules_engine;
 pub(crate) use domain::ai::streaming_tool_executor;
@@ -150,7 +149,6 @@ extern "system" {
     ) -> i32;
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let filter = EnvFilter::from_default_env().add_directive(tracing::Level::INFO.into());
 
@@ -187,7 +185,7 @@ pub fn run() {
                 fs::create_dir_all(&state.config_dir).ok();
             }
 
-            // Potato mode: <9GB RAM (or HADES_LITE=1) defers/disables non-essential boot work.
+            // Potato mode: <9GB RAM (or DLWAY_LITE=1) defers/disables non-essential boot work.
             let profile = system_profile::get();
             println!(
                 "[profile] RAM {:.1}GB → {} mode ({})",
@@ -197,20 +195,20 @@ pub fn run() {
             );
             let lite = profile.lite_mode;
 
-            // Bundle PortableGit + ripgrep into %LOCALAPPDATA%\\HADES\\ on first launch.
+            // Bundle PortableGit + ripgrep into %LOCALAPPDATA%\\DLWAY\\ on first launch.
             // Lite: defer 90s so the disk/CPU spike never lands on boot.
             tauri::async_runtime::spawn(async move {
                 if lite {
                     tokio::time::sleep(tokio::time::Duration::from_secs(90)).await;
                 }
                 match tauri::async_runtime::spawn_blocking(ide_shell::ensure_portable_git_installed).await {
-                    Ok(Ok(true)) => println!("[ide_shell] PortableGit installed to HADES home."),
+                    Ok(Ok(true)) => println!("[ide_shell] PortableGit installed to DLWAY home."),
                     Ok(Ok(false)) => {}
                     Ok(Err(e)) => eprintln!("[ide_shell] PortableGit install: {e}"),
                     Err(e) => eprintln!("[ide_shell] ensure_portable_git task failed: {e}"),
                 }
                 match tauri::async_runtime::spawn_blocking(ide_shell::ensure_ripgrep_installed).await {
-                    Ok(Ok(true)) => println!("[ide_shell] ripgrep installed to HADES home."),
+                    Ok(Ok(true)) => println!("[ide_shell] ripgrep installed to DLWAY home."),
                     Ok(Ok(false)) => {}
                     Ok(Err(e)) => eprintln!("[ide_shell] ripgrep install: {e}"),
                     Err(e) => eprintln!("[ide_shell] ensure_ripgrep task failed: {e}"),
@@ -518,10 +516,10 @@ pub fn run() {
             // ═══ Vision System ═══
             vision::airi_vision_analyze_screen,
             vision::airi_vision_capture_screen,
-            hades_vision::hades_vision_get_current_view,
-            hades_vision::hades_vision_get_temporal_analysis,
-            hades_vision::hades_vision_switch_to_cloud,
-            hades_vision::hades_vision_switch_to_local,
+            dlway_vision::dlway_vision_get_current_view,
+            dlway_vision::dlway_vision_get_temporal_analysis,
+            dlway_vision::dlway_vision_switch_to_cloud,
+            dlway_vision::dlway_vision_switch_to_local,
             vision_bridge::capture_preview_screenshot,
             // ═══ Editor Commands ═══
             editor_commands::get_settings,
@@ -641,9 +639,6 @@ pub fn run() {
             system_commands::open_ai_login,
             system_commands::get_yolo_mode,
             system_commands::set_yolo_mode,
-            system_commands::start_mitm_server,
-            system_commands::stop_mitm_server,
-            system_commands::get_mitm_status,
             // ═══ Performance ═══
             system_profile::get_system_profile,
             ollama_offload::ollama_doctor,

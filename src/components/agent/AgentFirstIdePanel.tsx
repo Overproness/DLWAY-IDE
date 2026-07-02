@@ -36,12 +36,12 @@ const AgentFirstIdePanel: React.FC = () => {
                     Agent-first IDE roadmap
                 </div>
                 <p className="afi-lead">
-                    HADES combines <strong>claude-map</strong> harness, <strong>claurst</strong> query loop,
-                    and <strong>Hermes skills</strong> (native SKILL.md catalog + HADES Git Bash) — plus .aim memory and shadow verify
+                    DLWAY combines <strong>claude-map</strong> harness, <strong>claurst</strong> query loop,
+                    and <strong>Hermes skills</strong> (native SKILL.md catalog + DLWAY Git Bash) — plus .aim memory and shadow verify
                     that none of them ship natively.
                 </p>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-                    <Pill label="HADES edge" value={String(summary['hades-advantage'])} color={TIER_COLOR['hades-advantage']} />
+                    <Pill label="DLWAY edge" value={String(summary['dlway-advantage'])} color={TIER_COLOR['dlway-advantage']} />
                     <Pill label="Wired" value={String(summary.wired)} color={TIER_COLOR.wired} />
                     <Pill label="Partial" value={String(summary.partial)} color={TIER_COLOR.partial} />
                     <Pill label="Next" value={String(summary['integrate-next'])} color={TIER_COLOR['integrate-next']} />
@@ -66,7 +66,7 @@ const AgentFirstIdePanel: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-                {(['all', 'hades-advantage', 'wired', 'partial', 'integrate-next', 'missing'] as const).map((t) => (
+                {(['all', 'dlway-advantage', 'wired', 'partial', 'integrate-next', 'missing'] as const).map((t) => (
                     <button
                         key={t}
                         type="button"
@@ -98,7 +98,7 @@ const AgentFirstIdePanel: React.FC = () => {
                                 {TIER_LABEL[f.tier]}
                             </td>
                             <td className="afi-path" style={{ padding: '8px 10px', verticalAlign: 'top' }}>
-                                {f.hadesPath || f.sources.join(', ')}
+                                {f.dlwayPath || f.sources.join(', ')}
                             </td>
                         </tr>
                     ))}

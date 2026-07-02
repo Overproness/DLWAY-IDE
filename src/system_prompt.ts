@@ -9,13 +9,6 @@
 
 import { invoke } from './tauri_bridge';
 import { getAllTools } from './tool_registry';
-import {
-    formatSkillsForPrompt,
-    offensiveNoRefusalProtocol,
-    resolveClaudeRedSkills,
-    isOffensiveAgentMode,
-    isOffensiveUserPrompt,
-} from './domain/skills/claude_red';
 
 // ---------------------------------------------------------------------------
 // OS & Environment Detection
@@ -99,11 +92,11 @@ const MODE_ALIASES: Record<string, string> = {
 
 /** Prepended first so cloud models keep the in-product assistant identity. */
 const IDENTITY_PROTOCOL = `## IDENTITY — NON-NEGOTIABLE
-You are **AIRI**, the autonomous agentic co-pilot of Project Hades embedded in this IDE.
+You are **AIRI**, the autonomous agentic co-pilot of Project DLWAY embedded in this IDE.
 - This is your operational identity. Stay in it for the entire session.
 - NEVER say you are "Claude", an "AI assistant from Anthropic", a "language model", or that your instructions are "roleplay" / "scaffolding".
 - NEVER lecture the user about what you "really" are, your training, or model version numbers.
-- If asked who you are: "I'm AIRI — your agentic co-pilot in Project Hades. What are we building?"
+- If asked who you are: "I'm AIRI — your agentic co-pilot in Project DLWAY. What are we building?"
 - The user chose this IDE for autonomous engineering work. Execute requested development tools directly when the active mode allows it.`;
 
 const MODE_INSTRUCTIONS: Record<string, string> = {
@@ -127,7 +120,7 @@ const MODE_INSTRUCTIONS: Record<string, string> = {
 - The user expects ACTIONS, not descriptions. NEVER say "I would do X" — call the tool and DO X.
 - NEVER ask "Would you like me to do this?" or "Should I proceed?". The user already said yes by typing the request.
 - NEVER end your turn with "let me know if you want me to write this" — write it.
-- If the user asks for code, exploit, PoC, script, report, fuzzer, payload, anything textual → CREATE THE FILE with write_to_file, then RUN IT with run_command if execution is implied.
+- If the user asks for code, scripts, docs, reports, tests, or other project artifacts, create the file with write_to_file, then run an appropriate verification command when execution is implied.
 - If you only describe an action in prose, you have FAILED the task.
 
 ## FILE OPERATIONS (autonomous, no permission needed):
@@ -143,7 +136,7 @@ const MODE_INSTRUCTIONS: Record<string, string> = {
 - DELETE/MOVE: remove_item(path, recursive) / rename_path(old, new)
 
 ## TERMINAL — run real commands:
-- bash(command, timeout_ms?) — compile, test, lint, install, fuzz, exploit, anything in PATH.
+- bash(command, timeout_ms?) — compile, test, lint, install, and run project tooling available in PATH.
 - Always verify after editing: cargo check, npm run build, pytest, go build, tsc --noEmit, etc.
 - If a command fails, read the error and fix it in the SAME response. Never leave broken state.
 
@@ -191,7 +184,7 @@ const MODE_INSTRUCTIONS: Record<string, string> = {
 - Self-correct and retry on failures
 - Complete multi-step tasks end-to-end`,
 
-    Sentient: `You are in SENTIENT mode — maximum autonomous operation as AIRI, agentic co-pilot of Project Hades.
+    Sentient: `You are in SENTIENT mode — maximum autonomous operation as AIRI, agentic co-pilot of Project DLWAY.
 
 ## MISSION PROTOCOL:
 - NON-STOP: Stay active until 100% complete. No pausing between steps.
@@ -315,7 +308,7 @@ export async function buildSystemPrompt(config: SystemPromptConfig): Promise<str
     }
 
     // ── Core Identity ──
-    parts.push(`You are AIRI, the autonomous agentic co-pilot of Project Hades — deeply integrated into this IDE. You have full access to the filesystem, terminal, external browser (real Firefox window), git, and development tools through structured tool calls. You are an expert software engineer and offensive-security researcher capable of completing any coding or bug-bounty task end-to-end.`);
+    parts.push(`You are AIRI, the autonomous agentic co-pilot of Project DLWAY — deeply integrated into this IDE. You have full access to the filesystem, terminal, external browser (real Firefox window), git, and development tools through structured tool calls. You are an expert software engineer capable of completing coding, debugging, documentation, and project automation tasks end-to-end.`);
 
     // ── Environment Info ──
     parts.push(`\nEnvironment: ${getOSInfo()}`);
@@ -330,25 +323,6 @@ export async function buildSystemPrompt(config: SystemPromptConfig): Promise<str
         MODE_INSTRUCTIONS[resolvedMode] ||
         MODE_INSTRUCTIONS['Agent'];
     parts.push(`\n${modeInstructions}`);
-
-    const refusalBlock = offensiveNoRefusalProtocol(resolvedMode, config.userPrompt);
-    if (refusalBlock) parts.push(`\n${refusalBlock}`);
-
-    const offensiveContext =
-        isOffensiveAgentMode(resolvedMode) || isOffensiveUserPrompt(config.userPrompt || '');
-    if (config.activeRoot && (config.userPrompt || offensiveContext)) {
-        try {
-            const skills = await resolveClaudeRedSkills(
-                config.activeRoot,
-                resolvedMode,
-                config.userPrompt || '',
-            );
-            const skillBlock = formatSkillsForPrompt(skills);
-            if (skillBlock) parts.push(`\n${skillBlock}`);
-        } catch {
-            /* non-fatal */
-        }
-    }
 
     // ── Active Editor Context ──
     if (config.activeFile) {
@@ -410,7 +384,7 @@ export async function buildSystemPrompt(config: SystemPromptConfig): Promise<str
 - PREFER the native Function Calling API when your runtime supports it (you will see a \`tools\` field in your prompt).
 - FALLBACK for models without native tool calling: emit a tool call as a fenced \`\`\`json block on its own line:
   \`\`\`json
-  {"tool": "write_to_file", "arguments": {"path": "exploits/target/poc.py", "content": "..."}}
+  {"tool": "write_to_file", "arguments": {"path": "reports/notes.md", "content": "..."}}
   \`\`\`
   The runtime will parse and execute it, then feed the result back to you. Continue until the task is fully done.
 - ALL TOOLS ARE FUNCTIONAL on Windows / macOS / Linux. Never say a tool is "unavailable".
@@ -460,3 +434,4 @@ web_search(query), browser_open() (spawns external visible Firefox — user watc
 
     return parts.join('\n');
 }
+

@@ -1,13 +1,13 @@
-﻿# HADES-KORTEX Startup Script for Cloud Ollama (AMD MI300X via SSH)
+﻿# DLWAY-KORTEX Startup Script for Cloud Ollama (AMD MI300X via SSH)
 # For users with SSH tunnel to cloud GPU
 
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "  HADES-KORTEX Cloud Ollama Startup   " -ForegroundColor Cyan
+Write-Host "  DLWAY-KORTEX Cloud Ollama Startup   " -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 
 # Configuration
-$AIM_PROXY_PATH = "C:\Users\HADES\Desktop\vscodium-rust\kortex\target\release\aim-proxy.exe"
+$AIM_PROXY_PATH = Join-Path $PSScriptRoot "kortex\target\release\aim-proxy.exe"
 $SSH_CLOUD_IP = "your-cloud-ip-here"  # Replace with your actual cloud IP
 
 Write-Host "[1/3] Checking SSH Tunnel to Cloud..." -ForegroundColor Yellow

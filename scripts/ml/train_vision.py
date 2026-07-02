@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train a vision classifier from .hades/ml/data/images/<class>/ folders."""
+"""Train a vision classifier from .dlway/ml/data/images/<class>/ folders."""
 import json
 import subprocess
 import sys
@@ -48,13 +48,13 @@ def save_checkpoint(run_dir, model, opt, epoch, history, best_val_loss, best_val
 
 def main():
     root = Path(sys.argv[1])
-    ml = root / ".hades" / "ml"
+    ml = root / ".dlway" / "ml"
     manifest = json.loads((ml / "manifest.json").read_text(encoding="utf-8"))
     cfg = json.loads((ml / "config.json").read_text(encoding="utf-8")) if (ml / "config.json").exists() else {}
 
     image_root = ml / "data" / "images"
     if not image_root.is_dir():
-        raise SystemExit("No image dataset — create .hades/ml/data/images/<class>/ folders")
+        raise SystemExit("No image dataset — create .dlway/ml/data/images/<class>/ folders")
 
     epochs = int(cfg.get("epochs", 10))
     lr = float(cfg.get("learning_rate", 0.001))

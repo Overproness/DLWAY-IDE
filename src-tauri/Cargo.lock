@@ -1736,6 +1736,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "dlway-harness"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "rand 0.8.5",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tree-sitter",
+ "tree-sitter-python",
+ "tree-sitter-rust",
+ "tree-sitter-typescript",
+]
+
+[[package]]
 name = "downcast-rs"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2817,22 +2833,6 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
-]
-
-[[package]]
-name = "hades-harness"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "rand 0.8.5",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tree-sitter",
- "tree-sitter-python",
- "tree-sitter-rust",
- "tree-sitter-typescript",
 ]
 
 [[package]]
@@ -8090,11 +8090,11 @@ dependencies = [
  "daemon",
  "diffy",
  "dirs 5.0.1",
+ "dlway-harness",
  "flate2",
  "futures",
  "futures-util",
  "glob",
- "hades-harness",
  "half",
  "ignore",
  "lazy_static",

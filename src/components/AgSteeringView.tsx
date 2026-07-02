@@ -15,7 +15,7 @@ interface HookDef {
     enabled: boolean;
 }
 
-const HOOKS_STORAGE_KEY = 'hades.hooks';
+const HOOKS_STORAGE_KEY = 'dlway.hooks';
 
 const AgSteeringView: React.FC = () => {
     const [files, setFiles] = useState<SteeringFile[]>([]);

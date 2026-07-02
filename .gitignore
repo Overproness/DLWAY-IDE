@@ -69,27 +69,22 @@ api_keys.json
 **/.aim/
 
 # Local ML runtime artifacts (per-machine; scripts ship from scripts/ml/)
-src-tauri/.hades/
-**/.hades/ml/runs/
-**/.hades/ml/data/train.csv
-**/.hades/ml/data/val.csv
+src-tauri/.dlway/
+**/.dlway/ml/runs/
+**/.dlway/ml/data/train.csv
+**/.dlway/ml/data/val.csv
 
 # Proprietary — has own git repo, not a submodule
-External-Mobile-Emulator/
 
 # Rust
 src-tauri/target/
 src-tauri/zed/
 native/
-!tools/ios-simulator/native/
-!tools/ios-simulator/native/**
 "config/api_keys.json"  
 "src-tauri/config/api_keys.json"  
 "*.env"  
 
 # ── Push hygiene (large vendored apps / images / nested repos) ──
-*.ipsw
-*.ipa
 /kilocode/
 claurst/kilocode/
 
@@ -101,10 +96,6 @@ mcp_config.json
 src-tauri/trace-*.json
 src-tauri/ai_chat.log
 
-# ── Proprietary iPhone emulator (standalone app, firmware, doc) ──
-External-Mobile-Emulator/
-*.ipsw
-IPHONE_EMULATOR_INTEGRATION.md
 
 # ── Vendored full apps / other IDEs / tools — not this product ──
 void/
@@ -143,7 +134,6 @@ src/public/models/airi.vrm
 
 # Separate repo (Community AI portfolio/website) — has its own git, never embed here
 Community AI-Portfolio/
-/Vega/
 
 .kilo/
 .github/

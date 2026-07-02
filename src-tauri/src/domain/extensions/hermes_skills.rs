@@ -79,7 +79,7 @@ pub fn hermes_skills_roots() -> Vec<(PathBuf, &'static str)> {
 }
 
 fn skill_store_installed_root() -> Option<PathBuf> {
-    let dir = ide_shell::hades_home().join("skills").join("installed");
+    let dir = ide_shell::dlway_home().join("skills").join("installed");
     if dir.is_dir() {
         Some(dir)
     } else {
@@ -88,7 +88,7 @@ fn skill_store_installed_root() -> Option<PathBuf> {
 }
 
 fn skill_store_installed_count() -> usize {
-    let dir = ide_shell::hades_home().join("skills").join("installed");
+    let dir = ide_shell::dlway_home().join("skills").join("installed");
     if !dir.is_dir() {
         return 0;
     }
@@ -231,9 +231,9 @@ pub fn build_skills_catalog_for_prompt(max_entries: usize) -> String {
     if skills.is_empty() {
         return String::new();
     }
-    let home = ide_shell::hades_home().to_string_lossy().to_string();
+    let home = ide_shell::dlway_home().to_string_lossy().to_string();
     let mut out = format!(
-        "\n### HADES INTEGRATED SKILLS (agentskills.io — native, no subprocess)\n\
+        "\n### DLWAY INTEGRATED SKILLS (agentskills.io — native, no subprocess)\n\
          Skill Store: `{home}/skills/installed`. Install via Settings → Skill Store or \
          `use_skill` with id/folder name. Full SKILL.md loads on invoke.\n",
     );
@@ -308,7 +308,7 @@ pub fn hermes_integration_status() -> Result<Value, String> {
         "subprocess": false,
         "skillsCount": cached_skills().len(),
         "storeInstalledCount": installed,
-        "skillStoreDir": ide_shell::hades_home().join("skills").to_string_lossy(),
+        "skillStoreDir": ide_shell::dlway_home().join("skills").to_string_lossy(),
         "skillRoots": roots.iter().map(|(p, s)| json!({ "path": p.to_string_lossy(), "source": s, "exists": p.is_dir() })).collect::<Vec<_>>(),
         "license": "MIT (hermes-agent bundled content); user skills per upstream license",
         "spec": "https://agentskills.io/",

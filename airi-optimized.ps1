@@ -36,7 +36,7 @@ if ($Interactive) {
         Write-Host "AIRI: " -NoNewline -ForegroundColor Green
         
         # Stream the response
-        ollama run hades:latest $userInput 2>&1
+        ollama run dlway:latest $userInput 2>&1
         
         Write-Host ""
         Write-Host ""
@@ -52,5 +52,5 @@ if ($Interactive) {
     Write-Host ""
     Write-Host "AIRI: " -NoNewline -ForegroundColor Green
     
-    ollama run hades:latest $Prompt
+    ollama run dlway:latest $Prompt
 }

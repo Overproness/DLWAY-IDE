@@ -673,8 +673,8 @@ const Module = require('module');
 const originalLoad = Module._load;
 Module._load = function vscodeModuleShim(request, parent, isMain) {
     if (request === 'vscode') return vscode;
-    // HADES native API (Milestone E) — capability-gated per manifest.
-    if (request === 'hades') return buildHadesApi(hadesMetaForModule(parent && parent.filename));
+    // DLWAY native API (Milestone E) — capability-gated per manifest.
+    if (request === 'dlway') return buildDlwayApi(dlwayMetaForModule(parent && parent.filename));
     return originalLoad.call(this, request, parent, isMain);
 };
 
@@ -747,7 +747,7 @@ async function handleRequest(req) {
             break;
 
         case 'settingsChanged': {
-            for (const fn of hadesSettingsListeners) {
+            for (const fn of dlwaySettingsListeners) {
                 try { fn({ key: req.key, value: req.value }); } catch { /* listener error */ }
             }
             break;
@@ -778,7 +778,7 @@ async function handleRequest(req) {
         }
 
         case 'documentChanged': {
-            for (const fn of hadesDocListeners) {
+            for (const fn of dlwayDocListeners) {
                 try { fn({ path: normalizeDocUri(req.uri), content: req.content }); } catch { /* listener error is the extension's problem */ }
             }
             const normUri = normalizeDocUri(req.uri);
@@ -1000,15 +1000,15 @@ function normalizeDocUri(uri) {
     return String(uri).replace(/^file:\/\/\/?/, '').replace(/\\/g, '/');
 }
 
-// ════ HADES extension API (v1) — Milestone E ═══════════════════════════════
-// Contract: packages/hades-extension-api/index.d.ts. Extensions opt in via
-// the manifest's "hades": { "capabilities": [...] }; any namespace outside
+// ════ DLWAY extension API (v1) — Milestone E ═══════════════════════════════
+// Contract: packages/dlway-extension-api/index.d.ts. Extensions opt in via
+// the manifest's "dlway": { "capabilities": [...] }; any namespace outside
 // the declared set rejects and surfaces a permission notice in the IDE.
 const fsp = fs.promises;
-const hadesDocListeners = new Set();
-const hadesSettingsListeners = new Set();
+const dlwayDocListeners = new Set();
+const dlwaySettingsListeners = new Set();
 
-function hadesMetaForModule(parentFilename) {
+function dlwayMetaForModule(parentFilename) {
     if (!parentFilename) return null;
     const norm = path.resolve(parentFilename);
     for (const meta of loadedExtensions.values()) {
@@ -1018,13 +1018,13 @@ function hadesMetaForModule(parentFilename) {
     return null;
 }
 
-function buildHadesApi(meta) {
-    const caps = new Set(meta?.hades?.capabilities ?? []);
+function buildDlwayApi(meta) {
+    const caps = new Set(meta?.dlway?.capabilities ?? []);
     const extId = meta?.id ?? meta?.name ?? 'unknown';
     const gate = (cap) => {
         if (!caps.has(cap)) {
             sendResponse({ type: 'permissionDenied', extension: extId, capability: cap });
-            throw new Error(`hades: capability '${cap}' not declared in the manifest of ${extId}`);
+            throw new Error(`dlway: capability '${cap}' not declared in the manifest of ${extId}`);
         }
     };
     // Workspace-scoped path resolution: absolute paths and ../ escapes reject.
@@ -1032,7 +1032,7 @@ function buildHadesApi(meta) {
         const root = path.resolve(vscodeImpl.workspace.rootPath || process.cwd());
         const abs = path.resolve(root, String(rel));
         if (abs !== root && !abs.startsWith(root + path.sep)) {
-            throw new Error('hades: path escapes the workspace');
+            throw new Error('dlway: path escapes the workspace');
         }
         return abs;
     };
@@ -1076,15 +1076,15 @@ function buildHadesApi(meta) {
             },
             onDidChangeTextDocument(listener) {
                 gate('fs');
-                hadesDocListeners.add(listener);
-                return { dispose: () => hadesDocListeners.delete(listener) };
+                dlwayDocListeners.add(listener);
+                return { dispose: () => dlwayDocListeners.delete(listener) };
             },
             get rootPath() { return vscodeImpl.workspace.rootPath; },
         },
         languages: {
             registerCompletionProvider(languageId, provider, triggerCharacters = []) {
                 gate('languages');
-                // Adapt the small hades provider shape onto the vscode-shim registry
+                // Adapt the small dlway provider shape onto the vscode-shim registry
                 // so the existing provideCompletions plumbing serves it.
                 return vscodeImpl.languages.registerCompletionItemProvider(
                     { language: languageId },
@@ -1118,8 +1118,8 @@ function buildHadesApi(meta) {
             },
             onChange(listener) {
                 gate('settings');
-                hadesSettingsListeners.add(listener);
-                return { dispose: () => hadesSettingsListeners.delete(listener) };
+                dlwaySettingsListeners.add(listener);
+                return { dispose: () => dlwaySettingsListeners.delete(listener) };
             },
         },
     };

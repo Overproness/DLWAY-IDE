@@ -149,7 +149,7 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
         { id: 'sage', name: 'Sage', desc: 'Mature assistant - calm & wise', color: '#60a5fa' },
         { id: 'nova', name: 'Nova', desc: 'Young & energetic - futuristic', color: '#f472b6' },
         { id: 'kawaii', name: 'Kawaii', desc: 'Cute & friendly - adorable', color: '#f472b6' },
-        { id: 'sentinel', name: 'Sentinel', desc: 'Security-focused - protective', color: '#22c55e' },
+        { id: 'sentinel', name: 'Sentinel', desc: 'Reliability-focused - protective', color: '#22c55e' },
         { id: 'oracle', name: 'Oracle', desc: 'Knowledge-focused - all-knowing', color: '#eab308' },
         { id: 'phantom', name: 'Phantom', desc: 'Stealthy - mysterious & quiet', color: '#a855f7' },
         { id: 'titan', name: 'Titan', desc: 'Powerful - strong & reliable', color: '#ef4444' },
@@ -747,7 +747,7 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
                                         { id: 'sage', name: 'Sage', desc: 'Mature assistant' },
                                         { id: 'nova', name: 'Nova', desc: 'Energetic & futuristic' },
                                         { id: 'kawaii', name: 'Kawaii', desc: 'Cute & adorable' },
-                                        { id: 'sentinel', name: 'Sentinel', desc: 'Security-focused' },
+                                        { id: 'sentinel', name: 'Sentinel', desc: 'Reliability-focused' },
                                         { id: 'oracle', name: 'Oracle', desc: 'All-knowing' },
                                         { id: 'phantom', name: 'Phantom', desc: 'Mysterious' },
                                         { id: 'titan', name: 'Titan', desc: 'Powerful & strong' },
@@ -2001,3 +2001,5 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
 };
 
 export default AgentSettingsView;
+
+

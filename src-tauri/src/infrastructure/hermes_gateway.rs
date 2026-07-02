@@ -140,7 +140,7 @@ async fn list_models(State(gw): State<Arc<GatewayState>>) -> Json<Value> {
     let model = gw.default_model.clone();
     Json(json!({
         "object": "list",
-        "data": [{ "id": model, "object": "model", "owned_by": "hades" }]
+        "data": [{ "id": model, "object": "model", "owned_by": "dlway" }]
     }))
 }
 

@@ -101,56 +101,13 @@ pub fn canonical_tool_name(name: &str) -> &str {
         "git_log" | "log" => "git_log",
 
         // ── Dev / verify ──
-        "dev_cargo_diagnostics" | "cargo_check" | "cargo_check_diagnostics"
-        | "check" | "diagnostics" | "rustc_check" => "dev_cargo_diagnostics",
         "verify_implementation" | "verify" | "build" | "cargo_build" | "test"
         | "run_tests" => "verify_implementation",
         "get_lsp_diagnostics" | "lsp_diagnostics" | "lint" => "get_lsp_diagnostics",
         "reindex_project" | "reindex" => "reindex_project",
         "ide_get_state" | "get_ide_state" | "state" | "editor_state" => "ide_get_state",
         "editor_open_file" => "editor_open_file",
-
-        // ── Binary / RE ──
-        "hex_dump" | "hexdump" | "hex" => "hex_dump",
-        "extract_strings" | "strings" | "get_strings" => "extract_strings",
-        "list_active_processes" | "ps" | "processes" | "top" => "list_active_processes",
-        "binary_mach_o_scanner" | "macho_scan" | "kernel_scan" | "mach_o" => "binary_mach_o_scanner",
-        "file_entropy_analysis" | "entropy" | "packer_check" => "file_entropy_analysis",
-        "disassemble" | "disasm" | "disassemble_binary" => "disassemble",
-        "get_binary_info" | "bin_info" | "file_info" => "get_binary_info",
-
-        // ── Pentest / offensive security ──
-        "network_port_scanner" | "nmap" | "port_scan" | "scan_ports" | "portscan" => "network_port_scanner",
-        "network_scan" | "network_recon" | "host_discovery" => "network_scan",
-        "exploit_lookup" | "exploit_search" | "searchsploit" | "cve_lookup" => "exploit_lookup",
-        "secrets_scan" | "find_secrets" | "secret_scan" | "scan_secrets" => "secrets_scan",
-        "weaponize_env" | "weaponize" | "env_weaponize" => "weaponize_env",
-        "sec_distro_inventory" | "kali_inventory" | "kali_tools" | "parrot_tools"
-        | "sec_distro" | "distro_inventory" => "sec_distro_inventory",
-        "deep_security_audit" | "security_audit" | "audit_code" | "code_audit"
-        | "vuln_scan" | "vulnerability_scan" | "static_analysis" => "deep_security_audit",
-        "web_security_audit" | "web_audit" | "url_audit" | "pentest_web"
-        | "scan_website" => "web_security_audit",
-        "ai_vuln_hunt" | "vuln_hunt" | "bug_hunt" | "hunt_vulns" => "ai_vuln_hunt",
-        "security_scan" | "security_check" => "security_scan",
-        "audit_dependencies" | "dependency_audit" | "npm_audit" | "cargo_audit" => "audit_dependencies",
-        "reverse_shell_generate" | "reverse_shell" | "gen_reverse_shell"
-        | "rev_shell" => "reverse_shell_generate",
-        "security_listener_generate" | "listener_generate" | "bind_shell"
-        | "listener" => "security_listener_generate",
-        "csp_bypass_analyze" | "csp_analyze" | "csp_bypass" => "csp_bypass_analyze",
-        "shellcode_recipe_generate" | "shellcode" | "gen_shellcode" => "shellcode_recipe_generate",
-        "payload_encode" | "encode_payload" | "obfuscate_payload" => "payload_encode",
-
         // ── APEX engines ──
-        "apex_red_team_scan" | "red_team_scan" | "red_team" | "pentest_scan"
-        | "apex_scan" => "apex_red_team_scan",
-        "apex_quick_check" | "quick_scan" | "quick_security_check" => "apex_quick_check",
-        "apex_scan_url" | "scan_url" | "url_scan" => "apex_scan_url",
-        "apex_threat_anticipate" | "threat_model" | "threat_anticipate" => "apex_threat_anticipate",
-        "apex_simulate_attack" | "apex_execute_attack" | "simulate_attack" | "attack_sim" | "attack_simulation" | "live_attack_chain" => "apex_simulate_attack",
-        "apex_pentest_report" | "pentest_report" | "generate_report" => "apex_pentest_report",
-        "apex_security_explain" | "explain_vuln" => "apex_security_explain",
         "apex_perf_optimize" | "perf_optimize" => "apex_perf_optimize",
         "apex_self_improve" => "apex_self_improve",
         "apex_predict_failures" => "apex_predict_failures",
@@ -224,19 +181,6 @@ fn is_known_backend_tool(key: &str) -> bool {
             | "browser_screenshot"
             | "browser_close"
             | "browser_read_dom"
-            | "web_security_audit"
-            | "deep_security_audit"
-            | "ai_vuln_hunt"
-            | "secrets_scan"
-            | "weaponize_env"
-            | "sec_distro_inventory"
-            | "network_port_scanner"
-            | "network_scan"
-            | "exploit_lookup"
-            | "reverse_shell_generate"
-            | "apex_red_team_scan"
-            | "apex_quick_check"
-            | "apex_pentest_report"
             | "manage_task"
     )
 }
@@ -252,13 +196,6 @@ mod tests {
     }
 
     #[test]
-    fn pentest_aliases() {
-        assert_eq!(canonical_tool_name("nmap"), "network_port_scanner");
-        assert_eq!(canonical_tool_name("searchsploit"), "exploit_lookup");
-        assert_eq!(canonical_tool_name("apex_execute_attack"), "apex_simulate_attack");
-        assert_eq!(canonical_tool_name("live_attack_chain"), "apex_simulate_attack");
-        assert_eq!(canonical_tool_name("vuln_hunt"), "ai_vuln_hunt");
-    }
 
     #[test]
     fn edit_aliases() {
@@ -272,3 +209,5 @@ mod tests {
         assert_eq!(canonical_tool_name("find_in_files"), "grep");
     }
 }
+
+

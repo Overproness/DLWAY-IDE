@@ -307,7 +307,7 @@ const PyTorchStudioPanel: React.FC<{ mode?: 'dock' | 'settings' }> = ({ mode = '
 
             {tab === 'data' && (
                 <div className="settings-card">
-                    <div style={{ fontWeight: 600, marginBottom: 8 }}>Datasets in .hades/ml/data/</div>
+                    <div style={{ fontWeight: 600, marginBottom: 8 }}>Datasets in .dlway/ml/data/</div>
                     <p className="afi-desc">Copy a CSV into that folder, refresh, pick target column, then prepare train/val split.</p>
                     <button type="button" className="settings-button" onClick={() => void refreshAll()} style={{ marginBottom: 10 }}>Refresh</button>
                     {datasets.length === 0 ? (
@@ -361,7 +361,7 @@ const PyTorchStudioPanel: React.FC<{ mode?: 'dock' | 'settings' }> = ({ mode = '
                             {workers.map((w) => <option key={w.id} value={w.id}>{w.id} @ {w.host}</option>)}
                         </select>
                         <p className="afi-subtle" style={{ fontSize: 10, marginTop: 4 }}>
-                            Add workers in <code>.hades/ml/workers.json</code> or via Settings → Workspace remote SSH host.
+                            Add workers in <code>.dlway/ml/workers.json</code> or via Settings → Workspace remote SSH host.
                         </p>
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
@@ -387,7 +387,7 @@ const PyTorchStudioPanel: React.FC<{ mode?: 'dock' | 'settings' }> = ({ mode = '
                             </button>
                         </div>
                     )}
-                    <p className="afi-subtle" style={{ marginTop: 8 }}>Runs under .hades/ml/runs/ — live charts on Dashboard tab.</p>
+                    <p className="afi-subtle" style={{ marginTop: 8 }}>Runs under .dlway/ml/runs/ — live charts on Dashboard tab.</p>
                     {runs.length > 0 && (
                         <ul className="afi-muted" style={{ marginTop: 10 }}>
                             {runs.slice(0, 5).map((r) => (

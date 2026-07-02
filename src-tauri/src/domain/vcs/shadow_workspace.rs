@@ -12,7 +12,7 @@ pub struct ShadowWorkspace {
 
 impl ShadowWorkspace {
     pub fn new(root_path: PathBuf) -> Self {
-        let cache_path = root_path.join(".hades_cache");
+        let cache_path = root_path.join(".dlway_cache");
         if !cache_path.exists() {
             let _ = fs::create_dir_all(&cache_path);
         }

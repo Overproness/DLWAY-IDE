@@ -17,7 +17,7 @@ pub struct ProcessMemoryLineItem {
 /// **Why not a single `memory_mb` field?**
 /// Tauri hosts the UI in WebView2 child processes. Measuring only the Rust
 /// host (~300 MB) under-reports what Task Manager shows when you expand the
-/// app group (~800 MB–1 GB with chat, Monaco, emulators).
+/// app group (~800 MB–1 GB with chat, Monaco, preview panels).
 #[derive(Serialize, Clone, Debug)]
 pub struct ProcessMemorySnapshot {
     /// Rust/Tauri host working set only.
@@ -41,3 +41,4 @@ impl ProcessMemorySnapshot {
         self.total_working_set_mb.round() as u64
     }
 }
+

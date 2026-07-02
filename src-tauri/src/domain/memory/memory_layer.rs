@@ -7,21 +7,21 @@ use std::sync::Arc;
 pub struct MemoryLayer {
     #[allow(dead_code)]
     root_path: PathBuf,
-    hades_dir: PathBuf,
+    dlway_dir: PathBuf,
     /// Optional link to the AI engine's persistent memory store for semantic search.
     memory_store: Option<Arc<crate::memory_store::MemoryStore>>,
 }
 
 impl MemoryLayer {
     pub fn new(root_path: PathBuf) -> Self {
-        let hades_dir = root_path.join(".hades");
-        if !hades_dir.exists() {
-            let _ = fs::create_dir_all(&hades_dir);
+        let dlway_dir = root_path.join(".dlway");
+        if !dlway_dir.exists() {
+            let _ = fs::create_dir_all(&dlway_dir);
         }
 
         Self {
             root_path,
-            hades_dir,
+            dlway_dir,
             memory_store: None,
         }
     }
@@ -33,9 +33,9 @@ impl MemoryLayer {
     }
 
     pub async fn mount_workspace(&self, path: PathBuf) -> Result<()> {
-        let hades_dir = path.join(".hades");
-        if !hades_dir.exists() {
-            fs::create_dir_all(&hades_dir)?;
+        let dlway_dir = path.join(".dlway");
+        if !dlway_dir.exists() {
+            fs::create_dir_all(&dlway_dir)?;
         }
         // In a real implementation, this would switch the internal path
         Ok(())
@@ -53,7 +53,7 @@ impl MemoryLayer {
     pub async fn clear_memory(&self) -> Result<()> {
         let files = ["memory.md", "decisions.md", "patterns.md", "state.md"];
         for file in files {
-            let path = self.hades_dir.join(file);
+            let path = self.dlway_dir.join(file);
             if path.exists() {
                 fs::write(path, "")?;
             }
@@ -62,7 +62,7 @@ impl MemoryLayer {
     }
 
     pub async fn set_memory(&self, key: &str, value: &str) -> Result<()> {
-        let path = self.hades_dir.join("memory.md");
+        let path = self.dlway_dir.join("memory.md");
         let mut content = fs::read_to_string(&path).unwrap_or_default();
         content.push_str(&format!("\n### {}\n{}\n", key, value));
         fs::write(path, content)?;
@@ -102,7 +102,7 @@ impl MemoryLayer {
 
     /// Appends a new decision to decisions.md
     pub fn record_decision(&self, decision: &str, rationale: &str, impact: &str) -> Result<()> {
-        let path = self.hades_dir.join("decisions.md");
+        let path = self.dlway_dir.join("decisions.md");
         let date = chrono::Local::now().format("%Y-%m-%d");
         let new_line = format!("| {} | {} | {} | {} |\n", date, decision, rationale, impact);
         
@@ -118,7 +118,7 @@ impl MemoryLayer {
 
     /// Updates the active mission status in state.md
     pub fn update_state(&self, status: &str, current_task: &str) -> Result<()> {
-        let path = self.hades_dir.join("state.md");
+        let path = self.dlway_dir.join("state.md");
         let mut content = fs::read_to_string(&path).unwrap_or_default();
         
         if content.is_empty() {
@@ -145,10 +145,10 @@ impl MemoryLayer {
     /// Retrieves the aggregate memory context for LLM injection
     pub fn get_aggregate_context(&self) -> Result<String> {
         let files = ["memory.md", "decisions.md", "patterns.md", "state.md"];
-        let mut aggregate = String::from("### HADES SENTIENT MEMORY CONTEXT ###\n");
+        let mut aggregate = String::from("### DLWAY SENTIENT MEMORY CONTEXT ###\n");
         
         for file in files {
-            let path = self.hades_dir.join(file);
+            let path = self.dlway_dir.join(file);
             if path.exists() {
                 let content = fs::read_to_string(path)?;
                 aggregate.push_str(&format!("\n--- {} ---\n{}\n", file, content));

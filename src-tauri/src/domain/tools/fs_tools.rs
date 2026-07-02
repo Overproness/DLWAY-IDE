@@ -624,7 +624,7 @@ impl AiTools {
         // the process exits and only then surfaces stdout/stderr. The user
         // wanted to see commands stream into the AIRI terminal panel in
         // real-time (especially valuable for long-running scripts like
-        // `python security_audit.py` or `npm install`).
+        // `python project_check.py` or `npm install`).
         //
         // We now spawn with piped stdio, read each pipe line-by-line on a
         // worker thread, and emit `ai-tool-stdout` events per line. The
@@ -1589,3 +1589,4 @@ impl AiTools {
     }
 
 }
+

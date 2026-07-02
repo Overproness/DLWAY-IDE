@@ -214,7 +214,7 @@ const LspLanguagesPanel: React.FC = () => {
             <div className="settings-card" style={{ marginBottom: 16 }}>
                 <div className="settings-card-title">Language servers</div>
                 <p style={{ opacity: 0.75, margin: '0 0 12px' }}>
-                    Bundled IntelliSense for the main stacks (TS/JS, Rust, Python, Go, mobile, etc.).
+                    Bundled IntelliSense for the main stacks (TS/JS, Rust, Python, Go, and more.).
                     Install additional servers below — toggle on/off or uninstall anytime.
                     Anything not in the catalog: install the binary globally and use{' '}
                     <strong>Register from PATH</strong> or point at the executable manually.
@@ -457,3 +457,4 @@ const LspLanguagesPanel: React.FC = () => {
 };
 
 export default LspLanguagesPanel;
+

@@ -95,7 +95,7 @@ export function ChatPanel() {
                     description="The default agent mode when starting a new conversation."
                     control={
                         <select className="settings-select" value={agentMode} onChange={e => setAgentMode(e.target.value as any)}>
-                            {['Agent', 'Chat', 'Planning', 'Sentient', 'Fast', 'Harness', 'BugBounty'].map(m => (
+                            {['Agent', 'Chat', 'Planning', 'Sentient', 'Fast', 'Harness'].map(m => (
                                 <option key={m} value={m}>{m}</option>
                             ))}
                         </select>
@@ -201,7 +201,7 @@ export function AgentBackendCard() {
             <div className="settings-card-title">Agent Backend</div>
             <SettingsRow
                 label="Agent Engine"
-                description="Sentient = built-in Rust loop with native Hermes skills + HADES Git Bash. Claurst = optional GPL external CLI only."
+                description="Sentient = built-in Rust loop with native Hermes skills + DLWAY Git Bash. Claurst = optional GPL external CLI only."
                 control={
                     <select className="settings-select" value={agentBackend} onChange={e => setAgentBackend?.(e.target.value)}>
                         <option value="sentient">Sentient (built-in) ★</option>
@@ -230,8 +230,8 @@ export function AgentBackendCard() {
             </div>
             {agentBackend === 'sentient' && shellSt && !shellSt.ready && !shellSt.bundledInInstaller && (
                 <pre style={{ fontSize: 11, opacity: 0.7, marginTop: 8, whiteSpace: 'pre-wrap' }}>
-{`PortableGit ships with release builds and auto-installs to %LOCALAPPDATA%\\HADES\\git.
-Dev: run scripts/fetch-bundles.ps1 or set HADES_GIT_BASH_PATH.`}
+{`PortableGit ships with release builds and auto-installs to %LOCALAPPDATA%\\DLWAY\\git.
+Dev: run scripts/fetch-bundles.ps1 or set DLWAY_GIT_BASH_PATH.`}
                 </pre>
             )}
             {agentBackend === 'claurst' && !claurstSt?.available && (
@@ -654,7 +654,7 @@ export function AIRICorePanel() {
     );
 }
 
-export function HadesIntelligencePanel() {
+export function DlwayIntelligencePanel() {
     const aimVfs = useStore(s => s.aimVfsEnabled);
     const setAimVfs = useStore(s => (s as any).setAimVfsEnabled);
     const thermal = useStore(s => s.thermalGovernorEnabled);
@@ -667,7 +667,7 @@ export function HadesIntelligencePanel() {
     return (
         <div style={{ maxWidth: 680 }}>
             <SectionTitle>Kortex / AIM Layer</SectionTitle>
-            <p className="settings-section-subtitle">Low-level neural context injection and hardware optimization for the Hades-Kortex system.</p>
+            <p className="settings-section-subtitle">Low-level neural context injection and hardware optimization for the DLWAY-Kortex system.</p>
 
             <div className="settings-card">
                 <div className="settings-card-title">Context Engine</div>
@@ -714,7 +714,7 @@ export function ApexSettingsPanel() {
 
     const engines = [
         { key: 'architect', label: 'Architect', desc: 'System design & architecture recommendations' },
-        { key: 'threat', label: 'Threat Model', desc: 'Security threat analysis & red team' },
+        { key: 'review', label: 'Review', desc: 'Architecture and reliability review' },
         { key: 'perf', label: 'Performance', desc: 'Code optimization suggestions' },
         { key: 'self_improve', label: 'Self-Improve', desc: 'Code self-correction & refactoring' },
         { key: 'explainer', label: 'Explainer', desc: 'Code explanation & documentation' },
@@ -792,32 +792,32 @@ export function ApexSettingsPanel() {
 
 export function PrivacyPanel() {
     const [telemetry, setTelemetry] = useState(() => {
-        try { return localStorage.getItem('hades.telemetry') !== 'false'; } catch { return true; }
+        try { return localStorage.getItem('dlway.telemetry') !== 'false'; } catch { return true; }
     });
     const [errorReporting, setErrorReporting] = useState(() => {
-        try { return localStorage.getItem('hades.error_reporting') !== 'false'; } catch { return true; }
+        try { return localStorage.getItem('dlway.error_reporting') !== 'false'; } catch { return true; }
     });
     const [aiDataSharing, setAiDataSharing] = useState(() => {
-        try { return localStorage.getItem('hades.ai_data_sharing') !== 'true'; } catch { return false; }
+        try { return localStorage.getItem('dlway.ai_data_sharing') !== 'true'; } catch { return false; }
     });
 
     const toggleTelemetry = (v: boolean) => {
         setTelemetry(v);
-        try { localStorage.setItem('hades.telemetry', v ? 'true' : 'false'); } catch { }
+        try { localStorage.setItem('dlway.telemetry', v ? 'true' : 'false'); } catch { }
     };
     const toggleErrors = (v: boolean) => {
         setErrorReporting(v);
-        try { localStorage.setItem('hades.error_reporting', v ? 'true' : 'false'); } catch { }
+        try { localStorage.setItem('dlway.error_reporting', v ? 'true' : 'false'); } catch { }
     };
     const toggleAi = (v: boolean) => {
         setAiDataSharing(v);
-        try { localStorage.setItem('hades.ai_data_sharing', v ? 'true' : 'false'); } catch { }
+        try { localStorage.setItem('dlway.ai_data_sharing', v ? 'true' : 'false'); } catch { }
     };
 
     return (
         <div style={{ maxWidth: 680 }}>
             <SectionTitle>Privacy</SectionTitle>
-            <p className="settings-section-subtitle">Control what data leaves your machine. Hades-Kortex runs entirely locally — no telemetry by default.</p>
+            <p className="settings-section-subtitle">Control what data leaves your machine. DLWAY-Kortex runs entirely locally — no telemetry by default.</p>
 
             <div className="settings-card">
                 <div className="settings-card-title">Data Collection</div>
@@ -880,7 +880,7 @@ export function WorkflowPanel() {
                 />
                 <SettingsRow
                     label="Auto Phase-Wrap"
-                    description="Automatically update .hades/state.md after completing each task."
+                    description="Automatically update .dlway/state.md after completing each task."
                     control={<Toggle checked={(globalSettings as any).autoPhaseWrap ?? true} onChange={v => setGlobal?.('autoPhaseWrap', v)} />}
                 />
                 <SettingsRow
@@ -905,7 +905,7 @@ export function WorkflowPanel() {
                         ['/spec <name>', 'Create new spec directory'],
                         ['/test [file]', 'Run test_task workflow'],
                         ['/walkthrough', 'Generate walkthrough.md'],
-                        ['/phasewrap', 'Update .hades/state.md'],
+                        ['/phasewrap', 'Update .dlway/state.md'],
                         ['/plan', 'Generate implementation plan'],
                     ].map(([cmd, desc]) => (
                         <div key={cmd} style={{ padding: '8px 10px', background: 'rgba(255,255,255,0.02)', borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)' }}>
@@ -993,4 +993,6 @@ export function ThemePanel({ vsSettings, handleVsSettingChange }: { vsSettings: 
         </div>
     );
 }
+
+
 

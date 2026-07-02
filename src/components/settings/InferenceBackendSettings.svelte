@@ -15,7 +15,7 @@
     let llamaCppUrl = $state($store.llamaCppUrl);
     let llamaCppModelPath = $state($store.llamaCppModelPath);
     let llamaCppNgl = $state($store.llamaCppNgl);
-    let hadesEnabled = $state($store.llamaCppHadesEnabled);
+    let dlwayEnabled = $state($store.llamaCppDlwayEnabled);
     let llamaCppStatus = $state($store.llamaCppStatus);
 
     // Kortex GAC settings — these live in localStorage via the llama-cpp-service.
@@ -40,13 +40,13 @@
         $store.setLlamaCppUrl(llamaCppUrl);
         $store.setLlamaCppModelPath(llamaCppModelPath);
         $store.setLlamaCppNgl(llamaCppNgl);
-        $store.setLlamaCppHadesEnabled(hadesEnabled);
+        $store.setLlamaCppDlwayEnabled(dlwayEnabled);
 
         llamaCppService.configure({
             enabled: backend === 'llama-cpp',
             modelPath: llamaCppModelPath,
             ngl: llamaCppNgl,
-            hadesEnabled,
+            dlwayEnabled,
             kortexEnabled,
             vramTotalMb,
             kortexTheta,
@@ -142,7 +142,7 @@
     <h3>Inference Backend</h3>
     <p class="description">
         Choose your AI inference backend. Ollama is recommended for most users. 
-        llama.cpp with HADES Bridge provides optimized 8GB VRAM inference.
+        llama.cpp with DLWAY Bridge provides optimized 8GB VRAM inference.
     </p>
 
     <div class="backend-selector">
@@ -167,8 +167,8 @@
                 bind:checked={backend === 'llama-cpp'}
             />
             <div class="backend-option">
-                <strong>llama.cpp + HADES</strong>
-                <span>Direct llama.cpp with HADES Bridge for 8GB VRAM optimization.</span>
+                <strong>llama.cpp + DLWAY</strong>
+                <span>Direct llama.cpp with DLWAY Bridge for 8GB VRAM optimization.</span>
             </div>
         </label>
 
@@ -223,11 +223,11 @@
 
             <div class="form-group checkbox">
                 <label>
-                    <input 
-                        type="checkbox" 
-                        bind:checked={hadesEnabled}
+                    <input
+                        type="checkbox"
+                        bind:checked={dlwayEnabled}
                     />
-                    Enable HADES Bridge
+                    Enable DLWAY Bridge
                 </label>
                 <small>
                     Activates 8GB VRAM optimization with JIT decompression and thermal governance.

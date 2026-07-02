@@ -2,8 +2,10 @@ use rusqlite::Connection;
 use std::path::PathBuf;
 
 fn main() {
-    let db_path =
-        PathBuf::from(r"C:\Users\HADES\AppData\Roaming\com.hades.vscode-rust-app\specs.db");
+    let app_data = std::env::var("APPDATA").expect("APPDATA not set");
+    let db_path = PathBuf::from(app_data)
+        .join("com.marieus.vscode-rust-app")
+        .join("specs.db");
     let conn = Connection::open(&db_path).expect("Failed to open DB");
 
     let mut stmt = conn

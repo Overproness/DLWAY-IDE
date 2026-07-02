@@ -32,11 +32,11 @@ use crate::mcp_server;
 use crate::vfs_bridge;
 use crate::shadow_workspace;
 use crate::memory_layer;
-use crate::hades_harness;
+use crate::dlway_harness;
 use crate::context_indexer::ContextIndexer;
 use crate::vector_indexer::VectorIndexer;
 use crate::git_checkpoints::GitCheckpoint;
-use crate::hades_vision;
+use crate::dlway_vision;
 use tauri::Manager;
 
 /// Windows blocks writes under `Program Files`; the MSI default launch cwd is
@@ -151,8 +151,8 @@ pub struct AiState {
     pub advisor_model: tokio::sync::Mutex<Option<String>>,
     pub ollama_url: tokio::sync::Mutex<String>,
     pub ane: Arc<crate::ane_inference::AneInferenceOptimizer>,
-    pub vision: Arc<hades_vision::HadesVision>,
-    pub harness: Arc<hades_harness::HadesHarness>,
+    pub vision: Arc<dlway_vision::DlwayVision>,
+    pub harness: Arc<dlway_harness::DlwayHarness>,
 }
 
 /// Extension-host state: sidecar host, keybindings, activation, context keys.
@@ -320,7 +320,7 @@ impl EditorState {
             ml.set_memory_store(sentient.memory_store.clone());
             Arc::new(ml)
         };
-        let hades_harness = Arc::new(hades_harness::HadesHarness::new(
+        let dlway_harness = Arc::new(dlway_harness::DlwayHarness::new(
             sentient.clone(),
             memory_layer.clone(),
             shadow_workspace.clone(),
@@ -441,7 +441,7 @@ impl EditorState {
         if !crate::system_profile::is_lite() {
             tauri::async_runtime::spawn(async {
                 tokio::time::sleep(tokio::time::Duration::from_secs(60)).await;
-                hades_vision::init_hades_vision(
+                dlway_vision::init_dlway_vision(
                     1,
                     "http://localhost:11434",
                     "moondream",
@@ -484,13 +484,13 @@ impl EditorState {
                     crate::ane_inference::set_global(ane.clone());
                     ane
                 },
-                vision: Arc::new(hades_vision::HadesVision::new(
+                vision: Arc::new(dlway_vision::DlwayVision::new(
                     "http://localhost:1536",
                     "qwen2.5vl",
                     "gpt-4o",
                     false
                 )),
-                harness: hades_harness,
+                harness: dlway_harness,
             },            ext: ExtensionState {
                 host: Arc::new(tokio::sync::Mutex::new(ExtensionHostManager::new(ext_dirs))),
                 keybindings: Arc::new(tokio::sync::Mutex::new(KeybindingRegistry::new())),

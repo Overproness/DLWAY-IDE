@@ -90,12 +90,12 @@ pub async fn ai_chat(
             .chars().take(80).collect::<String>()
     ));
 
-    // Inject the Hades persistent memory context as a system message
-    if let Ok(hades_ctx) = state.memory.layer.get_aggregate_context() {
-        if !hades_ctx.trim().is_empty() {
+    // Inject the DLWAY persistent memory context as a system message
+    if let Ok(dlway_ctx) = state.memory.layer.get_aggregate_context() {
+        if !dlway_ctx.trim().is_empty() {
             request.messages.insert(0, ChatMessage {
                 role: "system".to_string(),
-                content: Some(MessageContent::Text(hades_ctx)),
+                content: Some(MessageContent::Text(dlway_ctx)),
                 tool_calls: None,
                 tool_call_id: None,
                 metadata: None,
@@ -204,7 +204,7 @@ pub async fn ai_chat_fast(
     if let Ok(mut b) = engine.chat_stream_buf.lock() {
         b.clear();
     }
-    // We deliberately do NOT inject the heavy Hades context here; the
+    // We deliberately do NOT inject the heavy DLWAY context here; the
     // whole point is sub-second latency. The conversation history the
     // frontend already passed is enough for trivial chat.
     let result = engine
@@ -253,12 +253,12 @@ pub async fn ai_chat_oneshot(
     state.services.kairos.report_activity().await;
 
     // Same context injection as `ai_chat` â€” background work still needs
-    // the Hades memory header so the model has consistent grounding.
-    if let Ok(hades_ctx) = state.memory.layer.get_aggregate_context() {
-        if !hades_ctx.trim().is_empty() {
+    // the DLWAY memory header so the model has consistent grounding.
+    if let Ok(dlway_ctx) = state.memory.layer.get_aggregate_context() {
+        if !dlway_ctx.trim().is_empty() {
             request.messages.insert(0, ChatMessage {
                 role: "system".to_string(),
-                content: Some(MessageContent::Text(hades_ctx)),
+                content: Some(MessageContent::Text(dlway_ctx)),
                 tool_calls: None,
                 tool_call_id: None,
                 metadata: None,
@@ -823,7 +823,7 @@ pub async fn ai_debug_code(
         )
     } else {
         format!(
-            "Debug this {} code{} for bugs, errors, and issues.\n\nProvide:\n1. Diagnosis of problems found\n2. List of specific issues (logic errors, race conditions, security issues, etc.)\n3. Fixed code\n4. Suggestions for improvement\n\nCode:\n```\n{}\n```",
+            "Debug this {} code{} for bugs, errors, and issues.\n\nProvide:\n1. Diagnosis of problems found\n2. List of specific issues (logic errors, race conditions, reliability issues, etc.)\n3. Fixed code\n4. Suggestions for improvement\n\nCode:\n```\n{}\n```",
             file_path.split('.').last().unwrap_or("code"),
             code_section,
             code
@@ -946,7 +946,7 @@ pub async fn ai_pr_review(
 ) -> Result<Value, String> {
     let diff = diff_content.ok_or("diff_content required for PR review")?;
     let focus = focus_areas.unwrap_or_else(|| {
-        vec!["security".to_string(), "performance".to_string(), "style".to_string()]
+        vec!["performance".to_string(), "style".to_string()]
     });
 
     // Cap diff size so 2b–4b local models stay coherent; report the truncation.
@@ -972,7 +972,7 @@ pub async fn ai_pr_review(
             ChatMessage {
                 role: "system".to_string(),
                 content: Some(MessageContent::Text(
-                    "You are a rigorous senior code reviewer. Review diffs for correctness, security, performance, and style. Never invent issues; only report what the diff shows.".to_string()
+                    "You are a rigorous senior code reviewer. Review diffs for correctness, reliability, performance, and style. Never invent issues; only report what the diff shows.".to_string()
                 )),
                 tool_calls: None,
                 tool_call_id: None,
@@ -1652,4 +1652,7 @@ pub async fn search_ollama_library(
     }
     Ok(hits)
 }
+
+
+
 

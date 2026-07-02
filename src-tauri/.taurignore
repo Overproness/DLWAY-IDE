@@ -1,7 +1,7 @@
 # Ignore memory and logs to prevent restarts
 MEMORY.md
 .aim/
-.hades/
+.dlway/
 dist/
 **/node_modules/
 **/.git/
