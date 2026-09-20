@@ -51,8 +51,8 @@
     ],
     "resources": [
       "ext-host/*",
-      "binaries/*",
-      "bundles/*"
+      "binaries/**/*",
+      "bundles/**/*"
     ],
     "windows": {
       "certificateThumbprint": null,
