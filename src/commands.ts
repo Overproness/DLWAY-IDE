@@ -1,5 +1,7 @@
 import { useStore } from './store';
 import { invoke } from './tauri_bridge';
+import { MODULE_PANELS } from './components/modules/modulePanels';
+import { showToast } from './components/ToastManager';
 
 export type Command = {
     id: string;
@@ -7,6 +9,8 @@ export type Command = {
     run: () => void;
 };
 
+let coreCommands: Command[] = [];
+let moduleCommands: Command[] = [];
 let commands: Command[] = [];
 let paletteInitialized = false;
 
@@ -14,10 +18,42 @@ function getStore(): any {
     return (useStore as any).getState();
 }
 
+function rebuildCommands() {
+    commands = [...coreCommands, ...moduleCommands];
+    (window as any).commandRegistry = commands;
+}
+
+/** Command palette entries for every installed+enabled module with a registered panel. */
+function buildModuleCommands(): Command[] {
+    const catalog = getStore().moduleCatalog;
+    if (!catalog) return [];
+    const next: Command[] = [];
+    for (const m of catalog.modules) {
+        if (!m.installed || !m.enabled) continue;
+        const meta = MODULE_PANELS[m.id];
+        if (!meta) continue;
+        next.push({
+            id: `modules.open.${m.id}`,
+            label: `Modules: Open ${meta.title}`,
+            run: () => {
+                import('./application/modules/moduleLauncher').then(({ launchInstalledModule }) =>
+                    launchInstalledModule(m.id).catch((e) => showToast(String(e), 'error')),
+                );
+            },
+        });
+    }
+    return next;
+}
+
+export function refreshModuleCommands() {
+    moduleCommands = buildModuleCommands();
+    rebuildCommands();
+}
+
 function registerCoreCommands() {
     const store = getStore();
 
-    commands = [
+    coreCommands = [
         {
             id: 'workbench.action.toggleSidebarVisibility',
             label: 'View: Toggle Side Bar Visibility',
@@ -404,7 +440,7 @@ function registerCoreCommands() {
     ];
 
     // Expose the command registry so the React CommandPalette component can access it
-    (window as any).commandRegistry = commands;
+    rebuildCommands();
 }
 
 export function openCommandPalette() {
@@ -515,6 +551,10 @@ function handleGlobalKeydown(e: KeyboardEvent) {
 export function initCommands() {
     if (paletteInitialized) return;
     registerCoreCommands();
+    refreshModuleCommands();
+    useStore.subscribe((state: any, prev: any) => {
+        if (state.moduleCatalog !== prev.moduleCatalog) refreshModuleCommands();
+    });
 
     (window as any).showCommandPalette = () => openCommandPalette();
     (window as any).executeCommand = (id: string, ...args: unknown[]) => {

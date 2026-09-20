@@ -96,8 +96,27 @@ struct ModuleRegistry {
     modules: Vec<InstalledModule>,
 }
 
+/// Bumped when phantom `hades-module-*` git entries convert to `component`
+/// (see `migrate_registry`). Keep in sync with the catalog's own `version`.
+const CURRENT_REGISTRY_VERSION: u32 = 2;
+
 pub fn modules_home() -> PathBuf {
     ide_shell::dlway_home().join("modules")
+}
+
+/// Per-module data directory that survives across a workspace's lifetime,
+/// shared by every workspace (connection profiles, downloaded tools, etc.).
+pub fn module_data_dir_global(id: &str) -> PathBuf {
+    let dir = ide_shell::dlway_home().join("modules").join("data").join(id);
+    let _ = fs::create_dir_all(&dir);
+    dir
+}
+
+/// Per-module, per-workspace data directory (scan results, snapshots, config).
+pub fn module_data_dir_workspace(root: &Path, id: &str) -> PathBuf {
+    let dir = root.join(".dlway").join("modules").join(id);
+    let _ = fs::create_dir_all(&dir);
+    dir
 }
 
 fn installed_root() -> PathBuf {
@@ -116,15 +135,55 @@ fn load_registry() -> ModuleRegistry {
     let path = registry_path();
     if !path.is_file() {
         return ModuleRegistry {
-            version: 1,
+            version: CURRENT_REGISTRY_VERSION,
             catalog_url: DEFAULT_CATALOG_URL.to_string(),
             ..Default::default()
         };
     }
-    fs::read_to_string(&path)
+    let reg: ModuleRegistry = fs::read_to_string(&path)
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    migrate_registry(reg)
+}
+
+/// Rewrites installed records for catalog entries that used to be phantom
+/// `kind: "git"` modules (repo never existed) and have since shipped as
+/// native `kind: "component"` panels. Best-effort removes their dead clone
+/// dirs. Idempotent — a registry already at `CURRENT_REGISTRY_VERSION` is
+/// returned unchanged.
+fn migrate_registry(mut reg: ModuleRegistry) -> ModuleRegistry {
+    if reg.version >= CURRENT_REGISTRY_VERSION {
+        return reg;
+    }
+    if let Ok(catalog) = load_bundled_catalog() {
+        let mut changed = false;
+        for m in reg.modules.iter_mut() {
+            let Some(entry) = catalog.modules.iter().find(|c| c.id == m.id) else {
+                continue;
+            };
+            if entry.kind == "component" && m.kind != "component" {
+                if let Some(dir) = m.install_dir.take() {
+                    let path = PathBuf::from(&dir);
+                    if path.starts_with(installed_root()) && path.exists() {
+                        let _ = fs::remove_dir_all(&path);
+                    }
+                }
+                m.kind = "component".to_string();
+                m.component_id = entry.component_id.clone();
+                m.launch_url = entry.launch_url.clone();
+                m.launch_command = None;
+                changed = true;
+            }
+        }
+        if changed {
+            reg.version = CURRENT_REGISTRY_VERSION;
+            let _ = save_registry(&reg);
+            return reg;
+        }
+    }
+    reg.version = CURRENT_REGISTRY_VERSION;
+    reg
 }
 
 fn save_registry(reg: &ModuleRegistry) -> Result<(), String> {
@@ -231,7 +290,11 @@ fn have_executable(name: &str) -> bool {
     }
 }
 
-fn preflight(requires: &[String]) -> Result<(), String> {
+/// Checks that every prerequisite executable in `requires` is on PATH.
+/// Shared with the module job runner (`module_jobs::require_tools`) so a
+/// job's tool preflight uses the exact same executable-resolution logic as
+/// module installation.
+pub fn preflight(requires: &[String]) -> Result<(), String> {
     if requires.is_empty() {
         return Ok(());
     }
@@ -538,10 +601,96 @@ mod tests {
     fn bundled_catalog_parses() {
         let cat = load_bundled_catalog().expect("catalog");
         assert!(!cat.modules.is_empty());
-        assert!(cat.modules.iter().any(|m| m.id == "flutter-sentinel"));
-        assert!(cat.modules.iter().any(|m| m.id == "docs-workflow"));
-        assert!(cat.modules.iter().any(|m| m.id == "chunk-secret-scanner"));
-        assert!(cat.modules.iter().any(|m| m.id == "dissectx-pro"));
+        assert!(cat.modules.iter().any(|m| m.id == "architecture-visualizer"));
+        assert!(cat.modules.iter().any(|m| m.id == "pytorch-studio"));
+        assert!(cat.modules.iter().any(|m| m.id == "dependency-check-sca"));
+    }
+
+    #[test]
+    fn bundled_catalog_ids_are_unique() {
+        let cat = load_bundled_catalog().expect("catalog");
+        let mut ids: Vec<&str> = cat.modules.iter().map(|m| m.id.as_str()).collect();
+        ids.sort_unstable();
+        let mut deduped = ids.clone();
+        deduped.dedup();
+        assert_eq!(ids.len(), deduped.len(), "duplicate module ids in catalog");
+    }
+
+    #[test]
+    fn bundled_catalog_entries_are_well_formed() {
+        let cat = load_bundled_catalog().expect("catalog");
+        for m in &cat.modules {
+            match m.kind.as_str() {
+                "git" => assert!(
+                    m.repo.is_some(),
+                    "module '{}' is kind=git but has no repo",
+                    m.id
+                ),
+                "component" => assert!(
+                    m.component_id.is_some(),
+                    "module '{}' is kind=component but has no component_id",
+                    m.id
+                ),
+                other => panic!("module '{}' has unknown kind '{other}'", m.id),
+            }
+        }
+    }
+
+    #[test]
+    fn catalog_categories_cover_all_modules() {
+        let cat = load_bundled_catalog().expect("catalog");
+        let cat_ids: std::collections::HashSet<&str> =
+            cat.categories.iter().map(|c| c.id.as_str()).collect();
+        for m in &cat.modules {
+            assert!(
+                cat_ids.contains(m.category.as_str()),
+                "module '{}' references undeclared category '{}'",
+                m.id,
+                m.category
+            );
+        }
+    }
+
+    #[test]
+    fn migrate_registry_converts_git_to_component_and_drops_install_dir() {
+        let catalog = load_bundled_catalog().expect("catalog");
+        let entry = catalog
+            .modules
+            .iter()
+            .find(|m| m.kind == "component")
+            .expect("at least one component module in catalog");
+
+        let stale = InstalledModule {
+            id: entry.id.clone(),
+            name: entry.name.clone(),
+            kind: "git".to_string(),
+            category: entry.category.clone(),
+            enabled: true,
+            installed_at: "0".to_string(),
+            version: "1.0.0".to_string(),
+            install_dir: Some("/nonexistent/dead-clone-dir".to_string()),
+            component_id: None,
+            launch_url: None,
+            launch_command: Some("npm start".to_string()),
+        };
+        let reg = ModuleRegistry {
+            version: 1,
+            catalog_url: DEFAULT_CATALOG_URL.to_string(),
+            modules: vec![stale],
+        };
+
+        let migrated = migrate_registry(reg);
+        assert_eq!(migrated.version, CURRENT_REGISTRY_VERSION);
+        let m = &migrated.modules[0];
+        assert_eq!(m.kind, "component");
+        assert_eq!(m.component_id.as_deref(), entry.component_id.as_deref());
+        assert!(m.install_dir.is_none());
+
+        // Idempotent: re-running migration on an already-migrated registry
+        // is a no-op.
+        let twice = migrate_registry(migrated.clone());
+        assert_eq!(twice.version, migrated.version);
+        assert_eq!(twice.modules[0].kind, migrated.modules[0].kind);
     }
 }
 

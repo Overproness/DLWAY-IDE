@@ -64,6 +64,10 @@ api_keys.json
 .kortex/
 **/.kortex/
 
+# Kortex context savepoints — timestamped local snapshots, not for version control
+kortex/.savepoints/
+**/.savepoints/
+
 # AIM neural memory — large binaries, never commit
 .aim/
 **/.aim/
@@ -140,7 +144,6 @@ Community AI-Portfolio/
 .vscode/
 .cursorrules
 assets/
-catalog/
 examples/
 claude-map/
 
@@ -152,3 +155,10 @@ kortex/llama.cpp/models/
 *.exe
 *.pdb
 *.gguf
+.aim/
+.claude/
+.codex-logs/
+.cursor/
+.dlway/
+.dlway_cache/
+.agent/

@@ -2,6 +2,8 @@
 // Visual Lab JSON visualizer: compact typed cards, left→right hierarchy
 // (directory → file), deterministic stacking with measured node heights so
 // nodes never overlap. Files collapse by default; expanding re-layouts.
+// Import edges (resolved by the backend) can be overlaid on top of the
+// containment layout, with cycle edges highlighted.
 
 import React, { useMemo, useState, useCallback } from 'react';
 import ReactFlow, {
@@ -14,7 +16,9 @@ import ReactFlow, {
     MarkerType,
 } from 'reactflow';
 import 'reactflow/dist/style.css';
-import type { ArchitectureFileNode } from '../../infrastructure/workspaceArchitecture';
+import type { ArchitectureFileNode, ArchitectureImportEdge } from '../../infrastructure/workspaceArchitecture';
+
+export type DepsMode = 'containment' | 'imports' | 'both';
 
 const MAX_METHODS_SHOWN = 8;
 const COLLAPSED_H = 64;
@@ -63,6 +67,8 @@ const FileNode = React.memo(({ data }: any) => {
             overflow: 'hidden',
         }}>
             <Handle type="target" position={Position.Left} style={{ background: '#7c3aed', width: 6, height: 6, border: 'none' }} />
+            <Handle type="source" position={Position.Right} id="import-out" style={{ background: '#60a5fa', width: 6, height: 6, border: 'none' }} />
+            <Handle type="target" position={Position.Left} id="import-in" style={{ background: '#60a5fa', width: 6, height: 6, border: 'none' }} />
             <div
                 style={{ padding: '10px 14px', cursor: 'pointer' }}
                 onClick={() => data.onToggle()}
@@ -76,6 +82,11 @@ const FileNode = React.memo(({ data }: any) => {
                     </span>
                 </div>
                 <div style={{ fontWeight: 600, fontSize: 12, marginTop: 4, wordBreak: 'break-all' }}>{data.label}</div>
+                {(data.fanIn > 0 || data.fanOut > 0) && (
+                    <div style={{ fontSize: 9, opacity: 0.5, marginTop: 2 }}>
+                        imports {data.fanOut} · imported by {data.fanIn}
+                    </div>
+                )}
             </div>
             {expanded && (
                 <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
@@ -122,7 +133,40 @@ function dirOf(relPath: string): string {
     return parts.length > 1 ? parts.slice(0, Math.min(2, parts.length - 1)).join('/') : '.';
 }
 
-export const ArchitectureGraph: React.FC<{ files: ArchitectureFileNode[] }> = ({ files }) => {
+/** Pure: builds the fan-in/fan-out map and cycle-edge lookup used by the graph. */
+export function buildImportEdgeMeta(imports: ArchitectureImportEdge[], cycles: string[][]) {
+    const fanIn = new Map<string, number>();
+    const fanOut = new Map<string, number>();
+    for (const imp of imports) {
+        fanOut.set(imp.from, (fanOut.get(imp.from) ?? 0) + 1);
+        fanIn.set(imp.to, (fanIn.get(imp.to) ?? 0) + 1);
+    }
+    const cyclePairs = new Set<string>();
+    for (const cycle of cycles) {
+        for (let i = 0; i < cycle.length - 1; i++) {
+            cyclePairs.add(`${cycle[i]}->${cycle[i + 1]}`);
+        }
+    }
+    return { fanIn, fanOut, cyclePairs };
+}
+
+export interface ArchitectureGraphProps {
+    files: ArchitectureFileNode[];
+    imports?: ArchitectureImportEdge[];
+    cycles?: string[][];
+    depsMode?: DepsMode;
+    searchQuery?: string;
+    focusedCycle?: string[] | null;
+}
+
+export const ArchitectureGraph: React.FC<ArchitectureGraphProps> = ({
+    files,
+    imports = [],
+    cycles = [],
+    depsMode = 'containment',
+    searchQuery = '',
+    focusedCycle = null,
+}) => {
     const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
 
     const toggle = useCallback((id: number) => {
@@ -134,6 +178,19 @@ export const ArchitectureGraph: React.FC<{ files: ArchitectureFileNode[] }> = ({
         });
     }, []);
 
+    const { fanIn, fanOut, cyclePairs } = useMemo(() => buildImportEdgeMeta(imports, cycles), [imports, cycles]);
+    const focusedPairs = useMemo(() => {
+        const set = new Set<string>();
+        if (focusedCycle) {
+            for (let i = 0; i < focusedCycle.length - 1; i++) {
+                set.add(`${focusedCycle[i]}->${focusedCycle[i + 1]}`);
+            }
+        }
+        return set;
+    }, [focusedCycle]);
+
+    const query = searchQuery.trim().toLowerCase();
+
     const { nodes, edges } = useMemo(() => {
         const groups = new Map<string, ArchitectureFileNode[]>();
         for (const f of files) {
@@ -144,6 +201,7 @@ export const ArchitectureGraph: React.FC<{ files: ArchitectureFileNode[] }> = ({
 
         const nodes: Node[] = [];
         const edges: Edge[] = [];
+        const idByPath = new Map<string, string>();
         let y = 0;
 
         for (const [dir, members] of [...groups.entries()].sort(([a], [b]) => a.localeCompare(b))) {
@@ -151,32 +209,71 @@ export const ArchitectureGraph: React.FC<{ files: ArchitectureFileNode[] }> = ({
             for (const f of members) {
                 const expanded = expandedIds.has(f.id);
                 const fileName = f.path.replace(/\\/g, '/').split('/').pop() ?? f.path;
+                const nodeId = `file-${f.id}`;
+                idByPath.set(f.path, nodeId);
+                const matches = query.length === 0 || f.path.toLowerCase().includes(query);
                 nodes.push({
-                    id: `file-${f.id}`,
+                    id: nodeId,
                     type: 'archFile',
                     position: { x: FILE_X, y },
-                    data: { label: fileName, functions: f.functions, expanded, onToggle: () => toggle(f.id) },
+                    data: {
+                        label: fileName,
+                        functions: f.functions,
+                        expanded,
+                        onToggle: () => toggle(f.id),
+                        fanIn: fanIn.get(f.path) ?? 0,
+                        fanOut: fanOut.get(f.path) ?? 0,
+                    },
+                    style: { opacity: matches ? 1 : 0.25 },
                 });
-                edges.push({
-                    id: `e-${dir}-${f.id}`,
-                    source: `dir-${dir}`,
-                    target: `file-${f.id}`,
-                    style: { stroke: '#3b82f6', strokeWidth: 1.5, strokeDasharray: '4 4', opacity: 0.5 },
-                    markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6' },
-                });
+                if (depsMode !== 'imports') {
+                    edges.push({
+                        id: `e-${dir}-${f.id}`,
+                        source: `dir-${dir}`,
+                        target: nodeId,
+                        style: { stroke: '#3b82f6', strokeWidth: 1.5, strokeDasharray: '4 4', opacity: 0.5 },
+                        markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6' },
+                    });
+                }
                 y += fileHeight(f, expanded) + GAP;
             }
             const blockH = y - blockTop - GAP;
-            nodes.push({
-                id: `dir-${dir}`,
-                type: 'archDir',
-                position: { x: 0, y: blockTop + Math.max(0, blockH / 2 - 45) },
-                data: { label: dir, fileCount: members.length },
-            });
+            if (depsMode !== 'imports') {
+                nodes.push({
+                    id: `dir-${dir}`,
+                    type: 'archDir',
+                    position: { x: 0, y: blockTop + Math.max(0, blockH / 2 - 45) },
+                    data: { label: dir, fileCount: members.length },
+                });
+            }
             y += GAP * 2; // breathing room between directory blocks
         }
+
+        if (depsMode !== 'containment') {
+            for (const imp of imports) {
+                const sourceId = idByPath.get(imp.from);
+                const targetId = idByPath.get(imp.to);
+                if (!sourceId || !targetId) continue;
+                const pairKey = `${imp.from}->${imp.to}`;
+                const isFocused = focusedPairs.has(pairKey);
+                const isCycle = cyclePairs.has(pairKey);
+                const color = isFocused ? '#f87171' : isCycle ? '#fbbf24' : '#60a5fa';
+                edges.push({
+                    id: `imp-${imp.from}->${imp.to}-${imp.line}`,
+                    source: sourceId,
+                    sourceHandle: 'import-out',
+                    target: targetId,
+                    targetHandle: 'import-in',
+                    type: 'bezier',
+                    animated: isFocused,
+                    style: { stroke: color, strokeWidth: isFocused ? 2.5 : 1.5, opacity: isFocused ? 1 : 0.7 },
+                    markerEnd: { type: MarkerType.ArrowClosed, color },
+                });
+            }
+        }
+
         return { nodes, edges };
-    }, [files, expandedIds, toggle]);
+    }, [files, expandedIds, toggle, imports, depsMode, query, fanIn, fanOut, cyclePairs, focusedPairs]);
 
     return (
         <ReactFlow

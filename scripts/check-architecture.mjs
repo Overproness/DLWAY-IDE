@@ -11,8 +11,12 @@
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+// `.pathname` on a file:// URL yields a POSIX-style path (leading slash,
+// e.g. "/D:/GitHub/...") on Windows, which path.join/readdir mishandle.
+// fileURLToPath gives the correct platform path on every OS.
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const CHECKED_DIRS = ['src/components', 'src/store'];
 const PATTERNS = [
     /from\s+['"]@tauri-apps\/api/,
@@ -45,7 +49,9 @@ for (const dir of CHECKED_DIRS) {
     for (const file of walk(join(ROOT, dir))) {
         const src = readFileSync(file, 'utf8');
         const hit = PATTERNS.some((re) => re.test(src)) || BRIDGE_IMPORT.test(src);
-        if (hit) violations.push(relative(ROOT, file));
+        // Normalize to forward slashes so the committed baseline compares
+        // identically whether generated/checked on Windows or POSIX CI.
+        if (hit) violations.push(relative(ROOT, file).split('\\').join('/'));
     }
 }
 

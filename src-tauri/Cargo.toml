@@ -41,6 +41,7 @@ tree-sitter-rust = "0.24"
 tree-sitter-typescript = "=0.23.0" # 0.23.2 parser.c fails MSVC 14.50 (C2099)
 tree-sitter-javascript = "0.23"
 tree-sitter-python = "0.23"
+tl = "0.7" # pure-Rust HTML parser, zero transitive deps — used by the Accessibility Checker
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "io-util", "net", "time", "fs"] }
 walkdir = "2"
 tauri-plugin-dialog = "2"
@@ -48,6 +49,10 @@ portable-pty = "0.8.1"
 tokio-util = { version = "0.7.10", features = ["codec"] }
 lsp-types = "0.94.1"
 axum = "0.7"
+tower-http = { version = "0.5", features = ["fs"] }
+serde_yaml = "0.9"
+toml = "0.8" # Cargo.lock/poetry.lock parsing (Dependency Scanner / SCA)
+csv = "1.3" # reference/batch data parsing (Model Monitoring)
 anyhow = "1"
 reqwest = { version = "0.11", features = ["json", "stream"] }
 ripgrep = "15.1.0"
@@ -82,12 +87,33 @@ notify = "6.1"
 streaming-iterator = "0.1"
 rayon = "1.10"
 sha2 = "0.10"
+md-5 = "0.10"
 tempfile = "3"
 dlway-harness = { path = "../kortex/harness" }
 tokio-tungstenite = "0.20"
 futures-util = "0.3"
 bytes = "1"
 lazy_static = "1.5.0"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "tiff", "webp"], optional = true }
+webp = { version = "0.3", optional = true }
+# asm/nasm disabled: nasm is not assumed present on dev/CI machines; the
+# pure-Rust path is slower but has no external toolchain dependency.
+ravif = { version = "0.11", default-features = false, features = ["threading"], optional = true }
+rgb = { version = "0.8", optional = true }
+redis = { version = "0.27", default-features = false, features = ["tokio-rustls-comp", "connection-manager"], optional = true }
+# Postgres/MySQL only — SQLite reuses the already-present `rusqlite` to
+# avoid pulling in sqlx's sqlite driver as well (master plan §7 decision).
+sqlx = { version = "=0.8.6", default-features = false, features = ["runtime-tokio-rustls", "postgres"], optional = true }
+sqlparser = { version = "0.52", optional = true }
+
+[features]
+default = ["module-imageopt", "module-caching-tester", "module-db-optimizer"]
+# Gates the Image Optimizer's native WebP/AVIF codecs (master plan §7) —
+# ravif/rav1e is a heavy compile; disable with --no-default-features for a
+# faster edit/check loop when not touching that module.
+module-imageopt = ["dep:image", "dep:webp", "dep:ravif", "dep:rgb"]
+module-caching-tester = ["dep:redis"]
+module-db-optimizer = ["dep:sqlx", "dep:sqlparser"]
 
 [dev-dependencies]
 criterion = { version = "0.5", features = ["html_reports"] }

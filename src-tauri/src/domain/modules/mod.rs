@@ -1,0 +1,56 @@
+//! Shared data layer consumed by multiple DLWAY modules (compliance
+//! scanners, reporters). Distinct from `domain::extensions`, which holds
+//! the module *installer* (registry/catalog/job runner) itself.
+
+pub mod a11y;
+pub mod api_docs;
+pub mod automl;
+pub mod bundle_analyzer;
+#[cfg(feature = "module-caching-tester")]
+pub mod caching_tester;
+pub mod cdn_configurator;
+pub mod code_docs;
+pub mod compliance_reports;
+#[cfg(feature = "module-db-optimizer")]
+pub mod db_optimizer;
+#[cfg(feature = "module-db-optimizer")]
+pub mod db_optimizer_postgres;
+#[cfg(feature = "module-db-optimizer")]
+pub mod db_optimizer_sqlite;
+pub mod docs_hub;
+pub mod dvc;
+pub mod exec_summary;
+pub mod experiments;
+pub mod feature_store;
+pub mod findings_store;
+pub mod gdpr;
+pub mod gdpr_detectors;
+pub mod gdpr_terms;
+pub mod gdpr_trackers;
+#[cfg(feature = "module-imageopt")]
+pub mod image_optimizer;
+pub mod knowledge_base;
+pub mod lighthouse;
+pub mod model_builder;
+pub mod monitoring;
+pub mod nist;
+pub mod nist_data;
+pub mod nist_hygiene;
+pub mod onboarding;
+pub mod owasp;
+pub mod owasp_rules_data;
+pub mod owasp_sast;
+pub mod owasp_secrets;
+pub mod pci;
+pub mod pci_pan;
+pub mod pci_requirements;
+pub mod pci_terms;
+pub mod perf_hub;
+pub mod pipelines;
+pub mod runbooks;
+pub mod sca;
+pub mod sca_licenses;
+pub mod sca_lockfiles;
+pub mod sca_osv;
+pub mod sca_owasp_dc;
+pub mod serving;

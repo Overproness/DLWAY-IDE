@@ -1,3 +1,4 @@
+use crate::architecture_imports;
 use crate::workspace_compat::{
     delete_kiro_hook, dispatch_hooks, ensure_unified_scaffold, format_steering_for_prompt,
     list_agent_runs, load_kiro_hooks, load_steering_docs, save_agent_run, save_kiro_hook,
@@ -5,6 +6,7 @@ use crate::workspace_compat::{
 };
 use crate::EditorState;
 use serde_json::Value;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use tauri::State;
 
@@ -220,4 +222,83 @@ pub async fn workspace_architecture_layout(
     .map_err(|e| e.to_string())?;
 
     Ok(serde_json::json!(layout))
+}
+
+/// Extends `workspace_architecture_layout` with resolved import edges and
+/// cycle detection, for the Architecture Visualizer's "Imports" view.
+#[tauri::command]
+pub async fn workspace_architecture_graph(
+    state: tauri::State<'_, crate::EditorState>,
+    root: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let root = match root {
+        Some(r) if !r.trim().is_empty() => std::path::PathBuf::from(r),
+        _ => state
+            .editor
+            .active_root
+            .lock()
+            .await
+            .clone()
+            .ok_or("No workspace open")?,
+    };
+
+    let result = tokio::task::spawn_blocking(move || {
+        let (collected, truncated) = architecture_imports::collect_source_files(
+            &root,
+            architecture_imports::MAX_FILES,
+        );
+
+        let rel_set: HashSet<String> = collected.iter().map(|f| f.rel.clone()).collect();
+
+        let mut all_imports = Vec::new();
+        let mut external_import_count: HashMap<String, u32> = HashMap::new();
+
+        for file in &collected {
+            let ext = file
+                .abs_path
+                .extension()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_lowercase();
+            let Ok(content) = std::fs::read_to_string(&file.abs_path) else {
+                continue;
+            };
+            let (edges, external) = architecture_imports::extract_imports(&file.rel, &content, &ext, &rel_set);
+            if external > 0 {
+                external_import_count.insert(file.rel.clone(), external);
+            }
+            all_imports.extend(edges);
+        }
+
+        let nodes: Vec<String> = collected.iter().map(|f| f.rel.clone()).collect();
+        let cycles = architecture_imports::find_cycles(&nodes, &all_imports);
+
+        let files_json: Vec<Value> = collected
+            .iter()
+            .enumerate()
+            .map(|(id, f)| {
+                serde_json::json!({
+                    "id": id,
+                    "path": f.rel,
+                    "functions": f.symbols.iter().map(|s| serde_json::json!({
+                        "name": s.name,
+                        "line": s.line,
+                        "type": s.symbol_type,
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+
+        serde_json::json!({
+            "files": files_json,
+            "imports": all_imports,
+            "cycles": cycles,
+            "truncated": truncated,
+            "external_import_count": external_import_count,
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    Ok(result)
 }

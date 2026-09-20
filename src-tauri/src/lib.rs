@@ -23,7 +23,9 @@ pub(crate) use domain::workspace::ide_shell;
 pub use application::jobs;
 pub(crate) use domain::workspace::kairos;
 pub(crate) use domain::ai::ml_studio;
+pub(crate) use domain::extensions::module_jobs;
 pub(crate) use domain::extensions::module_registry;
+pub(crate) use domain::modules::findings_store;
 pub(crate) use domain::extensions::skill_audit;
 pub(crate) use domain::extensions::skill_store;
 pub use domain::workspace::specs_db;
@@ -54,6 +56,11 @@ pub(crate) use application::commands::lsp as lsp_commands;
 pub(crate) use application::commands::mcp as mcp_commands;
 pub(crate) use application::commands::model as model_commands;
 pub(crate) use application::commands::module as module_commands;
+pub(crate) use application::commands::modules_compliance as modules_compliance_commands;
+pub(crate) use application::commands::modules_docs as modules_docs_commands;
+pub(crate) use application::commands::modules_ml as modules_ml_commands;
+pub(crate) use application::commands::modules_perf as modules_perf_commands;
+pub(crate) use application::commands::modules_shared as modules_shared_commands;
 pub(crate) use application::commands::performance as performance_commands;
 pub(crate) use application::commands::port as port_commands;
 pub(crate) use application::commands::pytorch as pytorch_commands;
@@ -94,6 +101,7 @@ pub use domain::memory::memory_optimizer;
 pub(crate) use domain::memory::memory_layer;
 pub(crate) use domain::memory::memory_store;
 pub(crate) use domain::indexing::ann_index;
+pub(crate) use domain::indexing::architecture_imports;
 pub(crate) use domain::indexing::context_indexer;
 pub(crate) use domain::indexing::embeddings;
 pub(crate) use domain::indexing::knowledge_distiller;
@@ -399,6 +407,7 @@ pub fn run() {
             cursor_commands::cursor_reload_workspace,
             workspace_commands::workspace_scan,
             workspace_commands::workspace_architecture_layout,
+            workspace_commands::workspace_architecture_graph,
             workspace_commands::workspace_init,
             workspace_commands::workspace_reload,
             workspace_commands::workspace_get_steering,
@@ -489,6 +498,7 @@ pub fn run() {
             ml_studio::ml_studio_list_runs,
             ml_studio::ml_studio_get_run_metrics,
             ml_studio::ml_studio_get_active_run,
+            ml_studio::ml_studio_validate_model_file,
             ml_studio::ml_studio_infer,
             ml_studio::ml_studio_install_deps,
             ml_studio::ml_studio_dataset_stats,
@@ -794,6 +804,230 @@ pub fn run() {
             module_commands::modules_set_enabled,
             module_commands::modules_launch,
             module_commands::modules_default_catalog_url,
+            modules_shared_commands::module_job_start,
+            modules_shared_commands::module_job_cancel,
+            modules_shared_commands::module_job_status,
+            modules_shared_commands::module_job_list,
+            modules_shared_commands::module_job_tail,
+            modules_shared_commands::findings_query,
+            modules_shared_commands::findings_set_status,
+            modules_shared_commands::findings_stats,
+            modules_shared_commands::findings_export,
+            modules_shared_commands::preview_serve_dir,
+            modules_shared_commands::preview_stop,
+            modules_docs_commands::kb_init,
+            modules_docs_commands::kb_index,
+            modules_docs_commands::kb_read_page,
+            modules_docs_commands::kb_write_page,
+            modules_docs_commands::kb_create_page,
+            modules_docs_commands::kb_delete_page,
+            modules_docs_commands::kb_rename_page,
+            modules_docs_commands::kb_search,
+            modules_docs_commands::kb_graph,
+            modules_docs_commands::apidocs_detect,
+            modules_docs_commands::apidocs_parse,
+            modules_docs_commands::apidocs_parse_text,
+            modules_docs_commands::apidocs_read_text,
+            modules_docs_commands::apidocs_save,
+            modules_docs_commands::apidocs_try_request,
+            modules_docs_commands::apidocs_write_export,
+            modules_docs_commands::codedocs_detect,
+            modules_docs_commands::codedocs_scaffold,
+            modules_docs_commands::codedocs_write_scaffold,
+            modules_docs_commands::codedocs_count_pages,
+            modules_docs_commands::codedocs_coverage,
+            modules_docs_commands::runbooks_list,
+            modules_docs_commands::runbooks_read,
+            modules_docs_commands::runbooks_write,
+            modules_docs_commands::runbooks_create,
+            modules_docs_commands::runbooks_drill_get,
+            modules_docs_commands::runbooks_drill_save,
+            modules_docs_commands::runbooks_parse_steps,
+            modules_docs_commands::onboarding_analyze,
+            modules_docs_commands::onboarding_model_get,
+            modules_docs_commands::onboarding_model_save,
+            modules_docs_commands::onboarding_write,
+            modules_docs_commands::onboarding_read_existing,
+            modules_docs_commands::docshub_report,
+            modules_perf_commands::bundle_detect,
+            modules_perf_commands::bundle_parse_stats,
+            modules_perf_commands::bundle_parse_visualizer,
+            modules_perf_commands::bundle_scan_dist,
+            modules_perf_commands::bundle_budgets_get,
+            modules_perf_commands::bundle_budgets_save,
+            modules_perf_commands::bundle_build_snapshot,
+            modules_perf_commands::bundle_snapshot_add,
+            modules_perf_commands::bundle_snapshots,
+            #[cfg(feature = "module-imageopt")]
+            modules_perf_commands::imgopt_scan,
+            #[cfg(feature = "module-imageopt")]
+            modules_perf_commands::imgopt_estimate,
+            #[cfg(feature = "module-imageopt")]
+            modules_perf_commands::imgopt_convert,
+            #[cfg(feature = "module-imageopt")]
+            modules_perf_commands::imgopt_cancel,
+            #[cfg(feature = "module-imageopt")]
+            modules_perf_commands::imgopt_compare,
+            #[cfg(feature = "module-imageopt")]
+            modules_perf_commands::imgopt_state_get,
+            #[cfg(feature = "module-imageopt")]
+            modules_perf_commands::imgopt_state_save,
+            #[cfg(feature = "module-caching-tester")]
+            modules_perf_commands::cache_conn_list,
+            #[cfg(feature = "module-caching-tester")]
+            modules_perf_commands::cache_conn_save,
+            #[cfg(feature = "module-caching-tester")]
+            modules_perf_commands::cache_conn_delete,
+            #[cfg(feature = "module-caching-tester")]
+            modules_perf_commands::cache_test,
+            #[cfg(feature = "module-caching-tester")]
+            modules_perf_commands::cache_connect,
+            #[cfg(feature = "module-caching-tester")]
+            modules_perf_commands::cache_disconnect,
+            #[cfg(feature = "module-caching-tester")]
+            modules_perf_commands::cache_sample_start,
+            #[cfg(feature = "module-caching-tester")]
+            modules_perf_commands::cache_sample_stop,
+            #[cfg(feature = "module-caching-tester")]
+            modules_perf_commands::cache_scan,
+            #[cfg(feature = "module-caching-tester")]
+            modules_perf_commands::cache_get_value,
+            #[cfg(feature = "module-caching-tester")]
+            modules_perf_commands::cache_del,
+            #[cfg(feature = "module-caching-tester")]
+            modules_perf_commands::cache_bench,
+            #[cfg(feature = "module-caching-tester")]
+            modules_perf_commands::cache_bench_history,
+            #[cfg(feature = "module-caching-tester")]
+            modules_perf_commands::cache_raw,
+            #[cfg(feature = "module-db-optimizer")]
+            modules_perf_commands::dbopt_conn_list,
+            #[cfg(feature = "module-db-optimizer")]
+            modules_perf_commands::dbopt_conn_save,
+            #[cfg(feature = "module-db-optimizer")]
+            modules_perf_commands::dbopt_conn_delete,
+            #[cfg(feature = "module-db-optimizer")]
+            modules_perf_commands::dbopt_test,
+            #[cfg(feature = "module-db-optimizer")]
+            modules_perf_commands::dbopt_slow_queries,
+            #[cfg(feature = "module-db-optimizer")]
+            modules_perf_commands::dbopt_explain,
+            #[cfg(feature = "module-db-optimizer")]
+            modules_perf_commands::dbopt_recommendations,
+            #[cfg(feature = "module-db-optimizer")]
+            modules_perf_commands::dbopt_schema,
+            modules_perf_commands::cdn_policy_get,
+            modules_perf_commands::cdn_policy_save,
+            modules_perf_commands::cdn_write_files,
+            modules_perf_commands::cdn_parse_existing,
+            modules_perf_commands::cdn_live_check,
+            modules_perf_commands::lhci_detect,
+            modules_perf_commands::lhci_parse_report,
+            modules_perf_commands::lhci_runs,
+            modules_perf_commands::lhci_run_save,
+            modules_perf_commands::lhci_write_ci,
+            modules_perf_commands::perfhub_report,
+            modules_compliance_commands::a11y_scan,
+            modules_compliance_commands::a11y_contrast_pairs,
+            modules_compliance_commands::a11y_contrast_check,
+            modules_compliance_commands::a11y_parse_axe,
+            modules_compliance_commands::a11y_config_get,
+            modules_compliance_commands::a11y_config_save,
+            modules_compliance_commands::owasp_scan,
+            modules_compliance_commands::owasp_secrets_only,
+            modules_compliance_commands::owasp_suppress,
+            modules_compliance_commands::owasp_a06_available,
+            modules_compliance_commands::owasp_config_get,
+            modules_compliance_commands::owasp_config_save,
+            modules_compliance_commands::gdpr_scan,
+            modules_compliance_commands::gdpr_pii_map,
+            modules_compliance_commands::gdpr_where,
+            modules_compliance_commands::gdpr_ropa_get,
+            modules_compliance_commands::gdpr_ropa_save,
+            modules_compliance_commands::gdpr_config_get,
+            modules_compliance_commands::gdpr_config_save,
+            modules_compliance_commands::pci_scan_evidence,
+            modules_compliance_commands::pci_assessment_get,
+            modules_compliance_commands::pci_assessment_save,
+            modules_compliance_commands::pci_apply_evidence,
+            modules_compliance_commands::pci_report,
+            modules_compliance_commands::nist_assess,
+            modules_compliance_commands::nist_crosswalk,
+            modules_compliance_commands::nist_poam_get,
+            modules_compliance_commands::nist_poam_save,
+            modules_compliance_commands::nist_report,
+            modules_compliance_commands::nist_profile_get,
+            modules_compliance_commands::nist_profile_save,
+            modules_compliance_commands::sca_detect,
+            modules_compliance_commands::sca_scan,
+            modules_compliance_commands::sca_licenses,
+            modules_compliance_commands::sca_dc_status,
+            modules_compliance_commands::sca_dc_parse,
+            modules_compliance_commands::sca_snapshots,
+            modules_compliance_commands::report_build_model,
+            modules_compliance_commands::report_write,
+            modules_compliance_commands::report_config_get,
+            modules_compliance_commands::report_config_save,
+            modules_compliance_commands::report_branding_get,
+            modules_compliance_commands::report_branding_save,
+            modules_compliance_commands::execsum_build,
+            modules_compliance_commands::execsum_snapshot,
+            modules_compliance_commands::execsum_config_get,
+            modules_compliance_commands::execsum_config_save,
+            modules_compliance_commands::execsum_write,
+            modules_ml_commands::mlbuild_graph_get,
+            modules_ml_commands::mlbuild_graph_save,
+            modules_ml_commands::mlbuild_write_code,
+            modules_ml_commands::mlbuild_list,
+            modules_ml_commands::dvc_detect,
+            modules_ml_commands::dvc_parse_local,
+            modules_ml_commands::dvc_parse_json,
+            modules_ml_commands::exp_detect,
+            modules_ml_commands::exp_default_sqlite_path,
+            modules_ml_commands::exp_list_experiments,
+            modules_ml_commands::exp_list_runs,
+            modules_ml_commands::exp_run_detail,
+            modules_ml_commands::exp_metric_history,
+            modules_ml_commands::exp_artifacts,
+            modules_ml_commands::serve_detect,
+            modules_ml_commands::serve_package,
+            modules_ml_commands::serve_health,
+            modules_ml_commands::serve_test,
+            modules_ml_commands::serve_load,
+            modules_ml_commands::serve_write_deploy,
+            modules_ml_commands::serve_setup_save,
+            modules_ml_commands::serve_setup_list,
+            modules_ml_commands::serve_setup_delete,
+            modules_ml_commands::feast_detect,
+            modules_ml_commands::feast_registry,
+            modules_ml_commands::feast_list_definition_files,
+            modules_ml_commands::feast_read_definition_file,
+            modules_ml_commands::feast_write_definition_file,
+            modules_ml_commands::feast_write_snippet,
+            modules_ml_commands::mon_create,
+            modules_ml_commands::mon_list,
+            modules_ml_commands::mon_build_baseline,
+            modules_ml_commands::mon_get_baseline,
+            modules_ml_commands::mon_score_batch,
+            modules_ml_commands::mon_batches,
+            modules_ml_commands::automl_detect,
+            modules_ml_commands::automl_create_run,
+            modules_ml_commands::automl_runs,
+            modules_ml_commands::automl_run,
+            modules_ml_commands::automl_write_script,
+            modules_ml_commands::automl_read_native_hpo_results,
+            modules_ml_commands::automl_read_generic_leaderboard,
+            modules_ml_commands::automl_save_leaderboard,
+            modules_ml_commands::automl_promote,
+            modules_ml_commands::pipe_detect,
+            modules_ml_commands::pipe_save,
+            modules_ml_commands::pipe_get,
+            modules_ml_commands::pipe_list,
+            modules_ml_commands::pipe_delete,
+            modules_ml_commands::pipe_write_generated_code,
+            modules_ml_commands::pipe_save_run,
+            modules_ml_commands::pipe_runs,
+            modules_ml_commands::pipe_run,
             workspace_settings_commands::get_workspace_settings,
             workspace_settings_commands::update_workspace_settings,
             port_commands::list_listening_ports,

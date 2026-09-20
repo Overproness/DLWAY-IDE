@@ -51,6 +51,9 @@ export class TauriMlStudioRepository implements IMlStudioRepository {
     getActiveRun(root: string) {
         return invoke<string | null>('ml_studio_get_active_run', { root });
     }
+    validateModelFile(root: string, path: string) {
+        return invoke<{ ok: boolean; error?: string; params?: number }>('ml_studio_validate_model_file', { root, path });
+    }
     datasetStats(root: string, csvName: string, targetColumn?: string) {
         return invoke<Record<string, unknown>>('ml_studio_dataset_stats', { root, csvName, targetColumn });
     }

@@ -17,6 +17,7 @@ export const runMlInference = (root: string, runId: string, input: Record<string
 export const installMlDeps = () => mlStudioRepository.installDeps();
 export const getMlRunMetrics = (root: string, runId: string) => mlStudioRepository.getRunMetrics(root, runId);
 export const getMlActiveRun = (root: string) => mlStudioRepository.getActiveRun(root);
+export const validateMlModelFile = (root: string, path: string) => mlStudioRepository.validateModelFile(root, path);
 export const getMlDatasetStats = (root: string, csvName: string, targetColumn?: string) =>
     mlStudioRepository.datasetStats(root, csvName, targetColumn);
 export const getMlModelSummary = (root: string, runId: string) => mlStudioRepository.modelSummary(root, runId);

@@ -6,7 +6,9 @@ export interface MlStudioConfig {
     embed_model: string;
     early_stop_patience: number;
     model_template: string;
-    model_source: string;
+    model_source: 'builtin' | 'file';
+    /** Workspace-relative path under .dlway/ml/models/ when model_source is 'file'. */
+    model_path?: string | null;
 }
 
 export interface MlDatasetEntry {
@@ -82,6 +84,7 @@ export interface IMlStudioRepository {
     installDeps(): Promise<{ ok: boolean; stdout?: string; stderr?: string }>;
     getRunMetrics(root: string, runId: string): Promise<MlRunMetrics>;
     getActiveRun(root: string): Promise<string | null>;
+    validateModelFile(root: string, path: string): Promise<{ ok: boolean; error?: string; params?: number }>;
     datasetStats(root: string, csvName: string, targetColumn?: string): Promise<Record<string, unknown>>;
     modelSummary(root: string, runId: string): Promise<Record<string, unknown>>;
     modelGraph(root: string, runId: string): Promise<{ svg: string; path?: string }>;

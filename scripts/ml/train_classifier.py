@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Train a small tabular classifier from .dlway/ml/manifest.json (PyTorch)."""
+import importlib.util
 import json
 import subprocess
 import sys
@@ -26,6 +27,38 @@ class MLP(nn.Module):
 
     def forward(self, x):
         return self.net(x)
+
+
+def build_model(root: Path, in_dim: int, hidden: int, out_dim: int, cfg: dict) -> nn.Module:
+    """Builds the training model — the builtin MLP, or a custom `.py` file
+    under `.dlway/ml/models/` exposing `build_model(input_dim, output_dim,
+    config) -> nn.Module` (see the Visual Model Builder module, which
+    generates exactly this contract)."""
+    if cfg.get("model_source") != "file":
+        return MLP(in_dim, hidden, out_dim)
+
+    model_path = cfg.get("model_path")
+    if not model_path:
+        raise SystemExit("model_source is 'file' but config has no model_path")
+
+    models_dir = (root / ".dlway" / "ml" / "models").resolve()
+    custom_path = (root / model_path).resolve()
+    if models_dir not in custom_path.parents and custom_path != models_dir:
+        raise SystemExit(f"custom models must live under {models_dir}")
+    if not custom_path.exists():
+        raise SystemExit(f"model file not found: {custom_path}")
+
+    spec = importlib.util.spec_from_file_location("dlway_custom_model", custom_path)
+    if spec is None or spec.loader is None:
+        raise SystemExit(f"could not load module spec for {custom_path}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    if not hasattr(mod, "build_model"):
+        raise SystemExit(f"{custom_path} must define build_model(input_dim, output_dim, config)")
+    model = mod.build_model(in_dim, out_dim, cfg)
+    if not isinstance(model, nn.Module):
+        raise SystemExit(f"{custom_path}: build_model() must return an nn.Module")
+    return model
 
 
 def gpu_mem_mb() -> float | None:
@@ -108,7 +141,7 @@ def main():
     x_val = torch.tensor(val_df[feature_cols].values, dtype=torch.float32, device=device)
     y_val = torch.tensor([class_to_idx[v] for v in val_df[target]], dtype=torch.long, device=device)
 
-    model = MLP(len(feature_cols), hidden, len(classes)).to(device)
+    model = build_model(root, len(feature_cols), hidden, len(classes), cfg).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=lr)
     loss_fn = nn.CrossEntropyLoss()
     loader = DataLoader(

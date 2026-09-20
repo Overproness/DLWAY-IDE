@@ -12,6 +12,7 @@ export default defineConfig({
             'src/application/**/__tests__/**/*.test.ts',
             'src/domain/**/__tests__/**/*.test.ts',
             'src/infrastructure/__tests__/**/*.test.ts',
+            'src/components/**/__tests__/**/*.test.ts',
         ],
         environment: 'node',
         pool: 'forks',

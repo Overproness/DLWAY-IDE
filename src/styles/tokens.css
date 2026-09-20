@@ -58,11 +58,39 @@
     --color-hover: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.05));
     --color-active: var(--vscode-list-activeSelectionBackground, rgba(0, 122, 204, 0.3));
 
+    /* ── Data visualization (dataviz skill) — categorical palette ─────────
+       8 hues, fixed order (never cycled), validated against this app's dark
+       surface (#1e1e1e): CVD ΔE worst-adjacent 10.3 (floor band — ships with
+       direct labels/legend as the required secondary encoding), all 8 clear
+       3:1 contrast. Values are the dark-mode step of the skill's reference
+       palette — same "fixed dark-oriented hex" convention already used by
+       --color-accent-green/red/yellow/blue above; on a light VSCode theme,
+       relief is the same as those tokens: pair color with a visible label,
+       never color alone. */
+    --chart-cat-1: #3987e5; /* blue */
+    --chart-cat-2: #199e70; /* aqua */
+    --chart-cat-3: #c98500; /* yellow */
+    --chart-cat-4: #008300; /* green */
+    --chart-cat-5: #9085e9; /* violet */
+    --chart-cat-6: #e66767; /* red */
+    --chart-cat-7: #d55181; /* magenta */
+    --chart-cat-8: #d95926; /* orange */
+    /* Sequential (magnitude): one hue, light→dark, anchored on categorical slot 1. */
+    --chart-seq-100: #cde2fb;
+    --chart-seq-300: #6da7ec;
+    --chart-seq-500: #256abf;
+    --chart-seq-700: #0d366b;
+    /* Diverging (polarity): blue (chart-cat-1) <-> red (chart-cat-6), neutral midpoint. */
+    --chart-diverging-neutral: #383835;
+
     /* ── Z-index scale ──────────────────────────────────────────────────── */
     --z-base: 1;
     --z-panel: 100;
     --z-sidebar: 200;
     --z-overlay: 500;
+    /* Full-screen module panel overlays (ModulePanelShell) — above the
+       sidebar/overlay layer, below true modals (confirm dialogs, etc). */
+    --z-panel-overlay: 900;
     --z-modal: 1000;
     --z-tooltip: 9999;
     --z-statusbar: 1000;

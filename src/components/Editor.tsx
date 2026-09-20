@@ -909,6 +909,61 @@ const Editor: React.FC<EditorProps> = React.memo(({ tabId: forcedTabId }) => {
         return () => { unlisten.then(f => f()); };
     }, []);
 
+    // Accessibility Checker: while its panel is open, mirror findings into
+    // Monaco markers (owner "a11y") for whichever open files they belong to.
+    // Models not present in the payload get an empty array so stale markers
+    // clear on rescan/panel close (see A11yPanel.tsx).
+    useEffect(() => {
+        const handler = (e: Event) => {
+            const { markersByFile } = (e as CustomEvent).detail as { markersByFile: Record<string, any[]> };
+            import('monaco-editor').then((monaco) => {
+                const models = monaco.editor.getModels();
+                for (const model of models) {
+                    const mp = model.uri.path.replace(/^\//, '').replace(/\\/g, '/');
+                    const markers = markersByFile[mp] ?? markersByFile[model.uri.path] ?? [];
+                    monaco.editor.setModelMarkers(model, 'a11y', markers);
+                }
+            });
+        };
+        window.addEventListener('a11y:set-markers', handler);
+        return () => window.removeEventListener('a11y:set-markers', handler);
+    }, []);
+
+    // OWASP Top 10 Checker: same pattern as the accessibility markers above,
+    // just a different owner/event name (see OwaspPanel.tsx).
+    useEffect(() => {
+        const handler = (e: Event) => {
+            const { markersByFile } = (e as CustomEvent).detail as { markersByFile: Record<string, any[]> };
+            import('monaco-editor').then((monaco) => {
+                const models = monaco.editor.getModels();
+                for (const model of models) {
+                    const mp = model.uri.path.replace(/^\//, '').replace(/\\/g, '/');
+                    const markers = markersByFile[mp] ?? markersByFile[model.uri.path] ?? [];
+                    monaco.editor.setModelMarkers(model, 'owasp', markers);
+                }
+            });
+        };
+        window.addEventListener('owasp:set-markers', handler);
+        return () => window.removeEventListener('owasp:set-markers', handler);
+    }, []);
+
+    // GDPR Checker: same pattern as the a11y/owasp markers above.
+    useEffect(() => {
+        const handler = (e: Event) => {
+            const { markersByFile } = (e as CustomEvent).detail as { markersByFile: Record<string, any[]> };
+            import('monaco-editor').then((monaco) => {
+                const models = monaco.editor.getModels();
+                for (const model of models) {
+                    const mp = model.uri.path.replace(/^\//, '').replace(/\\/g, '/');
+                    const markers = markersByFile[mp] ?? markersByFile[model.uri.path] ?? [];
+                    monaco.editor.setModelMarkers(model, 'gdpr', markers);
+                }
+            });
+        };
+        window.addEventListener('gdpr:set-markers', handler);
+        return () => window.removeEventListener('gdpr:set-markers', handler);
+    }, []);
+
     // Agent "hands" indicator (Windsurf-style): show animated gutter decoration
     // on the file the agent is currently editing.
     const agentEditDecorationsRef = useRef<string[]>([]);

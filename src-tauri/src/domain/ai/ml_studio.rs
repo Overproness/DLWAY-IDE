@@ -29,6 +29,10 @@ pub struct MlStudioConfig {
     pub model_template: String,
     #[serde(default = "default_model_source")]
     pub model_source: String,
+    /// Workspace-relative path to a custom model `.py` file when
+    /// `model_source == "file"`. Must resolve under `.dlway/ml/models/`.
+    #[serde(default)]
+    pub model_path: Option<String>,
 }
 
 fn default_early_stop() -> u32 {
@@ -52,6 +56,7 @@ impl Default for MlStudioConfig {
             early_stop_patience: 3,
             model_template: "tabular_mlp".to_string(),
             model_source: "builtin".to_string(),
+            model_path: None,
         }
     }
 }
@@ -210,6 +215,49 @@ fn csv_columns(path: &Path) -> Result<Vec<String>, String> {
         .collect())
 }
 
+/// Resolves `..`/`.` components purely lexically (no filesystem access),
+/// so the containment check below works identically whether or not the
+/// target exists yet — `Path::canonicalize()` can't be used for that half
+/// (it errors on a missing file) and mixing canonicalized with
+/// non-canonicalized paths is unreliable on Windows (canonicalize adds a
+/// `\\?\` prefix that breaks `starts_with` against a plain path).
+fn lexically_normalize(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for component in path.components() {
+        match component {
+            std::path::Component::ParentDir => {
+                out.pop();
+            }
+            std::path::Component::CurDir => {}
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out
+}
+
+/// Confirms a custom model path resolves under `.dlway/ml/models/` before
+/// a training job is ever spawned — the Visual Model Builder (and any
+/// other caller) can only point training at files in that sandboxed dir.
+fn validate_custom_model_path(root: &str, model_path: Option<&str>) -> Result<(), String> {
+    let model_path = model_path.ok_or_else(|| "model_source is 'file' but config has no model_path".to_string())?;
+    let models_dir = lexically_normalize(&ml_root(root).join("models"));
+    let candidate = lexically_normalize(&PathBuf::from(root).join(model_path));
+    if !candidate.starts_with(&models_dir) {
+        return Err(format!("custom models must live under {}", models_dir.display()));
+    }
+    if !candidate.is_file() {
+        return Err(format!("model file not found: {}", candidate.display()));
+    }
+    Ok(())
+}
+
+/// True if `pid` is still a running process on this machine.
+fn pid_is_alive(pid: u32) -> bool {
+    let mut sys = sysinfo::System::new();
+    sys.refresh_processes();
+    sys.process(sysinfo::Pid::from_u32(pid)).is_some()
+}
+
 #[tauri::command]
 pub async fn ml_studio_init(root: String) -> Result<serde_json::Value, String> {
     let ml = ml_root(&root);
@@ -350,6 +398,9 @@ pub async fn ml_studio_train(
         return Err("No prepared dataset — run Prepare Data first".to_string());
     }
     let cfg = read_config(&ml.join("config.json"));
+    if cfg.model_source == "file" {
+        validate_custom_model_path(&root, cfg.model_path.as_deref())?;
+    }
     let run_id = if let Some(ref rid) = resume_run_id {
         let ckpt = ml.join("runs").join(rid).join("checkpoint.pt");
         if !ckpt.exists() {
@@ -588,10 +639,89 @@ pub async fn ml_studio_get_active_run(root: String) -> Result<Option<String>, St
     let manifest: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&manifest_path).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
-    Ok(manifest
-        .get("run_id")
-        .and_then(|v| v.as_str())
-        .map(String::from))
+    let Some(run_id) = manifest.get("run_id").and_then(|v| v.as_str()).map(String::from) else {
+        return Ok(None);
+    };
+
+    // A run recorded as "training" whose process is no longer alive (app
+    // restart, crash) is stale — synthesize a failed status instead of
+    // leaving it permanently "running" in the UI.
+    let live_path = ml_root(&root).join("runs").join(&run_id).join("live_metrics.json");
+    if live_path.exists() {
+        if let Ok(text) = std::fs::read_to_string(&live_path) {
+            if let Ok(mut live) = serde_json::from_str::<serde_json::Value>(&text) {
+                let is_training = live.get("status").and_then(|v| v.as_str()) == Some("training");
+                if is_training {
+                    let pid = ML_TRAIN_PIDS.lock().ok().and_then(|p| p.get(&run_id).copied());
+                    let alive = pid.map(pid_is_alive).unwrap_or(false);
+                    if !alive {
+                        if let Some(obj) = live.as_object_mut() {
+                            obj.insert("status".to_string(), serde_json::json!("failed"));
+                            obj.insert(
+                                "error".to_string(),
+                                serde_json::json!("process no longer running (stale after restart or crash)"),
+                            );
+                        }
+                        let _ = std::fs::write(&live_path, serde_json::to_string_pretty(&live).unwrap_or_default());
+                        return Ok(None);
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(Some(run_id))
+}
+
+#[tauri::command]
+pub async fn ml_studio_validate_model_file(root: String, path: String) -> Result<serde_json::Value, String> {
+    if let Err(e) = validate_custom_model_path(&root, Some(&path)) {
+        return Ok(serde_json::json!({ "ok": false, "error": e }));
+    }
+    let py = resolve_python()?;
+    let abs_path = PathBuf::from(&root).join(&path);
+
+    const SNIPPET: &str = r#"
+import importlib.util, sys, json
+path = sys.argv[1]
+spec = importlib.util.spec_from_file_location("dlway_custom_model", path)
+if spec is None or spec.loader is None:
+    print(json.dumps({"ok": False, "error": "could not load module spec"}))
+    sys.exit(0)
+mod = importlib.util.module_from_spec(spec)
+try:
+    spec.loader.exec_module(mod)
+except Exception as e:
+    print(json.dumps({"ok": False, "error": f"{type(e).__name__}: {e}"}))
+    sys.exit(0)
+if not hasattr(mod, "build_model"):
+    print(json.dumps({"ok": False, "error": "missing build_model(input_dim, output_dim, config)"}))
+    sys.exit(0)
+try:
+    model = mod.build_model(8, 2, {})
+    params = sum(p.numel() for p in model.parameters())
+    print(json.dumps({"ok": True, "params": params}))
+except Exception as e:
+    print(json.dumps({"ok": False, "error": f"{type(e).__name__}: {e}"}))
+"#;
+
+    let mut cmd = tokio::process::Command::new(&py);
+    cmd.arg("-c").arg(SNIPPET).arg(abs_path.as_os_str());
+    cmd.stdout(Stdio::piped());
+    cmd.stderr(Stdio::piped());
+    cmd.kill_on_drop(true);
+
+    let output = tokio::time::timeout(std::time::Duration::from_secs(10), cmd.output())
+        .await
+        .map_err(|_| "validation timed out after 10s".to_string())?
+        .map_err(|e| e.to_string())?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        return Ok(serde_json::json!({ "ok": false, "error": stderr }));
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    serde_json::from_str(stdout.trim()).map_err(|e| format!("parse validation output: {e}"))
 }
 
 #[tauri::command]
@@ -1105,4 +1235,85 @@ pub async fn ml_studio_netron_url(root: String, run_id: String) -> Result<serde_
         "netron_embed": format!("https://netron.app/?embed=1"),
         "note": "Open Netron with exported ONNX from the run folder",
     }))
+}
+
+#[cfg(test)]
+mod plan02_tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    #[test]
+    fn validate_custom_model_path_rejects_paths_outside_models_dir() {
+        let dir = tempdir().unwrap();
+        let root = dir.path().to_str().unwrap();
+        std::fs::create_dir_all(dir.path().join(".dlway/ml/models")).unwrap();
+        // Outside the models dir entirely.
+        let err = validate_custom_model_path(root, Some("scripts/evil.py")).unwrap_err();
+        assert!(err.contains("must live under"));
+    }
+
+    #[test]
+    fn validate_custom_model_path_rejects_traversal_out_of_models_dir() {
+        let dir = tempdir().unwrap();
+        let root = dir.path().to_str().unwrap();
+        std::fs::create_dir_all(dir.path().join(".dlway/ml/models")).unwrap();
+        let err = validate_custom_model_path(root, Some(".dlway/ml/models/../../../etc/passwd")).unwrap_err();
+        assert!(err.contains("must live under") || err.contains("not found"));
+    }
+
+    #[test]
+    fn validate_custom_model_path_rejects_missing_file() {
+        let dir = tempdir().unwrap();
+        let root = dir.path().to_str().unwrap();
+        std::fs::create_dir_all(dir.path().join(".dlway/ml/models")).unwrap();
+        let err = validate_custom_model_path(root, Some(".dlway/ml/models/does_not_exist.py")).unwrap_err();
+        assert!(err.contains("not found"));
+    }
+
+    #[test]
+    fn validate_custom_model_path_accepts_a_real_file_inside_models_dir() {
+        let dir = tempdir().unwrap();
+        let root = dir.path().to_str().unwrap();
+        let models_dir = dir.path().join(".dlway/ml/models");
+        std::fs::create_dir_all(&models_dir).unwrap();
+        std::fs::write(models_dir.join("mlp.py"), "def build_model(i,o,c): pass").unwrap();
+        assert!(validate_custom_model_path(root, Some(".dlway/ml/models/mlp.py")).is_ok());
+    }
+
+    #[test]
+    fn validate_custom_model_path_requires_a_path_when_source_is_file() {
+        let dir = tempdir().unwrap();
+        let root = dir.path().to_str().unwrap();
+        let err = validate_custom_model_path(root, None).unwrap_err();
+        assert!(err.contains("no model_path"));
+    }
+
+    #[test]
+    fn pid_is_alive_is_true_for_the_current_process() {
+        assert!(pid_is_alive(std::process::id()));
+    }
+
+    #[test]
+    fn pid_is_alive_is_false_for_an_implausible_pid() {
+        // PID 4 is reserved (System) on Windows and vanishingly unlikely to
+        // exist as a normal process on any OS in a test sandbox; a huge
+        // value is safer still.
+        assert!(!pid_is_alive(u32::MAX - 1));
+    }
+
+    #[test]
+    fn ml_studio_config_default_has_no_custom_model_path() {
+        let cfg = MlStudioConfig::default();
+        assert_eq!(cfg.model_source, "builtin");
+        assert!(cfg.model_path.is_none());
+    }
+
+    #[test]
+    fn ml_studio_config_deserializes_without_model_path_for_backward_compat() {
+        // Configs saved before this field existed must still load.
+        let json = r#"{"epochs":10,"learning_rate":0.001,"hidden_size":32,"val_ratio":0.2,"embed_model":"x"}"#;
+        let cfg: MlStudioConfig = serde_json::from_str(json).unwrap();
+        assert_eq!(cfg.model_source, "builtin");
+        assert!(cfg.model_path.is_none());
+    }
 }

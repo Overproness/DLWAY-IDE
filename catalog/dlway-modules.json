@@ -1,9 +1,16 @@
 {
-  "version": 4,
-  "updated": "2026-06-06",
+  "version": 5,
+  "updated": "2026-07-05",
   "catalog_url": "https://raw.githubusercontent.com/Overproness/DLWAY-IDE/main/catalog/dlway-modules.json",
   "publisher": "DLWAY",
-  "categories": [],
+  "categories": [
+    { "id": "dev-tools", "label": "Developer Tools", "icon": "tools" },
+    { "id": "tech-industry", "label": "Industry Tools", "icon": "organization" },
+    { "id": "documentation", "label": "Documentation", "icon": "book" },
+    { "id": "performance", "label": "Performance", "icon": "dashboard" },
+    { "id": "ai-ml", "label": "AI & Machine Learning", "icon": "beaker" },
+    { "id": "compliance", "label": "Compliance & Security", "icon": "shield" }
+  ],
   "modules": [
     {
       "id": "architecture-visualizer",
@@ -12,10 +19,12 @@
       "category": "dev-tools",
       "kind": "component",
       "component_id": "architecture-visualizer",
+      "native_rust": true,
       "size_mb": 2,
       "tags": [
         "graph",
-        "deps"
+        "deps",
+        "imports"
       ]
     },
     {
@@ -25,347 +34,353 @@
       "category": "tech-industry",
       "kind": "component",
       "component_id": "pytorch-studio",
+      "requires": ["python3"],
       "size_mb": 8,
       "tags": [
         "pytorch",
-        "ml"
+        "ml",
+        "training"
       ]
     },
     {
       "id": "accessibility-checker",
       "name": "Accessibility Checker",
-      "description": "WCAG compliance scanner for web and UI projects.",
+      "description": "WCAG 2.1/2.2 scanner for web and UI projects — static analysis plus optional live axe-core audit.",
       "category": "tech-industry",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-a11y",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 20,
+      "kind": "component",
+      "component_id": "accessibility-checker",
+      "native_rust": true,
+      "size_mb": 2,
       "tags": [
         "wcag",
-        "a11y"
+        "a11y",
+        "accessibility"
       ]
     },
     {
       "id": "performance-profiler",
-      "name": "Performance Profiler",
-      "description": "Lighthouse CI + bundle analyzer for frontend performance.",
+      "name": "Performance Hub",
+      "description": "Unified frontend performance dashboard over Lighthouse, bundle size, images, and caching — with a prioritized action list.",
       "category": "tech-industry",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-perf-profiler",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 35,
+      "kind": "component",
+      "component_id": "performance-profiler",
+      "native_rust": true,
+      "size_mb": 1,
       "tags": [
         "lighthouse",
-        "bundle"
+        "bundle",
+        "performance",
+        "hub"
       ]
     },
     {
       "id": "doc-generator",
-      "name": "Documentation Generator",
-      "description": "API + code documentation orchestrator (Swagger, JSDoc, Sphinx, Rustdoc).",
+      "name": "Docs Hub",
+      "description": "Documentation health dashboard and one-click generation across OpenAPI, TypeDoc/JSDoc, Sphinx, rustdoc, runbooks, and the wiki.",
       "category": "tech-industry",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-docgen",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 30,
+      "kind": "component",
+      "component_id": "doc-generator",
+      "native_rust": true,
+      "size_mb": 1,
       "tags": [
         "docs",
-        "api"
+        "api",
+        "orchestrator"
       ]
     },
     {
       "id": "api-docs-swagger",
-      "name": "API Docs (Swagger / Redoc)",
-      "description": "OpenAPI spec editor with live Swagger UI and Redoc preview.",
+      "name": "API Docs (OpenAPI)",
+      "description": "OpenAPI spec editor with live native preview, lint, and a try-it console.",
       "category": "documentation",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-api-docs",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 18,
+      "kind": "component",
+      "component_id": "api-docs-swagger",
+      "native_rust": true,
+      "size_mb": 2,
       "tags": [
         "swagger",
         "redoc",
-        "openapi"
+        "openapi",
+        "api"
       ]
     },
     {
       "id": "code-docs-generator",
       "name": "Code Docs Generator",
-      "description": "JSDoc, Sphinx, and Rustdoc runners with IDE preview.",
+      "description": "TypeDoc/JSDoc, Sphinx, and rustdoc runners with in-IDE preview and doc coverage.",
       "category": "documentation",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-code-docs",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 22,
+      "kind": "component",
+      "component_id": "code-docs-generator",
+      "native_rust": false,
+      "size_mb": 2,
       "tags": [
         "jsdoc",
+        "typedoc",
         "sphinx",
-        "rustdoc"
+        "rustdoc",
+        "coverage"
       ]
     },
     {
       "id": "runbook-generator",
       "name": "Runbook Generator",
-      "description": "Incident response playbooks and on-call runbooks.",
+      "description": "Incident response playbooks and on-call runbooks — templates, lint, and drill mode.",
       "category": "documentation",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-runbooks",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 12,
+      "kind": "component",
+      "component_id": "runbook-generator",
+      "native_rust": true,
+      "size_mb": 1,
       "tags": [
         "runbook",
-        "sre"
+        "sre",
+        "incident",
+        "oncall"
       ]
     },
     {
       "id": "onboarding-docs",
       "name": "Onboarding Docs",
-      "description": "New developer guide generator from repo structure.",
+      "description": "New-developer guide generated from your repo: setup, scripts, directory map, owners, CI — with staleness tracking.",
       "category": "documentation",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-onboarding",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 10,
+      "kind": "component",
+      "component_id": "onboarding-docs",
+      "native_rust": true,
+      "size_mb": 1,
       "tags": [
-        "onboarding"
+        "onboarding",
+        "docs",
+        "dx"
       ]
     },
     {
       "id": "knowledge-base",
       "name": "Knowledge Base",
-      "description": "Notion-style wiki for team documentation.",
+      "description": "Notion-style wiki for team documentation — markdown pages in your repo with wiki-links, backlinks, tags, and search.",
       "category": "documentation",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-wiki",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 28,
+      "kind": "component",
+      "component_id": "knowledge-base",
+      "native_rust": true,
+      "size_mb": 2,
       "tags": [
         "wiki",
-        "kb"
+        "kb",
+        "markdown",
+        "docs"
       ]
     },
     {
       "id": "bundle-analyzer",
       "name": "Bundle Analyzer",
-      "description": "Webpack and Vite bundle size analysis.",
+      "description": "Webpack and Vite bundle size analysis — treemap, duplicates, gzip sizes, budgets, and snapshots.",
       "category": "performance",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-bundle-analyzer",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 15,
+      "kind": "component",
+      "component_id": "bundle-analyzer",
+      "native_rust": true,
+      "size_mb": 2,
       "tags": [
         "webpack",
-        "vite"
+        "vite",
+        "rollup",
+        "treemap",
+        "budgets"
       ]
     },
     {
       "id": "image-optimizer",
       "name": "Image Optimizer",
-      "description": "WebP and AVIF conversion pipeline.",
+      "description": "WebP and AVIF conversion pipeline — scan, estimate, batch convert, and compare, fully in-process.",
       "category": "performance",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-image-opt",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 12,
+      "kind": "component",
+      "component_id": "image-optimizer",
+      "native_rust": true,
+      "size_mb": 3,
       "tags": [
         "webp",
-        "avif"
+        "avif",
+        "images",
+        "optimization"
       ]
     },
     {
       "id": "cdn-configurator",
       "name": "CDN Configurator",
-      "description": "Cloudflare and Fastly config helpers.",
+      "description": "Cloudflare, Fastly, and cache-control config generators with policy linting and live header checks.",
       "category": "performance",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-cdn",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 8,
+      "kind": "component",
+      "component_id": "cdn-configurator",
+      "native_rust": true,
+      "size_mb": 1,
       "tags": [
         "cdn",
-        "cloudflare"
+        "cloudflare",
+        "fastly",
+        "cache-control"
       ]
     },
     {
       "id": "caching-tester",
       "name": "Caching Strategy Tester",
-      "description": "Redis and Memcached cache hit/miss analysis.",
+      "description": "Redis and Memcached hit/miss analysis, keyspace inspection, and cache-strategy benchmarks.",
       "category": "performance",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-cache",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 14,
+      "kind": "component",
+      "component_id": "caching-tester",
+      "native_rust": true,
+      "size_mb": 2,
       "tags": [
         "redis",
-        "memcached"
+        "memcached",
+        "cache",
+        "benchmark"
       ]
     },
     {
       "id": "db-query-optimizer",
       "name": "Database Query Optimizer",
-      "description": "Slow query analyzer and index recommendations.",
+      "description": "Slow-query analysis, visual EXPLAIN plans, and index recommendations for Postgres and SQLite.",
       "category": "performance",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-db-opt",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 16,
+      "kind": "component",
+      "component_id": "db-query-optimizer",
+      "native_rust": true,
+      "size_mb": 3,
       "tags": [
         "sql",
-        "postgres"
+        "postgres",
+        "sqlite",
+        "explain",
+        "index"
       ]
     },
     {
       "id": "lighthouse-ci",
       "name": "Lighthouse CI",
-      "description": "Frontend performance budgets and CI integration.",
+      "description": "Run Lighthouse audits, enforce performance budgets, track scores, and generate CI config.",
       "category": "performance",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-lighthouse-ci",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 20,
+      "kind": "component",
+      "component_id": "lighthouse-ci",
+      "native_rust": false,
+      "requires": ["npm"],
+      "size_mb": 2,
       "tags": [
         "lighthouse",
-        "ci"
+        "ci",
+        "web-vitals",
+        "budgets"
       ]
     },
     {
       "id": "ml-training-ui",
       "name": "Visual Model Builder",
-      "description": "Drag-and-drop model training UI with PyTorch backend.",
+      "description": "Drag-and-drop neural network builder that generates PyTorch models and trains them in ML Studio.",
       "category": "ai-ml",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-ml-builder",
-      "branch": "main",
-      "install_script": "npm install && pip install -r requirements.txt",
-      "launch_command": "npm start",
-      "size_mb": 60,
+      "kind": "component",
+      "component_id": "ml-training-ui",
+      "requires": [
+        "python3"
+      ],
+      "size_mb": 3,
       "tags": [
         "automl",
-        "pytorch"
+        "pytorch",
+        "visual",
+        "builder"
       ]
     },
     {
       "id": "dvc-integration",
       "name": "Dataset Versioning (DVC)",
-      "description": "DVC integration for dataset and model versioning.",
+      "description": "Drive DVC from the IDE — track datasets/models, manage remotes, push/pull, and view the pipeline graph.",
       "category": "ai-ml",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-dvc",
-      "branch": "main",
-      "install_script": "pip install -r requirements.txt",
-      "launch_command": "npm start",
-      "size_mb": 25,
+      "kind": "component",
+      "component_id": "dvc-integration",
+      "requires": [],
+      "size_mb": 2,
       "tags": [
         "dvc",
-        "datasets"
+        "datasets",
+        "versioning"
       ]
     },
     {
       "id": "mlflow-tracker",
       "name": "Experiment Tracker",
-      "description": "MLflow and Weights & Biases experiment tracking.",
+      "description": "Browse and compare MLflow experiments, plus native ML Studio runs.",
       "category": "ai-ml",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-mlflow",
-      "branch": "main",
-      "install_script": "pip install -r requirements.txt",
-      "launch_command": "npm start",
-      "size_mb": 40,
+      "kind": "component",
+      "component_id": "mlflow-tracker",
+      "native_rust": true,
+      "requires": [],
+      "size_mb": 2,
       "tags": [
         "mlflow",
-        "wandb"
+        "wandb",
+        "experiments"
       ]
     },
     {
       "id": "model-serving",
       "name": "Model Serving",
-      "description": "TensorFlow Serving and TorchServe deployment helpers.",
+      "description": "Package, serve, and test models locally — TorchServe, TensorFlow Serving, or a native Python server — with deploy config generation.",
       "category": "ai-ml",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-serving",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 35,
+      "kind": "component",
+      "component_id": "model-serving",
+      "requires": [
+        "python3"
+      ],
+      "size_mb": 3,
       "tags": [
         "torchserve",
-        "tfserving"
+        "tfserving",
+        "inference",
+        "serving"
       ]
     },
     {
       "id": "feature-store",
-      "name": "Feature Store",
-      "description": "Feast feature store integration.",
+      "name": "Feature Store (Feast)",
+      "description": "Browse and manage Feast feature views, entities, and services; apply, materialize, and retrieve features from the IDE.",
       "category": "ai-ml",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-feast",
-      "branch": "main",
-      "install_script": "pip install -r requirements.txt",
-      "launch_command": "npm start",
-      "size_mb": 30,
+      "kind": "component",
+      "component_id": "feature-store",
+      "requires": [],
+      "size_mb": 2,
       "tags": [
         "feast",
-        "features"
+        "features",
+        "mlops"
       ]
     },
     {
       "id": "model-monitoring",
       "name": "Model Monitoring",
-      "description": "Drift detection and performance decay alerts.",
+      "description": "Native drift detection, data-quality, and performance-decay monitoring with baselines, trends, and alerts.",
       "category": "ai-ml",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-ml-monitor",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 28,
+      "kind": "component",
+      "component_id": "model-monitoring",
+      "native_rust": true,
+      "size_mb": 2,
       "tags": [
         "drift",
-        "monitoring"
+        "monitoring",
+        "psi",
+        "decay"
       ]
     },
     {
       "id": "automl",
       "name": "AutoML Integration",
-      "description": "H2O and Auto-sklearn pipelines.",
+      "description": "Automated model search and tuning — native baseline sweep plus FLAML, auto-sklearn, and H2O — with leaderboard and promotion to ML Studio.",
       "category": "ai-ml",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-automl",
-      "branch": "main",
-      "install_script": "pip install -r requirements.txt",
-      "launch_command": "npm start",
-      "size_mb": 55,
+      "kind": "component",
+      "component_id": "automl",
+      "requires": [
+        "python3"
+      ],
+      "size_mb": 3,
       "tags": [
         "automl",
-        "h2o"
+        "h2o",
+        "flaml",
+        "tuning"
       ]
     },
     {
@@ -373,132 +388,129 @@
       "name": "MLOps Pipelines",
       "description": "Kubeflow and TFX pipeline orchestration.",
       "category": "ai-ml",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-mlops",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 45,
+      "kind": "component",
+      "component_id": "mlops-pipelines",
+      "requires": [
+        "python3"
+      ],
+      "size_mb": 3,
       "tags": [
         "kubeflow",
-        "tfx"
+        "tfx",
+        "dag",
+        "orchestration"
       ]
     },
     {
       "id": "owasp-top10",
       "name": "OWASP Top 10 Checker",
-      "description": "Automated OWASP Top 10 compliance scanning.",
+      "description": "Static security scanning mapped to the OWASP Top 10 (2021): secrets, injection, crypto, misconfig, and more.",
       "category": "compliance",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-owasp",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 22,
+      "kind": "component",
+      "component_id": "owasp-top10",
+      "native_rust": true,
+      "size_mb": 3,
       "tags": [
         "owasp",
-        "compliance"
+        "security",
+        "sast",
+        "secrets"
       ]
     },
     {
       "id": "nist-compliance",
       "name": "NIST Compliance Tool",
-      "description": "NIST CSF and 800-53 alignment mapper.",
+      "description": "Map your project to NIST CSF 2.0 and SP 800-53 Rev.5 — evidence aggregation, crosswalk, gap analysis, and POA&M.",
       "category": "compliance",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-nist",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 18,
+      "kind": "component",
+      "component_id": "nist-compliance",
+      "native_rust": true,
+      "size_mb": 2,
       "tags": [
         "nist",
-        "csf"
+        "csf",
+        "800-53",
+        "controls"
       ]
     },
     {
       "id": "pci-dss-auditor",
       "name": "PCI-DSS Auditor",
-      "description": "Payment card industry compliance checklist.",
+      "description": "PCI-DSS v4.0 self-assessment: SAQ-scoped checklist, PAN/crypto/logging evidence scans, gap tracking, and reports.",
       "category": "compliance",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-pci",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 15,
+      "kind": "component",
+      "component_id": "pci-dss-auditor",
+      "native_rust": true,
+      "size_mb": 2,
       "tags": [
         "pci",
-        "compliance"
+        "compliance",
+        "cardholder-data"
       ]
     },
     {
       "id": "gdpr-checker",
       "name": "GDPR Checker",
-      "description": "Data privacy and GDPR compliance scanner.",
+      "description": "Data-privacy scanner: PII discovery, cookie/tracker audit, GDPR obligation mapping, and a RoPA draft.",
       "category": "compliance",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-gdpr",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 14,
+      "kind": "component",
+      "component_id": "gdpr-checker",
+      "native_rust": true,
+      "size_mb": 2,
       "tags": [
         "gdpr",
-        "privacy"
+        "privacy",
+        "pii",
+        "ropa"
       ]
     },
     {
       "id": "compliance-reports",
       "name": "Compliance Report Generator",
-      "description": "Professional compliance reports in PDF/HTML.",
+      "description": "Professional PDF/HTML compliance reports from your scan findings and assessments — audit, PCI, GDPR, NIST, and WCAG templates.",
       "category": "compliance",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-compliance-reports",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 20,
+      "kind": "component",
+      "component_id": "compliance-reports",
+      "native_rust": true,
+      "size_mb": 2,
       "tags": [
         "pdf",
-        "compliance"
+        "html",
+        "compliance",
+        "report"
       ]
     },
     {
       "id": "executive-summary",
       "name": "Executive Summary Builder",
-      "description": "Non-technical finding summaries for leadership.",
+      "description": "Non-technical, leadership-ready summaries of security and compliance findings — risk posture, top risks, trends, and actions.",
       "category": "compliance",
-      "kind": "git",
-      "repo": "H4D3ZS/hades-module-exec-summary",
-      "branch": "main",
-      "install_script": "npm install",
-      "launch_command": "npm start",
-      "size_mb": 8,
+      "kind": "component",
+      "component_id": "executive-summary",
+      "native_rust": true,
+      "size_mb": 1,
       "tags": [
         "executive",
-        "report"
+        "report",
+        "risk"
       ]
     },
     {
       "id": "dependency-check-sca",
-      "name": "OWASP Dependency-Check",
-      "description": "Optional external SCA — download release JAR from GitHub releases if Java available.",
+      "name": "Dependency Scanner (SCA)",
+      "description": "Software Composition Analysis — native lockfile CVE scan (OSV.dev) plus optional OWASP Dependency-Check deep engine.",
       "category": "compliance",
-      "kind": "git",
-      "repo": "jeremylong/DependencyCheck",
-      "branch": "main",
-      "requires": [
-        "git"
-      ],
-      "install_script": "echo 'Clone complete — download release binary from GitHub releases'",
-      "launch_command": "echo 'Run dependency-check.sh after downloading release'",
-      "size_mb": 120,
+      "kind": "component",
+      "component_id": "dependency-check-sca",
+      "native_rust": true,
+      "requires": [],
+      "size_mb": 3,
       "tags": [
         "sca",
         "dependencies",
         "owasp",
-        "external"
+        "cve",
+        "osv"
       ]
     }
   ]

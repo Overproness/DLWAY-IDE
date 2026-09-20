@@ -2,6 +2,7 @@
 //! embeddings, ANN search, ripgrep integration, and symbol extraction.
 
 pub mod ann_index;
+pub mod architecture_imports;
 pub mod context_indexer;
 pub mod embeddings;
 pub mod knowledge_distiller;
