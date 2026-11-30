@@ -26,6 +26,7 @@ pub mod modules_perf;
 pub mod modules_shared;
 pub mod performance;
 pub mod port;
+pub mod portable;
 pub mod pytorch;
 pub mod remote;
 pub mod specs;

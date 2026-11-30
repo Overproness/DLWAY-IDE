@@ -6,10 +6,13 @@ import React, { useEffect } from 'react';
 import { useStore } from '../../store';
 import { MODULE_PANELS } from './modulePanels';
 import { showToast } from '../ToastManager';
+import { useOpenOnPortableLink } from '../../application/modules/portable/useOpenOnLink';
 
 const ActiveModulePanelHost: React.FC = () => {
     const activeModulePanel = useStore((s) => s.activeModulePanel);
     const setActiveModulePanel = useStore((s) => s.setActiveModulePanel);
+
+    useOpenOnPortableLink();
 
     const meta = activeModulePanel ? MODULE_PANELS[activeModulePanel] : undefined;
 

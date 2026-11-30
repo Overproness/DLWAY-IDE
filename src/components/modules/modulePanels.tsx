@@ -13,6 +13,12 @@ export type ModulePanelMeta = {
 };
 
 export const MODULE_PANELS: Record<string, ModulePanelMeta> = {
+    'portable-projects': {
+        id: 'portable-projects',
+        title: 'Portable Projects',
+        codicon: 'rocket',
+        Component: lazy(() => import('./portable/PortableProjectsPanel')),
+    },
     'accessibility-checker': {
         id: 'accessibility-checker',
         title: 'Accessibility',

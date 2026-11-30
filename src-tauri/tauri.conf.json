@@ -69,6 +69,11 @@
     }
   },
   "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["dlway"]
+      }
+    },
     "updater": {
       "active": false,
       "pubkey": "YOUR_PUBLIC_KEY_HERE",

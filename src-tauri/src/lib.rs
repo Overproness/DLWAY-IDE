@@ -63,6 +63,7 @@ pub(crate) use application::commands::modules_perf as modules_perf_commands;
 pub(crate) use application::commands::modules_shared as modules_shared_commands;
 pub(crate) use application::commands::performance as performance_commands;
 pub(crate) use application::commands::port as port_commands;
+pub(crate) use application::commands::portable as portable_commands;
 pub(crate) use application::commands::pytorch as pytorch_commands;
 pub(crate) use application::commands::remote as remote_commands;
 pub(crate) use application::commands::specs as specs_commands;
@@ -166,6 +167,16 @@ pub fn run() {
         .init();
 
     tauri::Builder::default()
+        // Must be the first plugin: a second launch (a dlway:// link clicked while the app is open) is handed to the running app instead of starting another. With the plugin's
+        // "deep-link" feature the link itself reaches the deep-link plugin's open-url handler below; a launch without one only brings the window forward.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
@@ -176,6 +187,27 @@ pub fn run() {
         .setup(|app| {
             app.manage(EditorState::new(app.handle()));
             app.manage(std::sync::Arc::new(jobs::JobManager::new()));
+
+            // "Open in Desktop" (M3, D-3): dlway://open?project=<id>[&run=<id>] from the web Studio. The link carries ids, never a path; the page resolves the id through the folder registry.
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                // An installed build registers the scheme through its bundle; a build run from a folder (a dev build, a portable copy) registers itself for this user.
+                #[cfg(any(windows, target_os = "linux"))]
+                if let Err(error) = app.deep_link().register_all() {
+                    tracing::warn!("could not register the dlway:// scheme: {error}");
+                }
+                if let Ok(Some(urls)) = app.deep_link().get_current() {
+                    for url in urls {
+                        portable_commands::handle_link(app.handle(), url.as_str());
+                    }
+                }
+                let link_handle = app.handle().clone();
+                app.deep_link().on_open_url(move |event| {
+                    for url in event.urls() {
+                        portable_commands::handle_link(&link_handle, url.as_str());
+                    }
+                });
+            }
             let state = app.state::<EditorState>();
             let _app_handle = app.handle().clone();
 
@@ -489,6 +521,26 @@ pub fn run() {
             pytorch_commands::pytorch_detect,
             pytorch_commands::pytorch_install,
             pytorch_commands::pytorch_verify,
+            // ═══ Portable projects: Open in Desktop (M3) ═══
+            portable_commands::portable_open,
+            portable_commands::portable_pick_folder,
+            portable_commands::portable_open_zip,
+            portable_commands::portable_pick_zip,
+            portable_commands::portable_registry_list,
+            portable_commands::portable_resolve,
+            portable_commands::portable_forget,
+            portable_commands::portable_take_link,
+            portable_commands::portable_peek_link,
+            portable_commands::portable_parse_link,
+            portable_commands::portable_web_url,
+            portable_commands::portable_runs,
+            portable_commands::portable_events,
+            portable_commands::portable_env_check,
+            portable_commands::portable_env_install,
+            portable_commands::portable_run_start,
+            portable_commands::portable_run_stop,
+            portable_commands::portable_run_kill,
+            portable_commands::portable_running,
             ml_studio::ml_studio_init,
             ml_studio::ml_studio_get_config,
             ml_studio::ml_studio_save_config,

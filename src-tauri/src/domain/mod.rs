@@ -9,6 +9,7 @@ pub mod extensions;
 pub mod indexing;
 pub mod memory;
 pub mod modules;
+pub mod portable;
 pub mod services;
 pub mod types;
 pub mod vcs;

@@ -28,6 +28,24 @@
       ]
     },
     {
+      "id": "portable-projects",
+      "name": "Portable Projects",
+      "description": "Open a project exported from the web Studio and train it on this computer's graphics card (Open in Desktop / Scale to GPU).",
+      "category": "tech-industry",
+      "kind": "component",
+      "component_id": "portable-projects",
+      "native_rust": true,
+      "requires": ["python3"],
+      "size_mb": 1,
+      "tags": [
+        "gpu",
+        "cuda",
+        "training",
+        "portable",
+        "handoff"
+      ]
+    },
+    {
       "id": "pytorch-studio",
       "name": "AI Model Training UI",
       "description": "PyTorch integration — train, experiment, and verify locally.",
