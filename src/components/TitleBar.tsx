@@ -451,6 +451,20 @@ function executeMenuAction(item: string) {
 }
 
 // ---------------------------------------------------------------------------
+// Title-bar drag / double-click
+// ---------------------------------------------------------------------------
+// Presses on these never start a window drag.
+const TITLE_BAR_INTERACTIVE = [
+    'button', 'a', 'input', 'select', 'textarea',
+    '[role="button"]', '[role="menuitem"]',
+    '.menu-item-wrapper', '.command-box', '.ide-logo',
+    '.window-controls-left', '.window-controls-right', '.title-bar-right',
+].join(', ');
+// Windows' default double-click time and drag tolerance.
+const DOUBLE_CLICK_MS = 500;
+const DOUBLE_CLICK_SLOP_PX = 4;
+
+// ---------------------------------------------------------------------------
 // TitleBar component
 // ---------------------------------------------------------------------------
 const TitleBar: React.FC = () => {
@@ -533,20 +547,40 @@ const TitleBar: React.FC = () => {
         ? activeRoot.split(/[\\/]/).filter(Boolean).pop() ?? 'vscodium-rust'
         : 'vscodium-rust';
 
-    // Programmatic drag — fire startDragging() on mousedown of the title bar
-    // center (not on buttons). This is more reliable than data-tauri-drag-region
-    // which captures OS events BEFORE React and blocks child button clicks.
-    const handleTitleBarMouseDown = useCallback(async (e: React.MouseEvent<HTMLDivElement>) => {
+    // Programmatic drag on mousedown of the bare title bar (not on buttons),
+    // mirroring Tauri's own drag-region script: the first press starts a native
+    // drag, a second press inside the double-click window toggles maximize.
+    // The double-click must be detected on mousedown: the native drag loop
+    // started by the first press swallows its mouseup, so `dblclick` /
+    // onDoubleClick never fires.
+    const lastPressRef = useRef<{ t: number; x: number; y: number } | null>(null);
+    const handleTitleBarMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+        if (e.button !== 0) return;
         const target = e.target as HTMLElement;
-        // Only drag if the click is on the bare title bar, NOT on interactive elements
-        const isInteractive = target.closest('button, a, [role="button"], input, .menu-item-wrapper, .window-controls-right, .title-bar-right, .ide-logo');
-        if (e.button === 0 && !isInteractive) {
-            try {
-                await invoke('win_start_drag');
-            } catch {
-                try { await getCurrentWindow().startDragging(); } catch { /* ignore */ }
-            }
+        if (target.closest(TITLE_BAR_INTERACTIVE)) return;
+
+        // Keep text selection / focus changes from competing with the native drag.
+        e.preventDefault();
+
+        // Screen coordinates: after a real drag the cursor moved on screen, so a
+        // quick re-press is not mistaken for a double-click.
+        const now = performance.now();
+        const last = lastPressRef.current;
+        const isDoubleClick = !!last
+            && now - last.t < DOUBLE_CLICK_MS
+            && Math.abs(e.screenX - last.x) <= DOUBLE_CLICK_SLOP_PX
+            && Math.abs(e.screenY - last.y) <= DOUBLE_CLICK_SLOP_PX;
+
+        if (isDoubleClick) {
+            lastPressRef.current = null;
+            void winMaximize();
+            return;
         }
+
+        lastPressRef.current = { t: now, x: e.screenX, y: e.screenY };
+        invoke('win_start_drag').catch(() => {
+            getCurrentWindow().startDragging().catch(() => { /* ignore */ });
+        });
     }, []);
 
     const isMac = typeof document !== 'undefined' && document.body.classList.contains('os-macos');
@@ -740,22 +774,9 @@ const TitleBar: React.FC = () => {
 
                     {/* AIRI toggle button */}
                     <div
+                        role="button"
                         className={`title-toggle-btn ${isAiriPanelOpen ? 'active' : ''}`}
                         title={isAiriPanelOpen ? 'Close Chat Panel' : 'Open Chat Panel'}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '4px 10px',
-                            borderRadius: '2px',
-                            fontSize: '11px',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            background: isAiriPanelOpen ? 'var(--vscode-toolbar-hoverBackground, rgba(255,255,255,0.08))' : 'transparent',
-                            color: isAiriPanelOpen ? 'var(--vscode-titleBar-activeForeground, #ccc)' : 'rgba(255,255,255,0.5)',
-                            border: '1px solid transparent',
-                            WebkitAppRegion: 'no-drag',
-                        } as React.CSSProperties}
                         onClick={handleAiriClick}
                     >
                         {isAgentThinking ? (

@@ -605,12 +605,28 @@ body.os-linux {
   --font-ui: "Inter", "Ubuntu", "Cantarell", "DejaVu Sans", sans-serif;
 }
 
+html {
+  cursor: default;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  cursor: default;
+  /* `inherit`, not `default`: forcing `default` on every element overrode
+     `cursor: pointer` on clickable parents for their icon/label children, so
+     activity-bar, status-bar and title-bar buttons never showed the hand. */
+  cursor: inherit;
   user-select: none;
+}
+
+/* Zero-specificity cursor defaults (`:where`) so any component rule still wins. */
+:where(button:not(:disabled), select:not(:disabled), [role="button"], [role="tab"], [role="menuitem"], a[href], summary, label[for]) {
+  cursor: pointer;
+}
+
+:where(input:not([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, [contenteditable="true"]) {
+  cursor: text;
 }
 
 body {
@@ -1013,6 +1029,32 @@ body.resizing * {
   background: var(--vscode-toolbar-hoverBackground, rgba(255,255,255,0.08));
 }
 
+/* Chat panel toggle in the title bar */
+.title-toggle-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.5);
+  background: transparent;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.title-toggle-btn:hover,
+.title-toggle-btn.active {
+  color: var(--vscode-titleBar-activeForeground, #cccccc);
+  background: var(--vscode-toolbar-hoverBackground, rgba(255, 255, 255, 0.1));
+}
+
+.title-toggle-btn.active:hover {
+  background: var(--vscode-toolbar-activeBackground, rgba(255, 255, 255, 0.16));
+}
+
 .command-box span {
   font-size: 11px;
 }
@@ -1127,12 +1169,25 @@ body.resizing * {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: var(--text-secondary);
-  transition: color 0.2s;
+  /* Was var(--text-secondary), which is never defined, so idle and hovered
+     icons rendered the same color and hover looked dead. */
+  color: var(--vscode-activityBar-inactiveForeground, rgba(215, 215, 215, 0.4));
+  transition: color 0.12s ease;
 }
 
 .activity-item:hover {
   color: var(--vscode-activityBar-foreground);
+}
+
+/* SVG/image icons (e.g. PyTorch logo) ignore `color`; dim + brighten them too. */
+.activity-item .activity-item-icon > svg {
+  opacity: 0.6;
+  transition: opacity 0.12s ease;
+}
+
+.activity-item:hover .activity-item-icon > svg,
+.activity-item.active .activity-item-icon > svg {
+  opacity: 1;
 }
 
 .activity-item.active {
@@ -1871,9 +1926,20 @@ body.resizing * {
   padding: 0 4px;
 }
 
+/* !important so items with an inline accent background (Chat, LSP, RAM) still
+   show hover feedback. */
 .status-item.hoverable:hover,
 .status-item:hover {
-  background-color: rgba(255, 255, 255, 0.12);
+  background-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Remote indicator keeps its own colored background; brighten it on hover. */
+.status-remote {
+  transition: filter 0.12s ease;
+}
+
+.status-remote:hover {
+  filter: brightness(1.2);
 }
 
 /* Theme Styles */
@@ -4788,4 +4854,118 @@ button, input, textarea, select,
     font-size: 15px;
     font-weight: 600;
     color: #9ece6a;
+}
+/* ── Branded loading splash (src/components/LoadingSplash.tsx) ──────────────
+   Matches brand/Artwork/Desktop IDE splash. Sits below the title bar so the
+   window can still be dragged or closed while something big loads. */
+.dlway-splash-backdrop {
+  position: fixed;
+  top: var(--title-bar-height);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(19, 18, 28, 0.82);
+  cursor: progress;
+  animation: dlway-splash-fade-in 160ms ease-out;
+}
+
+.dlway-splash-surface {
+  width: min(720px, 100%);
+  aspect-ratio: 720 / 440;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0 44px 40px;
+  background: #0c0b10;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+}
+
+.dlway-splash-brand {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.dlway-splash-subtitle {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.32em;
+  color: rgba(252, 251, 255, 0.55);
+}
+
+.dlway-splash-status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 12px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: rgba(252, 251, 255, 0.7);
+}
+
+.dlway-splash-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dlway-splash-pct {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.dlway-splash-track {
+  position: relative;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.dlway-splash-fill {
+  height: 100%;
+  border-radius: 1px;
+  background: linear-gradient(90deg, #9a6cff, #de6efe);
+  transition: width 200ms ease;
+}
+
+.dlway-splash-indeterminate {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 35%;
+  animation: dlway-splash-slide 1.3s ease-in-out infinite;
+}
+
+@keyframes dlway-splash-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(290%); }
+}
+
+@keyframes dlway-splash-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dlway-splash-backdrop { animation: none; }
+  .dlway-splash-indeterminate {
+    animation: none;
+    width: 100%;
+    opacity: 0.5;
+  }
 }

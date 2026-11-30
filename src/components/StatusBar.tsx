@@ -347,7 +347,7 @@ const StatusBar: React.FC = () => {
             {/* ── LEFT ─────────────────────────────────────────────────────── */}
             <div className="status-left" style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
                 {/* Remote / workspace indicator */}
-                <div style={{
+                <div className="status-remote" style={{
                     background: 'var(--vscode-statusBarItem-remoteBackground, #16825d)',
                     height: '100%',
                     display: 'flex',

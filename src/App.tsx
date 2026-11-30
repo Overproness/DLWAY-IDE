@@ -3,6 +3,7 @@ import { invoke } from './tauri_bridge';
 import TitleBar from './components/TitleBar';
 import Workbench from './components/Workbench';
 import StatusBar from './components/StatusBar';
+import LoadingSplash from './components/LoadingSplash';
 import './styles.css';
 import './panes.css';
 import './settings.css';
@@ -166,6 +167,7 @@ const App: React.FC = () => {
             <TitleBar />
             <Workbench />
             <StatusBar />
+            <LoadingSplash />
 
             {isDebugToolbarOpen && (
                 <div id="debug-toolbar" className="debug-toolbar">

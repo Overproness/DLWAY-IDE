@@ -43,6 +43,17 @@ fn main() {
 /// window unless DMA-BUF and accelerated compositing are disabled. We set these
 /// only when the user hasn't already chosen, so power users keep control.
 /// Returns a human-readable note describing what was applied (or `None`).
+/// True when running inside Windows Subsystem for Linux (shown through WSLg).
+#[cfg(target_os = "linux")]
+fn is_wsl() -> bool {
+    std::env::var_os("WSL_DISTRO_NAME").is_some()
+        || std::env::var_os("WSL_INTEROP").is_some()
+        // Env vars can be dropped by sudo/su; the kernel release string can't.
+        || std::fs::read_to_string("/proc/sys/kernel/osrelease")
+            .map(|s| s.to_ascii_lowercase().contains("microsoft"))
+            .unwrap_or(false)
+}
+
 #[cfg(target_os = "linux")]
 fn configure_display_backend() -> Option<String> {
     fn set_if_unset(key: &str, value: &str) -> bool {
@@ -60,6 +71,15 @@ fn configure_display_backend() -> Option<String> {
     }
     if set_if_unset("WEBKIT_DISABLE_COMPOSITING_MODE", "1") {
         applied.push("WEBKIT_DISABLE_COMPOSITING_MODE=1");
+    }
+    // WSLg (Windows' bridge for Linux GUI apps) takes the taskbar icon from an
+    // X11 window's _NET_WM_ICON, else from a /usr/share/applications .desktop
+    // entry, else shows its generic penguin. A Wayland window has no
+    // _NET_WM_ICON, so under WSL run through XWayland: the DLWAY window icon
+    // Tauri sets then reaches the Windows taskbar. Export GDK_BACKEND=wayland
+    // to opt out.
+    if is_wsl() && set_if_unset("GDK_BACKEND", "x11") {
+        applied.push("GDK_BACKEND=x11 (WSLg taskbar icon)");
     }
 
     let session = std::env::var("XDG_SESSION_TYPE").unwrap_or_default();

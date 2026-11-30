@@ -4,6 +4,7 @@ import Sidebar from './Sidebar';
 import BrandedWelcomeScreen from './BrandedWelcomeScreen';
 import OllamaProgressBar from './OllamaProgressBar';
 import { useStore } from '../store';
+import { RIGHT_SIDEBAR_MIN_WIDTH } from '../store/layoutSlice';
 import TabStrip from './workbench/TabStrip';
 import ToastManager from './ToastManager';
 import WorkspaceTrustBanner from './WorkspaceTrustBanner';
@@ -111,8 +112,8 @@ const Workbench: React.FC = () => {
                 const newWidth = Math.max(160, Math.min(600, e.clientX - 48)); // 48 is activity bar width
                 setSidebarWidth(newWidth);
             } else if (resizingRef.current === 'right-sidebar') {
-                const newWidth = Math.max(200, Math.min(800, window.innerWidth - e.clientX));
-                setRightSidebarWidth(newWidth);
+                // setRightSidebarWidth clamps to [RIGHT_SIDEBAR_MIN_WIDTH, MAX].
+                setRightSidebarWidth(window.innerWidth - e.clientX);
             } else if (resizingRef.current === 'panel') {
                 const newHeight = Math.max(100, Math.min(window.innerHeight - 100, window.innerHeight - e.clientY - 22)); // 22 is status bar height
                 setBottomPanelHeight(newHeight);
@@ -267,7 +268,7 @@ const Workbench: React.FC = () => {
                 className="right-sidebar-container"
                 style={{
                     display: 'flex',
-                    width: !isZenMode && isRightSidebarOpen ? `${rightSidebarWidth}px` : '0px',
+                    width: !isZenMode && isRightSidebarOpen ? `${Math.max(RIGHT_SIDEBAR_MIN_WIDTH, rightSidebarWidth)}px` : '0px',
                     transition: 'width 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
                     position: 'relative',
                     flexShrink: 0,
@@ -282,9 +283,12 @@ const Workbench: React.FC = () => {
                         style={{ position: 'absolute', left: 0, height: '100%' }}
                     />
                 )}
+                {/* Content fills the container exactly. A fixed minWidth here
+                    (was 350px inside a 300px default container) pushed the
+                    chat past the window edge, where #workbench clipped it. */}
                 <div style={{
                     flex: 1,
-                    minWidth: isRightSidebarOpen ? '350px' : '0',
+                    minWidth: 0,
                     overflow: 'hidden',
                     height: '100%',
                     display: 'flex',

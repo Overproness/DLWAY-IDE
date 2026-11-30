@@ -60,6 +60,17 @@ export interface LayoutSlice {
     toggleEditorWordWrap: () => void;
 }
 
+/** Chat (secondary) side bar width bounds. MIN is the narrowest width at which
+ *  the chat header, quick-mission grid and input toolbar still fit unclipped. */
+export const RIGHT_SIDEBAR_MIN_WIDTH = 350;
+export const RIGHT_SIDEBAR_MAX_WIDTH = 900;
+export const RIGHT_SIDEBAR_DEFAULT_WIDTH = 440;
+
+export function clampRightSidebarWidth(width: number): number {
+    if (!Number.isFinite(width)) return RIGHT_SIDEBAR_DEFAULT_WIDTH;
+    return Math.round(Math.max(RIGHT_SIDEBAR_MIN_WIDTH, Math.min(RIGHT_SIDEBAR_MAX_WIDTH, width)));
+}
+
 export const createLayoutSlice: StateCreator<AppState, [], [], LayoutSlice> = (set) => ({
     isSidebarOpen: true,
     activeSidebarView: 'explorer-view',
@@ -68,7 +79,9 @@ export const createLayoutSlice: StateCreator<AppState, [], [], LayoutSlice> = (s
     isRightSidebarOpen: true,
     theme: localStorage.getItem('active-monaco-theme') || 'vs-dark',
     sidebarWidth: parseInt(localStorage.getItem('sidebarWidth') || '260'),
-    rightSidebarWidth: parseInt(localStorage.getItem('rightSidebarWidth') || '300'),
+    // Clamp persisted widths: values saved before the minimum existed could be
+    // as narrow as 200px, which clipped the chat panel.
+    rightSidebarWidth: clampRightSidebarWidth(parseInt(localStorage.getItem('rightSidebarWidth') || String(RIGHT_SIDEBAR_DEFAULT_WIDTH))),
     bottomPanelHeight: parseInt(localStorage.getItem('bottomPanelHeight') || '240'),
     isCommandPaletteOpen: false,
     isContextMenuOpen: false,
@@ -110,7 +123,8 @@ export const createLayoutSlice: StateCreator<AppState, [], [], LayoutSlice> = (s
         localStorage.setItem('sidebarWidth', sidebarWidth.toString());
         set({ sidebarWidth });
     },
-    setRightSidebarWidth: (rightSidebarWidth) => {
+    setRightSidebarWidth: (width) => {
+        const rightSidebarWidth = clampRightSidebarWidth(width);
         localStorage.setItem('rightSidebarWidth', rightSidebarWidth.toString());
         set({ rightSidebarWidth });
     },

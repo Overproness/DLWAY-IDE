@@ -49,6 +49,10 @@ fn main() {
         }
     }
     tauri_build::build();
+    // generate_context!() embeds the window icon from icons/ at compile time,
+    // but tauri_build only tracks the config and capabilities. Without this, a
+    // changed icon stays stale in the binary until an unrelated rebuild.
+    println!("cargo:rerun-if-changed=icons");
 
     if target_os == "windows" {
         if let Some(target) = target_dir_from_out() {

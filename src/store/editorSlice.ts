@@ -1,6 +1,7 @@
 ﻿import type { StateCreator } from 'zustand';
 import { invoke } from '@tauri-apps/api/core';
 import { computeDiffBlocks, patchContentSelective } from '../domain/editor/DiffService';
+import { beginLoadingSplash } from '../application/layout/loadingSplash';
 import type { AppState } from './index';
 import type { EditorTab, FileEntry, PendingChange, WorkspaceFolder } from './types';
 
@@ -161,9 +162,14 @@ export const createEditorSlice: StateCreator<AppState, [], [], EditorSlice> = (s
             const updated = [{ path: cleaned, name, openedAt: Date.now() }, ...existing.filter(r => r.path !== cleaned)].slice(0, 10);
             try { localStorage.setItem('recentWorkspaces', JSON.stringify(updated)); } catch { }
             set({ activeRoot: cleaned, activeRootName: name, recentWorkspaces: updated, fileTreeError: null });
+            // Branded splash while the workspace and its file tree load (only
+            // appears if this takes longer than a moment). Indexing, LSP and the
+            // rest continue in the background with their own status-bar UI.
+            const splash = beginLoadingSplash(`Opening ${name}…`);
             invoke('set_active_root', { path: cleaned })
                 .then(() => {
-                    get().refreshFileTree();
+                    splash.update({ label: `Loading ${name} files…` });
+                    get().refreshFileTree().finally(splash.end);
                     get().fetchActiveProjectSpec();
                     get().ensureIndexingCodebase();
                     get().refreshChatSessions?.();
@@ -175,6 +181,7 @@ export const createEditorSlice: StateCreator<AppState, [], [], EditorSlice> = (s
                     );
                 })
                 .catch((err) => {
+                    splash.end();
                     console.warn('[store] set_active_root rejected:', err);
                     localStorage.removeItem('activeRoot');
                     localStorage.removeItem('activeRootName');
