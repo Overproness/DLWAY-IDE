@@ -44,7 +44,12 @@ interface GithubRelease {
 }
 
 async function fetchBuffer(url: string): Promise<Buffer> {
-    const res = await fetch(url, { headers: { 'user-agent': 'dlway-ide' }, redirect: 'follow' });
+    const headers: Record<string, string> = { 'user-agent': 'dlway-ide' };
+    // On CI, an authenticated API call avoids GitHub's low anonymous rate limit.
+    if (process.env.GITHUB_TOKEN && url.startsWith('https://api.github.com/')) {
+        headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    }
+    const res = await fetch(url, { headers, redirect: 'follow' });
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
     return Buffer.from(await res.arrayBuffer());
 }

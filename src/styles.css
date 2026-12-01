@@ -22,64 +22,74 @@
 }
 
 :root {
-  /* Authentic VS Code Dark+ Palette */
-  --vscode-editor-background: #1e1e1e;
-  --vscode-editor-foreground: #d4d4d4;
-  --vscode-foreground: #d4d4d4;
-  --vscode-descriptionForeground: #b4b4b4;
-  --vscode-sideBar-background: #252526;
-  --vscode-sideBar-foreground: #cccccc;
-  --vscode-activityBar-background: #333333;
-  --vscode-activityBar-foreground: #d7d7d7;
-  --vscode-activityBar-inactiveForeground: rgba(215, 215, 215, 0.4);
-  --vscode-statusBar-background: #007acc;
-  --vscode-statusBar-foreground: #ffffff;
-  --vscode-titleBar-activeBackground: #1e1e1e;
-  --vscode-titleBar-activeForeground: #ffffff;
-  --vscode-panel-background: #1e1e1e;
-  --vscode-panel-border: #2b2b2b;
+  /* First paint, before the color theme loads: DLWAY Dark (src/assets/themes/dlway-dark.json,
+     the website's dark palette). The theme service overwrites these on <html> once it applies. */
+  --vscode-editor-background: #0B0B0F;
+  --vscode-editor-foreground: #E6E6EC;
+  --vscode-foreground: #E6E6EC;
+  --vscode-descriptionForeground: #9E9EA9;
+  --vscode-sideBar-background: #0E0E12;
+  --vscode-sideBar-foreground: #E6E6EC;
+  --vscode-sideBar-border: #1F1F26;
+  --vscode-activityBar-background: #0E0E12;
+  --vscode-activityBar-foreground: #F7F7F8;
+  --vscode-activityBar-inactiveForeground: #8B8B96;
+  --vscode-activityBar-activeBorder: #886CF9;
+  --vscode-activityBar-border: #1F1F26;
+  --vscode-statusBar-background: #0E0E12;
+  --vscode-statusBar-foreground: #9E9EA9;
+  --vscode-statusBar-border: #1F1F26;
+  --vscode-titleBar-activeBackground: #0E0E12;
+  --vscode-titleBar-activeForeground: #E6E6EC;
+  --vscode-panel-background: #0B0B0F;
+  --vscode-panel-border: #1F1F26;
 
   /* Extended VS Code Token Palette (Theme-aware) */
-  --vscode-list-hoverBackground: #2a2d2e;
-  --vscode-list-activeSelectionBackground: #094771;
-  --vscode-list-activeSelectionForeground: #ffffff;
-  --vscode-list-inactiveSelectionBackground: #37373d;
-  --vscode-input-background: #3c3c3c;
-  --vscode-input-foreground: #cccccc;
-  --vscode-input-placeholderForeground: #b0b0b0;
-  --vscode-focusBorder: #007acc;
-  --vscode-menu-background: #252526;
-  --vscode-menu-foreground: #cccccc;
-  --vscode-menu-border: #454545;
-  --vscode-menu-selectionBackground: #094771;
-  --vscode-menu-selectionForeground: #ffffff;
-  --vscode-toolbar-hoverBackground: #37373d;
-  --vscode-editorGroupHeader-tabsBackground: #252526;
-  --vscode-tab-activeBackground: #1e1e1e;
-  --vscode-tab-activeForeground: #ffffff;
-  --vscode-tab-inactiveBackground: #2d2d2d;
-  --vscode-tab-inactiveForeground: rgba(255, 255, 255, 0.62);
-  --vscode-tab-border: #252526;
-  --vscode-button-background: #0e639c;
-  --vscode-button-foreground: #ffffff;
-  --vscode-button-hoverBackground: #1177bb;
-  --vscode-debugToolBar-background: #252526;
-  --vscode-debugToolBar-border: #454545;
-  --vscode-notebook-cellEditorBackground: #2b2b2b;
-  --vscode-notebook-cellPromptColor: #569cd6;
-  --vscode-notebook-stderrBackground: #3b1d1d;
-  --vscode-gitDecoration-modifiedResourceForeground: #e2c08d;
-  --vscode-gitDecoration-addedResourceForeground: #73c991;
-  --vscode-gitDecoration-deletedResourceForeground: #c74e39;
-  --vscode-gitDecoration-untrackedResourceForeground: #cca700;
-  --vscode-editorError-foreground: #f48771;
-  --vscode-editorWarning-foreground: #ff9800;
+  --vscode-list-hoverBackground: #18181E;
+  --vscode-list-activeSelectionBackground: #886CF933;
+  --vscode-list-activeSelectionForeground: #F7F7F8;
+  --vscode-list-inactiveSelectionBackground: #1E1E25;
+  --vscode-input-background: #0B0B0F;
+  --vscode-input-foreground: #E6E6EC;
+  --vscode-input-border: #2A2A33;
+  --vscode-input-placeholderForeground: #6E6E7C;
+  --vscode-focusBorder: #886CF9CC;
+  --vscode-menu-background: #131318;
+  --vscode-menu-foreground: #E6E6EC;
+  --vscode-menu-border: #2A2A33;
+  --vscode-menu-selectionBackground: #886CF938;
+  --vscode-menu-selectionForeground: #F7F7F8;
+  --vscode-toolbar-hoverBackground: #1E1E25;
+  --vscode-editorGroupHeader-tabsBackground: #0E0E12;
+  --vscode-tab-activeBackground: #0B0B0F;
+  --vscode-tab-activeForeground: #F7F7F8;
+  --vscode-tab-inactiveBackground: #0E0E12;
+  --vscode-tab-inactiveForeground: #8B8B96;
+  --vscode-tab-border: #1F1F26;
+  --vscode-button-background: #886CF9;
+  --vscode-button-foreground: #0B0B0E;
+  --vscode-button-hoverBackground: #9A82FA;
+  --vscode-button-secondaryBackground: #1E1E25;
+  --vscode-button-secondaryForeground: #E6E6EC;
+  --vscode-textLink-foreground: #A897FC;
+  --vscode-progressBar-background: #886CF9;
+  --vscode-debugToolBar-background: #131318;
+  --vscode-debugToolBar-border: #2A2A33;
+  --vscode-notebook-cellEditorBackground: #0E0E12;
+  --vscode-notebook-cellPromptColor: #A897FC;
+  --vscode-notebook-stderrBackground: #2A1215;
+  --vscode-gitDecoration-modifiedResourceForeground: #EDB345;
+  --vscode-gitDecoration-addedResourceForeground: #49D3A1;
+  --vscode-gitDecoration-deletedResourceForeground: #FF6A65;
+  --vscode-gitDecoration-untrackedResourceForeground: #7DD3AE;
+  --vscode-editorError-foreground: #FF6A65;
+  --vscode-editorWarning-foreground: #EDB345;
 
   /* Custom AIRI Tokens */
-  --airi-accent: #007acc;
-  --airi-success: #89d185;
-  --airi-warning: #cca700;
-  --airi-error: #f48771;
+  --airi-accent: var(--vscode-button-background, #886CF9);
+  --airi-success: #49D3A1;
+  --airi-warning: #EDB345;
+  --airi-error: #FF6A65;
 
   /* Layout Metrics (Pixel Perfect VS Code) */
   --activity-bar-width: 48px;
@@ -1096,8 +1106,8 @@ body.resizing * {
   position: absolute;
   top: 6px;
   right: 4px;
-  background: var(--vscode-statusBar-background);
-  color: white;
+  background: var(--vscode-activityBarBadge-background, var(--vscode-button-background));
+  color: var(--vscode-activityBarBadge-foreground, var(--vscode-button-foreground));
   font-size: 9px;
   font-weight: 700;
   padding: 1px 4px;

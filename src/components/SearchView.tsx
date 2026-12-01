@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useStore } from '../store';
+import { SEARCH_FOCUS_EVENT, takePendingSearchFocus, type SearchFocusRequest } from '../application/search/focusSearch';
 import { invoke } from '@tauri-apps/api/core';
 
 interface SearchResult {
@@ -18,7 +19,6 @@ const SearchView: React.FC = () => {
     const [showReplace, setShowReplace] = useState(false);
     const [caseSensitive, setCaseSensitive] = useState(false);
     const openFile = useStore(state => state.openFile);
-    const setActiveSidebarView = useStore(state => state.setActiveSidebarView);
     const inputRef = useRef<HTMLInputElement>(null);
     const replaceRef = useRef<HTMLInputElement>(null);
 
@@ -72,25 +72,22 @@ const SearchView: React.FC = () => {
         }
     };
 
-    // Ctrl+Shift+F: focus search from anywhere
-    // Ctrl+Shift+H: focus search + open replace
+    // Find / Replace in Files (Ctrl+Shift+F / Ctrl+Shift+H, Edit menu) ask for the query or replace box.
+    // The shortcuts themselves live in application/keybindings.
     useEffect(() => {
-        const handler = (e: KeyboardEvent) => {
-            if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'F') {
-                e.preventDefault();
-                setActiveSidebarView('search-view');
-                setTimeout(() => inputRef.current?.focus(), 50);
-            }
-            if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'H') {
-                e.preventDefault();
-                setActiveSidebarView('search-view');
-                setShowReplace(true);
-                setTimeout(() => replaceRef.current?.focus(), 50);
-            }
+        const apply = (request: SearchFocusRequest) => {
+            if (request.replace) setShowReplace(true);
+            setTimeout(() => (request.replace ? replaceRef : inputRef).current?.focus(), 50);
         };
-        window.addEventListener('keydown', handler);
-        return () => window.removeEventListener('keydown', handler);
-    }, [setActiveSidebarView]);
+        const waiting = takePendingSearchFocus();
+        if (waiting) apply(waiting);
+        const onFocus = () => {
+            const request = takePendingSearchFocus();
+            if (request) apply(request);
+        };
+        window.addEventListener(SEARCH_FOCUS_EVENT, onFocus);
+        return () => window.removeEventListener(SEARCH_FOCUS_EVENT, onFocus);
+    }, []);
 
     const inputStyle: React.CSSProperties = {
         width: '100%',

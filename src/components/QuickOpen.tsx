@@ -48,20 +48,20 @@ const QuickOpen: React.FC = () => {
     const openFile = useStore(state => state.openFile);
     const activeRoot = useStore(state => state.activeRoot);
 
-    // Global Ctrl+P handler
+    // Opened by the workbench.action.quickOpen command (Ctrl+P, Go menu); Escape closes it from anywhere.
     useEffect(() => {
+        const open = () => setIsOpen(true);
         const handler = (e: KeyboardEvent) => {
-            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key === 'p') {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                setIsOpen(true);
-            }
             if (e.key === 'Escape' && isOpen) {
                 setIsOpen(false);
             }
         };
+        window.addEventListener('ide:quick-open', open);
         window.addEventListener('keydown', handler, true);
-        return () => window.removeEventListener('keydown', handler, true);
+        return () => {
+            window.removeEventListener('ide:quick-open', open);
+            window.removeEventListener('keydown', handler, true);
+        };
     }, [isOpen]);
 
     // Load files when opened

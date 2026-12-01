@@ -70,17 +70,6 @@ const ElevenLabsVoicePicker: React.FC<ElevenLabsVoicePickerProps> = ({ onVoiceSe
             onVoiceSelect(voiceId);
             console.log('[Voice Picker] ✅ Parent component notified');
             
-            // Also update voice.ts module directly
-            try {
-                const voiceModule = await import('../voice');
-                if (voiceModule.setSelectedVoice) {
-                    voiceModule.setSelectedVoice(voiceId);
-                    console.log('[Voice Picker] ✅ Voice set in voice.ts:', voiceId);
-                }
-            } catch (err) {
-                console.warn('[Voice Picker] ⚠️ Could not update voice.ts:', err);
-            }
-            
             // Show saved confirmation
             setSaveStatus('saved');
             console.log('[Voice Picker] 🎉 Save complete!');

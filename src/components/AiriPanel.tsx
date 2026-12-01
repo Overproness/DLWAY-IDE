@@ -193,10 +193,11 @@ export const AiriPanel: React.FC<AiriPanelProps> = ({ className, style, scale, y
             setVrmFailed(false);
             const modelUrl = selectedModelUrl || '/models/airi.vrm';
             airiVRMAvatar.initialize(vrmContainerRef.current, modelUrl)
-                .then((success) => {
+                .then(() => {
                     if (active) {
                         setAiriLoading(false);
-                        if (!success) setVrmFailed(true);
+                        // The avatar loader is a stub that draws nothing: show the fallback.
+                        setVrmFailed(true);
                     }
                 })
                 .catch(_err => {

@@ -130,6 +130,16 @@ const SettingsPage: React.FC = () => {
         try { localStorage.setItem('settings.item', activeItemId); } catch { /* ignore */ }
     }, [activeItemId]);
 
+    // Deep links into an already-open Settings page (e.g. Ctrl+K Ctrl+S → Keyboard Shortcuts).
+    useEffect(() => {
+        const onOpenItem = (e: Event) => {
+            const item = (e as CustomEvent<{ item?: string }>).detail?.item;
+            if (item && findItem(item)) setActiveItemId(item);
+        };
+        window.addEventListener('settings:open-item', onOpenItem);
+        return () => window.removeEventListener('settings:open-item', onOpenItem);
+    }, []);
+
     const handleVsSettingChange = async (key: keyof VsCodeSettings, value: unknown) => {
         const next = { ...vsSettings, [key]: value };
         setVsSettings(next);

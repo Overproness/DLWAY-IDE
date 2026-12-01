@@ -2,6 +2,7 @@
   "name": "dlway-ide",
   "private": true,
   "version": "0.1.0",
+  "license": "SEE LICENSE IN LICENSE.md",
   "type": "module",
   "engines": {
     "node": ">=23.6"

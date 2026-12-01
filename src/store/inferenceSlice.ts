@@ -92,8 +92,9 @@ function readStoredOllamaUrl(): string {
 function readStoredOllamaServerMode(): 'local' | 'cloud' | 'remote' {
     try {
         const raw = localStorage.getItem('ollamaServerMode');
-        if (raw === 'auto') return 'cloud';
-        if (raw === 'local' || raw === 'cloud' || raw === 'remote') return raw;
+        // Community AI Cloud hidden (its address is a placeholder): a stored 'cloud' or 'auto' choice falls back to Local.
+        // if (raw === 'auto') return 'cloud';
+        if (raw === 'local' || raw === 'remote') return raw;
     } catch { /* ignore */ }
     return 'local';
 }
@@ -268,9 +269,10 @@ export const createInferenceSlice: StateCreator<AppState, [], [], InferenceSlice
             // Interface AI / highwayapi.ai — Claude Opus 4.8 (BYO key).
             if ((keys as any).highwayapi || (keys as any).highwayapi_base_url) providers.push('Highwayapi');
             // Community AI: show when subscribed/trial OR when a key/base URL is configured.
-            if ((keys as any).COMMUNITYAI || (keys as any).COMMUNITYAI_base_url || cloudEntitled) {
-                providers.push('COMMUNITYAI');
-            }
+            // Community AI Cloud hidden (its address is a placeholder):
+            // if ((keys as any).COMMUNITYAI || (keys as any).COMMUNITYAI_base_url || cloudEntitled) {
+            //     providers.push('COMMUNITYAI');
+            // }
             if (typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent || '')) providers.push('Deepseek-ANE');
             if (keys.groq) providers.push('Groq');
             if (keys.xai) providers.push('xAI');

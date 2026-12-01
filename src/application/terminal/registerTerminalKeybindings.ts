@@ -10,24 +10,26 @@ import { spawnTerminalGroup } from './spawnTerminal';
  */
 export function registerTerminalKeybindings(manager: TerminalManager): void {
     window.addEventListener('keydown', (e: KeyboardEvent) => {
+        // Every shortcut here belongs to the focused terminal. (New terminal,
+        // Ctrl+Shift+`, is a workbench shortcut in application/keybindings.)
         const inTerminal = document.activeElement?.closest(
             '.terminal-view-host, .terminal-instance-wrapper, .terminal-container, .xterm',
         );
+        if (!inTerminal) return;
         const group = manager.getActiveGroup();
         if (!group?.activeInstanceId) return;
 
         const instance = manager.getTerminal(group.activeInstanceId);
         if (!instance) return;
 
-        // Ctrl+Shift+` — new terminal
-        if (e.key === '`' && e.ctrlKey && e.shiftKey) {
-            e.preventDefault();
-            void spawnTerminalGroup();
-            return;
-        }
+        // Compare the physical key: with Shift held, e.key is "%" / "T", not "5" / "t".
+        const code = e.code;
+        const ctrl = e.ctrlKey && !e.altKey && !e.metaKey;
+        const ctrlShift = ctrl && e.shiftKey;
+        const ctrlOnly = ctrl && !e.shiftKey;
 
         // Ctrl+Shift+5 — split horizontal
-        if (e.key === '5' && e.ctrlKey && e.shiftKey && !e.altKey) {
+        if (ctrlShift && code === 'Digit5') {
             e.preventDefault();
             const gid = useStore.getState().activeTerminalGroupId;
             if (gid) void splitTerminalInGroup(gid, instance.id, 'horizontal');
@@ -35,7 +37,7 @@ export function registerTerminalKeybindings(manager: TerminalManager): void {
         }
 
         // Ctrl+Alt+Shift+5 — split vertical (cmder/ConEmu pattern)
-        if (e.key === '5' && e.ctrlKey && e.shiftKey && e.altKey) {
+        if (e.ctrlKey && e.altKey && e.shiftKey && code === 'Digit5') {
             e.preventDefault();
             const gid = useStore.getState().activeTerminalGroupId;
             if (gid) void splitTerminalInGroup(gid, instance.id, 'vertical');
@@ -43,27 +45,25 @@ export function registerTerminalKeybindings(manager: TerminalManager): void {
         }
 
         // Ctrl+Shift+R — command palette (history + workflows)
-        if ((e.key === 'r' || e.key === 'R') && e.ctrlKey && e.shiftKey) {
+        if (ctrlShift && code === 'KeyR') {
             e.preventDefault();
             window.dispatchEvent(new CustomEvent('vscr:open-terminal-palette'));
             return;
         }
 
         // Ctrl+Shift+T — new terminal
-        if (e.key === 't' && e.ctrlKey && e.shiftKey) {
+        if (ctrlShift && code === 'KeyT') {
             e.preventDefault();
             void spawnTerminalGroup();
             return;
         }
 
         // Ctrl+Shift+W — close terminal
-        if (e.key === 'w' && e.ctrlKey && e.shiftKey) {
+        if (ctrlShift && code === 'KeyW') {
             e.preventDefault();
             void manager.closeTerminal(instance.id);
             return;
         }
-
-        if (!inTerminal) return;
 
         // Alt+Up/Down — Warp-style block navigation
         if (e.altKey && e.key === 'ArrowUp') {
@@ -78,35 +78,35 @@ export function registerTerminalKeybindings(manager: TerminalManager): void {
         }
 
         // Ctrl+Enter — re-run last command block
-        if (e.key === 'Enter' && e.ctrlKey && !e.shiftKey) {
+        if (ctrlOnly && e.key === 'Enter') {
             e.preventDefault();
             void rerunLastCommand(instance.id);
             return;
         }
 
         // Ctrl+C — copy when selection exists (activity feed + PTY terminals)
-        if (e.key === 'c' && e.ctrlKey && instance.term.hasSelection()) {
+        if (ctrlOnly && code === 'KeyC' && instance.term.hasSelection()) {
             e.preventDefault();
             manager.copySelection(instance);
             return;
         }
 
         // Ctrl+Shift+C — copy entire scrollback (handy for AIRI activity export)
-        if (e.key === 'c' && e.ctrlKey && e.shiftKey) {
+        if (ctrlShift && code === 'KeyC') {
             e.preventDefault();
             manager.copyAll(instance);
             return;
         }
 
-        // Ctrl+V — paste
-        if (e.key === 'v' && e.ctrlKey) {
+        // Ctrl+V / Ctrl+Shift+V — paste
+        if (ctrl && code === 'KeyV') {
             e.preventDefault();
             void manager.paste(instance);
             return;
         }
 
-        // Ctrl+A — select all
-        if (e.key === 'a' && e.ctrlKey) {
+        // Ctrl+A — select all (only reached when the shell does not take Ctrl+A)
+        if (ctrlOnly && code === 'KeyA') {
             e.preventDefault();
             manager.selectAll(instance);
             return;

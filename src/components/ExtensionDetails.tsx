@@ -3,6 +3,9 @@ import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { assessBeforeInstall, installExtensionSafely, InstallCancelled } from '../application/extensions/installExtension';
+import type { SafetyAssessment } from '../domain/extensions/extensionSafety';
+import { SafetySummary } from './extensions/SafetySummary';
 
 interface ExtensionDetailsProps {
     extensionId: string;
@@ -13,19 +16,15 @@ const ExtensionDetails: React.FC<ExtensionDetailsProps> = ({ extensionId, onBack
     const {
         extensionDetails,
         fetchExtensionDetails,
-        installExtension,
         uninstallExtension,
         installedExtensions,
-        requestExtensionTrust,
-        addInstalledExtension
+        refreshInstalledExtensions,
     } = useStore(useShallow(s => ({
         extensionDetails: s.extensionDetails,
         fetchExtensionDetails: s.fetchExtensionDetails,
-        installExtension: s.installExtension,
         uninstallExtension: s.uninstallExtension,
         installedExtensions: s.installedExtensions,
-        requestExtensionTrust: s.requestExtensionTrust,
-        addInstalledExtension: s.addInstalledExtension,
+        refreshInstalledExtensions: s.refreshInstalledExtensions,
     })));
 
     const details = extensionDetails[extensionId];
@@ -39,15 +38,25 @@ const ExtensionDetails: React.FC<ExtensionDetailsProps> = ({ extensionId, onBack
 
     const [isInstalling, setIsInstalling] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [safety, setSafety] = useState<SafetyAssessment | null>(null);
+
+    // Safety signals for the Security card (verified publisher, blocklist, signing…).
+    useEffect(() => {
+        setSafety(null);
+        const dot = extensionId.indexOf('.');
+        if (dot <= 0) return;
+        let cancelled = false;
+        assessBeforeInstall(extensionId.slice(0, dot), extensionId.slice(dot + 1))
+            .then((a) => { if (!cancelled) setSafety(a); })
+            .catch(() => { /* offline: the card stays empty; install still verifies */ });
+        return () => { cancelled = true; };
+    }, [extensionId]);
 
     if (!details) {
         return (
-            <div className="flex items-center justify-center h-full bg-[#0d1117] text-slate-400">
-                <div className="flex flex-col items-center gap-6 animate-pulse">
-                    <div className="w-20 h-20 rounded-3xl bg-slate-800/40 border border-white/5 shadow-2xl" />
-                    <div className="h-2 w-32 bg-slate-800/40 rounded-full" />
-                    <div className="h-2 w-48 bg-slate-800/40 rounded-full opacity-60" />
-                </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 8, color: 'var(--vscode-descriptionForeground)', fontSize: 12 }}>
+                <i className="codicon codicon-loading codicon-modifier-spin" style={{ fontFamily: 'codicon', fontStyle: 'normal' }} />
+                Loading extension…
             </div>
         );
     }
@@ -68,14 +77,14 @@ const ExtensionDetails: React.FC<ExtensionDetailsProps> = ({ extensionId, onBack
         setIsInstalling(true);
         setError(null);
         try {
-            const trusted = await requestExtensionTrust(publisher, details.name || details.extensionName, version);
-            if (trusted) {
-                const meta = await installExtension(publisher, details.name || details.extensionName, version);
-                if (meta) addInstalledExtension(meta);
-            }
+            await installExtensionSafely(publisher, details.name || details.extensionName, version);
+            await refreshInstalledExtensions();
         } catch (err: any) {
-            console.error("Installation failed:", err);
-            setError("Installation failed. Please try again.");
+            if (!(err instanceof InstallCancelled)) {
+                console.error("Installation failed:", err);
+                // Refusals explain themselves (blocklisted, failed checksum/signature…).
+                setError(String(err?.message ?? err));
+            }
         } finally {
             setIsInstalling(false);
         }
@@ -177,7 +186,7 @@ const ExtensionDetails: React.FC<ExtensionDetailsProps> = ({ extensionId, onBack
                                 ) : (
                                     <button
                                         onClick={handleInstall}
-                                        disabled={isInstalling}
+                                        disabled={isInstalling || safety?.level === 'blocked'}
                                         className="vscode-button primary"
                                         style={{
                                             padding: '6px 20px',
@@ -194,7 +203,7 @@ const ExtensionDetails: React.FC<ExtensionDetailsProps> = ({ extensionId, onBack
                                                 <i className="codicon codicon-loading codicon-modifier-spin" style={{ fontFamily: 'codicon', fontStyle: 'normal', marginRight: '8px' }}></i>
                                                 Installing...
                                             </>
-                                        ) : 'Install'}
+                                        ) : safety?.level === 'blocked' ? 'Blocked' : 'Install'}
                                     </button>
                                 )}
 
@@ -238,6 +247,7 @@ const ExtensionDetails: React.FC<ExtensionDetailsProps> = ({ extensionId, onBack
                         </div>
 
                         <div className="sidebar-content">
+                            {safety && <SafetySummary assessment={safety} />}
                             <div className="info-card" style={{
                                 padding: '16px',
                                 background: 'var(--vscode-editor-background)',

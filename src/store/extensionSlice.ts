@@ -2,13 +2,21 @@
 import { invoke } from '@tauri-apps/api/core';
 import { initTheme } from '../theme_engine';
 import type { AppState } from './index';
+import type { SafetyAssessment } from '../domain/extensions/extensionSafety';
 
 export interface ExtensionSlice {
     installedExtensions: any[];
     marketExtensions: any[];
     popularExtensions: any[];
     isSearchingExtensions: boolean;
-    extensionTrustRequest: { publisher: string; name: string; version: string; onResolve: (trusted: boolean) => void } | null;
+    extensionTrustRequest: {
+        publisher: string;
+        name: string;
+        version: string;
+        /** Safety signals shown in the prompt (verified publisher, lookalikes…). */
+        assessment?: SafetyAssessment;
+        onResolve: (trusted: boolean) => void;
+    } | null;
     trustedPublishers: string[];
     selectedExtensionId: string | null;
     extensionDetails: Record<string, any>;
@@ -20,7 +28,7 @@ export interface ExtensionSlice {
     refreshInstalledExtensions: () => Promise<void>;
     refreshPopularExtensions: () => Promise<void>;
     searchExtensions: (query: string) => Promise<void>;
-    requestExtensionTrust: (publisher: string, name: string, version: string) => Promise<boolean>;
+    requestExtensionTrust: (publisher: string, name: string, version: string, assessment?: SafetyAssessment) => Promise<boolean>;
     resolveExtensionTrust: (trusted: boolean, always?: boolean) => void;
     addTrustedPublisher: (publisher: string) => void;
     removeTrustedPublisher: (publisher: string) => void;
@@ -68,9 +76,10 @@ export const createExtensionSlice: StateCreator<AppState, [], [], ExtensionSlice
         try { const results = await invoke<any[]>('search_extensions', { query }); set({ marketExtensions: results, isSearchingExtensions: false }); }
         catch { set({ isSearchingExtensions: false }); }
     },
-    requestExtensionTrust: (publisher, name, version) => {
-        if (get().trustedPublishers.includes(publisher)) return Promise.resolve(true);
-        return new Promise((resolve) => set({ extensionTrustRequest: { publisher, name, version, onResolve: resolve } }));
+    requestExtensionTrust: (publisher, name, version, assessment) => {
+        // A trusted publisher skips the prompt only when nothing looks off (VS Code does the same).
+        if (get().trustedPublishers.includes(publisher) && (!assessment || assessment.level === 'trusted')) return Promise.resolve(true);
+        return new Promise((resolve) => set({ extensionTrustRequest: { publisher, name, version, assessment, onResolve: resolve } }));
     },
     resolveExtensionTrust: (trusted, always) => {
         const { extensionTrustRequest } = get();
@@ -96,7 +105,8 @@ export const createExtensionSlice: StateCreator<AppState, [], [], ExtensionSlice
     },
     installExtension: async (publisher, name, version) => {
         try {
-            await invoke('install_extension', { publisher, name, version });
+            const { installExtensionSafely } = await import('../application/extensions/installExtension');
+            await installExtensionSafely(publisher, name, version);
             await get().refreshInstalledExtensions();
             if (name.toLowerCase().includes('doki')) setTimeout(() => initTheme(), 500);
             return true;

@@ -5,6 +5,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { invoke } from '../../tauri_bridge';
 import { useStore } from '../../store';
+import { applyColorTheme, getCurrentColorThemeId, listColorThemes, type ColorThemeEntry } from '../../application/theme/themeService';
 import { airiBiology } from '../../airi/biology';
 import { airiConsciousness } from '../../airi/consciousness';
 import { type FeatureName, type ProviderName, defaultModelSelectionOfFeature } from '../../model_capabilities';
@@ -18,7 +19,8 @@ export const PROVIDERS: { id: ProviderName; label: string; local?: boolean; fiel
     { id: 'deepseek', label: 'DeepSeek', fields: ['apiKey'], keyUrl: 'https://platform.deepseek.com/api_keys', hint: 'DeepSeek V4-Pro — 1M ctx, ~120x cheaper cache hits, strong agent/coder' },
     { id: 'mimo', label: 'Xiaomi MiMo', fields: ['apiKey'], keyUrl: 'https://platform.xiaomimimo.com/', hint: 'MiMo v2.5-Pro — flat-rate Token Plan coding sub (3rd-party allowed)', baseUrlKey: 'mimo_base_url', baseUrlPlaceholder: 'https://api.xiaomimimo.com/v1' },
     { id: 'highwayapi', label: 'JieKou AI — Claude Opus 4.8', fields: ['apiKey'], keyUrl: 'https://jiekou.ai/', hint: 'Claude Opus 4.8 via JieKou AI / Highway API. Defaults to the documented OpenAI-compatible base when Base URL is blank.', baseUrlKey: 'highwayapi_base_url', baseUrlPlaceholder: 'https://api.highwayapi.ai/openai' },
-    { id: 'COMMUNITYAI', label: 'Community AI Cloud', fields: ['apiKey', 'endpoint'], hint: 'Our hosted AMD MI300X Ollama. Auto-connects to ai.example.invalid with your subscription — no key needed when signed in. OpenAI-compatible; type any model name you pulled (e.g. qwen2.5-coder:32b).', baseUrlKey: 'COMMUNITYAI_base_url', baseUrlPlaceholder: 'https://example.invalid (default)' },
+    // Community AI Cloud hidden (its address is a placeholder):
+    // { id: 'COMMUNITYAI', label: 'Community AI Cloud', fields: ['apiKey', 'endpoint'], hint: 'Our hosted AMD MI300X Ollama. Auto-connects to ai.example.invalid with your subscription — no key needed when signed in. OpenAI-compatible; type any model name you pulled (e.g. qwen2.5-coder:32b).', baseUrlKey: 'COMMUNITYAI_base_url', baseUrlPlaceholder: 'https://example.invalid (default)' },
     { id: 'xAI', label: 'xAI / Grok', fields: ['apiKey'], keyUrl: 'https://console.x.ai/', hint: 'Grok 3 with 128K context' },
     { id: 'mistral', label: 'Mistral', fields: ['apiKey'], keyUrl: 'https://console.mistral.ai/api-keys/', hint: 'Codestral / Devstral — best local coding models' },
     { id: 'ollama', label: 'Ollama (Local)', local: true, fields: ['endpoint'], hint: 'Free local inference — no API key needed' },
@@ -970,8 +972,26 @@ export function EditorPanel({ vsSettings, handleVsSettingChange }: { vsSettings:
     );
 }
 
-export function ThemePanel({ vsSettings, handleVsSettingChange }: { vsSettings: VsCodeSettings; handleVsSettingChange: (k: keyof VsCodeSettings, v: any) => void }) {
-    const setTheme = useStore(s => s.setTheme);
+export function ThemePanel(_props: { vsSettings: VsCodeSettings; handleVsSettingChange: (k: keyof VsCodeSettings, v: any) => void }) {
+    // Same themes as the Ctrl+K Ctrl+T picker: VS Code's built-ins + installed extension themes.
+    const [themes, setThemes] = useState<ColorThemeEntry[]>([]);
+    const [current, setCurrent] = useState<string>('');
+    useEffect(() => {
+        void listColorThemes().then(setThemes);
+        setCurrent(getCurrentColorThemeId());
+        const onChanged = (e: Event) => setCurrent((e as CustomEvent).detail?.id ?? '');
+        window.addEventListener('theme:changed', onChanged);
+        return () => window.removeEventListener('theme:changed', onChanged);
+    }, []);
+    const groups: [string, ColorThemeEntry[]][] = [
+        ['Dark', themes.filter(t => t.type === 'dark')],
+        ['Light', themes.filter(t => t.type === 'light')],
+        ['High Contrast', themes.filter(t => t.type === 'hcDark' || t.type === 'hcLight')],
+    ];
+    const choose = (id: string) => {
+        setCurrent(id);
+        void applyColorTheme(id);
+    };
     return (
         <div style={{ maxWidth: 680 }}>
             <SectionTitle>Theme</SectionTitle>
@@ -981,12 +1001,23 @@ export function ThemePanel({ vsSettings, handleVsSettingChange }: { vsSettings: 
                 <SettingsRow
                     label="Theme"
                     control={
-                        <select className="settings-select" value={vsSettings.theme} onChange={e => { handleVsSettingChange('theme', e.target.value); setTheme(e.target.value); }}>
-                            <option value="vs-dark">Visual Studio Dark</option>
-                            <option value="Monokai">Monokai</option>
-                            <option value="Airi Purple">AIRI Purple</option>
-                            <option value="hc-black">High Contrast</option>
+                        <select className="settings-select" value={current} onChange={e => choose(e.target.value)}>
+                            {groups.filter(([, list]) => list.length > 0).map(([label, list]) => (
+                                <optgroup key={label} label={label}>
+                                    {list.map(t => (
+                                        <option key={t.id} value={t.id}>{t.label}{t.extensionId ? ` (${t.extensionId})` : ''}</option>
+                                    ))}
+                                </optgroup>
+                            ))}
                         </select>
+                    }
+                />
+                <SettingsRow
+                    label="Preview themes"
+                    control={
+                        <button className="settings-button" onClick={() => (window as any).executeCommand?.('workbench.action.selectTheme')}>
+                            Browse Color Themes (Ctrl+K Ctrl+T)
+                        </button>
                     }
                 />
             </div>

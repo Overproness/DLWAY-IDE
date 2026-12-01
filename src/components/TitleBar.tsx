@@ -164,7 +164,8 @@ const menus: Menu[] = [
             { separator: true, label: '' },
             { label: 'Toggle Chat Panel', shortcut: 'Ctrl+Alt+B' },
             { label: 'Open Chat' },
-            { label: 'Launch External Browser', shortcut: 'Ctrl+Shift+U' },
+            // External browser hidden:
+            // { label: 'Launch External Browser', shortcut: 'Ctrl+Shift+U' },
             { label: 'Visual Lab', shortcut: 'Ctrl+Shift+J' },
             { label: 'Toggle Terminal', shortcut: 'Ctrl+`' },
             { label: 'Toggle Sidebar', shortcut: 'Ctrl+B' },
@@ -397,9 +398,10 @@ function executeMenuAction(item: string) {
         case 'Open Chat':
             store.openAiriPanel();
             break;
-        case 'Launch External Browser':
-            exec?.('workbench.action.openBrowser');
-            break;
+        // External browser hidden:
+        // case 'Launch External Browser':
+        //     exec?.('workbench.action.openBrowser');
+        //     break;
         case 'Visual Lab':
             exec?.('workbench.view.jsonVisualizer');
             break;
@@ -421,7 +423,7 @@ function executeMenuAction(item: string) {
 
         // ── Go ────────────────────────────────────────────────────────────
         case 'Go to File...':
-            exec?.('workbench.action.showCommands');
+            exec?.('workbench.action.quickOpen');
             break;
         case 'Go to Symbol...':
             exec?.('workbench.action.gotoSymbol');
@@ -483,7 +485,7 @@ function executeMenuAction(item: string) {
             exec?.('workbench.action.showWelcome');
             break;
         case 'About':
-            alert('DLWAY IDE\nVS Code-native shell · Agentic chat · PyTorch ML Studio\n\nCommunity AI Cloud · Neural VFS · Local Ollama BYOB');
+            alert('DLWAY IDE\nVS Code-native shell · Agentic chat · PyTorch ML Studio\n\nNeural VFS · Local Ollama BYOB');
             break;
 
         default:
@@ -526,8 +528,8 @@ const TitleBar: React.FC = () => {
     const isRightSidebarOpen = useStore(state => state.isRightSidebarOpen);
     const toggleSidebar = useStore(state => state.toggleSidebar);
     const toggleBottomPanel = useStore(state => state.toggleBottomPanel);
-    // Browser preview (web-dev surface the agent can automate).
-    const externalBrowserActive = useStore(state => state.externalBrowserActive);
+    // External browser hidden:
+    // const externalBrowserActive = useStore(state => state.externalBrowserActive);
     const setLayoutMode = useStore(state => state.setLayoutMode);
     const openSettings = useStore(state => state.openSettings);
     const setActiveSidebarView = useStore(state => state.setActiveSidebarView);
@@ -559,7 +561,7 @@ const TitleBar: React.FC = () => {
         { label: 'Editor Settings', run: () => openSettings('user') },
         { label: 'Open IDE User Settings', shortcut: 'Ctrl+,', run: () => openSettings('user') },
         { label: 'Extensions', shortcut: 'Ctrl+Shift+X', separatorBefore: true, run: () => setActiveSidebarView('extensions-view') },
-        { label: 'Keyboard Shortcuts', shortcut: 'Ctrl+K Ctrl+S', run: () => openSettings('user') },
+        { label: 'Keyboard Shortcuts', shortcut: 'Ctrl+K Ctrl+S', run: () => (window as any).executeCommand?.('workbench.action.openGlobalKeybindings') },
         { label: 'Tasks', separatorBefore: true, run: () => { try { (window as any).executeCommand?.('workbench.action.tasks.runTask'); } catch { /* */ } } },
     ];
 
@@ -717,8 +719,8 @@ const TitleBar: React.FC = () => {
                     style={{
                         display: 'flex',
                         alignItems: 'center',
-                        background: 'rgba(255,255,255,0.03)',
-                        border: '1px solid rgba(255,255,255,0.08)',
+                        background: 'var(--vscode-commandCenter-background, rgba(255,255,255,0.03))',
+                        border: '1px solid var(--vscode-commandCenter-border, rgba(255,255,255,0.08))',
                         borderRadius: '8px',
                         padding: '4px 16px',
                         // Capped relative to the window (like VS Code's command
@@ -728,7 +730,7 @@ const TitleBar: React.FC = () => {
                         cursor: 'text',
                         transition: 'all 0.2s',
                         fontSize: '11px',
-                        color: 'rgba(255,255,255,0.6)',
+                        color: 'var(--vscode-commandCenter-foreground, rgba(255,255,255,0.6))',
                         WebkitAppRegion: 'no-drag',
                     } as React.CSSProperties}
                 >
@@ -774,6 +776,7 @@ const TitleBar: React.FC = () => {
 
                 {/* Native VSCode layout-toggle cluster */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '2px', marginRight: '6px' }}>
+                    {/* External browser hidden:
                     <i
                         className={`codicon codicon-globe tb-layout-btn${externalBrowserActive ? ' tb-layout-active' : ''}`}
                         title="External Browser (Ctrl+Shift+U)"
@@ -781,6 +784,7 @@ const TitleBar: React.FC = () => {
                             import('../application/browser/openBrowserPanel').then(m => m.toggleExternalBrowser());
                         }}
                     />
+                    */}
                     <span style={{ width: 1, height: 14, background: 'var(--vscode-panel-border, rgba(255,255,255,0.12))', margin: '0 4px' }} />
                     <i
                         className={`codicon codicon-layout-sidebar-left${isSidebarOpen ? '' : '-off'} tb-layout-btn`}

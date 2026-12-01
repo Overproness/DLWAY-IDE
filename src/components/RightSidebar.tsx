@@ -894,9 +894,8 @@ const RightSidebar: React.FC = () => {
         if (!res.ok) window.alert('Restore failed: ' + res.message);
     }, []);
 
-    const onModeClick = (e: React.MouseEvent) => {
-        const target = e.currentTarget as HTMLElement;
-        import('../agent').then(m => m.openModeDropdown(target, () => { }));
+    const onModeClick = () => {
+        useStore.getState().openSettings('agent');
     };
 
     // Visual style for the mode pill. Read-only modes get an orange tint so
@@ -916,14 +915,13 @@ const RightSidebar: React.FC = () => {
             background: readOnly ? 'rgba(245,158,11,0.10)' : (danger ? 'rgba(239,68,68,0.10)' : (harness ? 'rgba(56,189,248,0.10)' : 'rgba(16,185,129,0.10)')),
             border: readOnly ? '1px solid rgba(245,158,11,0.35)' : (danger ? '1px solid rgba(239,68,68,0.35)' : (harness ? '1px solid rgba(56,189,248,0.35)' : '1px solid rgba(16,185,129,0.30)')),
             title: readOnly
-                ? `${displayMode} — READ-ONLY (no tool calls). Click to switch mode.`
-                : `${displayMode} — agent will write files and run commands. Click to change.`,
+                ? `${displayMode} — READ-ONLY (no tool calls). Click for agent settings.`
+                : `${displayMode} — agent will write files and run commands. Click for agent settings.`,
         };
     }, [mode, customModes]);
 
-    const onModelClick = (e: React.MouseEvent) => {
-        const target = e.currentTarget as HTMLElement;
-        import('../agent').then(m => m.openModelDropdown(target, () => { }));
+    const onModelClick = () => {
+        useStore.getState().openSettings('agent');
     };
 
     const modelLabel = useMemo(() => {
@@ -1660,7 +1658,7 @@ const RightSidebar: React.FC = () => {
                                 <span onClick={onModelClick} style={{ fontSize: '9px', opacity: model ? 0.35 : 0.85, cursor: 'pointer', color: model ? undefined : '#f59e0b' }}>{modelLabel}</span>
                                 <span style={{ fontSize: '9px', opacity: 0.2 }}>·</span>
                                 <span
-                                    onClick={() => import('../agent').then(m => m.setYoloMode(!isYoloMode).then(() => setYoloMode(!isYoloMode)))}
+                                    onClick={() => import('../application/agent').then(m => m.setYoloMode(!isYoloMode).then(() => setYoloMode(!isYoloMode)))}
                                     style={{ fontSize: '9px', cursor: 'pointer', color: isYoloMode ? '#f97316' : 'rgba(255,255,255,0.3)', fontWeight: isYoloMode ? 700 : 400 }}
                                 >⚡ YOLO</span>
                                 <span style={{ fontSize: '9px', opacity: 0.2 }}>·</span>
@@ -2236,14 +2234,14 @@ const RightSidebar: React.FC = () => {
                         />
                         <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginTop: '6px', padding: '0 2px', flexWrap: 'wrap' }}>
                             <div
-                                onClick={() => isAgentPaused ? import('../agent').then(m => m.resumeAgent()) : import('../agent').then(m => m.pauseAgent())}
+                                onClick={() => isAgentPaused ? import('../application/agent').then(m => m.resumeAgent()) : import('../application/agent').then(m => m.pauseAgent())}
                                 style={{ cursor: 'pointer', color: isAgentPaused ? '#10b981' : '#f59e0b', display: 'flex', alignItems: 'center' }}
                                 title={isAgentPaused ? 'Resume Agent' : 'Pause Agent'}
                             >
                                 <i className={`codicon codicon-${isAgentPaused ? 'play' : 'debug-pause'}`} style={{ fontFamily: 'codicon', fontStyle: 'normal', fontSize: '14px' }} />
                             </div>
                             <div
-                                onClick={() => import('../agent').then(m => m.stopAgent())}
+                                onClick={() => import('../application/agent').then(m => m.stopAgent())}
                                 style={{ cursor: 'pointer', color: '#ef4444', display: 'flex', alignItems: 'center' }}
                                 title="Stop Agent"
                             >
@@ -2273,7 +2271,7 @@ const RightSidebar: React.FC = () => {
                                 CLEAN
                             </div>
                             <div
-                                onClick={() => import('../agent').then(m => m.setYoloMode(!isYoloMode).then(() => setYoloMode(!isYoloMode)))}
+                                onClick={() => import('../application/agent').then(m => m.setYoloMode(!isYoloMode).then(() => setYoloMode(!isYoloMode)))}
                                 style={{ cursor: 'pointer', color: isYoloMode ? '#f97316' : 'rgba(255,255,255,0.35)', fontSize: '10px', fontWeight: 600 }}
                                 title={isYoloMode ? 'YOLO ON' : 'YOLO OFF'}
                             >

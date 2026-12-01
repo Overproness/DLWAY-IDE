@@ -158,6 +158,30 @@ extern "system" {
     ) -> i32;
 }
 
+/// Turns off WebView2's browser shortcuts for `window` (find bar, print, reload,
+/// back/forward, zoom, DevTools); the page still receives every key. Text-editing
+/// keys such as copy and paste are not affected.
+#[cfg(windows)]
+fn disable_browser_accelerator_keys(window: &tauri::WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
+    use windows_core::Interface;
+
+    let scheduled = window.with_webview(|webview| unsafe {
+        let applied = webview
+            .controller()
+            .CoreWebView2()
+            .and_then(|core| core.Settings())
+            .and_then(|settings| settings.cast::<ICoreWebView2Settings3>())
+            .and_then(|settings| settings.SetAreBrowserAcceleratorKeysEnabled(false));
+        if let Err(error) = applied {
+            tracing::warn!("could not turn off WebView2 browser shortcuts: {error}");
+        }
+    });
+    if let Err(error) = scheduled {
+        tracing::warn!("could not reach the WebView2 settings: {error}");
+    }
+}
+
 pub fn run() {
     let filter = EnvFilter::from_default_env().add_directive(tracing::Level::INFO.into());
 
@@ -297,6 +321,16 @@ pub fn run() {
             if let Some(w) = app.get_webview_window("main") {
                 if let Err(e) = w.set_fullscreen(true) {
                     eprintln!("[dev] set_fullscreen failed: {e}");
+                }
+            }
+
+            // Release builds: keys reach the IDE's own shortcuts instead of WebView2's
+            // browser features (Ctrl+F find bar, Ctrl+P print, F5 reload, Alt+Left back).
+            // Dev builds keep them so F12 / Ctrl+Shift+I still open DevTools.
+            #[cfg(windows)]
+            if !cfg!(debug_assertions) {
+                if let Some(w) = app.get_webview_window("main") {
+                    disable_browser_accelerator_keys(&w);
                 }
             }
 
@@ -631,6 +665,8 @@ pub fn run() {
             extensions_commands::get_popular_extensions,
             extensions_commands::get_extension_details,
             extensions_commands::install_vsix,
+            extensions_commands::get_extension_safety,
+            extensions_commands::get_extension_blocklist,
             extensions_commands::get_installed_themes,
             extensions_commands::get_icon_theme_mapping,
             extensions_commands::get_extension_contributions,

@@ -23,6 +23,7 @@ import {
 } from './infrastructure/terminal/terminalThemes.ts';
 import '@xterm/xterm/css/xterm.css';
 import { summarizeToolResult } from './domain/agent/cleanAgentContent';
+import { shouldTerminalSkipShell } from './application/keybindings/keybindingService';
 
 // Re-export domain types for legacy imports.
 export type { TerminalProfile } from './domain/terminal/TerminalProfile.ts';
@@ -228,7 +229,8 @@ export class TerminalManager {
     const term = new Terminal({
       theme: resolveTerminalTheme(),
       fontSize: 13,
-      fontFamily: '"Cascadia Mono", "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace',
+      // JetBrains Mono is the brand's code face, bundled (src/styles/brand.css).
+      fontFamily: '"JetBrains Mono", "Cascadia Mono", "Cascadia Code", Consolas, "Courier New", monospace',
       fontWeight: 'normal',
       fontWeightBold: 600,
       lineHeight: 1.3,
@@ -251,6 +253,9 @@ export class TerminalManager {
       disableStdin: false,
       screenReaderMode: false
     });
+    // Workbench shortcuts (Ctrl+B, Ctrl+P, Ctrl+J…), terminal find, copy and paste
+    // skip the shell; xterm would otherwise send them as control characters.
+    term.attachCustomKeyEventHandler((e) => !shouldTerminalSkipShell(e, term.hasSelection()));
 
     // Load addons
     const fitAddon = new FitAddon();
@@ -550,7 +555,7 @@ export class TerminalManager {
     const term = new Terminal({
       theme: getVSCodeTheme(),
       fontSize: 13,
-      fontFamily: 'Consolas, "Courier New", monospace',
+      fontFamily: '"JetBrains Mono", "Cascadia Mono", Consolas, "Courier New", monospace',
       cursorBlink: false,
       cursorStyle: 'underline',
       allowProposedApi: true,
@@ -566,6 +571,7 @@ export class TerminalManager {
     term.loadAddon(fitAddon);
     term.loadAddon(searchAddon);
     term.loadAddon(webLinksAddon);
+    term.attachCustomKeyEventHandler((e) => !shouldTerminalSkipShell(e, term.hasSelection()));
     try { term.loadAddon(new WebglAddon()); } catch { try { term.loadAddon(new CanvasAddon()); } catch { /* */ } }
     term.open(element);
 

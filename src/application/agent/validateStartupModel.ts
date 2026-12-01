@@ -1,5 +1,6 @@
 import { invoke } from '../../tauri_bridge';
 import { useStore } from '../../store';
+import { isHighwayApiModel } from '../../domain/agent/promptHeuristics';
 
 const CLOUD_PROVIDERS = new Set([
     'google', 'gemini', 'anthropic', 'openai', 'azure', 'bedrock', 'vertex',
@@ -11,9 +12,6 @@ const STALE_AGENT_MODELS = new Set([
     'antigravity|antigravity-sentient',
     'Antigravity|antigravity-sentient',
 ]);
-
-const isHighwayApiModel = (model: unknown): boolean =>
-    String(model || '').toLowerCase().includes('claude-opus-4-8');
 
 /**
  * Use-case: fix stale localStorage model tags on boot.

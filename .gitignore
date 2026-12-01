@@ -162,3 +162,32 @@ kortex/llama.cpp/models/
 .dlway/
 .dlway_cache/
 .agent/
+
+# Files the broad patterns above would otherwise keep out of git. The app does
+# not build from a fresh clone (or on GitHub Actions) without them.
+# Only the release workflow from .github/; the other files there were never committed.
+!/.github/
+/.github/*
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/release.yml
+!src-tauri/src/application/commands/test.rs
+!src/components/cursor/
+!src/public/vs/assets/
+!src/assets/
+# Unused leftovers, still kept out:
+src/assets/codicon/
+src/assets/javascript.svg
+src/assets/rust-logo.png
+src/assets/tauri.svg
+src/assets/vscodium-rust.png
+
+# Licence and policy files (the *.md rule above would otherwise hide them).
+!/LICENSE.md
+!/CLA.md
+!/CONTRIBUTING.md
+!/CODE_OF_CONDUCT.md
+!/SECURITY.md
+!/THIRD_PARTY_NOTICES.md
+!/docs/licensing.md
+!/docs/todo_urgent.md

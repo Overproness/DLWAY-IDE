@@ -1,0 +1,444 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   DLWAY brand layer: the website's look (dlway.org) on the VS Code workbench.
+
+   The site and its browser Studio are drawn with three typefaces (Inter for the
+   interface, Space Grotesk for headings, JetBrains Mono for code and labels),
+   soft 6–12px corners, and an iris→orchid gradient on the few things that carry
+   the brand: the primary action, the active tab, the active view, progress.
+   This file gives the desktop IDE the same. Colors still come from the color
+   theme (DLWAY Dark / DLWAY Light by default, see src/assets/themes), so any
+   other theme recolors all of it; the gradient then falls back to the theme's
+   button color.
+
+   Loaded after styles.css (App.tsx), so it wins over the older "flat VS Code"
+   pass at the end of styles.css where the two disagree.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Typefaces (OFL 1.1, the website's own files: DLWAY/app/fonts) ───────── */
+@font-face {
+    font-family: 'Inter';
+    src: url('/fonts/Inter-latin-variable.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Space Grotesk';
+    src: url('/fonts/SpaceGrotesk-latin-variable.woff2') format('woff2');
+    font-weight: 300 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'JetBrains Mono';
+    src: url('/fonts/JetBrainsMono-latin-variable.woff2') format('woff2');
+    font-weight: 100 800;
+    font-style: normal;
+    font-display: swap;
+}
+
+/* ── Tokens ──────────────────────────────────────────────────────────────── */
+:root {
+    --font-ui: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Cascadia Code', 'SF Mono', Consolas, monospace;
+
+    /* The site's --radius is 12px (cards); controls sit a step or two below it. */
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --radius-xl: 12px;
+
+    /* The two ends of the brand gradient. DLWAY themes set them (dlway.primary /
+       dlway.accent); any other theme gets its own button color, flat. */
+    --brand-primary: var(--vscode-dlway-primary, var(--vscode-button-background));
+    --brand-accent: var(--vscode-dlway-accent, var(--brand-primary));
+    --brand-on-primary: var(--vscode-button-foreground);
+    --brand-gradient: linear-gradient(120deg, var(--brand-primary), var(--brand-accent));
+    --brand-gradient-v: linear-gradient(180deg, var(--brand-primary), var(--brand-accent));
+    --brand-soft: color-mix(in srgb, var(--brand-primary) 12%, transparent);
+    --brand-soft-strong: color-mix(in srgb, var(--brand-primary) 20%, transparent);
+    --brand-line: color-mix(in srgb, var(--brand-primary) 28%, transparent);
+    --brand-glow: 0 8px 26px color-mix(in srgb, var(--brand-primary) 32%, transparent);
+    --brand-glow-hover: 0 14px 34px color-mix(in srgb, var(--brand-primary) 42%, transparent);
+
+    --color-accent: var(--brand-primary);
+    --color-border-focus: var(--vscode-focusBorder);
+    --color-active: var(--vscode-list-activeSelectionBackground);
+
+    /* Overlays: the site's popovers are soft and deep, not VS Code's hard drop. */
+    --shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+    --shadow-macos: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+    --shadow-tooltip: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+
+body.vscode-light,
+body.vscode-high-contrast-light {
+    --shadow-menu: 0 12px 32px rgba(40, 30, 90, 0.12), 0 2px 6px rgba(40, 30, 90, 0.06);
+    --shadow-macos: 0 24px 64px rgba(40, 30, 90, 0.16), 0 2px 8px rgba(40, 30, 90, 0.08);
+    --shadow-tooltip: 0 6px 18px rgba(40, 30, 90, 0.14);
+}
+
+body {
+    letter-spacing: normal;
+    font-feature-settings: 'cv11', 'ss01';
+}
+
+::selection {
+    background: color-mix(in srgb, var(--brand-primary) 30%, transparent);
+}
+
+code, kbd, pre, samp,
+.monospace, .mono {
+    font-family: var(--font-mono);
+}
+
+/* ── Scrollbars: the site's thin, rounded pill that turns iris on hover ───── */
+* {
+    scrollbar-color: color-mix(in srgb, var(--vscode-descriptionForeground) 28%, transparent) transparent;
+}
+
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--vscode-descriptionForeground) 24%, transparent);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--brand-primary) 65%, transparent);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:active {
+    background: var(--brand-primary);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+
+.monaco-scrollable-element > .scrollbar > .slider {
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+    box-sizing: border-box;
+}
+
+/* ── Shape: soft corners on what floats and what you press ────────────────── */
+button, input, textarea, select {
+    border-radius: var(--radius-md) !important;
+}
+
+[class*="card"], [class*="dialog"], [class*="modal"], [class*="popover"] {
+    border-radius: var(--radius-lg) !important;
+}
+
+/* Menus, pickers and palettes: rounded, inset rows, the site's soft shadow. */
+.menu-dropdown, .vscode-native-menu,
+.dropdown-menu, .context-menu, .popover,
+.quick-open, .command-palette {
+    border-radius: var(--radius-lg) !important;
+    box-shadow: var(--shadow-menu) !important;
+}
+
+.menu-dropdown, .vscode-native-menu, .context-menu {
+    padding: 4px !important;
+}
+
+.menu-dropdown-item {
+    border-radius: 5px;
+    padding: 0 16px 0 22px;
+    height: 24px;
+    line-height: 24px;
+}
+
+.menu-dropdown-separator {
+    margin: 4px 6px;
+}
+
+.menu-label {
+    border-radius: 6px;
+}
+
+.command-palette,
+.quick-open {
+    overflow: hidden;
+    border-color: var(--vscode-widget-border, var(--vscode-panel-border)) !important;
+    background: var(--vscode-quickInput-background, var(--vscode-sideBar-background)) !important;
+    box-shadow: var(--shadow-macos) !important;
+}
+
+.command-palette .command-list {
+    padding: 4px;
+}
+
+.command-item {
+    border-radius: 6px;
+}
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
+.primary-button,
+.vscode-button.primary,
+.cx-btn.is-primary,
+.glass-button.primary {
+    background: var(--brand-gradient) !important;
+    color: var(--brand-on-primary) !important;
+    border: none !important;
+    font-weight: 600;
+    transition: filter 0.15s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.primary-button:hover,
+.vscode-button.primary:hover,
+.cx-btn.is-primary:hover,
+.glass-button.primary:hover {
+    filter: brightness(1.08);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--brand-primary) 30%, transparent) !important;
+}
+
+.primary-button:active,
+.vscode-button.primary:active,
+.cx-btn.is-primary:active {
+    transform: scale(0.98);
+}
+
+.secondary-button,
+.vscode-button.secondary {
+    background: var(--vscode-button-secondaryBackground) !important;
+    color: var(--vscode-button-secondaryForeground) !important;
+    border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)) !important;
+}
+
+.secondary-button:hover,
+.vscode-button.secondary:hover {
+    background: var(--vscode-button-secondaryHoverBackground, var(--vscode-list-hoverBackground)) !important;
+}
+
+/* ── Title bar ───────────────────────────────────────────────────────────── */
+#title-bar .command-box {
+    border-radius: 8px !important;
+    background: var(--vscode-commandCenter-background, var(--vscode-input-background)) !important;
+    border-color: var(--vscode-commandCenter-border, var(--vscode-input-border)) !important;
+    box-shadow: none !important;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+#title-bar .command-box:hover {
+    border-color: color-mix(in srgb, var(--brand-primary) 50%, transparent) !important;
+    color: var(--vscode-titleBar-activeForeground) !important;
+}
+
+.tb-layout-btn {
+    border-radius: 6px;
+}
+
+.tb-layout-btn.tb-layout-active {
+    color: var(--brand-primary);
+}
+
+/* ── Activity bar: the Studio's rail — rounded slots, an iris wash on the
+      active view and a gradient marker at the edge. ────────────────────── */
+.activity-bar .activity-item {
+    width: 38px;
+    height: 38px;
+    margin: 2px 0;
+    border-radius: 8px !important;
+    transition: color 0.12s ease, background-color 0.12s ease;
+}
+
+.activity-bar .activity-item:hover {
+    background: var(--vscode-list-hoverBackground);
+}
+
+.activity-bar .activity-item.active {
+    background: var(--vscode-activityBar-activeBackground, var(--brand-soft));
+    color: var(--vscode-activityBar-foreground);
+}
+
+.activity-bar .activity-item.active::before {
+    left: -5px;
+    top: 9px;
+    bottom: 9px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--brand-gradient-v);
+}
+
+.activity-bar .activity-item.active i.codicon,
+.activity-bar .activity-item.active .activity-item-icon > svg {
+    color: var(--vscode-activityBar-activeForeground, var(--vscode-activityBar-foreground));
+}
+
+.activity-bar-top {
+    padding-top: 4px;
+}
+
+/* ── Editor tabs: the active tab is marked with the brand gradient ────────── */
+.tab {
+    font-family: var(--font-ui);
+}
+
+.tab.active::after {
+    height: 2px;
+    background: linear-gradient(90deg,
+            var(--vscode-tab-activeBorderTop, var(--brand-primary)),
+            var(--vscode-dlway-accent, var(--vscode-tab-activeBorderTop, var(--brand-primary))));
+}
+
+/* ── Side bar section headers: the site's small, tracked labels ───────────── */
+.pane-header,
+.sidebar-title {
+    letter-spacing: 0.06em;
+}
+
+/* ── Status bar: quiet, with the brand on the remote corner ───────────────── */
+.status-bar {
+    border-top: 1px solid var(--vscode-statusBar-border, transparent);
+    box-sizing: border-box;
+}
+
+.status-bar .status-remote {
+    background: var(--brand-gradient) !important;
+    color: var(--vscode-statusBarItem-remoteForeground, var(--brand-on-primary));
+}
+
+.status-bar .status-item:hover {
+    background: var(--vscode-statusBarItem-hoverBackground, var(--vscode-list-hoverBackground)) !important;
+    color: var(--vscode-statusBarItem-hoverForeground, inherit);
+}
+
+/* ── Inputs: focus is an iris border, as on the site ─────────────────────── */
+input[type="text"]:focus,
+input[type="search"]:focus,
+textarea:focus,
+select:focus {
+    border-color: var(--vscode-focusBorder) !important;
+    outline: none;
+}
+
+/* ── Progress: the splash's gradient line everywhere ─────────────────────── */
+.progress-bar-fill,
+.ollama-progress-fill,
+[class*="progress-fill"] {
+    background: var(--brand-gradient) !important;
+}
+
+/* ── Shared brand pieces (welcome page, empty states, onboarding) ─────────── */
+
+/* The site's "• Introducing DLWAY" pill. */
+.dlway-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--brand-primary) 25%, transparent);
+    background: var(--brand-soft);
+    color: var(--vscode-textLink-foreground, var(--brand-primary));
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+}
+
+.dlway-pill::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--brand-gradient);
+}
+
+/* Small tracked label above a heading ("01: INGEST" on the site). */
+.dlway-eyebrow {
+    margin: 0 0 12px;
+    font-family: var(--font-display);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--vscode-dlway-accent, var(--vscode-textLink-foreground));
+}
+
+.dlway-gradient-text {
+    background-image: var(--brand-gradient);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+/* The site's buttons: a gradient primary with a soft iris glow, and a ghost. */
+.dlway-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 18px;
+    border-radius: 10px !important;
+    font-family: var(--font-ui);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.dlway-btn .codicon {
+    font-size: 14px;
+    transition: transform 0.2s ease;
+}
+
+.dlway-btn-primary {
+    border: none;
+    background: var(--brand-gradient) !important;
+    color: var(--brand-on-primary);
+    box-shadow: var(--brand-glow) !important;
+}
+
+.dlway-btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--brand-glow-hover) !important;
+}
+
+.dlway-btn-primary:hover .codicon-arrow-right {
+    transform: translateX(3px);
+}
+
+.dlway-btn-ghost {
+    border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+    background: color-mix(in srgb, var(--vscode-foreground) 4%, transparent);
+    color: var(--vscode-foreground);
+}
+
+.dlway-btn-ghost:hover {
+    background: color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+}
+
+.dlway-btn:focus-visible {
+    outline: 2px solid var(--vscode-focusBorder);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dlway-btn,
+    .dlway-btn .codicon {
+        transition: none;
+    }
+
+    .dlway-btn-primary:hover {
+        transform: none;
+    }
+}
+
+/* High contrast themes outline instead of tinting; keep their look. */
+body.vscode-high-contrast .activity-bar .activity-item.active,
+body.vscode-high-contrast-light .activity-bar .activity-item.active {
+    background: transparent;
+    outline: 1px solid var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+}

@@ -12,7 +12,6 @@ export type {
     PendingChange,
     Artifact,
     AgentMessage,
-    DevWorkflowProject,
     AttachedContext,
     SemanticSlot,
     FileEntry,

@@ -3,6 +3,7 @@ name = "dlway-ide"
 version = "0.1.0"
 description = "A Tauri App"
 authors = ["you"]
+license-file = "../LICENSE.md"
 edition = "2021"
 default-run = "dlway-ide"
 
@@ -65,6 +66,7 @@ zip = "0.6"
 flate2 = "1"
 rand = { version = "=0.8.5", features = ["small_rng"] }
 base64 = "0.21"
+ring = "0.17" # Ed25519 check of Open VSX extension signatures (already in the tree via rustls)
 glob = "0.3"
 regex = "1.12.3"
 ignore = "0.4"
@@ -167,3 +169,7 @@ windows = { version = "0.58", features = [
     "Win32_System_ProcessStatus",
     "Win32_System_Threading",
 ] }
+# WebView2 settings (browser shortcuts off in release builds). Same versions wry already
+# links, so nothing new is compiled; windows-core must match webview2-com's (0.61).
+webview2-com = "0.38"
+windows-core = "0.61"

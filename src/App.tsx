@@ -7,10 +7,13 @@ import LoadingSplash from './components/LoadingSplash';
 import './styles.css';
 import './panes.css';
 import './settings.css';
+import './styles/theme-light.css';
+import './styles/brand.css';
 import { TrustDialog } from './components/TrustDialog';
 import { useStore } from './store.ts';
 import { initCommands } from './commands.ts';
 import { initTheme } from './theme_engine';
+import { loadBrandFonts } from './application/theme/brandFonts';
 import { scheduleDeferredInit, DEFERRED_INIT_MS } from './memory_budget';
 
 // Lazy-load modal/overlay components — they only render on user trigger,
@@ -21,6 +24,7 @@ const OllamaFirstLaunchWizard = lazy(() => import('./components/onboarding/Ollam
 const AgentSetupWizard = lazy(() => import('./components/onboarding/AgentSetupWizard'));
 const TrajectoryPanel = lazy(() => import('./components/agent/TrajectoryPanel'));
 const QuickOpen = lazy(() => import('./components/QuickOpen'));
+const ColorThemePicker = lazy(() => import('./components/ColorThemePicker'));
 const ToolPermissionDialog = lazy(() => import('./components/ToolPermissionDialog'));
 
 const ContextMenu: React.FC = () => {
@@ -60,6 +64,7 @@ const App: React.FC = () => {
         let unsubMemoryGov: (() => void) | undefined;
         // Critical path only — defer heavy subsystems until idle.
         initCommands();
+        loadBrandFonts();
         initTheme();
         import('./application/performance/ensureAgentRuntime').then(m => {
             unsubAgentRuntime = m.scheduleAgentRuntimeBootstrap();
@@ -161,6 +166,7 @@ const App: React.FC = () => {
             <Suspense fallback={null}>
                 <CommandPalette />
                 <QuickOpen />
+                <ColorThemePicker />
             </Suspense>
 
             <div className="body-backdrop"></div>

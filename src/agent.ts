@@ -24,6 +24,13 @@ import { getAimTrustManifest, queryAimSpans } from './kortex/aim-vfs';
 import { extractSearchReplaceBlocks, classifyModels, modelKey, isHeavyLocalModel } from './model_capabilities';
 import { hybridPlannerAllowed } from './lib/localOllamaAgentDefaults';
 import { cleanAgentContent, formatToolSummary } from './domain/agent/cleanAgentContent';
+import { isHighwayApiModel, isTrivialChat, looksLikeActionRequest } from './domain/agent/promptHeuristics';
+import { isManagedCloudOllama, probeOllamaEndpoint } from './application/agent/ollamaPreflight';
+import { appendProjectMemory, loadProjectMemory } from './application/agent/projectMemory';
+import { isLocalOllamaUrl } from './lib/composer2Stack';
+
+/** Set once the AIRI bridge has been initialised (Sentient mode). */
+let airiInitialized = false;
 
 export async function sendAgentMessage(
     prompt: string,
@@ -144,14 +151,14 @@ export async function sendAgentMessage(
         }
 
         const probeUrl = store.getState().ollamaUrl || ollamaBase;
-        const probe = await probeOllamaEndpoint(probeUrl, store.getState().ollamaServerMode);
+        const probe = await probeOllamaEndpoint(probeUrl);
         probeOk = probe.ok;
         lastErrorMsg = probe.error;
 
-        if (!probeOk && isLocalOllamaHost(ollamaBase) && ollamaBase.includes(':1536')) {
+        if (!probeOk && isLocalOllamaUrl(ollamaBase) && ollamaBase.includes(':1536')) {
             const fallbackBase = ollamaBase.replace(':1536', ':11434');
             console.warn(`[Agent] Proxy port 1536 unreachable, trying direct port 11434: ${fallbackBase}`);
-            const fallbackProbe = await probeOllamaEndpoint(fallbackBase, store.getState().ollamaServerMode);
+            const fallbackProbe = await probeOllamaEndpoint(fallbackBase);
             if (fallbackProbe.ok) {
                 probeOk = true;
                 preflightOllamaUrlOverride = fallbackBase;
@@ -166,7 +173,7 @@ export async function sendAgentMessage(
             store.getState().setIsAgentThinking?.(false);
             const tryHint = managedCloud
                 ? '**Try:** Settings → Ollama → **Cloud Model** → **Reconnect**. Confirm you are signed in with an active subscription.'
-                : isLocalOllamaHost(ollamaBase)
+                : isLocalOllamaUrl(ollamaBase)
                     ? '**Try:** Start **Ollama Desktop** (or run `ollama serve`), then pull your model: `ollama pull gemma4:12b`. Settings → Ollama → **Test connection**.'
                     : '**Try:** Check your self-hosted Ollama URL and bearer token in Settings → Ollama.';
             const fallbackNote = managedCloud ? '' : ' (or direct fallback port 11434).';
@@ -388,94 +395,14 @@ export async function sendAgentMessage(
 
     const normalizedProvider = provider.toLowerCase();
 
-    // WebUI / personal-subscription path is DISABLED (browser-session scraping is
-    // unreliable). If a stale WebUI model is still selected, fall through with a clear
-    // message instead of the broken flow. Flip WEBUI_ENABLED to re-enable.
-    const WEBUI_ENABLED = false;
-    if (!WEBUI_ENABLED && (normalizedProvider.includes('webui') || normalizedProvider.includes('openwebui'))) {
+    // WebUI / personal-subscription models are not supported (browser-session scraping
+    // is unreliable). A stale selection gets a clear message instead of a request.
+    if (normalizedProvider.includes('webui')) {
         store.getState().updateLastAgentMessage?.(
-            '**WebUI / personal-subscription models are disabled.**\n\nThey relied on browser-session scraping and were unreliable. Use an **API key** provider instead — open **Settings → Cloud API Keys** and add a key (DeepSeek, Anthropic, OpenAI, …) or **Community AI Cloud**, then pick that model.'
+            '**WebUI / personal-subscription models are disabled.**\n\nThey relied on browser-session scraping and were unreliable. Use an **API key** provider instead — open **Settings → Cloud API Keys** and add a key (DeepSeek, Anthropic, OpenAI, …), then pick that model.'
         );
         store.getState().setIsAgentThinking?.(false);
         return;
-    }
-
-    // -- WebUI Login Hook --
-    if (normalizedProvider.includes('webui')) {
-        let baseProvider = normalizeWebUiProvider(normalizedProvider);
-        let loginProvider = baseProvider;
-        if (normalizedProvider.includes('openwebui')) {
-            loginProvider = 'openwebui';
-        }
-        const webUiSessionProvider = withWebUiAccount(loginProvider);
-        
-        try {
-            const hasToken = await invoke<string | null>('get_stored_token', { provider: webUiSessionProvider });
-            if (!hasToken) {
-                store.getState().updateLastAgentMessage?.(`⏳ **Login Required**\n\nPlease complete the login for ${loginProvider} in the browser window that just opened. Waiting for authorization...`);
-                await invoke('start_webui_login', { request: { provider: webUiSessionProvider } });
-                
-                // Poll for token every second for up to 2 minutes
-                let tokenFound = false;
-                for (let i = 0; i < 120; i++) {
-                    await new Promise(r => setTimeout(r, 1000));
-                    const tokenNow = await invoke<string | null>('get_stored_token', { provider: webUiSessionProvider });
-                    if (tokenNow) {
-                        tokenFound = true;
-                        break;
-                    }
-                }
-
-                if (!tokenFound) {
-                    store.getState().updateLastAgentMessage?.(`❌ **Login Timeout**\n\nNo token received from ${loginProvider}. Please try again.`);
-                    store.getState().setIsAgentThinking?.(false);
-                    return;
-                }
-                store.getState().updateLastAgentMessage?.(`✅ **Login Successful!**\n\nSending request to ${baseProvider}...`);
-            }
-
-            if (loginProvider !== 'openwebui') {
-                const webUiPrompt = await buildWebUiAgentPrompt(userPrompt, loginProvider);
-                // Agentic path: when the user asks for ACTION (and isn't in read-only Chat),
-                // drive the subscription session through the IDE's tool loop — the model emits
-                // tool calls, the backend executes them locally and feeds results back, until
-                // TASK_COMPLETE. This makes a sandboxed claude.ai page actually act in the IDE.
-                const wantAgentic = looksLikeActionRequest(userPrompt) && store.getState().agentMode !== 'Chat';
-                if (wantAgentic) {
-                    store.getState().updateLastAgentMessage?.(
-                        `**${baseProvider || loginProvider} WebUI agent running**\n\nDriving the subscription session through the IDE tool loop — watch the trajectory panel for steps…`
-                    );
-                    const agentResult = await invoke<any>('webui_agent_run', {
-                        provider: webUiSessionProvider,
-                        prompt: webUiPrompt,
-                        maxSteps: 12,
-                    });
-                    store.getState().updateLastAgentMessage?.(agentResult?.final || 'WebUI agent finished.');
-                    store.getState().setIsAgentThinking?.(false);
-                    try { onUpdate?.(agentResult?.final || ''); } catch (_) { /* non-fatal */ }
-                    return;
-                }
-                // Chat path: fire the prompt, let captured responses stream into the panel.
-                const webResult = await invoke<any>('send_webui_prompt', {
-                    provider: webUiSessionProvider,
-                    prompt: webUiPrompt,
-                });
-                store.getState().updateLastAgentMessage?.(
-                    `**${baseProvider || loginProvider} WebUI is working in the background**\n\n` +
-                    `${webResult?.message || 'The provider web session is open and handling the prompt.'}\n\n` +
-                    `Account: \`${webResult?.account || getWebUiAccount(loginProvider)}\`\n\n` +
-                    `Kortex AIM context was packed into the request so the WebUI can act with repository evidence. Keep using this right-side AI panel; captured responses will appear here.`
-                );
-                store.getState().setIsAgentThinking?.(false);
-                try { onUpdate?.(webResult?.message || 'Sent to WebUI session.'); } catch (_) { /* non-fatal */ }
-                return;
-            }
-        } catch (e: any) {
-            console.error('WebUI Login hook failed:', e);
-            store.getState().updateLastAgentMessage?.(`❌ **WebUI Login Error:** ${e}`);
-            store.getState().setIsAgentThinking?.(false);
-            return;
-        }
     }
 
     // Route full Kortex (llama-server + KDKVC) through the same OpenAI-compatible
@@ -541,21 +468,6 @@ export async function sendAgentMessage(
         activeRootEarly,
         context || storeStateEarly.attachedFiles || [],
     );
-
-    // Early fast chat — skip heavy system prompt + tool schemas for simple questions.
-    if (await runConversationalFastChat({
-        store,
-        userPrompt,
-        routingProvider,
-        routingModel,
-        routingOllamaUrl,
-        inferenceBackend,
-        context: contextWithInline,
-        onUpdate,
-    })) {
-        logTaskToMemory(userPrompt).catch(() => { });
-        return;
-    }
 
     // --- Build enhanced system prompt with Claude Code-style context ---
     const storeState = store.getState();
@@ -781,18 +693,20 @@ export async function sendAgentMessage(
     // Note: handleAgentChat also checks this, but we keep it here as a safety
     // net for other callers of sendAgentMessage.
     // ─────────────────────────────────────────────────────────────────────────────
-    const isSentient = activeMode === 'Sentient' || (airiInitialized && airiAutonomousMode);
+    const isSentient = activeMode === 'Sentient';
     console.log('[Agent] sendAgentMessage: isSentient=', isSentient, 'activeMode=', activeMode);
     if (isSentient) {
         try {
             console.log('[Agent] Registering user prompt to Sentient AIRI Core...');
             if (!airiInitialized) {
                 console.log('[Agent] Initializing AIRI Bridge on demand...');
+                const { airiAgentBridge } = await import('./airi_agent_bridge');
                 await airiAgentBridge.initialize();
                 airiInitialized = true;
             }
             // Record interaction in consciousness natively without double-triggering inference
-            (await getAiriConsciousness()).recordInteraction();
+            const { airiConsciousness } = await import('./airi/consciousness');
+            airiConsciousness.recordInteraction();
             logTaskToMemory(userPrompt).catch(() => { });
 
             // Allow prompt to fall through to the Rust ai_chat autonomous execution loop!
@@ -885,27 +799,6 @@ export async function sendAgentMessage(
                 try { store.getState().setAgentModel?.(`Ollama|${resolved}`); } catch { /* non-fatal */ }
             }
         } catch (_) { /* fall through and let the call fail loudly */ }
-    }
-
-    try {
-        const bootstrapped = await runLocalAgentBootstrap({
-            store,
-            userPrompt,
-            provider: routingProvider,
-            model: routingModel,
-            ollamaUrl: routingOllamaUrl,
-            onUpdate,
-        });
-        if (bootstrapped) {
-            logTaskToMemory(userPrompt).catch(() => { });
-            return;
-        }
-    } catch (err: any) {
-        const msg = (err?.message || String(err)).slice(0, 300);
-        console.warn('[agent] local bootstrap failed, falling back to full loop:', msg);
-        store.getState().updateLastAgentMessage?.(
-            `**Local fast path warning:** ${msg}\n\nFalling back to the full autonomous loop...`
-        );
     }
 
     // ── Kortex AIM: inject pre-loaded brain context before every full loop ──
@@ -1355,7 +1248,7 @@ export async function logTaskToMemory(userPrompt: string): Promise<void> {
     ].join('\n');
 
     try {
-        await invoke('update_project_memory', { content: summary });
+        await appendProjectMemory(activeRoot, summary);
     } catch (_) {
         // silently ignore — memory is best-effort
     }
@@ -1985,7 +1878,7 @@ async function processSlashCommand(prompt: string): Promise<boolean> {
             }
             addAgentMessage('assistant', '💾 Writing to MEMORY.md...');
             try {
-                await invoke('update_project_memory', { content: summary });
+                await appendProjectMemory(activeRoot, summary);
                 await loadProjectMemory(activeRoot);
                 store.getState().updateLastAgentMessage(`✅ Memory updated! Added to \`MEMORY.md\`:\n\n> ${summary}`);
                 // Ensure session is saved with the new memory content
@@ -2856,7 +2749,7 @@ listen('ai-tool-call', (event: { payload: { name: string, args: string | any } |
         // AIRI observes what she does and learns from outcomes
         // ═══════════════════════════════════════════════════════════
         if (airiInitialized) {
-            void getAiriSelfLearning().then((sl) =>
+            void import('./airi/self-learning').then(({ airiSelfLearning: sl }) =>
                 sl.learnFromEvent(
                     'experiment',
                     JSON.stringify({ tool: event.payload.name, args, callId: event.payload.call_id }),
@@ -2881,7 +2774,7 @@ listen('ai-tool-result', (event: { payload: { name: string, result: string, bloc
 
         if (airiInitialized) {
             const outcome = event.payload.blocked ? 'failure' : 'success';
-            void getAiriSelfLearning().then((sl) =>
+            void import('./airi/self-learning').then(({ airiSelfLearning: sl }) =>
                 sl.learnFromEvent(
                     'observation',
                     JSON.stringify({ tool: event.payload.name, result: event.payload.result, outcome }),

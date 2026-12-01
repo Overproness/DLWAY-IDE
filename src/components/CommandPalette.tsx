@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useStore } from '../store';
+import { getKeybindingLabel } from '../application/keybindings/keybindingService';
 import { invoke } from '@tauri-apps/api/core';
 
 interface Command {
@@ -26,17 +27,6 @@ function getCategoryIcon(id: string): string {
     return 'codicon-run';
 }
 
-// Keybinding hints (Ctrl on Windows)
-const KEYBINDING_MAP: Record<string, string> = {
-    'workbench.action.toggleSidebarVisibility': 'Ctrl+B',
-    'workbench.action.togglePanel': 'Ctrl+J',
-    'workbench.action.toggleAuxiliaryBar': 'Ctrl+Alt+B',
-    'workbench.action.closeActiveEditor': 'Ctrl+W',
-    'workbench.action.files.save': 'Ctrl+S',
-    'workbench.action.showCommands': 'Ctrl+Shift+P',
-    'explorer.openFolder': 'Ctrl+K Ctrl+O',
-    'terminal.new': 'Ctrl+`',
-};
 
 const CommandPalette: React.FC = () => {
     const isOpen = useStore(state => state.isCommandPaletteOpen);
@@ -51,22 +41,6 @@ const CommandPalette: React.FC = () => {
     const inputRef = useRef<HTMLInputElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
     const symbolTimer = useRef<any>(null);
-
-    // Ctrl+Shift+O → workspace symbol search (Ctrl+T reserved for new chat)
-    useEffect(() => {
-        const handler = (e: KeyboardEvent) => {
-            if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'o') {
-                e.preventDefault();
-                useStore.getState().setCommandPaletteOpen(true);
-                setTimeout(() => {
-                    setQuery('#');
-                    inputRef.current?.focus();
-                }, 60);
-            }
-        };
-        window.addEventListener('keydown', handler);
-        return () => window.removeEventListener('keydown', handler);
-    }, []);
 
     // Load commands fresh each time palette opens
     useEffect(() => {
@@ -256,7 +230,7 @@ const CommandPalette: React.FC = () => {
                     ) : (
                         filtered.map((cmd, idx) => {
                             const isSelected = idx === selectedIndex;
-                            const kb = KEYBINDING_MAP[cmd.id];
+                            const kb = getKeybindingLabel(cmd.id);
                             const icon = getCategoryIcon(cmd.id);
 
                             return (

@@ -45,8 +45,8 @@ const StatusItem: React.FC<StatusItemProps> = ({ onClick, title, children, accen
             alignItems: 'center',
             padding: '0 8px',
             gap: '4px',
-            color: danger ? '#f87171' : accent ? '#4ade80' : 'inherit',
-            background: accent ? 'rgba(74, 222, 128, 0.08)' : undefined,
+            color: danger ? 'var(--vscode-errorForeground, #f87171)' : accent ? 'var(--vscode-textLink-foreground)' : 'inherit',
+            background: accent ? 'var(--brand-soft)' : undefined,
         }}
     >
         {children}
@@ -332,8 +332,8 @@ const StatusBar: React.FC = () => {
 
     return (
         <footer className="status-bar" style={{
-            backgroundColor: 'var(--vscode-statusBar-background, #007acc)',
-            color: 'var(--vscode-statusBar-foreground, #ffffff)',
+            backgroundColor: 'var(--vscode-statusBar-background)',
+            color: 'var(--vscode-statusBar-foreground)',
             height: '22px',
             display: 'flex',
             justifyContent: 'space-between',
@@ -348,7 +348,8 @@ const StatusBar: React.FC = () => {
             <div className="status-left" style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
                 {/* Remote / workspace indicator */}
                 <div className="status-remote" style={{
-                    background: 'var(--vscode-statusBarItem-remoteBackground, #16825d)',
+                    background: 'var(--vscode-statusBarItem-remoteBackground)',
+                    color: 'var(--vscode-statusBarItem-remoteForeground)',
                     height: '100%',
                     display: 'flex',
                     alignItems: 'center',
@@ -395,10 +396,10 @@ const StatusBar: React.FC = () => {
                     title={`${errorCount} errors, ${warnCount} warnings`}
                     danger={errorCount > 0}
                 >
-                    <i className="codicon codicon-error" style={{ fontFamily: 'codicon', fontStyle: 'normal', fontSize: '12px', color: errorCount > 0 ? '#f87171' : 'inherit' }} />
-                    <span style={{ color: errorCount > 0 ? '#f87171' : 'inherit' }}>{errorCount}</span>
-                    <i className="codicon codicon-warning" style={{ fontFamily: 'codicon', fontStyle: 'normal', fontSize: '12px', marginLeft: '4px', color: warnCount > 0 ? '#fbbf24' : 'inherit' }} />
-                    <span style={{ color: warnCount > 0 ? '#fbbf24' : 'inherit' }}>{warnCount}</span>
+                    <i className="codicon codicon-error" style={{ fontFamily: 'codicon', fontStyle: 'normal', fontSize: '12px', color: errorCount > 0 ? 'var(--vscode-errorForeground)' : 'inherit' }} />
+                    <span style={{ color: errorCount > 0 ? 'var(--vscode-errorForeground)' : 'inherit' }}>{errorCount}</span>
+                    <i className="codicon codicon-warning" style={{ fontFamily: 'codicon', fontStyle: 'normal', fontSize: '12px', marginLeft: '4px', color: warnCount > 0 ? 'var(--vscode-editorWarning-foreground)' : 'inherit' }} />
+                    <span style={{ color: warnCount > 0 ? 'var(--vscode-editorWarning-foreground)' : 'inherit' }}>{warnCount}</span>
                 </StatusItem>
 
                 {/* LSP language server */}
@@ -425,7 +426,7 @@ const StatusBar: React.FC = () => {
                                     fontFamily: 'codicon',
                                     fontStyle: 'normal',
                                     fontSize: '12px',
-                                    color: isIndexingCodebase ? '#00c6ff' : '#4ade80',
+                                    color: isIndexingCodebase ? 'var(--vscode-textLink-foreground)' : 'var(--vscode-gitDecoration-addedResourceForeground)',
                                     display: 'inline-block'
                                 }}
                             />
@@ -567,14 +568,14 @@ const StatusBar: React.FC = () => {
                             height: '22px',
                             padding: '0 8px',
                             marginLeft: '4px',
-                            borderLeft: '1px solid rgba(255,255,255,0.1)',
+                            borderLeft: '1px solid var(--vscode-statusBar-border, var(--vscode-panel-border))',
                             gap: '6px',
                         }}
                         title="Click to change AI model"
                     >
                         <i className="codicon codicon-sparkle" style={{
                             fontFamily: 'codicon', fontStyle: 'normal', fontSize: '12px',
-                            color: useStore.getState().isAgentThinking ? '#4ade80' : 'rgba(255,255,255,0.7)',
+                            color: useStore.getState().isAgentThinking ? 'var(--vscode-textLink-foreground)' : 'inherit',
                             animation: useStore.getState().isAgentThinking ? 'spin 2s linear infinite' : 'none',
                         }} />
                         <span style={{ fontSize: '11px', opacity: 0.9 }}>

@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useStore } from '../store';
 import { invoke } from '../tauri_bridge';
-import { applyTheme, type VscodeTheme } from '../theme_engine';
 import { togglePyTorchStudio } from '../application/pytorch/openPyTorchStudio';
 
 // Stable sentinel so a missing viewsContainers entry never produces a fresh
@@ -15,10 +14,6 @@ const ActivityBar: React.FC = () => {
     const externalBrowserActive = useStore(state => state.externalBrowserActive);
     const setActiveView = useStore(state => state.setActiveSidebarView);
 
-    const [isThemePickerOpen, setIsThemePickerOpen] = useState(false);
-    const [installedThemes, setInstalledThemes] = useState<VscodeTheme[]>([]);
-    const setTheme = useStore(state => state.setTheme);
-
     const extensionItems = useStore(
         state => state.extensionContributions?.viewsContainers?.activitybar ?? EMPTY_EXTENSION_ITEMS
     );
@@ -30,7 +25,8 @@ const ActivityBar: React.FC = () => {
         { id: 'canvas-view', icon: 'layout', title: 'Canvases — interactive agent dashboards' },
         { id: 'debug-view', icon: 'debug-alt', title: 'Run and Debug (Ctrl+Shift+D)' },
         { id: 'extensions-view', icon: 'extensions', title: 'Extensions (Ctrl+Shift+X)' },
-        { id: 'browser-panel', icon: 'globe', title: 'External Browser — live Firefox (Ctrl+Shift+U)', isBrowser: true },
+        // External browser hidden:
+        // { id: 'browser-panel', icon: 'globe', title: 'External Browser — live Firefox (Ctrl+Shift+U)', isBrowser: true },
         { id: 'pytorch-studio', icon: 'flame', title: 'PyTorch ML Studio — friend of AI engineers (click again to close)', isPyTorch: true },
         ...extensionItems
             .filter((ext: any) => {
@@ -53,27 +49,8 @@ const ActivityBar: React.FC = () => {
             }))
     ];
 
-    const openThemePicker = async () => {
-        try {
-            console.log("Fetching installed themes...");
-            const themes = await invoke<VscodeTheme[]>('get_installed_themes');
-            console.log("Found themes:", themes);
-            setInstalledThemes(themes);
-            setIsThemePickerOpen(true);
-        } catch (e) {
-            console.error("Failed to load themes:", e);
-        }
-    };
-
-    const handleThemeSelect = async (theme: VscodeTheme) => {
-        // Use the resolved absolutePath from get_installed_themes — `path` is the
-        // extension-relative path (e.g. "./themes/palenight.json") which the backend
-        // can't read, so themes silently failed to apply.
-        const themeFile = (theme as any).absolutePath || theme.path;
-        const monacoTheme = await applyTheme(themeFile);
-        setTheme(monacoTheme);
-        setIsThemePickerOpen(false);
-    };
+    // Same picker as Ctrl+K Ctrl+T (components/ColorThemePicker.tsx).
+    const openThemePicker = () => (window as any).executeCommand?.('workbench.action.selectTheme');
 
     return (
         <aside className="activity-bar" id="activity-bar">
@@ -120,7 +97,7 @@ const ActivityBar: React.FC = () => {
                         <i className="codicon codicon-account" style={{ fontFamily: 'codicon', fontStyle: 'normal' }}></i>
                     </div>
                 </div>
-                <div className="activity-item" title="Color Theme" onClick={openThemePicker}>
+                <div className="activity-item" title="Color Theme (Ctrl+K Ctrl+T)" onClick={openThemePicker}>
                     <div className="activity-item-icon">
                         <i className="codicon codicon-paintcan" style={{ fontFamily: 'codicon', fontStyle: 'normal' }}></i>
                     </div>
@@ -137,39 +114,6 @@ const ActivityBar: React.FC = () => {
                 </div>
             </div>
 
-            {isThemePickerOpen && (
-                <div className="theme-picker-overlay" onClick={() => setIsThemePickerOpen(false)}>
-                    <div className="theme-picker" onClick={e => e.stopPropagation()}>
-                        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--vscode-panel-border)', fontWeight: 'bold' }}>
-                            Select Color Theme
-                        </div>
-                        {installedThemes.length === 0 && (
-                            <div style={{ padding: '20px', fontSize: '12px', opacity: 0.7, textAlign: 'center' }}>
-                                <i className="codicon codicon-info" style={{ fontSize: '24px', display: 'block', marginBottom: '8px', fontFamily: 'codicon', fontStyle: 'normal' }}></i>
-                                No extension themes found.<br />
-                                Scanning standard VS Code paths...
-                            </div>
-                        )}
-                        <div className="theme-list">
-                            {installedThemes.map((theme, i) => (
-                                <div key={i} className="theme-item" onClick={() => handleThemeSelect(theme)}>
-                                    <span className="theme-label">{theme.label}</span>
-                                    <span className="theme-ext">{theme.extensionName}</span>
-                                </div>
-                            ))}
-                            <div style={{ padding: '12px 16px', borderTop: '1px solid var(--vscode-panel-border)', opacity: 0.5, fontSize: '11px' }}>
-                                Predefined:
-                            </div>
-                            <div className="theme-item" onClick={() => { setTheme('vs-dark'); setIsThemePickerOpen(false); }}>
-                                <span className="theme-label">Dark (Visual Studio)</span>
-                            </div>
-                            <div className="theme-item" onClick={() => { setTheme('vs'); setIsThemePickerOpen(false); }}>
-                                <span className="theme-label">Light (Visual Studio)</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
         </aside>
     );
 };

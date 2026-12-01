@@ -11,6 +11,7 @@ import PredictiveEditOverlay from './PredictiveEditOverlay';
 import { invoke, listen } from '../tauri_bridge';
 import { ensureLanguageServerForFile } from '../application/lsp/bootstrapLanguageServer';
 import { isMarkdownPath } from '../lib/markdown';
+import { getKeymapPreset, KEYMAP_PRESET_EVENT } from '../application/keybindings/keybindingService';
 import {
     syncDocumentChanged,
     syncDocumentClosed,
@@ -248,10 +249,8 @@ const Editor: React.FC<EditorProps> = React.memo(({ tabId: forcedTabId }) => {
             editor.trigger('keyboard', 'editor.action.addSelectionToNextFindMatch', null);
         });
 
-        // Ctrl+Alt+B = toggle git blame gutter
-        editor.addCommand(CTRL_ALT_B, () => {
-            (useStore.getState() as any).toggleGitBlame?.();
-        });
+        // Git blame: "Git: Toggle Blame" in the command palette. (Ctrl+Alt+B is
+        // VS Code's toggle for the secondary side bar — the chat panel here.)
 
         // F9 = toggle breakpoint on current line
         editor.addCommand(monaco.KeyCode.F9, () => {
@@ -310,12 +309,20 @@ const Editor: React.FC<EditorProps> = React.memo(({ tabId: forcedTabId }) => {
         };
         window.addEventListener('editor:set-tab-size', tabSizeHandler);
 
-        // Ctrl+K = Cursor-style inline edit (primary binding)
-        editor.addCommand(CTRL_K, openInlineEdit);
-        // Ctrl+I = legacy binding, same action
+        // Keymap (Settings → Keyboard Shortcuts): with VS Code's, Ctrl+K stays the
+        // chord prefix (Ctrl+K Ctrl+C comment…) and Ctrl+L selects the line; with
+        // Cursor's, Ctrl+K is inline edit and Ctrl+L sends the selection to chat.
+        const cursorKeymap = editor.createContextKey<boolean>('dlwayCursorKeymap', getKeymapPreset() === 'cursor');
+        const onKeymapChanged = () => cursorKeymap.set(getKeymapPreset() === 'cursor');
+        window.addEventListener(KEYMAP_PRESET_EVENT, onKeymapChanged);
+        editor.onDidDispose(() => window.removeEventListener(KEYMAP_PRESET_EVENT, onKeymapChanged));
+
+        // Ctrl+K = Cursor-style inline edit (Cursor keymap only)
+        editor.addCommand(CTRL_K, openInlineEdit, 'dlwayCursorKeymap');
+        // Ctrl+I = inline edit in both keymaps (VS Code's inline chat key)
         editor.addCommand(CTRL_I, openInlineEdit);
 
-        // Ctrl+L = send selected code to chat (like Cursor)
+        // Ctrl+L = send selected code to chat (Cursor keymap only)
         editor.addCommand(CTRL_L, () => {
             const selection = editor.getSelection();
             const selText = selection && !selection.isEmpty()
@@ -333,7 +340,7 @@ const Editor: React.FC<EditorProps> = React.memo(({ tabId: forcedTabId }) => {
                 // Open right sidebar if closed
                 if (!store.isRightSidebarOpen) store.toggleRightSidebar?.();
             }
-        });
+        }, 'dlwayCursorKeymap');
 
         editor.addAction({
             id: 'agent.diagnose',
@@ -1471,12 +1478,18 @@ ${selectedText}
                         store.setIsAgentThinking?.(true);
 
                         const qeSel = store.modelSelectionOfFeature?.['QuickEdit'];
-                        const rawModel = qeSel?.modelName || store.agentModel || 'COMMUNITYAI|COMMUNITYAI/qwen3.6:35b';
+                        const rawModel = qeSel?.modelName || store.agentModel || '';
                         const pipe = rawModel.indexOf('|');
                         const inlineProvider = qeSel?.providerName
-                            || (pipe >= 0 ? rawModel.slice(0, pipe).toLowerCase() : 'COMMUNITYAI');
+                            || (pipe >= 0 ? rawModel.slice(0, pipe).toLowerCase() : 'ollama');
                         const inlineModel = qeSel?.modelName
                             || (pipe >= 0 ? rawModel.slice(pipe + 1) : rawModel);
+
+                        if (!inlineModel) {
+                            store.updateLastAgentMessage('**No model selected.** Pick one in the chat panel first.');
+                            store.setIsAgentThinking?.(false);
+                            return;
+                        }
 
                         try {
                             const { invoke } = await import('@tauri-apps/api/core');

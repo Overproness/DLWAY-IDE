@@ -80,13 +80,16 @@ const TerminalInstance: React.FC<TerminalInstanceProps> = ({ id, groupId, active
         void refreshAllTerminalThemes();
     }, [currentTheme]);
 
-    // Keyboard shortcuts for find widget
+    // Keyboard shortcuts for find widget — only while focus is in this terminal
+    // (or its find box); elsewhere Ctrl+F is the editor's / workbench's.
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (!active) return;
+            const wrapper = containerRef.current?.closest('.terminal-instance-wrapper');
+            if (!wrapper || !wrapper.contains(document.activeElement)) return;
 
             // Ctrl+F or Cmd+F - Find
-            if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+            if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') {
                 e.preventDefault();
                 setFindVisible(prev => !prev);
             }

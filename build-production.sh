@@ -11,7 +11,7 @@ RED='\033[0;31m'
 NC='\033[0m' # No Color
 
 # Version
-VERSION="1.0.0"
+VERSION="$(node -p "require('./package.json').version")"
 IDENTIFIER="com.dlway.ide"
 
 echo -e "${BLUE}[1/5] Cleaning previous builds...${NC}"

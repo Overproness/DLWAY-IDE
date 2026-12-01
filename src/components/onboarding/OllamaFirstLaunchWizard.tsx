@@ -7,6 +7,7 @@ import {
   LOCAL_VERIFY_KEY,
   filterPresets,
 } from '../../lib/ollamaPresets';
+import { getKeybindingLabel } from '../../application/keybindings/keybindingService';
 
 type Step = 'intro' | 'detect' | 'pick' | 'pull' | 'done';
 type RamTier = (typeof OLLAMA_RAM_TIERS)[number]['id'];
@@ -187,7 +188,7 @@ const OllamaFirstLaunchWizard: React.FC = () => {
           <span className="ollama-wizard-badge">Open source · Local-first</span>
           <h2 id="ollama-wizard-title">Ollama-ready in minutes</h2>
           <p className="ollama-wizard-sub">
-            Community AI is built for <strong>local open models</strong> — full agent, tools, and checkpoints on your
+            DLWAY is built for <strong>local open models</strong> — full agent, tools, and checkpoints on your
             hardware. Optional cloud tiers when you need scale.
           </p>
         </header>
@@ -307,7 +308,7 @@ const OllamaFirstLaunchWizard: React.FC = () => {
 
         {step === 'done' && (
           <div className="ollama-wizard-body ollama-wizard-center">
-            <p className="ollama-wizard-success">✓ Local model ready — press <kbd>Ctrl+L</kbd> to open the agent.</p>
+            <p className="ollama-wizard-success">✓ Local model ready — press <kbd>{getKeybindingLabel('agent.action.focusChat') ?? 'Ctrl+Alt+I'}</kbd> to open the agent.</p>
             <p className="ollama-wizard-sub">Diff review is on for local models. Review changes before shipping.</p>
           </div>
         )}

@@ -46,6 +46,15 @@ export function showChatSurface(view: ChatSurface): void {
     window.dispatchEvent(new CustomEvent(SET_VIEW_EVENT, { detail: { view } }));
 }
 
+export const FOCUS_COMPOSER_EVENT = 'chat:focus-composer';
+
+/** Show the chat surface and put the cursor in its message box (Ctrl+L). */
+export function focusChatComposer(): void {
+    showChatSurface('chat');
+    // A panel that is just opening focuses its composer when it mounts.
+    window.dispatchEvent(new CustomEvent(FOCUS_COMPOSER_EVENT));
+}
+
 /* ── Panel variant (new panel vs. the classic one, during the transition) ── */
 
 export type ChatPanelVariant = 'new' | 'classic';

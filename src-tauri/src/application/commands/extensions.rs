@@ -87,6 +87,25 @@ pub async fn install_extension(
     Err("Failed to load installed extension metadata".to_string())
 }
 
+/// What the install prompt shows: publisher verification, signing, the
+/// removed-packages blocklist and popularity, for one Open VSX extension.
+#[tauri::command]
+pub async fn get_extension_safety(
+    publisher: String,
+    name: String,
+    version: Option<String>,
+) -> Result<marketplace::ExtensionSafety, String> {
+    marketplace::get_extension_safety(publisher, name, version.unwrap_or_default())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Extensions Microsoft removed from its Marketplace (malware, impersonation…).
+#[tauri::command]
+pub async fn get_extension_blocklist() -> Result<Vec<marketplace::BlockedExtension>, String> {
+    Ok(marketplace::blocklist().await.as_ref().clone())
+}
+
 #[tauri::command]
 pub async fn get_popular_extensions() -> Result<Vec<marketplace::MarketplaceExtension>, String> {
     marketplace::get_popular_extensions()
@@ -182,6 +201,16 @@ pub async fn install_vsix(
         let eh = state.ext.host.lock().await;
         eh.primary_extensions_dir()
     };
+
+    // A .vsix from disk has no signature to check, but known-bad ids are still refused.
+    if let Some((publisher, name)) = marketplace::vsix_identity(&vsix_path) {
+        if let Some(blocked) = marketplace::blocked_reason(&publisher, &name).await {
+            return Err(format!(
+                "{}.{} is blocked: removed from the VS Code Marketplace as {} on {}",
+                publisher, name, blocked.kind, blocked.date
+            ));
+        }
+    }
 
     let (_id, target_dir) =
         marketplace::install_vsix_from_path(&vsix_path, &extensions_dir).map_err(|e| e.to_string())?;
@@ -291,15 +320,31 @@ pub async fn get_extension_contributions(state: State<'_, EditorState>) -> Resul
     Ok(Value::Object(all_contributes))
 }
 
+/// Raw text of a color theme file from an installed extension. Theme files are
+/// JSON with comments and trailing commas (and may `include` another file), so
+/// the frontend parses them. Only `.json` files inside an installed extension
+/// are served.
 #[tauri::command]
-pub async fn load_extension_theme(_state: State<'_, EditorState>, theme_path: String) -> Result<Value, String> {
-    let path = std::path::PathBuf::from(theme_path);
-    if !path.exists() {
-        return Err(format!("Theme file not found: {}", path.display()));
+pub async fn load_extension_theme(state: State<'_, EditorState>, path: String) -> Result<String, String> {
+    let requested = std::path::PathBuf::from(&path);
+    let canonical = std::fs::canonicalize(&requested)
+        .map_err(|_| format!("Theme file not found: {}", requested.display()))?;
+    let is_json = canonical
+        .extension()
+        .map(|e| e.eq_ignore_ascii_case("json"))
+        .unwrap_or(false);
+    let inside_extension = {
+        let eh = state.ext.host.lock().await;
+        eh.extensions.iter().any(|ext| {
+            std::fs::canonicalize(&ext.extension_path)
+                .map(|root| canonical.starts_with(root))
+                .unwrap_or(false)
+        })
+    };
+    if !is_json || !inside_extension {
+        return Err(format!("Not a theme file of an installed extension: {}", requested.display()));
     }
-    let content = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let theme: Value = serde_json::from_str(&content).map_err(|e| e.to_string())?;
-    Ok(theme)
+    std::fs::read_to_string(&canonical).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

@@ -1,0 +1,123 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   Light and high-contrast-light themes.
+
+   Most of the UI reads --vscode-* colors and follows the theme on its own.
+   This layer covers what was written for dark only: helper tokens with white
+   text/borders, and legacy rules with hard-coded light text. The theme engine
+   (application/theme/themeService.ts) puts vscode-light /
+   vscode-high-contrast-light on <body>.
+   ────────────────────────────────────────────────────────────────────────── */
+
+body.vscode-light,
+body.vscode-high-contrast-light {
+    /* readability.css */
+    --readability-muted: color-mix(in srgb, var(--vscode-foreground) 82%, transparent);
+    --readability-subtle: color-mix(in srgb, var(--vscode-foreground) 68%, transparent);
+    --readability-faint: color-mix(in srgb, var(--vscode-foreground) 52%, transparent);
+    --readability-panel-border: var(--vscode-panel-border, rgba(0, 0, 0, 0.12));
+    --readability-surface-raised: color-mix(in srgb, var(--vscode-editor-background) 94%, #000000 6%);
+
+    /* styles.css glass tokens */
+    --panel-bg: var(--vscode-panel-background);
+    --panel-border: rgba(0, 0, 0, 0.1);
+    --sidebar-bg: var(--vscode-sideBar-background);
+    --glass-border: rgba(0, 0, 0, 0.1);
+
+    /* Softer shadows on light surfaces */
+    --shadow-macos: 0 12px 40px rgba(0, 0, 0, 0.18);
+    --shadow-menu: 0 2px 8px rgba(0, 0, 0, 0.16);
+    --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.16);
+    --shadow-tooltip: 0 4px 12px rgba(0, 0, 0, 0.18);
+    --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.14);
+    --shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.2);
+
+    /* tokens.css fallbacks that assume a dark surface */
+    --color-text-muted: var(--vscode-descriptionForeground);
+    --color-hover: var(--vscode-list-hoverBackground);
+    --color-border: var(--vscode-panel-border);
+
+    color-scheme: light;
+}
+
+/* ── Legacy rules with light text on the theme's own surface ─────────────── */
+
+body.vscode-light .title-toggle-btn,
+body.vscode-high-contrast-light .title-toggle-btn {
+    color: var(--vscode-titleBar-activeForeground);
+    opacity: 0.75;
+}
+
+body.vscode-light :is(.sidebar-section-header, .extension-name, .extension-item .extension-name,
+    .markdown-content, .markdown-content h6, .step-content b, .user-message-box, .bubble-user,
+    .chat-input, .ollama-wizard-input, .ollama-wizard-model-name, .settings-sidebar-item.active,
+    .settings-sidebar-item:hover),
+body.vscode-high-contrast-light :is(.sidebar-section-header, .extension-name, .extension-item .extension-name,
+    .markdown-content, .markdown-content h6, .step-content b, .user-message-box, .bubble-user,
+    .chat-input, .ollama-wizard-input, .ollama-wizard-model-name, .settings-sidebar-item.active,
+    .settings-sidebar-item:hover) {
+    color: var(--vscode-foreground);
+}
+
+body.vscode-light :is(.extension-description, .thought-content, .step-number, .step-content,
+    .markdown-content blockquote, .composer-thinking__summary, .composer-thinking__body,
+    .composer-inline-diff__text, .composer-todo__header, .composer-todo__item, .msg-header,
+    .ollama-wizard-sub, .ollama-wizard-list, .ollama-wizard-ghost, .ollama-wizard-label,
+    .ollama-wizard-chip, .ollama-wizard-model-meta, .ollama-wizard-model-desc),
+body.vscode-high-contrast-light :is(.extension-description, .thought-content, .step-number, .step-content,
+    .markdown-content blockquote, .composer-thinking__summary, .composer-thinking__body,
+    .composer-inline-diff__text, .composer-todo__header, .composer-todo__item, .msg-header,
+    .ollama-wizard-sub, .ollama-wizard-list, .ollama-wizard-ghost, .ollama-wizard-label,
+    .ollama-wizard-chip, .ollama-wizard-model-meta, .ollama-wizard-model-desc) {
+    color: var(--vscode-descriptionForeground);
+}
+
+/* Dark-tinted surfaces → the theme's own raised surface */
+body.vscode-light :is(.thought-content, .markdown-content pre, .manus-input, .manus-report-body, .ollama-wizard-input),
+body.vscode-high-contrast-light :is(.thought-content, .markdown-content pre, .manus-input, .manus-report-body, .ollama-wizard-input) {
+    background: var(--vscode-textCodeBlock-background, rgba(0, 0, 0, 0.05));
+}
+
+body.vscode-light :is(.extension-item:hover),
+body.vscode-high-contrast-light :is(.extension-item:hover) {
+    background: var(--vscode-list-hoverBackground) !important;
+}
+
+body.vscode-light :is(.extension-icon, .extension-item .extension-icon-box, .extension-icon.glass-card),
+body.vscode-high-contrast-light :is(.extension-icon, .extension-item .extension-icon-box, .extension-icon.glass-card) {
+    background: transparent !important;
+}
+
+body.vscode-light .thinking-bubble,
+body.vscode-high-contrast-light .thinking-bubble {
+    background: color-mix(in srgb, var(--vscode-foreground) 5%, transparent);
+}
+
+/* Faint white fills/lines from the dark design become faint dark ones. */
+body.vscode-light :is(.glass-card, .glass-input, .accordion-header),
+body.vscode-high-contrast-light :is(.glass-card, .glass-input, .accordion-header) {
+    border-color: var(--vscode-panel-border);
+}
+
+body.vscode-light .glass-input,
+body.vscode-high-contrast-light .glass-input {
+    background: var(--vscode-input-background);
+    color: var(--vscode-input-foreground);
+}
+
+/* Scrollbars */
+body.vscode-light ::-webkit-scrollbar-thumb,
+body.vscode-high-contrast-light ::-webkit-scrollbar-thumb {
+    background-color: var(--vscode-scrollbarSlider-background, rgba(100, 100, 100, 0.4));
+}
+
+body.vscode-light ::-webkit-scrollbar-thumb:hover,
+body.vscode-high-contrast-light ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--vscode-scrollbarSlider-hoverBackground, rgba(100, 100, 100, 0.7));
+}
+
+/* High contrast: VS Code outlines focus and active items instead of filling them. */
+body.vscode-high-contrast :focus-visible,
+body.vscode-high-contrast-light :focus-visible {
+    outline: 1px solid var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+    outline-offset: -1px;
+}

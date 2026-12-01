@@ -1,17 +1,23 @@
 import React, { useState, useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../store';
-import { invoke } from '@tauri-apps/api/core';
 import ExtensionDetails from './ExtensionDetails';
+import { installExtensionSafely, InstallCancelled } from '../application/extensions/installExtension';
+import { EXTENSIONS_SEARCH_EVENT, takePendingExtensionsSearch } from '../application/extensions/openExtensionsSearch';
+import { fetchExtensionBlocklist, type BlockedExtension } from '../infrastructure/extensions/marketplaceSafety';
 
 interface ExtensionItemProps {
     ext: any;
     isInstalled?: boolean;
     onInstall?: () => void;
     onClick?: () => void;
+    /** Set when this (installed) extension is on the removed-packages blocklist. */
+    blockedInstalled?: BlockedExtension;
 }
 
-const ExtensionItem: React.FC<ExtensionItemProps> = ({ ext, isInstalled, onInstall, onClick }) => {
+const iconFont: React.CSSProperties = { fontFamily: 'codicon', fontStyle: 'normal' };
+
+const ExtensionItem: React.FC<ExtensionItemProps> = ({ ext, isInstalled, onInstall, onClick, blockedInstalled }) => {
     const [installing, setInstalling] = useState(false);
     const [installed, setInstalled] = useState(isInstalled);
     const [error, setError] = useState<string | null>(null);
@@ -34,32 +40,25 @@ const ExtensionItem: React.FC<ExtensionItemProps> = ({ ext, isInstalled, onInsta
     const downloads = ext.downloadCount ? (ext.downloadCount > 1000 ? (ext.downloadCount / 1000).toFixed(1) + "k" : ext.downloadCount) : null;
     const rating = ext.averageRating ? ext.averageRating.toFixed(1) : null;
 
-    const addInstalledExtension = useStore(state => state.addInstalledExtension);
-    const requestTrust = useStore(state => state.requestExtensionTrust);
+    const blockedKind: string | undefined = ext.blocked || blockedInstalled?.kind;
 
+    // Safety check → prompt when needed → verified download (application/extensions/installExtension).
     const handleInstall = async (e: React.MouseEvent) => {
         e.stopPropagation();
-        if (installed || installing) return;
-
-        const trusted = await requestTrust(publisher, ext.name, version);
-        if (!trusted) return;
-
+        if (installed || installing || ext.blocked) return;
         setInstalling(true);
         setError(null);
         try {
-            const meta = await invoke("install_extension", {
-                publisher,
-                name: ext.name,
-                version
-            });
+            await installExtensionSafely(publisher, ext.name, version);
             setInstalled(true);
-            addInstalledExtension(meta);
             if (onInstall) onInstall();
         } catch (err: any) {
-            console.error("Installation failed:", err);
-            // Backend errors are now actionable (timeouts/offline/rate-limit) — show them.
-            setError(String(err).slice(0, 120) || 'Failed');
-            setTimeout(() => setError(null), 8000);
+            if (!(err instanceof InstallCancelled)) {
+                console.error("Installation failed:", err);
+                // Refusals explain themselves (blocked, failed checksum/signature, offline…).
+                setError(String(err?.message ?? err).slice(0, 200) || 'Failed');
+                setTimeout(() => setError(null), 10000);
+            }
         } finally {
             setInstalling(false);
         }
@@ -97,7 +96,21 @@ const ExtensionItem: React.FC<ExtensionItemProps> = ({ ext, isInstalled, onInsta
                     <span style={{ fontWeight: 600, color: 'var(--vscode-foreground)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayName}</span>
                     <span style={{ fontSize: '11px', opacity: 0.6 }}>v{version}</span>
                 </div>
-                <div style={{ color: 'var(--vscode-textLink-foreground)', fontSize: '12px', marginBottom: '2px' }}>{publisher}</div>
+                <div style={{ color: 'var(--vscode-textLink-foreground)', fontSize: '12px', marginBottom: '2px', display: 'flex', alignItems: 'center', gap: 4 }}>
+                    {ext.verified && (
+                        <i className="codicon codicon-verified-filled" title="Verified publisher" style={{ ...iconFont, fontSize: 12, color: 'var(--vscode-extensionIcon-verifiedForeground, var(--vscode-textLink-foreground))' }} />
+                    )}
+                    {publisher}
+                </div>
+                {blockedKind && (
+                    <div style={{ color: 'var(--vscode-errorForeground)', fontSize: '11px', display: 'flex', alignItems: 'center', gap: 4, marginBottom: 2 }}>
+                        <i className="codicon codicon-error" style={{ ...iconFont, fontSize: 12 }} />
+                        {installed ? `Reported as ${blockedKind} — uninstall it` : `Blocked: reported as ${blockedKind}`}
+                    </div>
+                )}
+                {error && (
+                    <div style={{ color: 'var(--vscode-errorForeground)', fontSize: '11px', marginBottom: 2 }}>{error}</div>
+                )}
                 <div style={{ opacity: 0.5, fontSize: '12px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', lineHeight: '1.3' }}>{description}</div>
 
                 <div style={{ display: 'flex', gap: '12px', marginTop: '6px', fontSize: '11px', opacity: 0.5, alignItems: 'center' }}>
@@ -119,7 +132,7 @@ const ExtensionItem: React.FC<ExtensionItemProps> = ({ ext, isInstalled, onInsta
                 )}
             </div>
 
-            {!installed && (
+            {!installed && !ext.blocked && (
                 <button
                     className="glass-button primary"
                     onClick={handleInstall}
@@ -133,7 +146,7 @@ const ExtensionItem: React.FC<ExtensionItemProps> = ({ ext, isInstalled, onInsta
                         marginLeft: 'auto'
                     }}
                 >
-                    {installing ? 'Installing...' : (error || 'Install')}
+                    {installing ? 'Installing...' : 'Install'}
                 </button>
             )}
         </div>
@@ -166,17 +179,55 @@ const ExtensionsView: React.FC = () => {
 
     const [searchQuery, setSearchQuery] = useState('');
     const [activeAccordion, setActiveAccordion] = useState<string | null>('marketplace');
+    const [blocklist, setBlocklist] = useState<BlockedExtension[]>([]);
 
     useEffect(() => {
         refreshInstalledExtensions();
         refreshPopularExtensions();
+        void fetchExtensionBlocklist().then(setBlocklist);
+    }, []);
+
+    // VS Code filters: "@installed …" filters the Installed list locally; everything
+    // else (incl. "@category:themes", "@popular") is a gallery search.
+    const runSearch = (query: string) => {
+        const trimmed = query.trim();
+        if (/^@installed\b/i.test(trimmed)) {
+            setActiveAccordion('installed');
+            return;
+        }
+        searchExtensions(trimmed);
+        if (trimmed) setActiveAccordion('marketplace');
+    };
+
+    // Searches requested from elsewhere ("Browse Additional Color Themes…").
+    useEffect(() => {
+        const apply = (query: string) => {
+            setSelectedExtensionId(null);
+            setSearchQuery(query);
+            runSearch(query);
+        };
+        const waiting = takePendingExtensionsSearch();
+        if (waiting) apply(waiting);
+        const onSearch = () => {
+            const query = takePendingExtensionsSearch();
+            if (query) apply(query);
+        };
+        window.addEventListener(EXTENSIONS_SEARCH_EVENT, onSearch);
+        return () => window.removeEventListener(EXTENSIONS_SEARCH_EVENT, onSearch);
     }, []);
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
-        searchExtensions(searchQuery);
-        if (searchQuery) setActiveAccordion('marketplace');
+        runSearch(searchQuery);
     };
+
+    const installedFilter = /^@installed\b/i.test(searchQuery.trim())
+        ? searchQuery.trim().replace(/^@installed\b/i, '').trim().toLowerCase()
+        : '';
+    const visibleInstalled = installedFilter
+        ? installedExtensions.filter((i: any) => `${i.publisher}.${i.name} ${i.displayName || ''}`.toLowerCase().includes(installedFilter))
+        : installedExtensions;
+    const blockedById = new Map(blocklist.map((b) => [b.id, b]));
 
     const toggleAccordion = (id: string) => {
         setActiveAccordion(activeAccordion === id ? null : id);
@@ -208,7 +259,7 @@ const ExtensionsView: React.FC = () => {
                     }}></i>
                     <input
                         type="text"
-                        placeholder="Search Extensions in Marketplace..."
+                        placeholder="Search Extensions in Open VSX (@installed, @category:themes, @popular)"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="glass-input"
@@ -255,16 +306,17 @@ const ExtensionsView: React.FC = () => {
                             borderRadius: '10px',
                             fontSize: '10px',
                             fontWeight: 700
-                        }}>{installedExtensions.length}</span>
+                        }}>{visibleInstalled.length}</span>
                     </div>
                     {activeAccordion === 'installed' && (
                         <div className="accordion-content">
-                            {installedExtensions.length > 0 ? (
-                                installedExtensions.map(ext => (
+                            {visibleInstalled.length > 0 ? (
+                                visibleInstalled.map(ext => (
                                     <ExtensionItem
                                         key={`${ext.publisher}.${ext.name}`}
                                         ext={ext}
                                         isInstalled={true}
+                                        blockedInstalled={blockedById.get(`${ext.publisher}.${ext.name}`.toLowerCase())}
                                         onClick={() => setSelectedExtensionId(`${ext.publisher}.${ext.name}`)}
                                     />
                                 ))

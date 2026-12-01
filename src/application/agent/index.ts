@@ -9,6 +9,7 @@ export { sendAgentTurn } from './sendAgentTurn';
 export { stopAgent } from './stopAgent';
 export { pauseAgent } from './pauseAgent';
 export { resumeAgent } from './resumeAgent';
+export { setYoloMode } from './setYoloMode';
 export { bootstrapAgentRuntime } from './bootstrapAgentRuntime';
 
 /** @deprecated Use sendAgentTurn — kept for gradual migration */

@@ -1,74 +1,68 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { invoke } from '../tauri_bridge';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { getCommands } from '../commands';
+import {
+    getKeymapPreset,
+    KEYMAP_PRESETS,
+    listKeybindingRows,
+    resetUserKeybinding,
+    setKeymapPreset,
+    setUserKeybinding,
+    type KeybindingRow,
+    type KeymapPreset,
+} from '../application/keybindings/keybindingService';
+import { chordFromEvent, formatKeybinding } from '../domain/keybindings/chord';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  KeybindingsPanel — VS Code-style keybindings editor.
 //
-//  Reads every registered keybinding from the backend, lets the user
-//  filter by command/key/when, and edit a binding by typing a new chord
-//  into a capture input. Empty key + Enter unbinds. We persist via the
-//  `update_keybinding` Tauri command which mutates the in-memory
-//  KeybindingRegistry; persistence to disk lives there.
+//  Lists every command with the keys the IDE actually dispatches
+//  (application/keybindings/keybindingService.ts). Editing a row records a
+//  new key for that command, replacing its default keys; the change applies
+//  immediately and is saved in the settings file (keybindings.user).
 // ─────────────────────────────────────────────────────────────────────────────
 
-interface Keybinding {
-    key: string;
-    command: string;
-    when?: string | null;
-}
+/** A second key pressed this soon after the first makes a two-step chord (Ctrl+K Ctrl+O). */
+const CHORD_WINDOW_MS = 1500;
+
+const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent);
 
 const KeybindingsPanel: React.FC = () => {
-    const [bindings, setBindings] = useState<Keybinding[]>([]);
+    const [rows, setRows] = useState<KeybindingRow[]>([]);
     const [filter, setFilter] = useState('');
-    const [editing, setEditing] = useState<{ command: string; when?: string | null } | null>(null);
+    const [editing, setEditing] = useState<string | null>(null);
     const [draftKey, setDraftKey] = useState('');
-    const [loading, setLoading] = useState(false);
     const [savingError, setSavingError] = useState<string | null>(null);
+    const [preset, setPreset] = useState<KeymapPreset>(() => getKeymapPreset());
+    const lastCapture = useRef(0);
 
-    const reload = async () => {
-        setLoading(true);
-        try {
-            const res = await invoke<Keybinding[]>('list_keybindings');
-            setBindings(Array.isArray(res) ? res : []);
-        } catch (e) {
-            console.error('list_keybindings failed', e);
-        } finally {
-            setLoading(false);
-        }
-    };
+    const labels = useMemo(() => new Map(getCommands().map((c) => [c.id, c.label])), [rows]);
+
+    const reload = () => setRows(listKeybindingRows(getCommands().map((c) => c.id)));
 
     useEffect(() => { reload(); }, []);
 
+    // Keys bound to more than one command, for a conflict marker.
+    const conflicts = useMemo(() => {
+        const owners = new Map<string, number>();
+        for (const row of rows) for (const key of row.keys) owners.set(key, (owners.get(key) ?? 0) + 1);
+        return owners;
+    }, [rows]);
+
     const filtered = useMemo(() => {
         const q = filter.trim().toLowerCase();
-        if (!q) return bindings;
-        return bindings.filter(b =>
-            b.command.toLowerCase().includes(q) ||
-            b.key.toLowerCase().includes(q) ||
-            (b.when || '').toLowerCase().includes(q)
+        if (!q) return rows;
+        return rows.filter(r =>
+            r.command.toLowerCase().includes(q) ||
+            (labels.get(r.command) ?? '').toLowerCase().includes(q) ||
+            r.keys.some(k => k.toLowerCase().includes(q)) ||
+            (r.when || '').toLowerCase().includes(q)
         );
-    }, [bindings, filter]);
+    }, [rows, filter, labels]);
 
-    const startEdit = (b: Keybinding) => {
-        setEditing({ command: b.command, when: b.when ?? null });
-        setDraftKey(b.key);
+    const startEdit = (row: KeybindingRow) => {
+        setEditing(row.command);
+        setDraftKey('');
         setSavingError(null);
-    };
-
-    const commit = async () => {
-        if (!editing) return;
-        try {
-            await invoke('update_keybinding', {
-                key: draftKey.trim(),
-                command: editing.command,
-                when: editing.when || null,
-            });
-            setEditing(null);
-            setDraftKey('');
-            await reload();
-        } catch (e: any) {
-            setSavingError(String(e?.message ?? e));
-        }
     };
 
     const cancel = () => {
@@ -76,26 +70,64 @@ const KeybindingsPanel: React.FC = () => {
         setDraftKey('');
     };
 
-    // Capture key chords inline. We render textual input fallback in
-    // case the user prefers typing. The capture is intentionally simple
-    // — VS Code's keybinding spec is huge; we cover the common ground:
-    // modifier prefixes joined with `+`, lowercase key names.
+    const commit = async () => {
+        if (!editing) return;
+        try {
+            const ok = await setUserKeybinding(editing, draftKey);
+            if (!ok) {
+                setSavingError(`"${draftKey}" is not a key combination the IDE understands.`);
+                return;
+            }
+            cancel();
+            reload();
+        } catch (e: any) {
+            setSavingError(String(e?.message ?? e));
+        }
+    };
+
+    const choosePreset = async (next: KeymapPreset) => {
+        setPreset(next);
+        await setKeymapPreset(next);
+        reload();
+    };
+
+    const reset = async (command: string) => {
+        await resetUserKeybinding(command);
+        reload();
+    };
+
+    // Record the pressed combination. Enter saves, Esc cancels, Backspace clears
+    // (saving an empty key unbinds the command).
     const onKeyCapture = (e: React.KeyboardEvent<HTMLInputElement>) => {
         e.preventDefault();
-        const parts: string[] = [];
-        if (e.ctrlKey || e.metaKey) parts.push('ctrl');
-        if (e.altKey) parts.push('alt');
-        if (e.shiftKey) parts.push('shift');
-        // Letters / digits / arrows / function keys; skip pure modifier presses.
-        const k = e.key;
-        if (['Control', 'Shift', 'Alt', 'Meta', 'Dead'].includes(k)) return;
-        const lower = k.length === 1 ? k.toLowerCase() : k.toLowerCase();
-        parts.push(lower);
-        setDraftKey(parts.join('+'));
+        e.stopPropagation();
+        const bare = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+        if (bare && e.key === 'Enter') { void commit(); return; }
+        if (bare && e.key === 'Escape') { cancel(); return; }
+        if (bare && (e.key === 'Backspace' || e.key === 'Delete')) { setDraftKey(''); return; }
+
+        const chord = chordFromEvent(e.nativeEvent);
+        if (!chord) return;
+        const now = Date.now();
+        const extend = draftKey && !draftKey.includes(' ') && now - lastCapture.current < CHORD_WINDOW_MS;
+        lastCapture.current = now;
+        setDraftKey(extend ? `${draftKey} ${chord}` : chord);
     };
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ border: '1px solid var(--vscode-panel-border, rgba(255,255,255,0.06))', borderRadius: 4, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ fontSize: 12, fontWeight: 600 }}>Keymap</div>
+                {KEYMAP_PRESETS.map((k) => (
+                    <label key={k.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, cursor: 'pointer' }}>
+                        <input type="radio" name="keymap-preset" checked={preset === k.id} onChange={() => void choosePreset(k.id)} style={{ marginTop: 2 }} />
+                        <span>
+                            <strong>{k.label}</strong>{k.id === 'vscode' ? ' (default)' : ''}
+                            <span style={{ display: 'block', opacity: 0.65 }}>{k.description}</span>
+                        </span>
+                    </label>
+                ))}
+            </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <input
                     type="text"
@@ -109,55 +141,73 @@ const KeybindingsPanel: React.FC = () => {
                 </button>
             </div>
 
-            {loading && <div style={{ fontSize: 12, opacity: 0.55 }}>Loading…</div>}
-
             <div style={{ border: '1px solid var(--vscode-panel-border, rgba(255,255,255,0.06))', borderRadius: 4, overflow: 'hidden' }}>
                 <div style={{ ...row, opacity: 0.55, background: 'rgba(255,255,255,0.03)', fontSize: 10, textTransform: 'uppercase' }}>
-                    <div style={{ flex: '0 0 180px' }}>Keybinding</div>
-                    <div style={{ flex: 1, minWidth: 0 }}>Command</div>
-                    <div style={{ flex: '0 0 220px' }}>When</div>
-                    <div style={{ flex: '0 0 80px', textAlign: 'right' }}></div>
+                    <div style={COL.command}>Command</div>
+                    <div style={COL.key}>Keybinding</div>
+                    <div style={COL.when}>When</div>
+                    <div style={COL.source}>Source</div>
+                    <div style={COL.actions}></div>
                 </div>
-                {filtered.map((b, i) => {
-                    const isEditing = editing && editing.command === b.command && (editing.when ?? null) === (b.when ?? null);
+                {filtered.map((b) => {
+                    const isEditing = editing === b.command;
+                    const label = labels.get(b.command);
                     return (
-                        <div key={`${b.command}-${b.when || ''}-${i}`} style={row}>
-                            <div style={{ flex: '0 0 180px' }}>
+                        <div key={b.command} style={row}>
+                            <div style={{ ...COL.command, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={b.command}>
+                                {label ?? b.command}
+                                {label && <span style={{ opacity: 0.45, marginLeft: 6, fontSize: 11 }}>{b.command}</span>}
+                            </div>
+                            <div style={COL.key}>
                                 {isEditing ? (
                                     <input
                                         autoFocus
-                                        value={draftKey}
-                                        onChange={(e) => setDraftKey(e.target.value)}
+                                        readOnly
+                                        value={draftKey ? formatKeybinding(draftKey, isMac) : ''}
                                         onKeyDown={onKeyCapture}
-                                        placeholder="Press chord…"
+                                        placeholder="Press keys… (Enter saves)"
                                         style={inputCompact}
                                     />
+                                ) : b.keys.length > 0 ? (
+                                    b.keys.map((k) => (
+                                        <code key={k} style={kbd} title={(conflicts.get(k) ?? 0) > 1 ? 'Also bound to another command' : undefined}>
+                                            {k}
+                                            {(conflicts.get(k) ?? 0) > 1 && <i className="codicon codicon-warning" style={{ ...iconStyle, marginLeft: 4, color: '#f59e0b' }} />}
+                                        </code>
+                                    ))
                                 ) : (
-                                    <code style={kbd}>{b.key}</code>
+                                    <span style={{ opacity: 0.35 }}>—</span>
                                 )}
                             </div>
-                            <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {b.command}
-                            </div>
-                            <div style={{ flex: '0 0 220px', opacity: 0.65, fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <div style={{ ...COL.when, opacity: 0.65, fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={b.when || undefined}>
                                 {b.when || '—'}
                             </div>
-                            <div style={{ flex: '0 0 80px', textAlign: 'right' }}>
+                            <div style={{ ...COL.source, opacity: 0.55, fontSize: 11 }}>
+                                {b.source === 'user' ? 'User' : b.source === 'default' ? 'Default' : ''}
+                            </div>
+                            <div style={COL.actions}>
                                 {isEditing ? (
                                     <>
-                                        <button onClick={commit} style={btnGood}><i className="codicon codicon-check" style={iconStyle} /></button>
-                                        <button onClick={cancel} style={btn}><i className="codicon codicon-close" style={iconStyle} /></button>
+                                        <button onClick={() => void commit()} style={btnGood} title="Save"><i className="codicon codicon-check" style={iconStyle} /></button>
+                                        <button onClick={cancel} style={btn} title="Cancel"><i className="codicon codicon-close" style={iconStyle} /></button>
                                     </>
                                 ) : (
-                                    <button onClick={() => startEdit(b)} style={btn} title="Edit binding">
-                                        <i className="codicon codicon-edit" style={iconStyle} />
-                                    </button>
+                                    <>
+                                        {b.source === 'user' && (
+                                            <button onClick={() => void reset(b.command)} style={btn} title="Reset to default">
+                                                <i className="codicon codicon-discard" style={iconStyle} />
+                                            </button>
+                                        )}
+                                        <button onClick={() => startEdit(b)} style={btn} title="Change keybinding">
+                                            <i className="codicon codicon-edit" style={iconStyle} />
+                                        </button>
+                                    </>
                                 )}
                             </div>
                         </div>
                     );
                 })}
-                {filtered.length === 0 && !loading && (
+                {filtered.length === 0 && (
                     <div style={{ padding: 12, fontSize: 12, opacity: 0.5, textAlign: 'center' }}>
                         No keybindings match the filter.
                     </div>
@@ -168,10 +218,21 @@ const KeybindingsPanel: React.FC = () => {
                 <div style={{ fontSize: 12, color: '#f87171' }}>Save failed: {savingError}</div>
             )}
             <div style={{ fontSize: 11, opacity: 0.55 }}>
-                Tip: click the pencil, then press the desired chord (Ctrl+Shift+K). Leave blank to unbind.
+                Click the pencil and press the new keys. For a two-step chord such as Ctrl+K Ctrl+O, press the second step right after the first.
+                Enter saves, Esc cancels, Backspace clears (saving nothing unbinds the command). Keys handled inside the code editor or the
+                terminal (Ctrl+F, Ctrl+C…) are theirs while they have focus.
             </div>
         </div>
     );
+};
+
+/** Command gets the room; "when" shrinks first in a narrow Settings pane. */
+const COL: Record<'command' | 'key' | 'when' | 'source' | 'actions', React.CSSProperties> = {
+    command: { flex: '1 1 220px', minWidth: 160 },
+    key: { flex: '0 0 150px', display: 'flex', flexWrap: 'wrap', gap: 4 },
+    when: { flex: '0 1 150px', minWidth: 0 },
+    source: { flex: '0 0 52px' },
+    actions: { flex: '0 0 52px', textAlign: 'right' },
 };
 
 const row: React.CSSProperties = {
@@ -221,6 +282,9 @@ const kbd: React.CSSProperties = {
     borderRadius: 3,
     fontFamily: 'var(--font-mono, monospace)',
     fontSize: 11,
+    marginRight: 4,
+    display: 'inline-flex',
+    alignItems: 'center',
 };
 
 const iconStyle: React.CSSProperties = {

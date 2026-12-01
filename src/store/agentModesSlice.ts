@@ -157,7 +157,7 @@ export const createAgentModesSlice: StateCreator<AppState, [], [], AgentModesSli
     setAgentModel: (agentModel) => {
         const stale = new Set(['antigravity|antigravity-sentient', 'Antigravity|antigravity-sentient']);
         if (stale.has(agentModel)) {
-            console.warn('[agent] antigravity-sentient is not a real model — pick Ollama/Community AI from the toolbar.');
+            console.warn('[agent] antigravity-sentient is not a real model — pick an Ollama or API model from the toolbar.');
             agentModel = '';
         }
         try { localStorage.setItem('agentModel', agentModel); } catch { }
@@ -268,7 +268,6 @@ export const createAgentModesSlice: StateCreator<AppState, [], [], AgentModesSli
     setTtsStrategy: (strategy) => {
         localStorage.setItem('ttsStrategy', strategy);
         set({ ttsStrategy: strategy });
-        import('../voice').then(({ setProvider }) => setProvider(strategy)).catch(() => { });
     },
     setArtifactReviewPolicy: (policy) => set({ artifactReviewPolicy: policy }),
     setActiveCascadeId: (id) => set({ activeCascadeId: id }),

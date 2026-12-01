@@ -28,10 +28,11 @@
 }
 
 .settings-title {
-    font-size: 18px;
-    font-weight: 600;
+    font-family: var(--font-display, inherit);
+    font-size: 20px;
+    font-weight: 700;
     margin: 0;
-    letter-spacing: -0.3px;
+    letter-spacing: -0.02em;
     color: var(--vscode-foreground, #e6edf3);
 }
 
@@ -92,8 +93,9 @@
 
 .settings-tab.active {
     opacity: 1;
+    border-image: var(--brand-gradient) 1;
     border-bottom-color: var(--vscode-focusBorder, #4f8ef7);
-    color: var(--vscode-focusBorder, #4f8ef7);
+    color: var(--vscode-textLink-foreground, var(--vscode-focusBorder, #4f8ef7));
 }
 
 .settings-tab:hover:not(.active) {
@@ -158,14 +160,14 @@
 }
 
 .settings-sidebar-item.active {
-    background: rgba(79,142,247,0.1);
-    border-left-color: var(--vscode-focusBorder, #4f8ef7);
-    color: #ffffff;
+    background: var(--brand-soft, rgba(79,142,247,0.1));
+    border-left-color: var(--brand-primary, var(--vscode-focusBorder, #4f8ef7));
+    color: var(--vscode-foreground, #ffffff);
     font-weight: 500;
 }
 
 .settings-sidebar-item.active i {
-    color: var(--vscode-focusBorder, #4f8ef7);
+    color: var(--vscode-textLink-foreground, var(--vscode-focusBorder, #4f8ef7));
 }
 
 /* ── Main content pane ── */
@@ -375,36 +377,38 @@
 }
 
 /* ── Button ── */
+/* Tinted with the theme's brand color (iris in DLWAY's themes; see styles/brand.css). */
 .settings-button {
     padding: 5px 12px;
-    background: rgba(79,142,247,0.12);
-    color: #4f8ef7;
-    border: 1px solid rgba(79,142,247,0.3);
-    border-radius: 5px;
+    background: var(--brand-soft, rgba(79,142,247,0.12));
+    color: var(--vscode-textLink-foreground, #4f8ef7);
+    border: 1px solid var(--brand-line, rgba(79,142,247,0.3));
+    border-radius: 6px;
     font-size: 12px;
+    font-weight: 500;
     cursor: pointer;
     transition: background 0.15s;
     font-family: inherit;
 }
 
 .settings-button:hover {
-    background: rgba(79,142,247,0.2);
+    background: var(--brand-soft-strong, rgba(79,142,247,0.2));
 }
 
 .settings-button.danger {
-    background: rgba(248,81,73,0.1);
-    color: #f85149;
-    border-color: rgba(248,81,73,0.3);
+    background: color-mix(in srgb, var(--vscode-errorForeground, #f85149) 10%, transparent);
+    color: var(--vscode-errorForeground, #f85149);
+    border-color: color-mix(in srgb, var(--vscode-errorForeground, #f85149) 30%, transparent);
 }
 
 .settings-button.danger:hover {
-    background: rgba(248,81,73,0.2);
+    background: color-mix(in srgb, var(--vscode-errorForeground, #f85149) 20%, transparent);
 }
 
 .settings-button.success {
-    background: rgba(63,185,80,0.1);
-    color: #3fb950;
-    border-color: rgba(63,185,80,0.3);
+    background: color-mix(in srgb, var(--vscode-testing-iconPassed, #3fb950) 10%, transparent);
+    color: var(--vscode-testing-iconPassed, #3fb950);
+    border-color: color-mix(in srgb, var(--vscode-testing-iconPassed, #3fb950) 30%, transparent);
 }
 
 /* ── Tag/badge ── */

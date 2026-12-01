@@ -1,6 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { invoke } from '../../tauri_bridge';
 import { useStore } from '../../store';
+import {
+    getKeybindingLabel,
+    getKeymapPreset,
+    KEYMAP_PRESETS,
+    setKeymapPreset,
+    type KeymapPreset,
+} from '../../application/keybindings/keybindingService';
 
 const SETUP_KEY = 'agent.setup.done';
 
@@ -12,14 +19,14 @@ const PERSONAS: { id: Persona; title: string; desc: string; mode: string; modelH
         title: 'Software engineer',
         desc: 'Ship features with the engineering harness loop.',
         mode: 'Harness',
-        modelHint: 'Local: `ollama pull gemma4:12b` — strong SWE + agentic on 16 GB. Cloud: Community AI or BugTraceAI.',
+        modelHint: 'Local: `ollama pull gemma4:12b` — strong SWE + agentic on 16 GB. Cloud: add your own API key in Settings.',
     },
     {
         id: 'workflow',
         title: 'Workflow automation',
         desc: 'Autonomous planning, browser research, structured reports.',
         mode: 'Agent',
-        modelHint: 'Use BugTraceAI or Community AI cloud — not “Antigravity” (that is workflow memory, not a model).',
+        modelHint: 'Use a local Ollama model or one from your own API key — not “Antigravity” (that is workflow memory, not a model).',
     },
     {
         id: 'ml',
@@ -32,8 +39,9 @@ const PERSONAS: { id: Persona; title: string; desc: string; mode: string; modelH
 
 const AgentSetupWizard: React.FC = () => {
     const [open, setOpen] = useState(false);
-    const [step, setStep] = useState<'persona' | 'explain' | 'done'>('persona');
+    const [step, setStep] = useState<'persona' | 'keymap' | 'explain' | 'done'>('persona');
     const [persona, setPersona] = useState<Persona>('dev');
+    const [keymap, setKeymap] = useState<KeymapPreset>(() => getKeymapPreset());
     const setAgentMode = useStore((s) => s.setAgentMode);
 
     useEffect(() => {
@@ -50,13 +58,14 @@ const AgentSetupWizard: React.FC = () => {
 
     const finish = async () => {
         setAgentMode(chosen.mode);
+        await setKeymapPreset(keymap);
         try {
             localStorage.setItem(SETUP_KEY, '1');
             localStorage.setItem('agent.mode', chosen.mode);
         } catch { /* */ }
         await invoke('enterprise_audit_log', {
             action: 'onboarding.agent_setup',
-            detail: { persona, mode: chosen.mode },
+            detail: { persona, mode: chosen.mode, keymap },
         }).catch(() => { });
         setStep('done');
         window.setTimeout(() => setOpen(false), 2400);
@@ -101,11 +110,40 @@ const AgentSetupWizard: React.FC = () => {
                             ))}
                         </div>
                         <div className="ollama-wizard-actions">
-                            <button type="button" className="ollama-wizard-primary" onClick={() => setStep('explain')}>
+                            <button type="button" className="ollama-wizard-primary" onClick={() => setStep('keymap')}>
                                 Continue
                             </button>
                             <button type="button" className="ollama-wizard-ghost" onClick={dismiss}>
                                 Skip
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+                {step === 'keymap' && (
+                    <div className="ollama-wizard-body">
+                        <p style={{ fontSize: 12, opacity: 0.75, marginBottom: 10 }}>
+                            Which keyboard shortcuts do you know? Everything else is VS Code’s either way; you can switch later in Settings → Keyboard Shortcuts.
+                        </p>
+                        <div className="ollama-wizard-models">
+                            {KEYMAP_PRESETS.map((k) => (
+                                <button
+                                    key={k.id}
+                                    type="button"
+                                    className={`ollama-wizard-model${keymap === k.id ? ' is-selected' : ''}`}
+                                    onClick={() => setKeymap(k.id)}
+                                >
+                                    <span className="ollama-wizard-model-name">{k.label}{k.id === 'vscode' ? ' (default)' : ''}</span>
+                                    <span className="ollama-wizard-model-desc">{k.description}</span>
+                                </button>
+                            ))}
+                        </div>
+                        <div className="ollama-wizard-actions">
+                            <button type="button" className="ollama-wizard-primary" onClick={() => setStep('explain')}>
+                                Continue
+                            </button>
+                            <button type="button" className="ollama-wizard-ghost" onClick={() => setStep('persona')}>
+                                Back
                             </button>
                         </div>
                     </div>
@@ -118,7 +156,7 @@ const AgentSetupWizard: React.FC = () => {
                                 <strong>Mode → {chosen.mode}</strong> — set in the chat toolbar pill (Agent, Harness, Sentient…).
                             </li>
                             <li>
-                                <strong>Model</strong> — second pill in chat; must be a real Ollama/Community AI model.
+                                <strong>Model</strong> — second pill in chat; must be a real Ollama or API model.
                             </li>
                             <li>{chosen.modelHint}</li>
                             <li>
@@ -129,7 +167,7 @@ const AgentSetupWizard: React.FC = () => {
                             <button type="button" className="ollama-wizard-primary" onClick={() => void finish()}>
                                 Set mode to {chosen.mode} &amp; start
                             </button>
-                            <button type="button" className="ollama-wizard-ghost" onClick={() => setStep('persona')}>
+                            <button type="button" className="ollama-wizard-ghost" onClick={() => setStep('keymap')}>
                                 Back
                             </button>
                         </div>
@@ -139,7 +177,7 @@ const AgentSetupWizard: React.FC = () => {
                 {step === 'done' && (
                     <div className="ollama-wizard-body ollama-wizard-center">
                         <p className="ollama-wizard-success">
-                            ✓ Mode set to <strong>{chosen.mode}</strong> — open chat with <kbd>Ctrl+L</kbd>, pick a model, send a mission.
+                            ✓ Mode set to <strong>{chosen.mode}</strong> — open chat with <kbd>{getKeybindingLabel('agent.action.focusChat') ?? 'Ctrl+Alt+I'}</kbd>, pick a model, send a mission.
                         </p>
                     </div>
                 )}

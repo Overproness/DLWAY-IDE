@@ -63,10 +63,11 @@ execSync(`curl -fsSL "${url}" -o "${tmpArchive}"`, { stdio: 'inherit' });
 console.log('[fetch-ripgrep] Extracting …');
 mkdirSync(tmpExtract, { recursive: true });
 if (platform() === 'win32') {
-    execSync(
-        `powershell -NoProfile -Command "Expand-Archive -LiteralPath '${tmpArchive.replace(/'/g, "''")}' -DestinationPath '${tmpExtract.replace(/'/g, "''")}' -Force"`,
-        { stdio: 'inherit' },
-    );
+    // Windows' own tar reads zip files. Expand-Archive does not work here: started from
+    // PowerShell 7 (as on GitHub Actions), Windows PowerShell loads the wrong archive module.
+    // The full path avoids picking up Git's tar, which cannot read zip files.
+    const tar = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe');
+    execSync(`"${tar}" -xf "${tmpArchive}" -C "${tmpExtract}"`, { stdio: 'inherit' });
 } else {
     execSync(`tar -xzf "${tmpArchive}" -C "${tmpExtract}"`, { stdio: 'inherit' });
 }

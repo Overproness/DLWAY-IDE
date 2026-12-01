@@ -3,11 +3,13 @@ import { openPyTorchStudio } from '../application/pytorch/openPyTorchStudio';
 import { AI_ENGINEER_PILLARS, AI_ENGINEER_TAGLINE } from '../lib/aiEngineerManifesto';
 import { useStore } from '../store';
 import DlwayAppIcon from './DlwayAppIcon';
+import { version as APP_VERSION } from '../../package.json';
+import { getKeybindingLabel } from '../application/keybindings/keybindingService';
 
 const DISMISS_KEY = 'welcome.dismissed';
-const APP_VERSION = '0.1.0';
-
 const PILLARS = AI_ENGINEER_PILLARS;
+/** Codicons for the pillars, in AI_ENGINEER_PILLARS order. */
+const PILLAR_ICONS = ['shield', 'beaker', 'sparkle'] as const;
 
 const START_ACTIONS = [
     { label: 'New File...', desc: 'Create in workspace', icon: 'new-file', cmd: 'explorer.newFile' },
@@ -16,6 +18,8 @@ const START_ACTIONS = [
     { label: 'Clone Repository...', desc: 'Sync with Git', icon: 'source-control', cmd: 'git.clone' },
     { label: 'New AI Project...', desc: 'Specs-to-Code Pipeline', icon: 'sparkle', cmd: 'specs.newProject' },
 ] as const;
+/** Start actions shown as the hero's buttons rather than in the list below it. */
+const HERO_COMMANDS: ReadonlySet<string> = new Set(['explorer.openFolder', 'git.clone']);
 
 export interface BrandedWelcomeScreenProps {
     compact?: boolean;
@@ -86,7 +90,7 @@ const BrandedWelcomeScreen: React.FC<BrandedWelcomeScreenProps> = ({ compact = f
                 <h2 className="welcome-compact-title">DLWAY IDE</h2>
                 <p className="welcome-compact-sub">{AI_ENGINEER_TAGLINE}</p>
                 <button type="button" className="welcome-compact-link" onClick={() => useStore.getState().openAiriPanel?.()}>
-                    Code with Agent · Ctrl+L
+                    Code with Agent · {getKeybindingLabel('agent.action.focusChat') ?? 'Ctrl+Alt+I'}
                 </button>
             </div>
         );
@@ -99,58 +103,62 @@ const BrandedWelcomeScreen: React.FC<BrandedWelcomeScreenProps> = ({ compact = f
         ? recentWorkspaces
         : recent.map(p => ({ path: p, name: p.split(/[\\/]/).slice(-1)[0], openedAt: 0 }));
 
+    // Laid out like the website's hero (dlway.org): pill, "Deep learning, your way.", lede, a
+    // gradient primary action beside a ghost one; then the start actions and recent folders.
     return (
         <div className="welcome-simple welcome-screen-overlay">
+            <div className="welcome-atmosphere" aria-hidden />
             <div className="welcome-simple-inner">
-                <header className="welcome-simple-header">
-                    <DlwayAppIcon size={56} />
-                    <div className="welcome-simple-heading">
-                        <div className="welcome-simple-title-row">
-                            <h1>DLWAY IDE</h1>
-                            <span className="welcome-simple-version">AIRI CORE v{APP_VERSION}</span>
-                        </div>
-                        <p className="welcome-simple-tagline">
-                            {AI_ENGINEER_TAGLINE}
-                        </p>
+                <header className="welcome-hero">
+                    <p className="dlway-pill">Desktop IDE · v{APP_VERSION}</p>
+                    <h1 className="welcome-hero-title">
+                        Deep learning,<br />
+                        <em className="dlway-gradient-text">your way.</em>
+                    </h1>
+                    <p className="welcome-hero-lede">{AI_ENGINEER_TAGLINE}</p>
+                    <div className="welcome-hero-actions">
+                        <button type="button" className="dlway-btn dlway-btn-primary" onClick={() => runAction('explorer.openFolder')}>
+                            Open Folder
+                            <i className="codicon codicon-arrow-right" aria-hidden />
+                        </button>
+                        <button type="button" className="dlway-btn dlway-btn-ghost" onClick={() => runAction('git.clone')}>
+                            <i className="codicon codicon-source-control" aria-hidden />
+                            Clone Repository
+                        </button>
                     </div>
                 </header>
 
-                <div className="welcome-simple-pillars">
-                    {PILLARS.map(p => (
-                        <div key={p.title} className="welcome-simple-pillar">
-                            <div className="welcome-simple-pillar-title">{p.title}</div>
-                            <div className="welcome-simple-pillar-desc">{p.desc}</div>
-                        </div>
-                    ))}
-                </div>
-
                 <div className="welcome-simple-columns">
                     <section className="welcome-simple-section">
-                        <h2 className="welcome-simple-section-label">Get started</h2>
+                        <h2 className="dlway-eyebrow">Start</h2>
                         <div className="welcome-simple-actions">
-                            {START_ACTIONS.map(item => (
+                            {START_ACTIONS.filter(item => !HERO_COMMANDS.has(item.cmd)).map(item => (
                                 <button
                                     key={item.cmd}
                                     type="button"
                                     className="welcome-simple-action"
                                     onClick={() => runAction(item.cmd)}
                                 >
-                                    <i className={`codicon codicon-${item.icon}`} />
+                                    <span className="welcome-action-icon">
+                                        <i className={`codicon codicon-${item.icon}`} />
+                                    </span>
                                     <span>
                                         <span className="welcome-simple-action-label">{item.label}</span>
                                         <span className="welcome-simple-action-desc">{item.desc}</span>
                                     </span>
+                                    <i className="codicon codicon-arrow-right welcome-action-arrow" aria-hidden />
                                 </button>
                             ))}
                         </div>
                     </section>
 
                     <section className="welcome-simple-section">
-                        <h2 className="welcome-simple-section-label">Recent workspaces</h2>
+                        <h2 className="dlway-eyebrow">Recent</h2>
                         {recentList.length === 0 ? (
                             <div className="welcome-simple-empty">
                                 <i className="codicon codicon-history" />
-                                <span>No recent folders found.</span>
+                                <span>No recent folders yet.</span>
+                                <span className="welcome-simple-empty-hint">Folders you open show up here.</span>
                             </div>
                         ) : (
                             <div className="welcome-simple-recents">
@@ -161,7 +169,9 @@ const BrandedWelcomeScreen: React.FC<BrandedWelcomeScreenProps> = ({ compact = f
                                         className="welcome-simple-recent"
                                         onClick={() => setActiveRoot(ws.path)}
                                     >
-                                        <i className="codicon codicon-folder" />
+                                        <span className="welcome-action-icon">
+                                            <i className="codicon codicon-folder" />
+                                        </span>
                                         <span>
                                             <span className="welcome-simple-action-label">{ws.name}</span>
                                             <span className="welcome-simple-action-desc">{ws.path}</span>
@@ -172,6 +182,21 @@ const BrandedWelcomeScreen: React.FC<BrandedWelcomeScreenProps> = ({ compact = f
                         )}
                     </section>
                 </div>
+
+                <section className="welcome-simple-section welcome-pillars-section">
+                    <h2 className="dlway-eyebrow">Inside DLWAY</h2>
+                    <div className="welcome-simple-pillars">
+                        {PILLARS.map((p, i) => (
+                            <div key={p.title} className="welcome-simple-pillar">
+                                <span className="welcome-pillar-icon">
+                                    <i className={`codicon codicon-${PILLAR_ICONS[i] ?? 'sparkle'}`} />
+                                </span>
+                                <div className="welcome-simple-pillar-title">{p.title}</div>
+                                <div className="welcome-simple-pillar-desc">{p.desc}</div>
+                            </div>
+                        ))}
+                    </div>
+                </section>
 
                 <label className="welcome-simple-dismiss">
                     <input

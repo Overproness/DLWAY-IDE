@@ -29,6 +29,22 @@ export async function initExtensions() {
     const { refreshInstalledExtensions, refreshPopularExtensions } = useStore.getState();
     await refreshInstalledExtensions();
     await refreshPopularExtensions();
+    void warnAboutBlockedExtensions();
+}
+
+/** Installed extensions that Microsoft has since removed as malware etc. get flagged (as in VS Code). */
+async function warnAboutBlockedExtensions() {
+    try {
+        const { fetchExtensionBlocklist } = await import('./infrastructure/extensions/marketplaceSafety');
+        const blocked = new Map((await fetchExtensionBlocklist()).map((b) => [b.id, b]));
+        const { showToast } = await import('./components/ToastManager');
+        for (const ext of useStore.getState().installedExtensions as any[]) {
+            const hit = blocked.get(`${ext.publisher}.${ext.name}`.toLowerCase());
+            if (hit) {
+                showToast(`${ext.publisher}.${ext.name} was reported as ${hit.kind} (${hit.date}). Uninstall it from the Extensions view.`, 'error', 15000);
+            }
+        }
+    } catch { /* offline: checked again next start */ }
 }
 
 export async function refreshInstalledExtensions() {

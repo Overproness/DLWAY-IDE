@@ -13,7 +13,7 @@ import { startAiriCompanionOnce } from '../../application/chat/airiCompanion';
 import { resendFrom, sendChatTurn, type SendOutcome } from '../../application/chat/sendChatTurn';
 import { stopSpeaking } from '../../application/chat/chatVoice';
 import {
-    OPEN_STUDIO_EVENT, SET_VIEW_EVENT, normalizeSurface, openStudioView, type ChatSurface,
+    FOCUS_COMPOSER_EVENT, OPEN_STUDIO_EVENT, SET_VIEW_EVENT, normalizeSurface, openStudioView, type ChatSurface,
 } from '../../application/chat/chatNavigation';
 import { showToast } from '../ToastManager';
 import TopBar from './TopBar';
@@ -142,6 +142,16 @@ const CopilotPanel: React.FC = () => {
     useEffect(() => {
         if (surface === 'chat') composerRef.current?.focus();
     }, [surface]);
+
+    // Ctrl+L (agent.action.focusChat) while the chat is already showing.
+    useEffect(() => {
+        const onFocusComposer = () => {
+            setSurface('chat');
+            setTimeout(() => composerRef.current?.focus(), 0);
+        };
+        window.addEventListener(FOCUS_COMPOSER_EVENT, onFocusComposer);
+        return () => window.removeEventListener(FOCUS_COMPOSER_EVENT, onFocusComposer);
+    }, []);
 
     return (
         <div className="cx-scope cx-root" aria-label="AIRI agent">

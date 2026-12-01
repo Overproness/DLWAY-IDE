@@ -273,14 +273,6 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
                 if (savedVoiceId) {
                     setSelectedElevenLabsVoice(savedVoiceId);
                     console.log('[Settings] ✅ Voice ID set in component state:', savedVoiceId);
-
-                    // Also set it in voice.ts module
-                    import('../voice').then(({ setSelectedVoice }) => {
-                        setSelectedVoice(savedVoiceId);
-                        console.log('[Settings] ✅ Voice ID set in voice.ts:', savedVoiceId);
-                    }).catch(err => {
-                        console.error('[Settings] ❌ Failed to set voice in voice.ts:', err);
-                    });
                 } else {
                     console.log('[Settings] ⚠️ No saved voice ID found in api_keys.json');
                 }
@@ -1047,14 +1039,15 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                         {([
-                            {
-                                key: 'COMMUNITYAI',
-                                label: 'Community AI Cloud (subscription · AMD MI300X)',
-                                placeholder: 'subscription token / JWT',
-                                baseUrlKey: 'COMMUNITYAI_base_url',
-                                baseUrlLabel: 'Community AI endpoint (dynamic — default api.example.invalid)',
-                                baseUrlPlaceholder: 'https://example.invalid'
-                            },
+                            // Community AI Cloud hidden (its address is a placeholder):
+                            // {
+                            //     key: 'COMMUNITYAI',
+                            //     label: 'Community AI Cloud (subscription · AMD MI300X)',
+                            //     placeholder: 'subscription token / JWT',
+                            //     baseUrlKey: 'COMMUNITYAI_base_url',
+                            //     baseUrlLabel: 'Community AI endpoint (dynamic — default api.example.invalid)',
+                            //     baseUrlPlaceholder: 'https://example.invalid'
+                            // },
                             {
                                 key: 'anthropic',
                                 label: 'Anthropic (Claude / Claude Code)',
@@ -1207,7 +1200,7 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
                     {/* ── Inference target: Local · Cloud · Self-hosted ─────── */}
                     <div style={{
                         display: 'grid',
-                        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
                         gap: '10px',
                         marginBottom: '14px',
                     }}>
@@ -1220,14 +1213,15 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
                                 accent: '#64748b',
                                 icon: 'home',
                             },
-                            {
-                                id: 'cloud' as const,
-                                title: 'Cloud Model',
-                                hint: 'Community AI AMD',
-                                endpoint: 'ai.example.invalid',
-                                accent: '#a855f7',
-                                icon: 'cloud',
-                            },
+                            // Community AI Cloud hidden (its address is a placeholder):
+                            // {
+                            //     id: 'cloud' as const,
+                            //     title: 'Cloud Model',
+                            //     hint: 'Community AI AMD',
+                            //     endpoint: 'ai.example.invalid',
+                            //     accent: '#a855f7',
+                            //     icon: 'cloud',
+                            // },
                             {
                                 id: 'remote' as const,
                                 title: 'Self-Hosted',
@@ -1287,6 +1281,7 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
                         background: 'linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(0,0,0,0.15) 100%)',
                         border: '1px solid rgba(255,255,255,0.08)',
                     }}>
+                        {/* Community AI Cloud hidden (its address is a placeholder):
                         {ollamaServerMode === 'cloud' && (
                             <>
                                 <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px', color: '#c4b5fd' }}>
@@ -1304,6 +1299,7 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
                                 </div>
                             </>
                         )}
+                        */}
                         {ollamaServerMode === 'local' && (
                             <>
                                 <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>Local Ollama</div>
@@ -1750,12 +1746,6 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
                             onVoiceSelect={(voiceId) => {
                                 // Update local state
                                 setSelectedElevenLabsVoice(voiceId);
-
-                                // Import voice module dynamically to set selected voice in voice.ts
-                                import('../voice').then(({ setSelectedVoice }) => {
-                                    setSelectedVoice(voiceId);
-                                    console.log('[Settings] ElevenLabs voice set:', voiceId);
-                                });
 
                                 // Save to persistent storage
                                 invoke('save_api_keys', {

@@ -2,6 +2,7 @@ import { useStore } from './store';
 import { invoke } from './tauri_bridge';
 import { MODULE_PANELS } from './components/modules/modulePanels';
 import { showToast } from './components/ToastManager';
+import { installKeybindingDispatcher } from './application/keybindings/keybindingService';
 
 export type Command = {
     id: string;
@@ -16,6 +17,41 @@ let paletteInitialized = false;
 
 function getStore(): any {
     return (useStore as any).getState();
+}
+
+/** The code editor on screen, if any (an editor behind another tab does not count). */
+function visibleEditor(): any | null {
+    const editor = (window as any).activeEditor;
+    const node = editor?.getDomNode?.() as HTMLElement | null | undefined;
+    return node && node.isConnected && node.offsetParent !== null ? editor : null;
+}
+
+/** VS Code's panel toggles (Problems, Output, Debug Console): open on that tab, or close if it is showing. */
+function togglePanelTab(tab: string) {
+    const s = getStore();
+    if (s.isBottomPanelOpen && s.activePanelTab === tab) s.toggleBottomPanel();
+    else s.setActivePanelTab(tab); // also opens the panel
+}
+
+/** Step through the open editor tabs (Ctrl+Tab / Ctrl+PageDown). */
+function cycleEditor(step: number) {
+    const s = getStore();
+    const tabs = s.tabs || [];
+    if (tabs.length < 2) return;
+    const i = tabs.findIndex((t: any) => t.id === s.activeTabId);
+    s.setActiveTab(tabs[(i + step + tabs.length) % tabs.length].id);
+}
+
+/** Workspace symbol search: the command palette in "#" mode. */
+function showAllSymbols() {
+    const s = getStore();
+    s.setCommandPaletteQuery('#');
+    s.setCommandPaletteOpen(true);
+}
+
+/** Every registered command (core + modules); the Keyboard Shortcuts editor lists them. */
+export function getCommands(): readonly Command[] {
+    return commands;
 }
 
 function rebuildCommands() {
@@ -136,20 +172,21 @@ function registerCoreCommands() {
             label: 'MCP: Manage Servers',
             run: () => store.openMcpStore?.('manage'),
         },
-        {
-            id: 'workbench.action.openBrowser',
-            label: 'View: Launch External Browser',
-            run: () => {
-                import('./application/browser/openBrowserPanel').then(m => m.launchExternalBrowser());
-            },
-        },
-        {
-            id: 'workbench.action.toggleBrowser',
-            label: 'View: Toggle External Browser',
-            run: () => {
-                import('./application/browser/openBrowserPanel').then(m => m.toggleExternalBrowser());
-            },
-        },
+        // External browser hidden:
+        // {
+        //     id: 'workbench.action.openBrowser',
+        //     label: 'View: Launch External Browser',
+        //     run: () => {
+        //         import('./application/browser/openBrowserPanel').then(m => m.launchExternalBrowser());
+        //     },
+        // },
+        // {
+        //     id: 'workbench.action.toggleBrowser',
+        //     label: 'View: Toggle External Browser',
+        //     run: () => {
+        //         import('./application/browser/openBrowserPanel').then(m => m.toggleExternalBrowser());
+        //     },
+        // },
         {
             id: 'workbench.action.toggleChat',
             label: 'View: Toggle Chat Panel',
@@ -438,14 +475,166 @@ function registerCoreCommands() {
         },
         {
             id: 'workbench.action.gotoSymbol',
-            label: 'Go: Go to Symbol...',
+            label: 'Go: Go to Symbol in Editor...',
             run: () => {
-                const editor = (window as any).activeEditor;
-                if (editor) {
-                    editor.focus();
-                    editor.trigger('menu', 'workbench.action.gotoSymbol', null);
-                }
+                const editor = visibleEditor();
+                if (!editor) return showAllSymbols();
+                editor.focus();
+                editor.trigger('keyboard', 'editor.action.quickOutline', null);
             },
+        },
+        {
+            id: 'workbench.action.showAllSymbols',
+            label: 'Go: Go to Symbol in Workspace...',
+            run: () => showAllSymbols(),
+        },
+        {
+            id: 'workbench.actions.view.problems',
+            label: 'View: Toggle Problems',
+            run: () => togglePanelTab('PROBLEMS'),
+        },
+        {
+            id: 'workbench.action.output.toggleOutput',
+            label: 'View: Toggle Output',
+            run: () => togglePanelTab('OUTPUT'),
+        },
+        {
+            id: 'workbench.debug.action.toggleRepl',
+            label: 'View: Toggle Debug Console',
+            run: () => togglePanelTab('DEBUG CONSOLE'),
+        },
+        {
+            id: 'workbench.action.closeAllEditors',
+            label: 'View: Close All Editors',
+            run: () => {
+                const s = getStore();
+                for (const tab of [...(s.tabs || [])]) s.closeTab(tab.id);
+            },
+        },
+        {
+            id: 'workbench.action.nextEditor',
+            label: 'View: Open Next Editor',
+            run: () => cycleEditor(1),
+        },
+        {
+            id: 'workbench.action.previousEditor',
+            label: 'View: Open Previous Editor',
+            run: () => cycleEditor(-1),
+        },
+        {
+            id: 'git.blame.toggleEditorDecoration',
+            label: 'Git: Toggle Blame',
+            run: () => getStore().toggleGitBlame?.(),
+        },
+        {
+            id: 'workbench.action.selectKeymap',
+            label: 'Preferences: Keymap (VS Code / Cursor)...',
+            run: () => (window as any).executeCommand?.('workbench.action.openGlobalKeybindings'),
+        },
+        {
+            id: 'workbench.action.quickOpen',
+            label: 'Go: Go to File...',
+            run: () => window.dispatchEvent(new CustomEvent('ide:quick-open')),
+        },
+        {
+            id: 'workbench.action.findInFiles',
+            label: 'Search: Find in Files',
+            run: () => { import('./application/search/focusSearch').then(m => m.focusSearchView({ replace: false })); },
+        },
+        {
+            id: 'workbench.action.replaceInFiles',
+            label: 'Search: Replace in Files',
+            run: () => { import('./application/search/focusSearch').then(m => m.focusSearchView({ replace: true })); },
+        },
+        {
+            id: 'actions.find',
+            label: 'Edit: Find',
+            run: () => {
+                const editor = visibleEditor();
+                if (!editor) return (window as any).executeCommand?.('workbench.action.findInFiles');
+                editor.focus();
+                editor.trigger('keyboard', 'actions.find', null);
+            },
+        },
+        {
+            id: 'editor.action.startFindReplaceAction',
+            label: 'Edit: Replace',
+            run: () => {
+                const editor = visibleEditor();
+                if (!editor) return (window as any).executeCommand?.('workbench.action.replaceInFiles');
+                editor.focus();
+                editor.trigger('keyboard', 'editor.action.startFindReplaceAction', null);
+            },
+        },
+        {
+            id: 'workbench.action.terminal.toggleTerminal',
+            label: 'View: Toggle Terminal',
+            run: () => {
+                const s = getStore();
+                if (s.isBottomPanelOpen && s.activePanelTab === 'TERMINAL') {
+                    s.toggleBottomPanel();
+                    return;
+                }
+                s.setActivePanelTab('TERMINAL'); // also opens the panel
+                if (!s.terminalGroups?.length) void s.addTerminalGroup();
+            },
+        },
+        {
+            id: 'workbench.view.debug',
+            label: 'View: Show Run and Debug',
+            run: () => store.setActiveSidebarView('run-view'),
+        },
+        {
+            id: 'workbench.action.openSettings',
+            label: 'Preferences: Open Settings',
+            run: () => getStore().openSettings?.('user'),
+        },
+        {
+            id: 'workbench.action.openGlobalKeybindings',
+            label: 'Preferences: Open Keyboard Shortcuts',
+            run: () => {
+                // A closed Settings page opens on the last item it showed; an open one listens for the event.
+                try { localStorage.setItem('settings.item', 'keybindings'); } catch { /* storage unavailable */ }
+                getStore().openSettings?.('user');
+                window.dispatchEvent(new CustomEvent('settings:open-item', { detail: { item: 'keybindings' } }));
+            },
+        },
+        {
+            id: 'workbench.action.selectTheme',
+            label: 'Preferences: Color Theme',
+            run: () => window.dispatchEvent(new CustomEvent('ide:select-color-theme')),
+        },
+        {
+            id: 'workbench.action.toggleZenMode',
+            label: 'View: Toggle Zen Mode',
+            run: () => getStore().toggleZenMode?.(),
+        },
+        {
+            id: 'workbench.action.zoomReset',
+            label: 'View: Reset Zoom',
+            run: () => { document.documentElement.style.fontSize = ''; },
+        },
+        {
+            id: 'agent.action.focusChat',
+            label: 'Agent: Focus Chat',
+            run: () => {
+                getStore().openAiriPanel?.();
+                import('./application/chat/chatNavigation').then(m => m.focusChatComposer());
+            },
+        },
+        {
+            id: 'agent.action.newSession',
+            label: 'Agent: New Session',
+            run: () => {
+                const s = getStore();
+                s.createNewSession?.();
+                s.openAiriPanel?.();
+            },
+        },
+        {
+            id: 'agent.action.toggleComposer',
+            label: 'Agent: Toggle Composer',
+            run: () => getStore().toggleComposer?.(),
         },
     ];
 
@@ -457,105 +646,6 @@ export function openCommandPalette() {
     const store = getStore();
     store.setCommandPaletteOpen(true);
     store.setCommandPaletteQuery('');
-}
-
-function isTypingInInput(): boolean {
-    const el = document.activeElement;
-    if (!el) return false;
-    const tag = el.tagName.toLowerCase();
-    if (tag === 'input' || tag === 'textarea') return true;
-    if ((el as HTMLElement).isContentEditable) return true;
-    return false;
-}
-
-function handleGlobalKeydown(e: KeyboardEvent) {
-    const isMac = navigator.platform.toLowerCase().includes('mac');
-    const cmd = isMac ? e.metaKey : e.ctrlKey;
-
-    // Always allow command palette (Ctrl+Shift+P) even when typing
-    if (cmd && e.shiftKey && e.key.toLowerCase() === 'p') {
-        e.preventDefault();
-        openCommandPalette();
-        return;
-    }
-
-    if (cmd && !e.shiftKey && e.key.toLowerCase() === 'p') {
-        e.preventDefault();
-        openCommandPalette();
-        return;
-    }
-
-    // Skip ALL other shortcuts when user is typing in an input/textarea
-    if (isTypingInInput()) return;
-
-    if (cmd && !e.shiftKey && e.key.toLowerCase() === 'b') {
-        e.preventDefault();
-        getStore().toggleSidebar();
-        return;
-    }
-
-    if (cmd && e.altKey && !e.shiftKey && e.key.toLowerCase() === 'b') {
-        e.preventDefault();
-        getStore().toggleRightSidebar();
-        return;
-    }
-
-    if (cmd && !e.shiftKey && e.key.toLowerCase() === 'j') {
-        e.preventDefault();
-        getStore().toggleBottomPanel();
-        return;
-    }
-
-    if (cmd && !e.shiftKey && e.key.toLowerCase() === 'w') {
-        e.preventDefault();
-        const { activeTabId, closeTab } = getStore();
-        if (activeTabId) closeTab(activeTabId);
-        return;
-    }
-
-    // Agent: Composer (Ctrl+I) — Cursor-style multi-file edit overlay
-    if (cmd && !e.shiftKey && e.key.toLowerCase() === 'i') {
-        e.preventDefault();
-        getStore().toggleComposer?.();
-        return;
-    }
-
-    // Agent: New chat (Ctrl+T) — matches title bar hint
-    if (cmd && !e.shiftKey && e.key.toLowerCase() === 't') {
-        e.preventDefault();
-        const s = getStore();
-        s.createNewSession?.();
-        s.openAiriPanel?.();
-        return;
-    }
-
-    // Agent: Add selection to chat (Ctrl+Shift+L)
-    if (cmd && e.shiftKey && e.key.toLowerCase() === 'l') {
-        e.preventDefault();
-        (window as any).executeCommand?.('agent.action.addSelectionToChat');
-        return;
-    }
-
-    // External browser panel (Ctrl+Shift+U — URL)
-    if (cmd && e.shiftKey && e.key.toLowerCase() === 'u') {
-        e.preventDefault();
-        (window as any).executeCommand?.('workbench.action.toggleBrowser');
-        return;
-    }
-
-    // JSON Visualizer sidebar (Ctrl+Shift+J)
-    if (cmd && e.shiftKey && e.key.toLowerCase() === 'j') {
-        e.preventDefault();
-        (window as any).executeCommand?.('workbench.view.jsonVisualizer');
-        return;
-    }
-
-    // Word wrap (Alt+Z) — VS Code parity
-    if (e.altKey && !cmd && !e.shiftKey && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        (window as any).executeCommand?.('editor.action.wordWrap');
-        return;
-    }
 }
 
 export function initCommands() {
@@ -581,6 +671,10 @@ export function initCommands() {
         }
     };
 
-    document.addEventListener('keydown', handleGlobalKeydown);
+    // Keyboard shortcuts: see application/keybindings/keybindingService.ts for the table.
+    installKeybindingDispatcher({
+        run: (id) => (window as any).executeCommand(id),
+        has: (id) => commands.some(c => c.id === id) || Boolean((window as any).__extensionCommands?.has(id)),
+    });
     paletteInitialized = true;
 }
