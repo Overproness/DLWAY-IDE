@@ -34,7 +34,7 @@ const BottomPanel: React.FC = () => {
     const [selectedShell, setSelectedShell] = useState<string>('');
     const [shellDropdownOpen, setShellDropdownOpen] = useState(false);
     const shellDropdownRef = useRef<HTMLDivElement>(null);
-    const [outputLogs, setOutputLogs] = useState<string[]>(['[info] vscodium-rust initialized', '[info] Tauri backend connected']);
+    const [outputLogs, setOutputLogs] = useState<string[]>(['[info] DLWAY IDE initialized', '[info] Tauri backend connected']);
     const outputEndRef = useRef<HTMLDivElement>(null);
     const [backgroundJobs, setBackgroundJobs] = useState<any[]>([]);
 

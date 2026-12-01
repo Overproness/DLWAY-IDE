@@ -551,7 +551,7 @@ const RightSidebar: React.FC = () => {
                 agentInfo: {
                     name: 'AIRI',
                     status: isAgentThinking ? 'thinking' : (aiStatus === 'dead' ? 'error' : 'idle'),
-                    context: 'vscodium-rust',
+                    context: 'dlway-ide',
                 },
                 biology: {
                     energy: airiBiology.getState().energy,

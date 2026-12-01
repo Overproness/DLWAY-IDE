@@ -44,13 +44,13 @@ interface GithubRelease {
 }
 
 async function fetchBuffer(url: string): Promise<Buffer> {
-    const res = await fetch(url, { headers: { 'user-agent': 'vscodium-rust-ide' }, redirect: 'follow' });
+    const res = await fetch(url, { headers: { 'user-agent': 'dlway-ide' }, redirect: 'follow' });
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
     return Buffer.from(await res.arrayBuffer());
 }
 
 async function downloadTo(url: string, dest: string): Promise<void> {
-    const res = await fetch(url, { headers: { 'user-agent': 'vscodium-rust-ide' }, redirect: 'follow' });
+    const res = await fetch(url, { headers: { 'user-agent': 'dlway-ide' }, redirect: 'follow' });
     if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} for ${url}`);
     await pipeline(res.body, createWriteStream(dest));
 }
@@ -136,7 +136,7 @@ async function fetchRustAnalyzer(): Promise<void> {
         const found = findFile(dir, (n) => n === 'rust-analyzer.exe');
         if (found && found !== dest) cpSync(found, dest);
     } else {
-        const res = await fetch(url, { headers: { 'user-agent': 'vscodium-rust-ide' }, redirect: 'follow' });
+        const res = await fetch(url, { headers: { 'user-agent': 'dlway-ide' }, redirect: 'follow' });
         if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} for ${url}`);
         await pipeline(res.body, createGunzip(), createWriteStream(dest));
         makeExecutable(dest);

@@ -35,7 +35,7 @@ fn main() {
     }
 
     // Call the lib runner which initializes everything properly
-    vscode_rust_app_lib::run();
+    dlway_ide_lib::run();
 }
 
 /// Linux/WebKitGTK display hardening. Newer WebKitGTK (2.42+) with several GPU

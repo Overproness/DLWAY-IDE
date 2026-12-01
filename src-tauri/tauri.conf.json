@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "VSCodium Rust IDE",
-  "version": "1.0.0",
-  "identifier": "com.marieus.vscode-rust-app",
+  "productName": "DLWAY IDE",
+  "version": "0.1.0",
+  "identifier": "com.dlway.ide",
   "build": {
     "beforeDevCommand": "npm run dev",
     "beforeBuildCommand": "npm run prebuild:sidecar && npm run build",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "VSCodium Rust IDE",
+        "title": "DLWAY IDE",
         "url": "index.html",
         "width": 1280,
         "height": 800,
@@ -41,7 +41,14 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "deb", "rpm", "appimage", "dmg", "app"],
+    "targets": [
+      "nsis",
+      "deb",
+      "rpm",
+      "appimage",
+      "dmg",
+      "app"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -71,7 +78,9 @@
   "plugins": {
     "deep-link": {
       "desktop": {
-        "schemes": ["dlway"]
+        "schemes": [
+          "dlway"
+        ]
       }
     },
     "updater": {

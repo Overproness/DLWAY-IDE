@@ -36,8 +36,8 @@ pub async fn debug_start(
         "type": "request",
         "command": "initialize",
         "arguments": {
-            "clientID": "vscodium-rust",
-            "clientName": "VSCodium-Rust",
+            "clientID": "dlway-ide",
+            "clientName": "DLWAY IDE",
             "adapterID": adapter_id,
             "pathFormat": "path",
             "linesStartAt1": true,

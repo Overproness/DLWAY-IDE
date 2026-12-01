@@ -21,7 +21,7 @@ export async function loadFileContent(path: string) {
 
     const breadcrumbs = document.getElementById("breadcrumbs");
     if (breadcrumbs) {
-        // Format path: vscode-rust > src > main.rs
+        // Format path: DLWAY-IDE > src > main.rs
         const parts = path.split('/').filter(p => p.length > 0);
         // Take last 3 parts for brevity if it's too long, or just showing the path relative to a root would be better.
         // For now, let's just show the last few segments.

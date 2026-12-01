@@ -1,5 +1,5 @@
 /**
- * VSCodium Rust Extension Host
+ * DLWAY IDE Extension Host
  * Executes third-party extensions in an isolated environment.
  * Provider requests (completion, hover, definition, diagnostics) are forwarded
  * to the IDE via stdout JSON-line IPC.
@@ -491,7 +491,7 @@ const vscodeImpl = {
 
     env: {
         language: 'en',
-        appName: 'VSCodium Rust',
+        appName: 'DLWAY IDE',
         appRoot: __dirname,
         machineId: require('crypto').randomBytes(16).toString('hex'),
         sessionId: require('crypto').randomBytes(16).toString('hex'),

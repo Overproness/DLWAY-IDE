@@ -31,7 +31,7 @@ Write-Host ""
 Write-Host "1. Start llama.cpp server with DLWAY Bridge:" -ForegroundColor Yellow
 Write-Host "   llama-server -m $DEST_FILE -ngl 99 --port 8080 --dlway-jit"
 Write-Host ""
-Write-Host "2. In VSCodium-Rust IDE:" -ForegroundColor Yellow
+Write-Host "2. In DLWAY IDE:" -ForegroundColor Yellow
 Write-Host "   - Open Settings (Ctrl+,)"
 Write-Host "   - Go to 'Inference Backend'"
 Write-Host "   - Select 'llama.cpp + DLWAY'"

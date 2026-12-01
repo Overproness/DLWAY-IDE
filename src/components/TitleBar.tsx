@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { invoke } from '../tauri_bridge';
 import { useStore } from '../store';
+import DlwayAppIcon from './DlwayAppIcon';
 
 // ---------------------------------------------------------------------------
 // Tauri window helpers
@@ -22,15 +23,55 @@ async function winMinimize() {
     }
 }
 
-async function winMaximize() {
-    console.log('[TitleBar] maximize clicked');
+async function winMaximize(): Promise<boolean | null> {
     try {
-        const nowMax = await invoke<boolean>('win_toggle_maximize');
-        console.log('[TitleBar] maximize toggled (native), maximized=', nowMax);
+        return await invoke<boolean>('win_toggle_maximize');
     } catch (e) {
         console.error('[TitleBar] win_toggle_maximize failed, trying JS API:', e);
-        try { await getCurrentWindow().toggleMaximize(); } catch (e2) { console.error('[TitleBar] JS maximize failed:', e2); }
+        try {
+            const w = getCurrentWindow();
+            await w.toggleMaximize();
+            return await w.isMaximized();
+        } catch (e2) { console.error('[TitleBar] JS maximize failed:', e2); }
     }
+    return null;
+}
+
+async function readIsMaximized(): Promise<boolean | null> {
+    try {
+        const st = await invoke<{ is_maximized?: boolean } | null>('win_state');
+        if (st && typeof st.is_maximized === 'boolean') return st.is_maximized;
+    } catch { /* fall through */ }
+    try { return await getCurrentWindow().isMaximized(); } catch { return null; }
+}
+
+/**
+ * Tracks whether the window is maximized so the caption button can show
+ * Maximize vs Restore. The webview resizes whenever the OS window does
+ * (button, double-click, Win+Up, Aero Snap), so the DOM resize event is
+ * enough to stay in sync without extra window-event permissions.
+ */
+function useWindowMaximized(): [boolean, (v: boolean) => void] {
+    const [maximized, setMaximized] = useState(false);
+    useEffect(() => {
+        let cancelled = false;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const sync = () => {
+            void readIsMaximized().then((v) => { if (!cancelled && v !== null) setMaximized(v); });
+        };
+        const onResize = () => {
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(sync, 120);
+        };
+        sync();
+        window.addEventListener('resize', onResize);
+        return () => {
+            cancelled = true;
+            if (timer) clearTimeout(timer);
+            window.removeEventListener('resize', onResize);
+        };
+    }, []);
+    return [maximized, setMaximized];
 }
 
 async function winClose() {
@@ -442,7 +483,7 @@ function executeMenuAction(item: string) {
             exec?.('workbench.action.showWelcome');
             break;
         case 'About':
-            alert('VSCodium-Rust\nVS Code-native shell · Agentic chat · PyTorch ML Studio\n\nCommunity AI Cloud · Neural VFS · Local Ollama BYOB');
+            alert('DLWAY IDE\nVS Code-native shell · Agentic chat · PyTorch ML Studio\n\nCommunity AI Cloud · Neural VFS · Local Ollama BYOB');
             break;
 
         default:
@@ -453,12 +494,15 @@ function executeMenuAction(item: string) {
 // ---------------------------------------------------------------------------
 // Title-bar drag / double-click
 // ---------------------------------------------------------------------------
-// Presses on these never start a window drag.
+// Presses on these never start a window drag. List individual controls, not
+// layout containers: `.title-bar-right` is flex:1, so excluding it made the
+// whole empty right half of the bar undraggable.
 const TITLE_BAR_INTERACTIVE = [
     'button', 'a', 'input', 'select', 'textarea',
-    '[role="button"]', '[role="menuitem"]',
-    '.menu-item-wrapper', '.command-box', '.ide-logo',
-    '.window-controls-left', '.window-controls-right', '.title-bar-right',
+    '[role="button"]', '[role="menuitem"]', '[role="menu"]',
+    '.menu-label', '.menu-dropdown', '.command-box', '.ide-logo',
+    '.tb-layout-btn', '.title-toggle-btn', '.vscode-native-menu',
+    '.window-controls-left', '.window-controls-right', '[data-no-drag]',
 ].join(', ');
 // Windows' default double-click time and drag tolerance.
 const DOUBLE_CLICK_MS = 500;
@@ -544,8 +588,8 @@ const TitleBar: React.FC = () => {
     }, []);
 
     const rootName = activeRoot
-        ? activeRoot.split(/[\\/]/).filter(Boolean).pop() ?? 'vscodium-rust'
-        : 'vscodium-rust';
+        ? activeRoot.split(/[\\/]/).filter(Boolean).pop() ?? 'DLWAY IDE'
+        : 'DLWAY IDE';
 
     // Programmatic drag on mousedown of the bare title bar (not on buttons),
     // mirroring Tauri's own drag-region script: the first press starts a native
@@ -554,6 +598,7 @@ const TitleBar: React.FC = () => {
     // started by the first press swallows its mouseup, so `dblclick` /
     // onDoubleClick never fires.
     const lastPressRef = useRef<{ t: number; x: number; y: number } | null>(null);
+    const [isMaximized, setMaximized] = useWindowMaximized();
     const handleTitleBarMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
         if (e.button !== 0) return;
         const target = e.target as HTMLElement;
@@ -573,15 +618,16 @@ const TitleBar: React.FC = () => {
 
         if (isDoubleClick) {
             lastPressRef.current = null;
-            void winMaximize();
+            void winMaximize().then((v) => { if (v !== null) setMaximized(v); });
             return;
         }
 
         lastPressRef.current = { t: now, x: e.screenX, y: e.screenY };
-        invoke('win_start_drag').catch(() => {
-            getCurrentWindow().startDragging().catch(() => { /* ignore */ });
+        invoke('win_start_drag').catch((err) => {
+            console.warn('[TitleBar] win_start_drag failed, trying JS API:', err);
+            getCurrentWindow().startDragging().catch((err2) => console.error('[TitleBar] startDragging failed:', err2));
         });
-    }, []);
+    }, [setMaximized]);
 
     const isMac = typeof document !== 'undefined' && document.body.classList.contains('os-macos');
 
@@ -601,7 +647,7 @@ const TitleBar: React.FC = () => {
                 <div className="window-controls-left" onMouseDown={(e) => e.stopPropagation()}>
                     <button type="button" className="wc-traffic wc-traffic-close" title="Close" aria-label="Close" onClick={(e) => { e.stopPropagation(); winClose(); }} />
                     <button type="button" className="wc-traffic wc-traffic-minimize" title="Minimize" aria-label="Minimize" onClick={(e) => { e.stopPropagation(); winMinimize(); }} />
-                    <button type="button" className="wc-traffic wc-traffic-maximize" title="Maximize" aria-label="Maximize" onClick={(e) => { e.stopPropagation(); winMaximize(); }} />
+                    <button type="button" className="wc-traffic wc-traffic-maximize" title="Maximize" aria-label="Maximize" onClick={(e) => { e.stopPropagation(); void winMaximize().then((v) => { if (v !== null) setMaximized(v); }); }} />
                 </div>
             )}
             {/* ── Left: logo + menus ── */}
@@ -613,11 +659,7 @@ const TitleBar: React.FC = () => {
                     onClick={() => (window as any).executeCommand?.('workbench.action.showWelcome')}
                     style={{ display: 'flex', alignItems: 'center', marginRight: '4px', padding: '4px 8px', WebkitAppRegion: 'no-drag', cursor: 'pointer' } as React.CSSProperties}
                 >
-                    <svg width="18" height="18" viewBox="0 0 48 48" fill="none" aria-hidden>
-                        <circle cx="24" cy="24" r="17" stroke="#00C6FF" strokeOpacity="0.55" strokeWidth="2.5" />
-                        <circle cx="24" cy="24" r="6" fill="#00C6FF" fillOpacity="0.95" />
-                        <circle cx="24" cy="7" r="3.2" fill="#0072FF" />
-                    </svg>
+                    <DlwayAppIcon size={18} />
                 </div>
 
                 {/* Menu bar */}
@@ -679,8 +721,10 @@ const TitleBar: React.FC = () => {
                         border: '1px solid rgba(255,255,255,0.08)',
                         borderRadius: '8px',
                         padding: '4px 16px',
-                        minWidth: '280px',
-                        maxWidth: '500px',
+                        // Capped relative to the window (like VS Code's command
+                        // center) so there is always empty, draggable bar beside it.
+                        minWidth: '200px',
+                        maxWidth: 'min(500px, 30vw)',
                         cursor: 'text',
                         transition: 'all 0.2s',
                         fontSize: '11px',
@@ -827,18 +871,25 @@ const TitleBar: React.FC = () => {
                     </button>
                     <button
                         className="wc-btn wc-maximize"
-                        title="Maximize / Restore"
+                        title={isMaximized ? 'Restore Down' : 'Maximize'}
                         onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
-                            winMaximize();
+                            void winMaximize().then((v) => { if (v !== null) setMaximized(v); });
                         }}
                         onMouseDown={(e) => e.stopPropagation()}
-                        aria-label="Maximize"
+                        aria-label={isMaximized ? 'Restore Down' : 'Maximize'}
                     >
-                        <svg width="10" height="10" viewBox="0 0 10 10">
-                            <rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1" />
-                        </svg>
+                        {isMaximized ? (
+                            <svg width="10" height="10" viewBox="0 0 10 10">
+                                <path d="M2.5 2.5V0.5H9.5V7.5H7.5" fill="none" stroke="currentColor" strokeWidth="1" />
+                                <rect x="0.5" y="2.5" width="7" height="7" fill="none" stroke="currentColor" strokeWidth="1" />
+                            </svg>
+                        ) : (
+                            <svg width="10" height="10" viewBox="0 0 10 10">
+                                <rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1" />
+                            </svg>
+                        )}
                     </button>
                     <button
                         className="wc-btn wc-close"

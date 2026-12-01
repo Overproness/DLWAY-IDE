@@ -732,7 +732,7 @@ pub async fn ensure_rust_analyzer(config_dir: &Path) -> Result<PathBuf, String> 
     let triple = rust_analyzer_triple();
     let ext = if cfg!(windows) { "zip" } else { "gz" };
     let client = reqwest::Client::builder()
-        .user_agent("vscodium-rust-ide/1.0")
+        .user_agent("dlway-ide/1.0")
         .build()
         .map_err(|e| e.to_string())?;
     let release: serde_json::Value = client

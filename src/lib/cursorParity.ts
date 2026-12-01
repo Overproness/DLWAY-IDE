@@ -12,7 +12,7 @@ export interface CursorParityFeature {
     /** Cursor extension or convention this maps to */
     cursorRef: string;
     status: ParityStatus;
-    /** Where we implement it in vscodium-rust (if any) */
+    /** Where we implement it in DLWAY IDE (if any) */
     dlwayPath?: string;
 }
 

@@ -127,7 +127,7 @@ cmder
 # Stray zero-byte placeholder files
 /tauri
 /vite
-/vscode-rust-app@0.1.0
+/dlway-ide@0.1.0
 
 # ── Heavy AIRI media / model artifacts (not needed to build the IDE) ──
 airi/docs/

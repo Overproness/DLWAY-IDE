@@ -3,7 +3,7 @@
 
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host "  Ollama + Qwen 3.6 Setup Script" -ForegroundColor Cyan
-Write-Host "  For VSCodium-Rust AIRI Digital Entity" -ForegroundColor Cyan
+Write-Host "  For DLWAY IDE AIRI Digital Entity" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -160,8 +160,8 @@ if ($createAiri -eq "y") {
 
 Write-Host ""
 
-# Step 5: Configure VSCodium-Rust Integration
-Write-Host "🔗 Step 5: Configuring VSCodium-Rust integration..." -ForegroundColor Cyan
+# Step 5: Configure DLWAY IDE Integration
+Write-Host "🔗 Step 5: Configuring DLWAY IDE integration..." -ForegroundColor Cyan
 
 $qwenSettingsPath = "$PSScriptRoot\.qwen\settings.json"
 if (Test-Path $qwenSettingsPath) {

@@ -235,14 +235,14 @@ impl EditorState {
             eprintln!("{}", msg);
             let mut targets: Vec<PathBuf> = vec![
                 PathBuf::from("crash.log"),
-                PathBuf::from("vscodium_crash.log"),
+                PathBuf::from("dlway_crash.log"),
                 crash_log_dir.join("crash.log"),
-                crash_log_dir.join("vscodium_crash.log"),
+                crash_log_dir.join("dlway_crash.log"),
             ];
             if let Ok(exe) = std::env::current_exe() {
                 if let Some(dir) = exe.parent() {
                     targets.push(dir.join("crash.log"));
-                    targets.push(dir.join("vscodium_crash.log"));
+                    targets.push(dir.join("dlway_crash.log"));
                 }
             }
             targets.dedup();

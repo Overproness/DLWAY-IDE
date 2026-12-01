@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useStore } from '../store';
 import { invoke } from '../tauri_bridge';
 import { applyTheme, type VscodeTheme } from '../theme_engine';
-import PyTorchLogo from './pytorch/PyTorchLogo';
 import { togglePyTorchStudio } from '../application/pytorch/openPyTorchStudio';
 
 // Stable sentinel so a missing viewsContainers entry never produces a fresh
@@ -28,11 +27,11 @@ const ActivityBar: React.FC = () => {
         { id: 'explorer-view', icon: 'files', title: 'Explorer (Ctrl+Shift+E)' },
         { id: 'search-view', icon: 'search', title: 'Search (Ctrl+Shift+F)' },
         { id: 'scm-view', icon: 'source-control', title: 'Source Control (Ctrl+Shift+G)' },
-        { id: 'canvas-view', icon: 'dashboard', title: 'Canvases — interactive agent dashboards' },
+        { id: 'canvas-view', icon: 'layout', title: 'Canvases — interactive agent dashboards' },
         { id: 'debug-view', icon: 'debug-alt', title: 'Run and Debug (Ctrl+Shift+D)' },
         { id: 'extensions-view', icon: 'extensions', title: 'Extensions (Ctrl+Shift+X)' },
         { id: 'browser-panel', icon: 'globe', title: 'External Browser — live Firefox (Ctrl+Shift+U)', isBrowser: true },
-        { id: 'pytorch-studio', icon: 'beaker', title: 'PyTorch ML Studio — friend of AI engineers (click again to close)', isPyTorch: true },
+        { id: 'pytorch-studio', icon: 'flame', title: 'PyTorch ML Studio — friend of AI engineers (click again to close)', isPyTorch: true },
         ...extensionItems
             .filter((ext: any) => {
                 const id = String(ext.id || '').toLowerCase();
@@ -102,9 +101,7 @@ const ActivityBar: React.FC = () => {
                         }}
                     >
                         <div className="activity-item-icon">
-                            {(item as any).isPyTorch ? (
-                                <PyTorchLogo size={22} />
-                            ) : item.base64_icon ? (
+                            {item.base64_icon ? (
                                 <img src={item.base64_icon} style={{ width: '24px', height: '24px', opacity: activeView === item.id ? 1 : 0.6 }} alt="" />
                             ) : (
                                 <i className={`codicon codicon-${item.icon}`} style={{ fontFamily: 'codicon', fontStyle: 'normal' }}></i>

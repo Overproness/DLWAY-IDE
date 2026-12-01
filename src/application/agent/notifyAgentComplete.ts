@@ -20,7 +20,7 @@ async function tryOsNotification(title: string, body: string): Promise<void> {
         }
         if (Notification.permission !== 'granted') return;
         // Always show OS toast when permitted; especially useful if IDE is in background.
-        new Notification(title, { body, tag: 'vscodium-rust-agent-done' });
+        new Notification(title, { body, tag: 'dlway-ide-agent-done' });
     } catch {
         /* non-fatal — in-app toast still shows */
     }

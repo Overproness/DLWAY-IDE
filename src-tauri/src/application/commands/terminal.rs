@@ -144,7 +144,7 @@ if (-not $global:__vscr_si) {
 /// Bash/Zsh OSC 133 shell integration (Warp-style command blocks) + cmder aliases.
 /// Sourced via `--init-file` (bash) or `ENV` (zsh) at startup.
 const BASH_SHELL_INTEGRATION_SH: &str = r#"
-# vscodium-rust terminal — OSC 133 blocks + cmder-style aliases (no AI)
+# DLWAY IDE terminal — OSC 133 blocks + cmder-style aliases (no AI)
 if [ -z "${__vscr_si:-}" ]; then
   export __vscr_si=1
   __vscr_osc() { printf '\033]%s\007' "$1"; }

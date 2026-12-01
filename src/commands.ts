@@ -83,6 +83,16 @@ function registerCoreCommands() {
             },
         },
         {
+            id: 'agent.action.useClassicChat',
+            label: 'Agent: Use Classic Chat Panel',
+            run: () => { import('./application/chat/chatNavigation').then(m => m.setChatPanelVariant('classic')); },
+        },
+        {
+            id: 'agent.action.useNewChat',
+            label: 'Agent: Use New Chat Panel',
+            run: () => { import('./application/chat/chatNavigation').then(m => m.setChatPanelVariant('new')); },
+        },
+        {
             id: 'agent.action.openComposer',
             label: 'Agent: Open Composer',
             run: () => store.toggleComposer?.(true),

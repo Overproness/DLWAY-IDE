@@ -2,23 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { openPyTorchStudio } from '../application/pytorch/openPyTorchStudio';
 import { AI_ENGINEER_PILLARS, AI_ENGINEER_TAGLINE } from '../lib/aiEngineerManifesto';
 import { useStore } from '../store';
+import DlwayAppIcon from './DlwayAppIcon';
 
 const DISMISS_KEY = 'welcome.dismissed';
 const APP_VERSION = '0.1.0';
-
-function RustLogo({ size = 56 }: { size?: number }) {
-    return (
-        <svg width={size} height={size} viewBox="0 0 144 144" fill="none" aria-hidden>
-            <circle cx="72" cy="72" r="66" fill="#1a1a1a" stroke="#dea584" strokeWidth="6" />
-            <path
-                d="M72 28c-24 0-44 20-44 44 0 8 2 15 6 22l12-6c-3-5-5-10-5-16 0-14 11-25 25-25s25 11 25 25c0 6-2 11-5 16l12 6c4-7 6-14 6-22 0-24-20-44-44-44z"
-                fill="#dea584"
-            />
-            <path d="M58 78h28v12H58V78z" fill="#fff" />
-            <path d="M64 54h16v18H64V54z" fill="#fff" />
-        </svg>
-    );
-}
 
 const PILLARS = AI_ENGINEER_PILLARS;
 
@@ -95,8 +82,8 @@ const BrandedWelcomeScreen: React.FC<BrandedWelcomeScreenProps> = ({ compact = f
     if (compact) {
         return (
             <div className="welcome-compact">
-                <RustLogo size={48} />
-                <h2 className="welcome-compact-title">VSCODIUM-RUST IDE</h2>
+                <DlwayAppIcon size={48} />
+                <h2 className="welcome-compact-title">DLWAY IDE</h2>
                 <p className="welcome-compact-sub">{AI_ENGINEER_TAGLINE}</p>
                 <button type="button" className="welcome-compact-link" onClick={() => useStore.getState().openAiriPanel?.()}>
                     Code with Agent · Ctrl+L
@@ -116,10 +103,10 @@ const BrandedWelcomeScreen: React.FC<BrandedWelcomeScreenProps> = ({ compact = f
         <div className="welcome-simple welcome-screen-overlay">
             <div className="welcome-simple-inner">
                 <header className="welcome-simple-header">
-                    <RustLogo />
+                    <DlwayAppIcon size={56} />
                     <div className="welcome-simple-heading">
                         <div className="welcome-simple-title-row">
-                            <h1>VSCODIUM-RUST IDE</h1>
+                            <h1>DLWAY IDE</h1>
                             <span className="welcome-simple-version">AIRI CORE v{APP_VERSION}</span>
                         </div>
                         <p className="welcome-simple-tagline">

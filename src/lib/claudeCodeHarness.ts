@@ -1,5 +1,5 @@
 /**
- * Claude Code parity harness — maps claude-map + claurst patterns to vscodium-rust.
+ * Claude Code parity harness — maps claude-map + claurst patterns to DLWAY IDE.
  *
  * Reference trees (do not import at runtime):
  * - claude-map/query.ts, query/stopHooks.ts, query/tokenBudget.ts

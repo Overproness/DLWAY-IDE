@@ -363,7 +363,7 @@ const StatusBar: React.FC = () => {
                 {/* Workspace name */}
                 <StatusItem onClick={() => setActiveSidebarView('explorer-view')} title="Open Explorer">
                     <i className="codicon codicon-layout-sidebar-left" style={{ fontFamily: 'codicon', fontStyle: 'normal', fontSize: '12px' }} />
-                    <span>{useStore.getState().activeRootName || 'vscodium-rust'}</span>
+                    <span>{useStore.getState().activeRootName || 'DLWAY IDE'}</span>
                 </StatusItem>
 
                 {/* Git branch */}

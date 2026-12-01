@@ -41,11 +41,11 @@ try {
 }
 
 Write-Host ""
-Write-Host "STEP 3: Configure VSCodium-Rust" -ForegroundColor Yellow
+Write-Host "STEP 3: Configure DLWAY IDE" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "  Your setup is ready! Just make sure:" -ForegroundColor Green
 Write-Host "  1. Keep SSH tunnel running in background" -ForegroundColor Gray
-Write-Host "  2. In VSCodium-Rust settings, use:" -ForegroundColor Gray
+Write-Host "  2. In DLWAY IDE settings, use:" -ForegroundColor Gray
 Write-Host "     Ollama URL: http://localhost:11434" -ForegroundColor White
 Write-Host "     Connection Mode: direct (not proxy)" -ForegroundColor Gray
 Write-Host ""

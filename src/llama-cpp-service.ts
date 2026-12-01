@@ -1,5 +1,5 @@
 /**
- * Llama.cpp Backend Integration for VSCodium-Rust
+ * Llama.cpp Backend Integration for DLWAY IDE
  * 
  * Provides direct llama.cpp inference as an alternative to Ollama.
  * Integrates with DLWAY Bridge for 8GB VRAM optimization.

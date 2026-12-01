@@ -5,7 +5,7 @@ target/
 trace-*.json
 cargo_check.log
 cargo_errors.txt
-vscodium_crash.log
+dlway_crash.log
 crash.log
 ai_chat.log
 critical_crash.log

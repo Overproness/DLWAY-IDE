@@ -39,7 +39,7 @@ pub async fn shutdown_proc(p: &mut BrowserProc) -> Result<(), String> {
 }
 
 fn sidecar_path() -> std::path::PathBuf {
-    std::env::temp_dir().join("vscodium_browser_agent.py")
+    std::env::temp_dir().join("dlway_browser_agent.py")
 }
 
 /// Resolve `invisible_playwright/src` so dev runs import the in-repo package

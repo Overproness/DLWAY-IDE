@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useEffect, lazy, Suspense } from 'react';
+import React, { useCallback, useRef, useEffect, useState, lazy, Suspense } from 'react';
 import ActivityBar from './ActivityBar';
 import Sidebar from './Sidebar';
 import BrandedWelcomeScreen from './BrandedWelcomeScreen';
@@ -9,10 +9,13 @@ import TabStrip from './workbench/TabStrip';
 import ToastManager from './ToastManager';
 import WorkspaceTrustBanner from './WorkspaceTrustBanner';
 import { invoke } from '@tauri-apps/api/core';
+import { getChatPanelVariant, PANEL_VARIANT_EVENT, type ChatPanelVariant } from '../application/chat/chatNavigation';
 
 const BottomPanel = lazy(() => import('./BottomPanel'));
 
-const RightSidebar = lazy(() => import('./RightSidebar'));
+const CopilotPanel = lazy(() => import('./copilot/CopilotPanel'));
+/** Previous chat panel, kept reachable via "Agent: Use Classic Chat Panel" while the new one beds in. */
+const ClassicChatPanel = lazy(() => import('./RightSidebar'));
 const Editor = lazy(() => import('./Editor'));
 const SettingsPage = lazy(() => import('./SettingsPage'));
 const McpStorePanel = lazy(() => import('./McpStorePanel'));
@@ -33,10 +36,21 @@ const DocumentOutline = lazy(() => import('./DocumentOutline'));
 
 const PanelFallback = () => null;
 
+function useChatPanelVariant(): ChatPanelVariant {
+    const [variant, setVariant] = useState<ChatPanelVariant>(getChatPanelVariant);
+    useEffect(() => {
+        const onChange = () => setVariant(getChatPanelVariant());
+        window.addEventListener(PANEL_VARIANT_EVENT, onChange);
+        return () => window.removeEventListener(PANEL_VARIANT_EVENT, onChange);
+    }, []);
+    return variant;
+}
+
 const Workbench: React.FC = () => {
     const isSidebarOpen = useStore(state => state.isSidebarOpen);
     const isBottomPanelOpen = useStore(state => state.isBottomPanelOpen);
     const isRightSidebarOpen = useStore(state => state.isRightSidebarOpen);
+    const chatPanelVariant = useChatPanelVariant();
     const sidebarWidth = useStore(state => state.sidebarWidth);
     const rightSidebarWidth = useStore(state => state.rightSidebarWidth);
     const bottomPanelHeight = useStore(state => state.bottomPanelHeight);
@@ -301,7 +315,9 @@ const Workbench: React.FC = () => {
                         display: 'flex',
                         flexDirection: 'column'
                     }}>
-                        <Suspense fallback={<PanelFallback />}><RightSidebar /></Suspense>
+                        <Suspense fallback={<PanelFallback />}>
+                            {chatPanelVariant === 'classic' ? <ClassicChatPanel /> : <CopilotPanel />}
+                        </Suspense>
                     </div>
                 </div>
             </div>
