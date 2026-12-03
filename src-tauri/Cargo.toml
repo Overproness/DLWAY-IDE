@@ -107,7 +107,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 webp = { version = "0.3", optional = true }
 # asm/nasm disabled: nasm is not assumed present on dev/CI machines; the
 # pure-Rust path is slower but has no external toolchain dependency.
-ravif = { version = "0.11", default-features = false, features = ["threading"], optional = true }
+ravif = { version = "0.13", default-features = false, features = ["threading"], optional = true }
 rgb = { version = "0.8", optional = true }
 redis = { version = "0.27", default-features = false, features = ["tokio-rustls-comp", "connection-manager"], optional = true }
 # Postgres/MySQL only — SQLite reuses the already-present `rusqlite` to
