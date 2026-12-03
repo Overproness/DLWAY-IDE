@@ -1,0 +1,66 @@
+{
+  "version": "0ac284eb5215",
+  "sourceHash": "0ac284eb52150eb73cac9158fa5ca950f5661696b1f223f9a1319c0b344801c7",
+  "files": [
+    {
+      "path": "dlway-runtime.js",
+      "size": 82754,
+      "hash": "sha256-4c4a10aa4b2c827d91fa4e1a084f29f538a881cea2d0164b16ba8bd57bafe854"
+    },
+    {
+      "path": "dlway-runtime.mjs",
+      "size": 82260,
+      "hash": "sha256-3ca0f0c1654aa8cfbfd6d6089ab4a8567149c94bba7d002faa52ba977c524bc9"
+    },
+    {
+      "path": "dlway-widget.js",
+      "size": 1987,
+      "hash": "sha256-9270265811677920c77574b96bd33eac97b3ec96cab1ea7220005b5ca2ea2ccd"
+    }
+  ],
+  "hub": {
+    "files": [
+      {
+        "path": "dlway-hub.js",
+        "size": 69253,
+        "hash": "sha256-e0f790bc5236c1f6fc71c84493c8b662ea9d0d9cdb30a8ea1d8ba71097ff0d67"
+      },
+      {
+        "path": "dlway-hub-worker.js",
+        "size": 9554,
+        "hash": "sha256-4d79987ab65d034e381c300732aef7c834aae4c33bff414aa6debdc593bdd4a4"
+      }
+    ]
+  },
+  "python": {
+    "version": "dd7a646810d7",
+    "sourceHash": "dd7a646810d7a2bf38c2a4c41eb160b8d9f8dfd43b9906c78902ede7c888b2f9",
+    "files": [
+      {
+        "path": "dlway_app.py",
+        "size": 17634,
+        "hash": "sha256-96e61e07b2f42de08b484f2b3427e1a57ffd24e3abf88e891461840ee6af577e"
+      },
+      {
+        "path": "dlway_classical.py",
+        "size": 16507,
+        "hash": "sha256-eaffa018ae6cec9fadbccfea3d23dfd73c36f5ffc1025ffe011ee38f377e3706"
+      },
+      {
+        "path": "dlway_prep.py",
+        "size": 9592,
+        "hash": "sha256-42ccf02cfdf08f2df452e44c72e920c889635706285b599bc65c563de9fe3208"
+      },
+      {
+        "path": "dlway_runtime.py",
+        "size": 31535,
+        "hash": "sha256-46c0e1c7db3bb89ab05f66dfb4873a45e38fa4d4e98151a65d7ff20b38ef253e"
+      },
+      {
+        "path": "selftest.py",
+        "size": 2369,
+        "hash": "sha256-b593611b76b59568d65cf232caf9991dac91ad7a27f0ada54d4022d2e2c6fda0"
+      }
+    ]
+  }
+}

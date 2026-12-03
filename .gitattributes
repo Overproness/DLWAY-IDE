@@ -2,3 +2,6 @@ deploy/*.sh text eol=lf
 
 # The web Studio, copied by `npm run studio:sync`: not edited here
 src/studio/vendor/** linguist-vendored -diff
+
+# The deployment runtime lists the size and hash of each file: never convert line endings.
+src/public/deploy-runtime/** -text

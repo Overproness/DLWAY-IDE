@@ -3,6 +3,7 @@
 // copies of CDN libraries) from the web repository's public/ folder into src/public/. They are not
 // committed (see .gitignore). Run `npm install` in ../DLWAY first so its postinstall made them.
 
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,3 +81,37 @@ for (const name of ['parquet', 'json', 'icu']) {
     console.log(`[studio-assets] downloaded DuckDB extension ${name}`);
 }
 if (missing.length) console.warn(`[studio-assets] missing (run npm install in the web repository): ${missing.join(', ')}`);
+
+// TensorFlow.js and ONNX Runtime for the Deployment preview, which loads them from this app and never from a CDN
+// (the web does the same with its scripts/postinstall-tfjs.mjs). Each is copied only when it is the exact file the
+// vendored web code pins by hash.
+const pins = readFileSync(join(ROOT, 'src', 'studio', 'vendor', 'lib', 'deploy', 'pins.ts'), 'utf8');
+const pin = (name) => new RegExp(`${name} = "([^"]+)"`).exec(pins)?.[1];
+const vendorDir = join(TO, 'deploy-runtime', 'vendor');
+rmSync(vendorDir, { recursive: true, force: true });
+mkdirSync(vendorDir, { recursive: true });
+
+/** The package's dist folder whose `script` has the pinned hash: this app's own install, else the web repository's. */
+function pinnedDist(packagePath, script, integrity) {
+    for (const base of [ROOT, WEB]) {
+        const dist = join(base, 'node_modules', ...packagePath.split('/'), 'dist');
+        const file = join(dist, script);
+        if (existsSync(file) && `sha384-${createHash('sha384').update(readFileSync(file)).digest('base64')}` === integrity) return dist;
+    }
+    return null;
+}
+
+const tfDist = pinnedDist('@tensorflow/tfjs', 'tf.min.js', pin('TFJS_INTEGRITY'));
+if (tfDist) {
+    cpSync(join(tfDist, 'tf.min.js'), join(vendorDir, `tf-${pin('TFJS_VERSION')}.min.js`));
+    console.log(`[studio-assets] TensorFlow.js ${pin('TFJS_VERSION')} for the deployment preview`);
+} else console.warn('[studio-assets] the pinned TensorFlow.js is not installed: the Deployment preview will not run');
+
+const ortDist = pinnedDist('onnxruntime-web', 'ort.wasm.min.js', pin('ORT_INTEGRITY'));
+if (ortDist) {
+    const version = pin('ORT_VERSION');
+    cpSync(join(ortDist, 'ort.wasm.min.js'), join(vendorDir, `ort-${version}.wasm.min.js`));
+    cpSync(join(ortDist, 'ort-wasm-simd-threaded.mjs'), join(vendorDir, `ort-${version}.engine.mjs`));
+    cpSync(join(ortDist, 'ort-wasm-simd-threaded.wasm'), join(vendorDir, `ort-${version}.engine.wasm`));
+    console.log(`[studio-assets] ONNX Runtime Web ${version} for the deployment preview`);
+} else console.warn('[studio-assets] the pinned ONNX Runtime is not installed: ONNX models will not preview');

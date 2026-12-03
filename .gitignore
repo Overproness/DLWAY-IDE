@@ -193,6 +193,7 @@ src/assets/vscodium-rust.png
 src/public/duckdb/
 src/public/pdfjs/
 src/public/runtime-assets/
+src/public/deploy-runtime/vendor/
 
 # The broad rules above (config/, assets/, examples/, *.md) must not hide the plan or the vendored
 # web Studio: a fresh clone does not build without these files.

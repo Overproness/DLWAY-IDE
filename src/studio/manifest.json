@@ -65,6 +65,9 @@
   ],
   "public": [
     "tfjs-worker.js",
+    "deploy-runtime",
+    "glm-ocr-worker.js",
+    "webllm-worker.js",
     "pyodide-worker.js",
     "js-sandbox-worker.js",
     "serial-worker.js",
