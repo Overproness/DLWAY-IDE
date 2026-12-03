@@ -18,7 +18,7 @@ const SpecsToCodeWizard: React.FC = () => {
     return (
         <div className="specs-wizard-overlay" style={{
             position: 'fixed',
-            inset: 0,
+            inset: 'var(--title-bar-height) 0 0 0',
             zIndex: 9999,
             display: 'flex',
             alignItems: 'center',

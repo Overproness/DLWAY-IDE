@@ -555,7 +555,7 @@ const VisualLabInner: React.FC<{ isInline?: boolean; editorOverlay?: boolean }> 
             transition={{ duration: 0.2, ease: "easeOut" }}
             style={{
                 position: isFullScreen ? 'fixed' : (isInline || editorOverlay ? 'absolute' : 'fixed'),
-                top: isFullScreen ? '0' : (isInline || editorOverlay ? '0' : '40px'),
+                top: isFullScreen ? 'var(--title-bar-height)' : (isInline || editorOverlay ? '0' : '40px'),
                 left: isFullScreen ? '0' : (isInline || editorOverlay ? '0' : '60px'),
                 right: isFullScreen ? '0' : (isInline || editorOverlay ? '0' : '12px'),
                 bottom: isFullScreen ? '0' : (isInline || editorOverlay ? '0' : '12px'),

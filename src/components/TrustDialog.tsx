@@ -27,7 +27,7 @@ export const TrustDialog: React.FC = () => {
             aria-labelledby="extension-trust-title"
             style={{
                 position: 'fixed',
-                inset: 0,
+                inset: 'var(--title-bar-height) 0 0 0',
                 background: 'rgba(0, 0, 0, 0.4)',
                 display: 'flex',
                 alignItems: 'center',

@@ -94,4 +94,8 @@
     --z-modal: 1000;
     --z-tooltip: 9999;
     --z-statusbar: 1000;
+    /* The title bar holds the window's only move/minimise/maximise/close
+       controls (decorations:false), so nothing may ever cover it. Full-window
+       overlays start below it: `inset: var(--title-bar-height) 0 0 0`. */
+    --z-titlebar: 2147483000;
 }

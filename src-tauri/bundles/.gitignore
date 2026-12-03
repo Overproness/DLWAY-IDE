@@ -1,4 +1,5 @@
-# Bundled installer assets. Fetched at build time (scripts/fetch-bundles.ps1 / fetch-ripgrep.mjs).
+# Bundled installer assets. Fetched at build time (scripts/fetch-bundles.ps1 / fetch-ripgrep.ts).
 portable-git/
 hermes-skills/
 ripgrep/
+licenses/

@@ -4,11 +4,12 @@ Copyright (c) 2026 DLWAY. All rights not expressly granted are reserved.
 
 DLWAY's source code is available, but it is not open source in the sense of the Open Source Initiative's definition: free use is limited to non-commercial purposes. This repository also holds code that DLWAY did not write. Which terms apply depends on the file:
 
-1. **Code by others.** Third-party code included in or used by this repository keeps its own licence, stated in or beside that code. This includes:
-   - `claurst/`: GNU General Public License version 3, in [claurst/src-rust/LICENSE](claurst/src-rust/LICENSE). It is built as a separate program that DLWAY can start.
+1. **Enterprise code.** Files inside a directory named `ee`, and files with `.ee.` in their name, are licensed under the DLWAY Enterprise License in [ee/LICENSE.md](ee/LICENSE.md).
+2. **Code by others.** Third-party code included in or used by this repository keeps its own licence, stated in or beside that code. This includes:
+   - `claurst/`: GNU General Public License version 3 or later: its notice is in [claurst/src-rust/LICENSE](claurst/src-rust/LICENSE) and the full text in [claurst/src-rust/COPYING](claurst/src-rust/COPYING). It is built as a separate program that DLWAY can start.
    - The application this one started from, [H4D3ZS/vscodium-rust](https://github.com/H4D3ZS/vscodium-rust): Copyright (c) 2026 Cyber-Ifrit / H4D3ZS, published under the MIT License in [LICENSE-UPSTREAM-MIT.txt](LICENSE-UPSTREAM-MIT.txt). That notice must be kept in every copy.
    - The programs and packages listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-2. **What DLWAY wrote** is licensed under the DLWAY Community License 1.0, below.
+3. **Everything else DLWAY wrote** is licensed under the DLWAY Community License 1.0, below.
 
 Nothing here grants rights that DLWAY does not itself hold.
 
@@ -25,7 +26,7 @@ By using, copying, modifying or distributing the Software, you accept these term
 ## 2. Definitions
 
 - **"Licensor"** means DLWAY, the project based in Pakistan that publishes the Software.
-- **"Software"** means the material the Licensor makes available under this licence, including its source code, documentation and other files, but not third-party code that carries its own licence.
+- **"Software"** means the material the Licensor makes available under this licence, including its source code, documentation and other files, but not enterprise code under [ee/LICENSE.md](ee/LICENSE.md) or third-party code that carries its own licence.
 - **"You"** means the individual or legal entity exercising rights under this licence.
 - **"Modified Version"** means any work that changes, adds to, translates or is based on the Software or any part of it.
 - **"Distribute"** means to give a copy of the Software or a Modified Version to anyone else, in source or built form, or to let anyone else use it over a network (for example, by hosting it as a website or service that others can reach).

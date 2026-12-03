@@ -693,6 +693,9 @@ body.resizing * {
      children (SVG icons), which made minimize/maximize/close dead. */
   user-select: none;
   flex-shrink: 0;
+  /* Above every overlay, modal and module panel: see --z-titlebar. */
+  position: relative;
+  z-index: var(--z-titlebar, 2147483000);
 }
 
 .title-bar-left {
@@ -4619,7 +4622,8 @@ button, input, textarea, select,
 /* ── Ollama first-run wizard ── */
 .ollama-wizard-overlay {
     position: fixed;
-    inset: 0;
+    /* Starts below the title bar: the window can be moved, minimised and closed during setup. */
+    inset: var(--title-bar-height) 0 0 0;
     z-index: 120000;
     display: flex;
     align-items: center;

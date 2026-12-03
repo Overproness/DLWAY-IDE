@@ -57,7 +57,8 @@ const ModulePanelShell: React.FC<ModulePanelShellProps> = ({
             aria-label={title}
             style={{
                 position: 'fixed',
-                inset: 0,
+                // Below the title bar, which holds the window controls.
+                inset: 'var(--title-bar-height) 0 0 0',
                 zIndex: 'var(--z-panel-overlay, 900)' as unknown as number,
                 background: 'var(--color-surface, #1e1e1e)',
                 display: 'flex',

@@ -1,0 +1,105 @@
+name: MVS (Windows and Linux)
+
+# Checks the parts the December MVS depends on on both systems: the Rust modules for project files, secrets,
+# network access, databases and managed Python, and the TypeScript. docs/mvs/06-linux.md.
+#
+# The Studio's large runtime files (DuckDB, pdf.js, chart libraries) are copied from the web repository by
+# `npm run studio:assets`; the full build job below needs that repository. Set the secret WEB_REPO_TOKEN
+# (read access to the web repository) to run it; without the secret that job is skipped.
+
+on:
+  push:
+    branches: [main, windows, linux]
+  pull_request:
+
+jobs:
+  rust:
+    name: Rust modules (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libdbus-1-dev libsoup-3.0-dev patchelf
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      # tauri::generate_context! reads the built front end.
+      - name: Placeholder front end
+        shell: bash
+        run: mkdir -p ../dist && echo "<html></html>" > ../dist/index.html
+
+      - name: Unit tests (files, secrets, network, databases, Python)
+        run: cargo test --lib -- domain::studio domain::pyenv
+
+      - name: Python manager against the internet (creates a real venv)
+        run: cargo test --lib domain::pyenv -- --ignored --test-threads=1
+
+  frontend:
+    name: TypeScript and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # The vendored Studio is type-checked on its own; three errors in the web's own research/execution/browser.ts are known.
+      - run: npm run studio:check
+
+  # A job's `if` cannot read secrets, so this job says whether the token exists.
+  web-token:
+    runs-on: ubuntu-latest
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      - id: check
+        env:
+          TOKEN: ${{ secrets.WEB_REPO_TOKEN }}
+        run: if [ -n "$TOKEN" ]; then echo "present=true" >> "$GITHUB_OUTPUT"; fi
+
+  build:
+    name: Full build and module smoke test
+    runs-on: ubuntu-latest
+    needs: web-token
+    if: needs.web-token.outputs.present == 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: DLWAY-IDE
+      - uses: actions/checkout@v4
+        with:
+          repository: Overproness/DLWAY
+          token: ${{ secrets.WEB_REPO_TOKEN }}
+          path: DLWAY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install (also copies the Studio's runtime files from ../DLWAY)
+        working-directory: DLWAY-IDE
+        run: npm ci
+      - name: Build
+        working-directory: DLWAY-IDE
+        run: npm run build
+      - name: Open every module in a headless browser under the app's security policy
+        working-directory: DLWAY-IDE
+        run: |
+          sudo apt-get update && sudo apt-get install -y chromium-browser || sudo apt-get install -y chromium
+          BROWSER_PATH=$(command -v chromium-browser || command -v chromium) npm run studio:smoke

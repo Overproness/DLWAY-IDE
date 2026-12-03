@@ -41,7 +41,7 @@ export const ToolPermissionDialog: React.FC = () => {
 
     return (
         <div style={{
-            position: 'fixed', inset: 0, zIndex: 99999,
+            position: 'fixed', inset: 'var(--title-bar-height) 0 0 0', zIndex: 99999,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)',
         }}>

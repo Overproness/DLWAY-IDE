@@ -1,5 +1,5 @@
 /**
- * Master parity map: DLWAY vs Claude Code (claude-map) vs Claurst vs Hermes Agent.
+ * Master parity map: DLWAY vs Claude Code vs Claurst vs Hermes Agent.
  * Open-source integration targets — MIT/GPL boundaries respected via subprocess bridges.
  */
 
@@ -42,7 +42,7 @@ export const AGENT_FIRST_IDE_FEATURES: AgentFirstIdeFeature[] = [
         name: 'Autonomous agent loop',
         description: 'Tool loop with verify gate, stuck detection, action-tool enforcement',
         tier: 'wired',
-        sources: ['claude-map/query.ts', 'claurst/query', 'ai_engine.rs'],
+        sources: ['claurst/query', 'ai_engine.rs'],
         dlwayPath: 'ai_engine.rs, agent_harness.rs',
     },
     {
@@ -50,7 +50,7 @@ export const AGENT_FIRST_IDE_FEATURES: AgentFirstIdeFeature[] = [
         name: 'Claude Code harness contract',
         description: 'Verify-before-done, anti-loop, tool-result budget, Qwen3 protocol',
         tier: 'wired',
-        sources: ['claude-map', 'claurst'],
+        sources: ['claurst'],
         dlwayPath: 'agent_harness.rs, claudeCodeHarness.ts',
     },
     {
@@ -116,7 +116,7 @@ export const AGENT_FIRST_IDE_FEATURES: AgentFirstIdeFeature[] = [
         name: 'ACP streaming (native port)',
         description: 'Parallel read-only tool batch during agent turns',
         tier: 'wired',
-        sources: ['hermes acp_adapter', 'claude-map/StreamingToolExecutor.ts'],
+        sources: ['hermes acp_adapter'],
         dlwayPath: 'streaming_tool_executor.rs, ai_engine.rs',
     },
     {
@@ -156,7 +156,7 @@ export const AGENT_FIRST_IDE_FEATURES: AgentFirstIdeFeature[] = [
         name: 'User Stop hooks',
         description: 'Claude Code stopHooks — .dlway/stop_hooks.json at turn end',
         tier: 'wired',
-        sources: ['claude-map/query/stopHooks.ts'],
+        sources: [],
         dlwayPath: 'stop_hooks.rs, ai_chat_oneshot',
     },
     {
@@ -164,7 +164,7 @@ export const AGENT_FIRST_IDE_FEATURES: AgentFirstIdeFeature[] = [
         name: 'Streaming tool executor',
         description: 'Parallel safe tools during model stream',
         tier: 'wired',
-        sources: ['claude-map/StreamingToolExecutor.ts'],
+        sources: [],
         dlwayPath: 'streaming_tool_executor.rs, ai_engine.rs',
     },
     {

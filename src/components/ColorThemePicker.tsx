@@ -135,7 +135,7 @@ const ColorThemePicker: React.FC = () => {
 
     return (
         <>
-            <div style={{ position: 'fixed', inset: 0, zIndex: 9999 }} onClick={cancel} />
+            <div style={{ position: 'fixed', inset: 'var(--title-bar-height) 0 0 0', zIndex: 9999 }} onClick={cancel} />
             <div
                 role="dialog"
                 aria-label="Select Color Theme"

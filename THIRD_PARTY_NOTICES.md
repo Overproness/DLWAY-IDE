@@ -9,7 +9,6 @@ Packages whose licence offers a choice (for example `MIT OR Apache-2.0`) are use
 
 | Program | Licence | Source |
 | --- | --- | --- |
-| PortableGit 2.54.0 (Git for Windows) | GPL-2.0, and the licences of the tools it contains | https://github.com/git-for-windows/git/releases/tag/v2.54.0.windows.1 |
 | claurst | GPL-3.0 | `claurst/src-rust` in this repository |
 | ripgrep | MIT or Unlicense | https://github.com/BurntSushi/ripgrep |
 | rust-analyzer | MIT or Apache-2.0 | https://github.com/rust-lang/rust-analyzer |
@@ -26,6 +25,7 @@ Not shipped in the installer: downloaded on first use into `~/.dlway/` from the 
 | Program | Licence | Source |
 | --- | --- | --- |
 | uv | MIT or Apache-2.0 | https://github.com/astral-sh/uv |
+| Portable Git 2.54.0 (Git for Windows; only when the computer has no Git, into the DLWAY folder) | GPL-2.0, and the licences of the tools it contains | https://github.com/git-for-windows/git/releases/tag/v2.54.0.windows.1 |
 | micromamba (only for conda environments, when conda is not installed) | BSD-3-Clause | https://github.com/mamba-org/mamba |
 | python-build-standalone (the Python builds uv installs) | MPL-2.0; Python itself under the PSF licence | https://github.com/astral-sh/python-build-standalone |
 
@@ -34,7 +34,7 @@ Not shipped in the installer: downloaded on first use into `~/.dlway/` from the 
 | Folder | Licence |
 | --- | --- |
 | Application code from H4D3ZS/vscodium-rust | MIT: see `LICENSE-UPSTREAM-MIT.txt` |
-| `claurst/` | GPL-3.0: see `claurst/src-rust/LICENSE` |
+| `claurst/` | GPL-3.0: see `claurst/src-rust/COPYING` |
 
 ## Fonts bundled with the interface
 

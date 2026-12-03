@@ -82,3 +82,40 @@ Outside the app (Node, 2 million rows, 109 MB) the same queries were 1.8 to 11.5
 the Studio frame, 54 MB/s from the IDE window, 70 MB/s reading). A release build was not measured. It affects
 importing large files and files that only exist in memory; files already in the project are copied by Rust directly.
 The 512 MB limit on opening one file in the page is unchanged.
+
+## Every module, and the packaged app (3 December 2026)
+
+**Real window, `tauri dev` style, native engine:** Data Hub (import, profile, preview, integrity check, Transform
+with a new version, bundle export to the project), Connections (2 Dec), PrepFlow (step, run, save as version),
+Pipelines (export-to-folder run, file written), Model Builder (train a small model), Experiments (lists the run),
+Dashboard (chart), Deployment (build, preview, a prediction), Fine-Tune (continue the model). Research opens; it
+needs a model server for more. No engine call failed.
+
+**Two faults that only some builds show, both fixed:**
+
+1. **A packaged app could not write files.** The security policy did not list Tauri's IPC address, so Tauri fell back
+   to sending data as JSON and every raw write was refused ("A write must send raw bytes"). `tauri dev` applies no
+   policy, so it never showed. Fix: `ipc: http://ipc.localhost` in `connect-src` (`tauri.conf.json`).
+2. **Deployment could not build its page** in any build: `deploy-runtime/` and the pinned TensorFlow.js and ONNX
+   Runtime were never copied. Fix: `src/studio/manifest.json` and `scripts/studio-assets.mjs`.
+
+**Checked in a packaged build** (assets embedded, policy enforced, debug profile): project open, CSV import and
+profile, Transform "Apply & save" on the native engine, model training, deployment preview. No policy violation.
+Not checked packaged: Python runs, Kaggle, databases, AI. Test the packaged app before the demo, not only
+`tauri dev`.
+
+**Where a project's things are kept:** dataset and model files and exports are in the project folder; the records
+that list them (datasets, versions, models, runs, dashboards, pipelines) are in the app's browser storage. A folder
+copied to another computer, or opened by a differently built app, shows none of them. A bundle export carries a
+dataset across.
+
+## Train on GPU, end to end (3 December 2026)
+
+Packaged build, project set to an existing conda environment (PyTorch 2.5.1, CUDA 12.4, RTX 3050 6 GB): Model Builder
+**Scale to GPU** → **Write and open Desktop** wrote the portable project (19 files) and opened Portable Projects; the
+run trained on `cuda`, 10 of 10 epochs in 2 s, and appeared in the Model Builder's Runs tab as a CUDA run. The data
+was synthetic, so its accuracy means nothing. Not tried: DLWAY's own **Install the packages** button (a 2.5 GB
+download).
+
+**Found on the way:** the Python view listed no conda environment when Anaconda is neither on PATH nor in a standard
+folder. Discovery now also reads `~/.conda/environments.txt` (`domain/pyenv/discover.rs`).

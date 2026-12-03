@@ -117,7 +117,7 @@ const CommandPalette: React.FC = () => {
             <div
                 style={{
                     position: 'fixed',
-                    inset: 0,
+                    inset: 'var(--title-bar-height) 0 0 0',
                     zIndex: 9999,
                     background: 'rgba(0,0,0,0.4)',
                 }}

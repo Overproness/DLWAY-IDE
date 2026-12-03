@@ -33,7 +33,7 @@ export const HERMES_INTEGRATION: HermesIntegrationFeature[] = [
         hermesPath: 'scripts/install.ps1 (reference only)',
         dlwayPath: 'ide_shell.rs, terminal_commands.rs, ai_tools run_command',
         status: 'wired',
-        note: '%LOCALAPPDATA%\\DLWAY\\git or bundles/portable-git — IDE-owned, not Hermes subprocess.',
+        note: '%LOCALAPPDATA%\\DLWAY\\git (downloaded on first start if the computer has no Git) — IDE-owned, not Hermes subprocess.',
     },
     {
         id: 'sentient-loop',

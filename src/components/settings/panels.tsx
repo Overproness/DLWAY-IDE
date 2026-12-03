@@ -220,7 +220,7 @@ export function AgentBackendCard() {
                 {agentBackend === 'sentient' ? (
                     <span>
                         Hermes skills: {hermesSt?.skillsCount ?? '…'} integrated natively.{' '}
-                        Git Bash: {shellSt?.ready ? `✅ ${shellSt.gitBash}` : `⚠ configure PortableGit (see below)`}
+                        Git Bash: {shellSt?.ready ? `✅ ${shellSt.gitBash}` : `⚠ Git not found (see below)`}
                     </span>
                 ) : checking ? (
                     <span>⏳ checking…</span>
@@ -240,10 +240,10 @@ export function AgentBackendCard() {
                     Re-check
                 </button>
             </div>
-            {agentBackend === 'sentient' && shellSt && !shellSt.ready && !shellSt.bundledInInstaller && (
+            {agentBackend === 'sentient' && shellSt && !shellSt.ready && (
                 <pre style={{ fontSize: 11, opacity: 0.7, marginTop: 8, whiteSpace: 'pre-wrap' }}>
-{`PortableGit ships with release builds and auto-installs to %LOCALAPPDATA%\\DLWAY\\git.
-Dev: run scripts/fetch-bundles.ps1 or set DLWAY_GIT_BASH_PATH.`}
+{`DLWAY downloads Git on first start when the computer has none (needs internet).
+Or install Git yourself, or set DLWAY_GIT_BASH_PATH.`}
                 </pre>
             )}
             {agentBackend === 'claurst' && !claurstSt?.available && (

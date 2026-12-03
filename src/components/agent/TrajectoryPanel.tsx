@@ -70,7 +70,7 @@ const TrajectoryPanel: React.FC = () => {
         <div
             style={{
                 position: 'fixed',
-                inset: 0,
+                inset: 'var(--title-bar-height) 0 0 0',
                 background: 'rgba(0,0,0,0.55)',
                 display: 'flex',
                 alignItems: 'center',

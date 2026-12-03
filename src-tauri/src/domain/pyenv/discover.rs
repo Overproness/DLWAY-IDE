@@ -83,7 +83,20 @@ fn run_text(program: &str, args: &[&str]) -> Option<String> {
     output.status.success().then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// The conda executable: on `PATH`, or in the usual install folders.
+/// The environments conda has recorded in `~/.conda/environments.txt`. Conda writes it wherever it is installed, so
+/// they are found when conda is neither on `PATH` nor in a usual folder (the base install is listed too).
+fn recorded_conda_prefixes(user_home: &Path) -> Vec<PathBuf> {
+    std::fs::read_to_string(user_home.join(".conda").join("environments.txt"))
+        .map(|text| text.lines().map(str::trim).filter(|line| !line.is_empty()).map(PathBuf::from).filter(|prefix| prefix.join("conda-meta").is_dir()).collect())
+        .unwrap_or_default()
+}
+
+fn conda_in(prefix: &Path) -> Option<PathBuf> {
+    let candidate = if cfg!(windows) { prefix.join("Scripts").join("conda.exe") } else { prefix.join("bin").join("conda") };
+    candidate.is_file().then_some(candidate)
+}
+
+/// The conda executable: on `PATH`, in the usual install folders, or in an install conda has recorded.
 pub fn find_conda() -> Option<PathBuf> {
     if let Ok(found) = which::which("conda") {
         return Some(found);
@@ -92,14 +105,12 @@ pub fn find_conda() -> Option<PathBuf> {
     let names = ["miniconda3", "anaconda3", "miniforge3", "mambaforge"];
     for name in names {
         for base in [home.clone(), PathBuf::from("C:\\ProgramData")] {
-            let root = base.join(name);
-            let candidate = if cfg!(windows) { root.join("Scripts").join("conda.exe") } else { root.join("bin").join("conda") };
-            if candidate.is_file() {
-                return Some(candidate);
+            if let Some(conda) = conda_in(&base.join(name)) {
+                return Some(conda);
             }
         }
     }
-    None
+    recorded_conda_prefixes(&home).iter().find_map(|prefix| conda_in(prefix))
 }
 
 /// Every environment worth offering, de-duplicated by interpreter, the project's own first.
@@ -144,6 +155,8 @@ pub fn discover(root: Option<&Path>, home: &Path) -> Vec<Environment> {
         }
     }
     if let Some(user) = dirs::home_dir() {
+        // Listed even if asking conda failed or there is no conda executable to ask.
+        candidates.extend(recorded_conda_prefixes(&user).iter().map(|prefix| python_in(prefix, Kind::Conda)));
         let versions = user.join(".pyenv").join("pyenv-win").join("versions");
         if let Ok(entries) = std::fs::read_dir(versions) {
             candidates.extend(entries.flatten().map(|e| e.path().join("python.exe")));
@@ -199,6 +212,27 @@ mod tests {
         let system = root.join("Python312");
         let system_python = fake_python(&system, Kind::System);
         assert_eq!(classify(&system_python).1, Kind::System);
+    }
+
+    #[test]
+    fn environments_conda_recorded_are_found_wherever_it_is_installed() {
+        let root = scratch();
+        let base = root.join("Installed").join("Anaconda");
+        let env = root.join("frameworks").join("envs").join("pytorch");
+        for prefix in [&base, &env] {
+            fs::create_dir_all(prefix.join("conda-meta")).unwrap();
+        }
+        let exe = if cfg!(windows) { base.join("Scripts").join("conda.exe") } else { base.join("bin").join("conda") };
+        fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        fs::write(&exe, "").unwrap();
+        fs::create_dir_all(root.join(".conda")).unwrap();
+        // A line for an environment that has since been removed is skipped.
+        let list = format!("{}\n{}\n{}\n\n", base.display(), env.display(), root.join("gone").display());
+        fs::write(root.join(".conda").join("environments.txt"), list).unwrap();
+        assert_eq!(recorded_conda_prefixes(&root), vec![base.clone(), env.clone()]);
+        assert_eq!(recorded_conda_prefixes(&root).iter().find_map(|p| conda_in(p)), Some(exe));
+        assert!(recorded_conda_prefixes(&root.join("nobody")).is_empty());
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

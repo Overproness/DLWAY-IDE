@@ -106,7 +106,7 @@ const TerminalCommandPalette: React.FC = () => {
       onMouseDown={close}
       style={{
         position: 'fixed',
-        inset: 0,
+        inset: 'var(--title-bar-height) 0 0 0',
         zIndex: 9000,
         display: 'flex',
         alignItems: 'flex-start',

@@ -642,8 +642,7 @@ const TitleBar: React.FC = () => {
                 background: 'var(--vscode-titleBar-activeBackground, #1e1e1e)',
                 color: 'var(--vscode-titleBar-activeForeground, #cccccc)',
                 borderBottom: '1px solid var(--vscode-panel-border, #2b2b2b)',
-                zIndex: 100,
-                position: 'relative',
+                // position / z-index come from #title-bar in styles.css: it stays above every overlay.
             }}
         >
             {isMac && (

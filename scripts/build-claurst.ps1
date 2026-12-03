@@ -3,7 +3,8 @@
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\build-claurst.ps1
 #
-# Output: src-tauri\binaries\claurst.exe
+# Output: src-tauri\binaries\claurst.exe, and claurst-legal\ (its GPL licence and source,
+# which must go wherever the exe goes)
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -18,7 +19,7 @@ if (-not (Test-Path $workspace)) {
 Write-Host "==> Building claurst (release) ..." -ForegroundColor Cyan
 Push-Location $workspace
 try {
-    & cargo build --release --bin claurst
+    & cargo build --release --locked --bin claurst
     if ($LASTEXITCODE -ne 0) {
         throw "cargo build failed with exit code $LASTEXITCODE"
     }
@@ -34,3 +35,9 @@ if (-not (Test-Path -LiteralPath $built)) {
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 Copy-Item -LiteralPath $built -Destination (Join-Path $out "claurst.exe") -Force
 Write-Host "OK -> src-tauri\binaries\claurst.exe" -ForegroundColor Green
+
+# Packaged right after the build, so the source is the one the exe came from.
+& node (Join-Path $PSScriptRoot "package-claurst-source.mjs")
+if ($LASTEXITCODE -ne 0) {
+    throw "packaging claurst's source failed with exit code $LASTEXITCODE"
+}

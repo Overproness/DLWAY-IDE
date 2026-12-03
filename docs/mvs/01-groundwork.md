@@ -29,7 +29,7 @@ On 2026-12-01 `git status` shows 82 changed or new files on `master` (licensing 
 
 ## G-4 Licence blockers (3–4 d)
 
-From [../todo_urgent.md](../todo_urgent.md). These block any installer, so they go first.
+These blocked any installer. Closed on 2026-12-03; what is left is in [40-quality-and-release.md](40-quality-and-release.md) Q-5.
 
 **kortex out of the build** (all paths under `src-tauri/src/` unless they start with `src/`):
 
@@ -40,7 +40,7 @@ From [../todo_urgent.md](../todo_urgent.md). These block any installer, so they 
 - [x] Remove `libaim`, `daemon` and `dlway-harness` from `src-tauri/Cargo.toml`; delete `kortex/`; fix `.vscode/settings.json` (points into `kortex/llama.cpp`).
 - [ ] Also check the Rust modules `src-tauri/src/kortex_gac/`, `src-tauri/src/kortex_kvcache/`, `commands/kortex.rs` and the frontend `src/kortex/`: if they only serve kortex, delete them in the same change.
 
-**claurst unbundled** (not being done: kept as an optional engine, decided 2026-12-03; see [../todo_urgent.md](../todo_urgent.md) §2 for what shipping it requires):
+**claurst unbundled** (not being done: kept as an optional engine, decided 2026-12-03; the installer carries its GPL text and source):
 
 - [ ] Remove its build from `scripts/prebuild-release.ts` and `scripts/release.ps1`; remove it from `.github/workflows/release.yml`.
 - [ ] Delete `src-tauri/binaries/claurst.exe` on every build machine (the installer takes all of `binaries/`).
@@ -49,8 +49,9 @@ From [../todo_urgent.md](../todo_urgent.md). These block any installer, so they 
 
 **The rest of the list**:
 
-- [ ] PortableGit (GPL-2.0): decision §10.4 of the master plan. Recommended for the MVS: stop bundling `src-tauri/bundles/portable-git`, detect `git` on `PATH`, and show "Install Git for Windows" with a link when it is missing (the SCM view already needs a clear empty state).
-- [ ] Delete `LICENSE-CLIENT-MIT.txt` and `claude-map/`.
+- [x] PortableGit (GPL-2.0): not shipped. When the computer has no Git, DLWAY downloads Git for Windows' portable build on first start, checked against a SHA-256 (`domain/workspace/ide_shell.rs`; decided 2026-12-03).
+- [x] Delete `LICENSE-CLIENT-MIT.txt` (2026-12-03).
+- [x] Delete `claude-map/` (2026-12-03).
 - [ ] Ask the upstream author (H4D3ZS/vscodium-rust) to confirm the MIT licence covers the July 2026 copy.
 - [ ] Update `LICENSE.md`, `docs/licensing.md`, run `node scripts/third-party-notices.mjs`.
 

@@ -152,3 +152,7 @@ Pay back the shortcuts in §4, then continue the full roadmap ([00-master-plan.m
 - DuckDB runs natively in Rust behind the web's engine interface (D-11). Measurements in [spikes.md](spikes.md).
 - Not moved to native code: model training in the Model Builder (TensorFlow.js in the page; "Train on GPU" is the
   native route), file parsing for formats DuckDB does not read, OCR, embeddings and ONNX inference.
+- Every module was run in the real window; Deployment and packaged file writes were broken and are fixed
+  ([spikes.md](spikes.md)). Open: a project's records live in the app's browser storage, not in the folder.
+- "Train on GPU" verified end to end on a CUDA conda environment; conda environments are found wherever Anaconda is
+  installed.

@@ -120,7 +120,7 @@ const QuickOpen: React.FC = () => {
     return (
         <>
             <div
-                style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(0,0,0,0.4)' }}
+                style={{ position: 'fixed', inset: 'var(--title-bar-height) 0 0 0', zIndex: 9999, background: 'rgba(0,0,0,0.4)' }}
                 onClick={() => setIsOpen(false)}
             />
             <div style={{

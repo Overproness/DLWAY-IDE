@@ -368,7 +368,7 @@ const HooksPanel: React.FC = () => {
             {/* Edit modal */}
             {editing && editDraft && (
                 <div style={{
-                    position: 'fixed', inset: 0, zIndex: 9999,
+                    position: 'fixed', inset: 'var(--title-bar-height) 0 0 0', zIndex: 9999,
                     background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>

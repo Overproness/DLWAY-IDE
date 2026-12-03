@@ -138,12 +138,10 @@ src/public/models/airi.vrm
 Community AI-Portfolio/
 
 .kilo/
-.github/
 .vscode/
 .cursorrules
 assets/
 examples/
-claude-map/
 
 *.md
 
@@ -162,12 +160,6 @@ public/models/
 
 # Files the broad patterns above would otherwise keep out of git. The app does
 # not build from a fresh clone (or on GitHub Actions) without them.
-# Only the release workflow from .github/; the other files there were never committed.
-!/.github/
-/.github/*
-!/.github/workflows/
-/.github/workflows/*
-!/.github/workflows/release.yml
 !src-tauri/src/application/commands/test.rs
 !src/components/cursor/
 !src/public/vs/assets/
@@ -187,7 +179,19 @@ src/assets/vscodium-rust.png
 !/SECURITY.md
 !/THIRD_PARTY_NOTICES.md
 !/docs/licensing.md
-!/docs/todo_urgent.md
+!/ee/
+!/ee/**
+
+# .github/ is tracked. These two are leftovers from the app DLWAY started from and stay out:
+# the workflow publishes the app's interface as a public website.
+/.github/workflows/deploy-pages.yml
+/.github/pages-trigger.txt
+
+# claurst's own CI files (GitHub only runs workflows from the repository root)
+/claurst/.github/
+
+# claurst's own build output
+claurst/src-rust/target/
 
 # Large Studio runtime assets, made by `npm run studio:assets`
 src/public/duckdb/
@@ -199,6 +203,8 @@ src/public/deploy-runtime/vendor/
 # web Studio: a fresh clone does not build without these files.
 !docs/mvs/
 !docs/mvs/**
+!docs/native-port/
+!docs/native-port/**
 !src/studio/
 !src/studio/**
 !src/public/examples/

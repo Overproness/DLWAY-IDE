@@ -63,10 +63,12 @@ jobs:
         run: |
           $missing = @(
             'src-tauri/binaries/claurst.exe'
+            'src-tauri/binaries/claurst-legal/COPYING.txt'
+            'src-tauri/binaries/claurst-legal/claurst-source.tar.gz'
+            'src-tauri/bundles/licenses/LICENSE.md'
             'src-tauri/binaries/lsp/rust-analyzer/rust-analyzer.exe'
             'src-tauri/binaries/lsp/typescript-language-server/typescript-language-server.cmd'
             'src-tauri/bundles/ripgrep/rg.exe'
-            'src-tauri/bundles/portable-git/bin/bash.exe'
           ) | Where-Object { -not (Test-Path $_) }
           if ($missing) { throw "Missing from the installer: $($missing -join ', ')" }
 
@@ -75,10 +77,19 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
+      # GPL-3.0: claurst's complete source is published next to the installer that contains it.
+      - name: Package claurst's complete source
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          node scripts/package-claurst-source.mjs --complete "src-tauri/target/release/bundle/claurst-complete-source-$version.tar.gz"
+
       - uses: actions/upload-artifact@v7
         with:
           name: dlway-windows
-          path: src-tauri/target/release/bundle/nsis/*.exe
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/claurst-complete-source-*.tar.gz
           if-no-files-found: error
 
       # A draft is visible only to people with write access until you publish it.
@@ -89,4 +100,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $installer = (Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe).FullName
-          gh release create $env:GITHUB_REF_NAME $installer --draft --verify-tag --generate-notes --title "DLWAY $($env:GITHUB_REF_NAME.TrimStart('v'))"
+          $source = (Get-ChildItem src-tauri/target/release/bundle/claurst-complete-source-*.tar.gz).FullName
+          gh release create $env:GITHUB_REF_NAME $installer $source --draft --verify-tag --generate-notes --title "DLWAY $($env:GITHUB_REF_NAME.TrimStart('v'))"

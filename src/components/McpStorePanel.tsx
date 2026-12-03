@@ -733,7 +733,7 @@ const McpStorePanel: React.FC = () => {
                 }
                 .mcp-store-modal-backdrop {
                     position: fixed;
-                    inset: 0;
+                    inset: var(--title-bar-height) 0 0 0;
                     background: rgba(0,0,0,0.55);
                     display: flex;
                     align-items: center;

@@ -186,6 +186,7 @@ fn disable_browser_accelerator_keys(window: &tauri::WebviewWindow) {
 }
 
 pub fn run() {
+    ide_shell::add_own_git_to_path();
     let filter = EnvFilter::from_default_env().add_directive(tracing::Level::INFO.into());
 
     tracing_subscriber::registry()
@@ -269,17 +270,16 @@ pub fn run() {
             );
             let lite = profile.lite_mode;
 
-            // Bundle PortableGit + ripgrep into %LOCALAPPDATA%\\DLWAY\\ on first launch.
+            // On first launch: download Git if the computer has none, and put ripgrep into %LOCALAPPDATA%\\DLWAY\\.
             // Lite: defer 90s so the disk/CPU spike never lands on boot.
             tauri::async_runtime::spawn(async move {
                 if lite {
                     tokio::time::sleep(tokio::time::Duration::from_secs(90)).await;
                 }
-                match tauri::async_runtime::spawn_blocking(ide_shell::ensure_portable_git_installed).await {
-                    Ok(Ok(true)) => println!("[ide_shell] PortableGit installed to DLWAY home."),
-                    Ok(Ok(false)) => {}
-                    Ok(Err(e)) => eprintln!("[ide_shell] PortableGit install: {e}"),
-                    Err(e) => eprintln!("[ide_shell] ensure_portable_git task failed: {e}"),
+                match ide_shell::ensure_portable_git_installed().await {
+                    Ok(true) => println!("[ide_shell] Git downloaded to DLWAY home."),
+                    Ok(false) => {}
+                    Err(e) => eprintln!("[ide_shell] Git download: {e}"),
                 }
                 match tauri::async_runtime::spawn_blocking(ide_shell::ensure_ripgrep_installed).await {
                     Ok(Ok(true)) => println!("[ide_shell] ripgrep installed to DLWAY home."),

@@ -18,8 +18,6 @@ export interface IdeShellStatus {
     ready: boolean;
     pathExtensions: string[];
     installHint: string;
-    bundledInInstaller?: boolean;
-    bundledSource?: string;
 }
 
 export interface IntegratedSkill {

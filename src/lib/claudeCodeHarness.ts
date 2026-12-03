@@ -1,13 +1,7 @@
 /**
- * Claude Code parity harness — maps claude-map + claurst patterns to DLWAY.
- *
- * Reference trees (do not import at runtime):
- * - claude-map/query.ts, query/stopHooks.ts, query/tokenBudget.ts
- * - claurst/src-rust/crates/query/src/lib.rs
- * - src-tauri/src/agent_harness.rs (wired harness)
+ * Which agent-loop behaviours DLWAY has wired.
  */
 
-export const CLAUDE_MAP_ROOT = 'claude-map';
 export const CLAURST_ROOT = 'claurst/src-rust';
 
 export type HarnessFeatureStatus = 'wired' | 'partial' | 'reference-only';
@@ -15,7 +9,6 @@ export type HarnessFeatureStatus = 'wired' | 'partial' | 'reference-only';
 export interface ClaudeCodeHarnessFeature {
     id: string;
     name: string;
-    claudeRef: string;
     dlwayPath: string;
     status: HarnessFeatureStatus;
 }
@@ -25,56 +18,48 @@ export const CLAUDE_CODE_HARNESS: ClaudeCodeHarnessFeature[] = [
     {
         id: 'query-loop',
         name: 'Agent query loop',
-        claudeRef: 'claude-map/query.ts → queryLoop',
         dlwayPath: 'src-tauri/src/ai_engine.rs',
         status: 'wired',
     },
     {
         id: 'verify-before-done',
         name: 'Verify before done',
-        claudeRef: 'claude-map/constants/prompts.ts',
         dlwayPath: 'src-tauri/src/agent_harness.rs + verify gate in ai_engine.rs',
         status: 'wired',
     },
     {
         id: 'stuck-loop',
         name: 'Stuck / repeat-tool guard',
-        claudeRef: 'claude-map/query.ts death-spiral guards',
         dlwayPath: 'agent_harness.rs detect_stuck_loop',
         status: 'wired',
     },
     {
         id: 'tool-result-budget',
         name: 'Tool result budget',
-        claudeRef: 'claurst query apply_tool_result_budget',
         dlwayPath: 'agent_harness.rs apply_tool_result_budget',
         status: 'wired',
     },
     {
         id: 'shadow-verify',
         name: 'Shadow VFS + cargo check',
-        claudeRef: 'claude-map/skills/bundled/verify.ts',
         dlwayPath: 'dlway_harness.rs, ai_tools verify_implementation',
         status: 'wired',
     },
     {
         id: 'claurst-backend',
         name: 'Claurst external agent',
-        claudeRef: 'claurst run_query_loop',
         dlwayPath: 'src/claurst/bridge.ts, agentBackend=claurst',
         status: 'partial',
     },
     {
         id: 'stop-hooks',
         name: 'User Stop hooks',
-        claudeRef: 'claude-map/query/stopHooks.ts',
         dlwayPath: '—',
         status: 'reference-only',
     },
     {
         id: 'streaming-tool-exec',
         name: 'Streaming tool executor',
-        claudeRef: 'claude-map/services/tools/StreamingToolExecutor.ts',
         dlwayPath: '—',
         status: 'reference-only',
     },

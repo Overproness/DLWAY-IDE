@@ -5,12 +5,14 @@
  * separate cargo build on the user's machine.
  *
  *   browser-agent.exe  — invisible_playwright (PyInstaller)
- *   claurst.exe        — optional GPL agent backend (cargo release)
+ *   claurst.exe        — optional GPL agent backend (cargo release), with its licence and source
+ *
+ * Also puts the licence texts into src-tauri/bundles/licenses/, so the installer carries them.
  *
  * Runs directly under Node >=23.6 (native TypeScript type stripping).
  */
 import { execSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { platform } from 'node:os';
@@ -68,6 +70,22 @@ function fetchLspBundles(): void {
     }
 }
 
+/** The installer takes everything under src-tauri/bundles/. */
+function copyLicenceTexts(): void {
+    const out = join(root, 'src-tauri', 'bundles', 'licenses');
+    mkdirSync(out, { recursive: true });
+    for (const [from, to] of [
+        ['LICENSE.md', 'LICENSE.md'],
+        [join('ee', 'LICENSE.md'), 'LICENSE-ENTERPRISE.md'],
+        ['LICENSE-UPSTREAM-MIT.txt', 'LICENSE-UPSTREAM-MIT.txt'],
+        ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],
+    ]) {
+        copyFileSync(join(root, from), join(out, to));
+    }
+    console.log('[prebuild] OK — licence texts copied for the installer.');
+}
+
+copyLicenceTexts();
 fetchBundledRipgrep();
 fetchLspBundles();
 
@@ -91,36 +109,34 @@ if (existsSync(sidecarOut) && !process.env.FORCE_SIDECAR_REBUILD) {
     console.log('[prebuild] OK — browser-agent.exe ready.');
 }
 
-// ── claurst → claurst.exe ─────────────────────────────────────────────────
-if (existsSync(claurstOut) && !process.env.FORCE_CLAURST_REBUILD) {
-    console.log('[prebuild] claurst.exe present — skip (FORCE_CLAURST_REBUILD=1 to rebuild).');
-} else if (!existsSync(claurstDir)) {
-    console.warn('[prebuild] claurst/src-rust missing — optional Claurst backend dev-only.');
+// ── claurst → claurst.exe + licence and source ─────────────────────────────
+// GPL-3.0: the exe goes out only with the source it was built from. So it is built every time
+// (cargo does nothing when nothing changed), and an exe left from before is never shipped.
+const claurstLegal = join(binariesDir, 'claurst-legal');
+if (!existsSync(claurstDir)) {
+    console.warn('[prebuild] claurst/src-rust missing — claurst is left out of the installer.');
+    rmSync(claurstOut, { force: true });
+    rmSync(claurstLegal, { recursive: true, force: true });
 } else {
     console.log('[prebuild] Building claurst -> claurst.exe …');
     runPs1('scripts/build-claurst.ps1');
-    if (!existsSync(claurstOut)) {
-        console.error('[prebuild] claurst.exe not produced.');
+    if (!existsSync(claurstOut) || !existsSync(join(claurstLegal, 'claurst-source.tar.gz'))) {
+        console.error('[prebuild] claurst.exe or its source archive was not produced.');
         process.exit(1);
     }
-    console.log('[prebuild] OK — claurst.exe ready.');
+    console.log('[prebuild] OK — claurst.exe, licence and source ready.');
 }
 
-// ── PortableGit + Hermes skills bundles for installer ───────────────────────
-const gitBash = join(root, 'src-tauri', 'bundles', 'portable-git', 'bin', 'bash.exe');
-if (existsSync(gitBash) && !process.env.FORCE_BUNDLE_FETCH) {
-    console.log('[prebuild] portable-git bundle present — skip (FORCE_BUNDLE_FETCH=1 to re-fetch).');
-} else {
-    console.log('[prebuild] Fetching installer bundles (PortableGit + skills) …');
+// ── Git is not shipped (DLWAY downloads it on first start) ──────────────────
+// An older checkout may still hold a copy, and the installer takes everything under bundles/.
+rmSync(join(root, 'src-tauri', 'bundles', 'portable-git'), { recursive: true, force: true });
+
+// ── Hermes skills bundle for the installer ─────────────────────────────────
+if (existsSync(join(root, 'hermes-agent')) && !existsSync(join(root, 'src-tauri', 'bundles', 'hermes-skills', 'skills'))) {
     try {
         runPs1('scripts/fetch-bundles.ps1');
     } catch (e) {
         console.warn('[prebuild] fetch-bundles.ps1 failed (non-fatal for dev):', (e as Error)?.message ?? e);
-    }
-    if (!existsSync(gitBash)) {
-        console.warn('[prebuild] portable-git not ready — terminal will auto-install on first launch if bundled.');
-    } else {
-        console.log('[prebuild] OK — portable-git bundle ready.');
     }
 }
 

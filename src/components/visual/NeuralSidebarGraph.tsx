@@ -293,9 +293,9 @@ const NeuralSidebarGraph: React.FC = () => {
                 layout
                 style={{
                     width: '100%',
-                    height: isFullscreen ? '100vh' : '280px',
+                    height: isFullscreen ? 'calc(100vh - var(--title-bar-height))' : '280px',
                     position: isFullscreen ? 'fixed' : 'relative',
-                    top: isFullscreen ? 0 : 'auto',
+                    top: isFullscreen ? 'var(--title-bar-height)' : 'auto',
                     left: isFullscreen ? 0 : 'auto',
                     right: isFullscreen ? 0 : 'auto',
                     bottom: isFullscreen ? 0 : 'auto',
@@ -353,7 +353,7 @@ const NeuralSidebarGraph: React.FC = () => {
                         exit={{ opacity: 0 }}
                         style={{
                             position: 'fixed',
-                            inset: 0,
+                            inset: 'var(--title-bar-height) 0 0 0',
                             background: 'rgba(0,0,0,0.85)',
                             zIndex: 9998,
                             backdropFilter: 'blur(10px)'

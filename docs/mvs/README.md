@@ -23,6 +23,7 @@ The plan to turn the DLWAY desktop app into a minimum viable product: a proper P
 | [modules/](modules/) | P3: one plan per Studio module with its MVS scope, tasks and acceptance table |
 | [30-consolidation.md](30-consolidation.md) | What happens to the IDE's own overlapping ML modules and the catalog |
 | [40-quality-and-release.md](40-quality-and-release.md) | Test layers, QA matrix, web ⇄ desktop round trip, the demo script, performance budgets, release checklist |
+| [../native-port/](../native-port/README.md) | After the MVS: plans to move every module's work out of the page into Rust, and training to PyTorch (written 3 Dec 2026) |
 | [scripts/closure.mjs](scripts/closure.mjs) | The import-graph tool behind the numbers in the master plan |
 
 ### Module plans

@@ -27,7 +27,7 @@ This file holds the strategy, the architecture, the order of work, the timeline 
 
 1. The end-to-end demo script in [40-quality-and-release.md](40-quality-and-release.md) runs from the installer on a clean Windows 11 machine with an NVIDIA GPU, again with no GPU, and on Ubuntu 24.04 ([06-linux.md](06-linux.md)).
 2. Every module's "must work" list passes (the acceptance tables in each module plan).
-3. The licence blockers in [../todo_urgent.md](../todo_urgent.md) are closed (sections 1 and 2 at least).
+3. The licence gate in [40-quality-and-release.md](40-quality-and-release.md) (Q-5) is closed.
 4. `npm run typecheck`, `npm test`, `npm run test:rust` and the new `studio:typecheck`, `studio:test` and `studio:check` are green in CI.
 
 **Not part of the MVS** (see §9): real-time collaboration (E10), distributed training (E11), the headless TUI (E12), macOS, code signing, multi-user/company policy, cloud drives, the extension marketplace inside the Studio.
@@ -57,7 +57,7 @@ This file holds the strategy, the architecture, the order of work, the timeline 
 | Notebooks | None (no `.ipynb` editor) | search for `ipynb` |
 | Updater | `tauri-plugin-updater` is a dependency, never initialised | `Cargo.toml`, no use in `src-tauri/src` |
 | Experimental code | **Deleted on 1 Dec** (D-3): `src/airi/`, the consciousness/biology/digital-life/sentient-core/cognitive-core/autonomous-agent files, `src/kortex/`, `AiriPanel`, `AiriOverlay`, `AiriConversation`, `ThoughtProcess`, `KortexInferencePanel`, `AimViewer`, `VisionPanel`, `SentientAvatar`, the VRM/three.js packages. Still present: `src/hermes/`, `src/claurst/`, `AneAccelerationPanel`, `GhostRuntimePanel`, `AntigravityHooksPanel`, voice/ElevenLabs, and the Rust kortex code | [01-groundwork.md](01-groundwork.md) G-5 |
-| Licence blockers | kortex crates compiled in, claurst bundled, PortableGit (GPL-2.0) bundled, `claude-map/` | [../todo_urgent.md](../todo_urgent.md) |
+| Licence blockers | kortex crates compiled in, claurst bundled, PortableGit (GPL-2.0) bundled, `claude-map/` | [40-quality-and-release.md](40-quality-and-release.md) Q-5 (closed 2026-12-03 except the owner's steps) |
 | Working tree | 82 uncommitted changes (licensing files, theme work, extensions, keybindings) | `git status` |
 
 ### 2.2 DLWAY web Studio today
@@ -408,7 +408,7 @@ With a fixed presentation date, count back from it and cut from the top of this 
 | CSP: the Studio's JS sandbox and chart frames need permissions the app-wide CSP cannot scope | Medium | Medium | JS sandbox off on desktop; chart frames load D3 from local assets; test each frame type (02 H-12, spike S-5) |
 | Jupyter Server missing or broken in the user's environment | High on first run | High | Environment manager installs the DLWAY base set (`jupyter_server`, `ipykernel`, `numpy`, `pandas`, `pyarrow`) on project creation, with a one-click repair |
 | Two copilots confuse people | Medium | Low | One chat (the IDE agent); Studio AI shows as actions, not a second chat |
-| Licence work slips and blocks release | Medium | High | It is P0; kortex replacement is small (todo_urgent.md lists every call site) |
+| Licence work slips and blocks release | Medium | High | It is P0; kortex replaced and removed 2026-12-03 |
 | Scope creep from "comes along for free" features | High | Medium | Only "must work" lists block the MVS; everything else is best effort |
 
 ---
@@ -434,6 +434,6 @@ These change the plan; each lists the recommended answer. **Answered on 1 Decemb
 1. **Approach**: vendor the Studio now (B) and upstream the seams later, rather than rebuild modules natively (A). *Recommended: B.*
 2. **The IDE's overlapping catalog modules** (`ml-training-ui`, `mlops-pipelines`, `mlflow-tracker`, `model-serving`): retire `ml-training-ui`; keep the other three as optional add-ons. *Recommended as stated* (30-consolidation.md).
 3. **Experimental surfaces** (Airi avatar, voice, the "consciousness/biology/digital-life" agent code, Kortex panels, ANE, Ghost runtime, Antigravity hooks, Hermes, Claurst): hide behind a `dlway.experimental` setting for the MVS, delete after. *Recommended: hide now, delete after the MVS.*
-4. **PortableGit**: keep bundling (and publish its source) or require git to be installed. *Recommended: stop bundling for the MVS; prompt to install Git for Windows if missing.*
+4. **PortableGit**: *decided 2026-12-03: not shipped; downloaded on first start when the computer has no Git.*
 5. **Default Python setup on first run**: create a project `.venv` automatically, or ask. *Recommended: ask once per project, default "create .venv with the DLWAY base packages".*
 6. **Target platforms for the MVS**: Windows only. *Recommended.*
