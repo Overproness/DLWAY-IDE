@@ -110,7 +110,7 @@
     "hyparquet": "^1.33.2",
     "hyparquet-compressors": "^1.1.3",
     "isomorphic-git": "^1.44.20",
-    "lucide-react": "^1.7.0",
+    "lucide-react": "^1.84.0",
     "mammoth": "^1.13.0",
     "marked": "^17.0.5",
     "monaco-editor": "^0.55.1",
