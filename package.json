@@ -46,10 +46,10 @@
     "@types/topojson-specification": "^1.0.5",
     "@types/turndown": "^5.0.6",
     "tailwindcss": "^4.3.5",
-    "typescript": "~5.9.3",
-    "vite": "^7.3.1",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0",
     "vite-plugin-node-polyfills": "^0.26.0",
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@azure/msal-browser": "^5.30.0",
@@ -84,7 +84,7 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@types/react-window": "^1.8.8",
-    "@vitejs/plugin-react": "^5.1.4",
+    "@vitejs/plugin-react": "^6.3.0",
     "@vscode/codicons": "^0.0.44",
     "@xterm/addon-canvas": "^0.7.0",
     "@xterm/addon-fit": "^0.11.0",
