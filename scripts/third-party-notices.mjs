@@ -80,8 +80,6 @@ const text = [
     '| Folder | Licence |',
     '| --- | --- |',
     '| Application code from H4D3ZS/vscodium-rust | MIT: see `LICENSE-UPSTREAM-MIT.txt` |',
-    '| `kortex/` | See `kortex/LICENSE` (all rights reserved); published since under AGPL-3.0 by its author |',
-    '| `kortex/llama.cpp/` | MIT |',
     '| `claurst/` | GPL-3.0: see `claurst/src-rust/LICENSE` |',
     '',
     '## Fonts bundled with the interface',

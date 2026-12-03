@@ -99,6 +99,12 @@ export async function sendAgentMessage(
         await runClaurstTurn(userPrompt);
         return;
     }
+    // OpenCode (opt-in): the user's own install, also a separate process.
+    if (store.getState().agentBackend === 'opencode') {
+        const { runOpenCodeTurn } = await import('./application/agent/openCodeBackend');
+        await runOpenCodeTurn(userPrompt, context, store);
+        return;
+    }
 
     const currentMode = store.getState().agentMode;
     const yolo = !!store.getState().isYoloMode;

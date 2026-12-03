@@ -50,6 +50,7 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
 
     // ── Appearance ──────────────────────────────────────────────────────
     { id: 'theme', label: 'Theme', section: 'appearance', icon: 'symbol-color', panel: 'theme', keywords: ['color', 'dark', 'light', 'high contrast'] },
+    { id: 'layout', label: 'Layout', section: 'appearance', icon: 'layout', panel: 'layout', keywords: ['modules', 'studio', 'tabs', 'pages', 'data hub', 'prepflow', 'web studio', 'website'] },
 
     // ── AI Models ───────────────────────────────────────────────────────
     { id: 'models', label: 'Models & API Keys', section: 'ai-models', icon: 'circuit-board', panel: 'models', keywords: ['provider', 'anthropic', 'openai', 'gemini', 'groq', 'openrouter', 'deepseek', 'mistral', 'api key', 'base url'] },

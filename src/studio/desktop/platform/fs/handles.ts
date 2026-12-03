@@ -48,6 +48,10 @@ function checkName(name: string): void {
     if (!name || name === '.' || name === '..' || /[\\/]/.test(name)) throw new TypeError(`"${name}" is not a valid file name.`);
 }
 
+/** The disk file a File from getFile() was read from, so native code can open that file instead of being sent its bytes back. */
+const diskOrigins = new WeakMap<Blob, { path: string; size: number; modifiedMs: number }>();
+export const diskOriginOf = (blob: Blob) => diskOrigins.get(blob);
+
 abstract class TauriHandle {
     abstract readonly kind: 'file' | 'directory';
     readonly name: string;
@@ -138,7 +142,9 @@ export class TauriFileHandle extends TauriHandle {
             throw new DOMException(`${this.name} is larger than ${MAX_GET_FILE_BYTES / 1024 / 1024} MB, which is too large to open in the browser engine. Open it with Python instead.`, 'NotReadableError');
         }
         const bytes = stat.size === 0 ? new ArrayBuffer(0) : await fsx.read(this.path);
-        return new File([bytes], this.name, { lastModified: stat.modifiedMs, type: mimeFor(this.name) });
+        const file = new File([bytes], this.name, { lastModified: stat.modifiedMs, type: mimeFor(this.name) });
+        diskOrigins.set(file, { path: this.path, size: stat.size, modifiedMs: stat.modifiedMs });
+        return file;
     }
 
     async createWritable(options?: { keepExistingData?: boolean }): Promise<TauriWritable> {

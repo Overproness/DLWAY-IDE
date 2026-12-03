@@ -1,5 +1,9 @@
 import React from 'react';
+import { Package, type LucideIcon } from 'lucide-react';
 import { useStore } from '../../store';
+import { STUDIO_PAGE_TAB_ID } from '../../store/editorSlice';
+import type { EditorTab } from '../../store/types';
+import { studioModule } from '../../application/studio/studioViews';
 
 function detectLanguageIcon(filename: string): { type: 'icon' | 'img'; value: string } {
     const ext = filename.split('.').pop()?.toLowerCase() ?? '';
@@ -11,6 +15,18 @@ function detectLanguageIcon(filename: string): { type: 'icon' | 'img'; value: st
         : { type: 'img', value: fileSvg };
 }
 
+/** DLWAY's own views carry the icon the activity bar shows for them; files get one from their name. */
+function tabIcon(tab: EditorTab): { type: 'icon' | 'img'; value: string } | { type: 'lucide'; value: LucideIcon } {
+    if (tab.type === 'studio' && tab.studioView) {
+        const module = studioModule(tab.studioView);
+        if (module) return { type: 'lucide', value: module.icon };
+    }
+    if (tab.type === 'python') return { type: 'lucide', value: Package };
+    if (tab.type === 'settings') return { type: 'icon', value: 'codicon codicon-settings-gear' };
+    if (tab.type === 'mcp-store') return { type: 'icon', value: 'codicon codicon-plug' };
+    return detectLanguageIcon(tab.filename);
+}
+
 const TabStrip: React.FC = () => {
     const tabs = useStore(state => state.tabs);
     const activeTabId = useStore(state => state.activeTabId);
@@ -19,9 +35,10 @@ const TabStrip: React.FC = () => {
 
     return (
         <div className="tabs-row">
-            {tabs.map(tab => {
+            {/* A module shown as a page has no tab (Settings → Appearance → Layout). */}
+            {tabs.filter(tab => tab.id !== STUDIO_PAGE_TAB_ID).map(tab => {
                 const isActive = tab.id === activeTabId;
-                const icon = detectLanguageIcon(tab.filename);
+                const icon = tabIcon(tab);
                 return (
                     <div
                         key={tab.id}
@@ -29,7 +46,9 @@ const TabStrip: React.FC = () => {
                         onClick={() => setActiveTab(tab.id)}
                         title={tab.path}
                     >
-                        {icon.type === 'img' ? (
+                        {icon.type === 'lucide' ? (
+                            <icon.value className="tab-icon tab-module-icon" size={14} strokeWidth={1.8} aria-hidden style={{ marginRight: '6px', opacity: isActive ? 1 : 0.6 }} />
+                        ) : icon.type === 'img' ? (
                             <img src={icon.value} style={{ width: '14px', height: '14px', marginRight: '6px', opacity: isActive ? 1 : 0.6 }} />
                         ) : (
                             <i className={`${icon.value} tab-icon`} style={{ fontFamily: 'codicon', fontStyle: 'normal', fontSize: '14px', marginRight: '6px', color: isActive ? 'inherit' : 'var(--vscode-tab-activeForeground)', opacity: isActive ? 1 : 0.6 }} />

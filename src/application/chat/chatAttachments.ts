@@ -1,21 +1,12 @@
 /**
- * Getting files and images into the composer: native picker (with embedding
- * "gist"), drag-and-drop, clipboard paste, and a one-shot screen capture.
+ * Getting files and images into the composer: native picker (with a short
+ * "gist" per file), drag-and-drop, clipboard paste, and a one-shot screen capture.
  */
 import { useStore } from '../../store';
 import { pickAndProcessAttachments, saveScreenCapture } from '../../infrastructure/chat/chatPanelGateway';
 
-const EMBED_HINTS = ['embed', 'nomic', 'mxbai'];
-
-function pickEmbeddingModel(): string {
-    const models: any[] = useStore.getState().availableModels || [];
-    const hit = models.find((m) => m.provider === 'ollama' && EMBED_HINTS.some((h) => String(m.id).toLowerCase().includes(h)))?.id;
-    if (!hit) return '';
-    return hit.includes('|') ? hit.split('|').pop()! : (hit.includes('/') ? hit.split('/').pop()! : hit);
-}
-
 export async function attachViaPicker(): Promise<number> {
-    const results = await pickAndProcessAttachments(pickEmbeddingModel());
+    const results = await pickAndProcessAttachments();
     if (!results.length) return 0;
     useStore.getState().attachFile(results.map((r) => ({
         id: r.path || `neural-${Date.now()}-${Math.random()}`,

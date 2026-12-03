@@ -47,6 +47,10 @@ describe('settings registry', () => {
         expect(hits.map((h) => h.id)).toContain('models');
     });
 
+    it('search finds how DLWAY modules open ("tabs" → Layout)', () => {
+        expect(searchSettings('tabs').map((h) => h.id)).toContain('layout');
+    });
+
     it('search is empty for blank query', () => {
         expect(searchSettings('   ')).toHaveLength(0);
     });

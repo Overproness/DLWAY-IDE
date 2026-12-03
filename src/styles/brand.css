@@ -336,6 +336,11 @@ button, input, textarea, select {
             var(--vscode-dlway-accent, var(--vscode-tab-activeBorderTop, var(--brand-primary))));
 }
 
+/* A DLWAY module's tab carries the module's icon in the brand colour. */
+.tab .tab-module-icon {
+    color: var(--brand-primary);
+}
+
 /* ── Side bar section headers: the site's small, tracked labels ───────────── */
 .pane-header,
 .sidebar-title {

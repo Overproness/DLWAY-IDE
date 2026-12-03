@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::sync::Arc;
 use tauri::{Emitter, Manager};
+use super::compile_check;
 use super::registry::AiTools;
 
 impl AiTools {
@@ -1345,18 +1346,6 @@ impl AiTools {
         Ok(json!({ "status": "success" }))
     }
 
-    #[allow(dead_code)]
-    pub(crate) fn read_url_content(&self, args: Value) -> Result<Value> {
-        let url = args["url"].as_str().ok_or_else(|| anyhow!("Missing url"))?;
-        let body = reqwest::blocking::get(url)?.text()?;
-
-        Ok(json!({
-            "url": url,
-            "content_length": body.len(),
-            "content": body.chars().take(5000).collect::<String>()
-        }))
-    }
-
     pub async fn browser_subagent(self: Arc<Self>, args: Value) -> Result<Value> {
         let task = args["task"]
             .as_str()
@@ -1970,37 +1959,33 @@ impl AiTools {
     }
 
     pub async fn verify_implementation(&self, args: Value) -> Result<Value> {
-        // Shadow VFS + cargo check when a patched file is supplied (MCTS verify seam).
+        // With `path` and `content`: compile the proposed file on a copy of the project, before it is written.
         if let (Some(path), Some(content)) = (
             args.get("path").and_then(|v| v.as_str()),
             args.get("content").and_then(|v| v.as_str()),
         ) {
-            let rel = path.trim_start_matches("./").trim_start_matches('\\').trim_start_matches('/');
-            let harness = {
-                let h_lock = self.app_handle.lock().await;
-                let h = h_lock.as_ref().ok_or_else(|| anyhow!("App handle not set"))?;
-                let state: tauri::State<crate::EditorState> = h.state();
-                state.ai.engine.harness.clone()
-            };
-            match harness.verify_candidate(std::path::Path::new(rel), content) {
-                Ok(diags) => {
-                    let ok = diags.iter().all(|d| d.level != "error");
-                    return Ok(json!({
-                        "status": if ok { "verified" } else { "failed" },
+            let root = self.get_root_path_async().await;
+            return Ok(match compile_check::check_candidate(&root, path, content).await {
+                Ok(report) => {
+                    let errors = report.diagnostics.iter().filter(|d| d.level == "error").count();
+                    let mut result = json!({
+                        "status": if errors == 0 { "verified" } else { "failed" },
                         "method": "shadow_cargo_check",
-                        "path": rel,
-                        "diagnostics": diags,
-                        "errors": diags.iter().filter(|d| d.level == "error").count(),
-                    }));
+                        "path": path,
+                        "diagnostics": report.diagnostics,
+                        "errors": errors,
+                    });
+                    if report.new_file {
+                        result["note"] = json!("This is a new file: it is only compiled if an existing `mod` declaration includes it.");
+                    }
+                    result
                 }
-                Err(e) => {
-                    return Ok(json!({
-                        "status": "skipped",
-                        "method": "shadow_cargo_check",
-                        "reason": e.to_string(),
-                    }));
-                }
-            }
+                Err(e) => json!({
+                    "status": "skipped",
+                    "method": "shadow_cargo_check",
+                    "reason": format!("{e:#}"),
+                }),
+            });
         }
         let command = args.get("command").and_then(|v| v.as_str()).unwrap_or("cargo check");
         self.run_command(json!({ "command": command, "shell_hint": "powershell" })).await

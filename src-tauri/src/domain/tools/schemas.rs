@@ -553,11 +553,13 @@ impl AiTools {
             },
             ToolDefinition {
                 name: "verify_implementation".to_string(),
-                description: "Spawns a background cargo check, cargo test, or npm test. The agent knows if it broke the build before the user sees the code.".to_string(),
+                description: "Spawns a background cargo check, cargo test, or npm test. The agent knows if it broke the build before the user sees the code. For a Rust file, pass `path` and `content` to check the change before writing it: it is compiled on a copy of the project.".to_string(),
                 input_schema: json!({
                     "type": "object",
                     "properties": {
-                        "command": { "type": "string", "description": "Verification command (default: 'cargo check')", "default": "cargo check" }
+                        "command": { "type": "string", "description": "Verification command (default: 'cargo check')", "default": "cargo check" },
+                        "path": { "type": "string", "description": "Rust file to check before writing it, relative to the project" },
+                        "content": { "type": "string", "description": "The full proposed text of that file" }
                     }
                 }),
             },

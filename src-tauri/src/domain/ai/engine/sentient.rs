@@ -2,12 +2,11 @@
 
 use anyhow::Result;
 use futures::StreamExt;
-use tauri::{Manager, Emitter};
+use tauri::Emitter;
 
 use reqwest::Client;
 use serde_json::{json, Value};
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use tauri::AppHandle;
@@ -105,7 +104,6 @@ pub struct Sentient {
     pub(crate) project_files_cache: tokio::sync::Mutex<Option<String>>,
     pub(crate) workspace_memory_cache: tokio::sync::Mutex<Option<String>>,
     pub(crate) global_brain_cache: tokio::sync::Mutex<Option<String>>,
-    pub harness: Arc<dlway_harness::ReasoningLoop>,
     pub airi: Arc<tokio::sync::Mutex<Option<crate::airi_bridge::AiriBridge>>>,
     /// Shared with EditorState::tool_permission_senders.
     /// The frontend resolves dangerous-tool approvals by sending the bool here.
@@ -218,7 +216,6 @@ impl Sentient {
             project_files_cache: tokio::sync::Mutex::new(None),
             workspace_memory_cache: tokio::sync::Mutex::new(None),
             global_brain_cache: tokio::sync::Mutex::new(None),
-            harness: Arc::new(dlway_harness::ReasoningLoop::new(&root_path)),
             airi: Arc::new(tokio::sync::Mutex::new(None)),
             permission_senders: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
         }
@@ -248,65 +245,6 @@ impl Sentient {
     pub async fn set_advisor_model(&self, model: Option<String>) {
         let mut m = self.advisor_model.lock().await;
         *m = model;
-    }
-
-    pub fn get_dlway_harness(&self) -> Option<Arc<crate::dlway_harness::DlwayHarness>> {
-        let h_lock = self.app_handle.read().ok()?;
-        h_lock.as_ref().map(|h| {
-            let state: tauri::State<crate::EditorState> = h.state();
-            state.ai.harness.clone()
-        })
-    }
-
-    /// Verifies if a code modification (patch or write) is valid according to the compiler.
-    pub(crate) async fn verify_code_change(&self, tool_name: &str, args: &Value) -> Result<Option<Vec<dlway_harness::Diagnostic>>> {
-        let path_str = match tool_name {
-            "patch_file_content" | "write_to_file" | "search_replace_edit" => args["path"].as_str(),
-            _ => return Ok(None),
-        };
-
-        if let Some(p) = path_str {
-            let relative_path = Path::new(p);
-            let root: PathBuf = self.ai_tools.get_root_path();
-            let full_path = root.join(relative_path);
-
-            // Only verify Rust files for now
-            if relative_path.extension().map(|e| e != "rs").unwrap_or(true) {
-                return Ok(None);
-            }
-
-            let new_content = if tool_name == "write_to_file" {
-                args["content"].as_str().unwrap_or("").to_string()
-            } else if tool_name == "patch_file_content" {
-                let content = fs::read_to_string(&full_path).unwrap_or_default();
-                let start_line = args["StartLine"].as_u64().unwrap_or(1) as usize;
-                let end_line = args["EndLine"].as_u64().unwrap_or(1) as usize;
-                let replacement = args["ReplacementContent"].as_str().unwrap_or("");
-                
-                let lines: Vec<String> = content.lines().map(|s: &str| s.to_string()).collect();
-                if start_line > 0 && start_line <= lines.len() + 1 {
-                    let mut new_lines = Vec::new();
-                    new_lines.extend_from_slice(&lines[..start_line - 1]);
-                    new_lines.push(replacement.to_string());
-                    new_lines.extend_from_slice(&lines[std::cmp::min(end_line, lines.len())..]);
-                    new_lines.join("\n")
-                } else {
-                    content
-                }
-            } else {
-                return Ok(None); 
-            };
-
-            println!("[Harness] Verifying patch for {:?}...", relative_path);
-            let diags = self.harness.verify_candidate(relative_path, &new_content)?;
-            
-            let errors: Vec<_> = diags.into_iter().filter(|d| d.level == "error").collect();
-            if !errors.is_empty() {
-                return Ok(Some(errors));
-            }
-        }
-
-        Ok(None)
     }
 
     pub fn get_tools(&self) -> Arc<AiTools> {

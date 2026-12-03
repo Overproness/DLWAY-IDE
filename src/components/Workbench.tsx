@@ -5,6 +5,7 @@ import BrandedWelcomeScreen from './BrandedWelcomeScreen';
 import OllamaProgressBar from './OllamaProgressBar';
 import { useStore } from '../store';
 import { RIGHT_SIDEBAR_MIN_WIDTH } from '../store/layoutSlice';
+import { STUDIO_PAGE_TAB_ID } from '../store/editorSlice';
 import TabStrip from './workbench/TabStrip';
 import ToastManager from './ToastManager';
 import WorkspaceTrustBanner from './WorkspaceTrustBanner';
@@ -65,6 +66,8 @@ const Workbench: React.FC = () => {
 
     const tabs = useStore(state => state.tabs);
     const activeTabId = useStore(state => state.activeTabId);
+    // A DLWAY module shown as a page fills the editor area with no tab strip, as in the web Studio.
+    const onStudioPage = activeTabId === STUDIO_PAGE_TAB_ID;
     const layoutMode = useStore(state => state.layoutMode);
     const closeTab = useStore(state => state.closeTab);
     const setActiveTab = useStore(state => state.setActiveTab);
@@ -177,7 +180,7 @@ const Workbench: React.FC = () => {
                         <div className="editor-group active" id="group-1" style={{ display: 'flex', flex: 1, flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
                             <div className="editor-main" style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden', width: '100%', height: '100%' }}>
                                 {/* Tab strip */}
-                                <TabStrip />
+                                {!onStudioPage && <TabStrip />}
 
                                 <div className="editor-wrapper" style={{ position: 'relative', width: '100%', height: '100%', flex: 1, overflow: 'hidden' }}>
                                     {/* DLWAY Studio modules: kept mounted, shown when a Studio tab is active */}
@@ -219,7 +222,7 @@ const Workbench: React.FC = () => {
                                                         <div style={{ flex: '0 0 50%', height: '100%', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                                                             {/* Split pane tab strip */}
                                                             <div className="tabs-row" style={{ flexShrink: 0 }}>
-                                                                {tabs.map(tab => (
+                                                                {tabs.filter(tab => tab.id !== STUDIO_PAGE_TAB_ID).map(tab => (
                                                                     <div
                                                                         key={tab.id}
                                                                         className={`tab${splitEditorTabId === tab.id ? ' active' : ''}`}

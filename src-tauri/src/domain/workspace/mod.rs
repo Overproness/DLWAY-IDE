@@ -1,6 +1,7 @@
 //! Workspace domain: specs/work-items DB, background workers, IDE shell
 //! detection, visual lab graphs, attachments, test running, stop hooks.
 
+pub mod attachment_gist;
 pub mod attachment_manager;
 pub mod ide_shell;
 pub mod kairos;

@@ -22,6 +22,7 @@ pub(crate) use domain::extensions::hermes_skills;
 pub(crate) use domain::workspace::ide_shell;
 pub use application::jobs;
 pub(crate) use domain::workspace::kairos;
+pub(crate) use infrastructure::opencode_bridge;
 pub(crate) use domain::ai::ml_studio;
 pub(crate) use domain::extensions::module_jobs;
 pub(crate) use domain::extensions::module_registry;
@@ -484,6 +485,9 @@ pub fn run() {
             ai_commands::predict_next_edit,
             claurst_bridge::claurst_status,
             claurst_bridge::claurst_run,
+            opencode_bridge::opencode_status,
+            opencode_bridge::opencode_run,
+            opencode_bridge::opencode_stop,
             ide_shell::ide_shell_status,
             ide_shell::ide_git_bash_path,
             ide_shell::ide_ensure_portable_git,

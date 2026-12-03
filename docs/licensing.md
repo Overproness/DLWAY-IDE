@@ -19,7 +19,6 @@ Yes, for non-commercial purposes. If you share your fork, or let others use it o
 They cover what DLWAY wrote. Other code keeps its own licence:
 
 - The application DLWAY started from, [H4D3ZS/vscodium-rust](https://github.com/H4D3ZS/vscodium-rust), is under the MIT License ([notice](../LICENSE-UPSTREAM-MIT.txt)). Anyone can still get that original code from its own repository on MIT terms.
-- `kortex/` has its own terms ([kortex/LICENSE](../kortex/LICENSE)).
 - `claurst/` is under the GNU GPL version 3.
 - Packages and bundled programs are listed in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 

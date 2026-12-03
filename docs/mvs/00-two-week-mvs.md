@@ -145,3 +145,10 @@ About 12 minutes, from the installed app, on the NVIDIA laptop (and the Linux ma
 ## 9. After 15 December
 
 Pay back the shortcuts in §4, then continue the full roadmap ([00-master-plan.md](00-master-plan.md) §6) from the point the MVS reached, with the items the proposal still requires ([07-proposal-alignment.md](07-proposal-alignment.md)): signed installers, the benchmark study, five round-trip test projects, native DuckDB, and the stretch epics.
+
+### Progress: modules in the activity bar, native data engine (3 December)
+
+- Each module has its own activity bar icon; the frame is warmed after start-up (D-12).
+- DuckDB runs natively in Rust behind the web's engine interface (D-11). Measurements in [spikes.md](spikes.md).
+- Not moved to native code: model training in the Model Builder (TensorFlow.js in the page; "Train on GPU" is the
+  native route), file parsing for formats DuckDB does not read, OCR, embeddings and ONNX inference.

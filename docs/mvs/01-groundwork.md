@@ -33,14 +33,14 @@ From [../todo_urgent.md](../todo_urgent.md). These block any installer, so they 
 
 **kortex out of the build** (all paths under `src-tauri/src/` unless they start with `src/`):
 
-- [ ] `domain/tools/web_edit.rs` `verify_implementation`: replace `harness.verify_candidate` with our own check: write the candidate to a temp copy of the crate and run `cargo check --message-format=json` with a timeout, return the diagnostics. Written without reading kortex's code.
-- [ ] `domain/indexing/context_indexer.rs`: delete the `PythagoreanEmbedder` use and the never-read `geometry_map`.
-- [ ] `domain/workspace/attachment_manager.rs`: delete `GistInjector`/`VECTOR_DIM`; delete the `[Gist-1536]` text in `src/agent.ts` and the `gist` field in `src/application/chat/chatAttachments.ts`.
-- [ ] Delete the never-called `verify_code_change`, `get_dlway_harness`, the `ReasoningLoop` field in `domain/ai/engine/sentient.rs`, and `execute_agent_step`/`validate_verity` in `domain/ai/dlway_harness.rs`.
-- [ ] Remove `libaim`, `daemon` and `dlway-harness` from `src-tauri/Cargo.toml`; delete `kortex/`; fix `.vscode/settings.json` (points into `kortex/llama.cpp`).
+- [x] (2026-12-03, `domain/tools/compile_check.rs`) `domain/tools/web_edit.rs` `verify_implementation`: replace `harness.verify_candidate` with our own check: write the candidate to a temp copy of the crate and run `cargo check --message-format=json` with a timeout, return the diagnostics. Written without reading kortex's code.
+- [x] (2026-12-03, replaced rather than deleted: `domain/indexing/path_fingerprint.rs`) `domain/indexing/context_indexer.rs`: the `PythagoreanEmbedder` use and the never-read `geometry_map`.
+- [x] (2026-12-03, replaced rather than deleted: `domain/workspace/attachment_gist.rs`; the `gist` field stays, "Add Selection to Chat" uses it) `domain/workspace/attachment_manager.rs`: `GistInjector`/`VECTOR_DIM`.
+- [x] Delete the never-called `verify_code_change`, `get_dlway_harness`, the `ReasoningLoop` field in `domain/ai/engine/sentient.rs`, and `execute_agent_step`/`validate_verity` in `domain/ai/dlway_harness.rs`.
+- [x] Remove `libaim`, `daemon` and `dlway-harness` from `src-tauri/Cargo.toml`; delete `kortex/`; fix `.vscode/settings.json` (points into `kortex/llama.cpp`).
 - [ ] Also check the Rust modules `src-tauri/src/kortex_gac/`, `src-tauri/src/kortex_kvcache/`, `commands/kortex.rs` and the frontend `src/kortex/`: if they only serve kortex, delete them in the same change.
 
-**claurst unbundled**:
+**claurst unbundled** (not being done: kept as an optional engine, decided 2026-12-03; see [../todo_urgent.md](../todo_urgent.md) §2 for what shipping it requires):
 
 - [ ] Remove its build from `scripts/prebuild-release.ts` and `scripts/release.ps1`; remove it from `.github/workflows/release.yml`.
 - [ ] Delete `src-tauri/binaries/claurst.exe` on every build machine (the installer takes all of `binaries/`).

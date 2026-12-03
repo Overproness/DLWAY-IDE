@@ -53,7 +53,12 @@ export interface EditorSlice {
     getFlattenedFiles: () => FileEntry[];
     openSettings: (tab?: 'user' | 'workspace' | 'agent') => void;
     openMcpStore: (view?: 'store' | 'manage') => void;
+    /** Show a DLWAY module, as a page or as a tab depending on `studioOpenMode`. */
     openStudio: (view: import('../studio/desktop/bridge').StudioViewName, title: string) => void;
+    studioOpenMode: StudioOpenMode;
+    setStudioOpenMode: (mode: StudioOpenMode) => void;
+    /** Leave the module shown as a page and go back to what was open before it. */
+    closeStudioPage: () => void;
     openPython: () => void;
     welcomeForceVisible: boolean;
     showWelcomeTab: () => void;
@@ -90,6 +95,45 @@ export interface EditorSlice {
     closeRuleFile: (path: string) => void;
     setFileTree: (tree: FileEntry[]) => void;
     setDiagnosticsForUri: (uri: string, diags: any[]) => void;
+}
+
+/**
+ * How the DLWAY modules (Data Hub, PrepFlow…) open. 'page': like the web Studio, the module fills the
+ * editor area with no tab, and opening another module replaces it. 'tabs': each module is an editor tab.
+ */
+export type StudioOpenMode = 'page' | 'tabs';
+const STUDIO_OPEN_MODE_KEY = 'studio.openMode';
+
+/** The tab behind a module shown as a page. The tab strip never draws it, and it goes once something else is shown. */
+export const STUDIO_PAGE_TAB_ID = 'studio-page';
+
+function readStudioOpenMode(): StudioOpenMode {
+    try { return localStorage.getItem(STUDIO_OPEN_MODE_KEY) === 'tabs' ? 'tabs' : 'page'; } catch { return 'page'; }
+}
+
+/** What was on screen before the page opened, to go back to when it closes. */
+let pageReturnTabId: string | null = null;
+/** The page hid the side bar when it opened, so it brings it back when it closes. */
+let pageHidSidebar = false;
+
+/**
+ * A module page is not kept as a tab: when anything else becomes the active tab (a file, Settings,
+ * Ctrl+W), the page tab is dropped and the side bar it hid comes back. The module keeps its state
+ * in the Studio frame, so opening it again picks up where it was.
+ */
+export function watchStudioPage(store: { getState: () => AppState; setState: (partial: Partial<AppState>) => void; subscribe: (listener: (state: AppState, prev: AppState) => void) => () => void }): () => void {
+    return store.subscribe((state, prev) => {
+        if (prev.activeTabId !== STUDIO_PAGE_TAB_ID || state.activeTabId === STUDIO_PAGE_TAB_ID) return;
+        const restoreSidebar = pageHidSidebar && !state.isSidebarOpen;
+        pageHidSidebar = false;
+        pageReturnTabId = null;
+        const hasPage = state.tabs.some((t) => t.id === STUDIO_PAGE_TAB_ID);
+        if (!hasPage && !restoreSidebar) return;
+        store.setState({
+            ...(hasPage ? { tabs: state.tabs.filter((t) => t.id !== STUDIO_PAGE_TAB_ID) } : {}),
+            ...(restoreSidebar ? { isSidebarOpen: true } : {}),
+        });
+    });
 }
 
 export const createEditorSlice: StateCreator<AppState, [], [], EditorSlice> = (set, get) => ({
@@ -313,10 +357,46 @@ export const createEditorSlice: StateCreator<AppState, [], [], EditorSlice> = (s
     },
 
     openStudio: (view, title) => {
+        const path = `dlway://studio/${view}`;
+        if (get().studioOpenMode === 'page') {
+            const page: EditorTab = { id: STUDIO_PAGE_TAB_ID, filename: title, path, content: '', isModified: false, language: '', type: 'studio', studioView: view };
+            const { tabs, activeTabId, isSidebarOpen } = get();
+            if (activeTabId === STUDIO_PAGE_TAB_ID) {
+                // Another module replaces the one on the page, as in the web Studio.
+                set({ tabs: tabs.map((t) => (t.id === STUDIO_PAGE_TAB_ID ? page : t)) });
+                return;
+            }
+            pageReturnTabId = activeTabId;
+            pageHidSidebar = isSidebarOpen;
+            set({ tabs: [...tabs.filter((t) => t.id !== STUDIO_PAGE_TAB_ID), page], activeTabId: STUDIO_PAGE_TAB_ID, isSidebarOpen: false });
+            return;
+        }
         const id = `studio-${view}`;
         if (get().tabs.some((t) => t.id === id)) { set({ activeTabId: id }); return; }
-        const tab: EditorTab = { id, filename: title, path: `dlway://studio/${view}`, content: '', isModified: false, language: '', type: 'studio', studioView: view };
+        const tab: EditorTab = { id, filename: title, path, content: '', isModified: false, language: '', type: 'studio', studioView: view };
         set((state) => ({ tabs: [...state.tabs, tab], activeTabId: id }));
+    },
+
+    studioOpenMode: readStudioOpenMode(),
+
+    setStudioOpenMode: (mode) => {
+        try { localStorage.setItem(STUDIO_OPEN_MODE_KEY, mode); } catch { /* */ }
+        const { tabs, activeTabId, studioOpenMode } = get();
+        if (mode === studioOpenMode) return;
+        // Module tabs and the page don't mix: close what the old mode opened. The modules keep their
+        // work in the Studio frame; the one on screen, if any, reopens the new way.
+        const shown = tabs.find((t) => t.id === activeTabId && t.type === 'studio');
+        const rest = tabs.filter((t) => t.type !== 'studio');
+        set({ studioOpenMode: mode, tabs: rest, activeTabId: shown ? (rest[rest.length - 1]?.id ?? null) : activeTabId });
+        if (shown?.studioView) get().openStudio(shown.studioView, shown.filename);
+    },
+
+    closeStudioPage: () => {
+        const { tabs, activeTabId } = get();
+        if (activeTabId !== STUDIO_PAGE_TAB_ID) return;
+        const rest = tabs.filter((t) => t.id !== STUDIO_PAGE_TAB_ID);
+        const back = rest.find((t) => t.id === pageReturnTabId) ?? rest[rest.length - 1];
+        set({ tabs: rest, activeTabId: back?.id ?? null });
     },
 
     openPython: () => {

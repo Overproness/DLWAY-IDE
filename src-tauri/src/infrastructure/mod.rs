@@ -17,4 +17,5 @@ pub mod claurst_bridge;
 pub mod ghost_runtime;
 pub mod hermes_gateway;
 pub mod legacy_identifier;
+pub mod opencode_bridge;
 pub mod system_profile;

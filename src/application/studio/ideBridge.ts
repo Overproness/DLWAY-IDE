@@ -65,17 +65,19 @@ export const ideBridge: IdeBridge = {
 
 /** Tell the frame about changes in the IDE. Returns an unsubscribe. */
 export function syncStudioFrame(frame: () => StudioFrameApi | undefined): () => void {
+    const shownView = (state: ReturnType<typeof useStore.getState>) => state.tabs.find((t) => t.id === state.activeTabId)?.studioView;
     let root = useStore.getState().activeRoot;
-    let tab = useStore.getState().activeTabId;
+    // The module on screen. A module page changes module without changing tab, so this follows the view.
+    let view = shownView(useStore.getState());
     const unsubscribe = useStore.subscribe((state) => {
         if (state.activeRoot !== root) {
             root = state.activeRoot;
             frame()?.setWorkspaceRoot(root || null);
         }
-        if (state.activeTabId !== tab) {
-            tab = state.activeTabId;
-            const view = state.tabs.find((t) => t.id === tab)?.studioView;
-            if (view) frame()?.navigate(view);
+        const next = shownView(state);
+        if (next !== view) {
+            view = next;
+            if (next) frame()?.navigate(next);
         }
     });
     const onTheme = () => requestAnimationFrame(() => frame()?.setThemeKind(themeKind()));

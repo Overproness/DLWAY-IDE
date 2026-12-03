@@ -1,3 +1,4 @@
+use super::path_fingerprint::path_fingerprint;
 use crate::memory_store::{MemoryStore, SemanticSlot};
 use serde_json::json;
 use std::collections::HashMap;
@@ -194,7 +195,6 @@ impl ContextIndexer {
         // Use a bounded Rayon thread count to avoid simultaneous file reads filling RAM.
         // Default Rayon pool = num_cpus. On 16-core machines, 16 files × 1MB = 16MB peak.
         // That's acceptable; the real cap above (2000 files) is the main safeguard.
-        let embedder = dlway_harness::PythagoreanEmbedder::new(1536);
 
         // 2. Process in parallel using Rayon
         paths.par_iter().for_each(|path: &PathBuf| {
@@ -223,9 +223,6 @@ impl ContextIndexer {
                 let category = if extension == "md" { "fix_lessons" } else { "file_map" };
                 let mut tags = Vec::new();
 
-                // 2.1 Calculate Pythagorean Embedding (Geometric Logic)
-                let geometry = embedder.embed_path(Path::new(&relative_path));
-
                 if extension == "rs" || extension == "ts" || extension == "tsx" {
                     let symbols = Self::extract_symbols_sync(&content, extension, &relative_path);
                     for sym in symbols {
@@ -252,7 +249,7 @@ impl ContextIndexer {
                         "path": path.to_string_lossy(),
                         "extension": extension,
                         "size": content.len(),
-                        "geometry_map": geometry.get(0..10).map(|s| s.to_vec())
+                        "geometry_map": path_fingerprint(&relative_path)
                     })),
                     timestamp: std::time::SystemTime::now()
                         .duration_since(std::time::UNIX_EPOCH)

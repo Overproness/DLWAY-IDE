@@ -1,34 +1,28 @@
 # Urgent: licensing work before any release
 
-Written 2026-12-01. **Until sections 1 and 2 are done, do not give anyone an installer and do not make this repository public.**
+Written 2026-12-01, updated 2026-12-03. **Until the open items in sections 1 and 2 are done, do not give anyone an installer and do not make this repository public.**
 
 The DLWAY desktop app is under the DLWAY two-licence model ([LICENSE.md](../LICENSE.md)), but that cannot cover `kortex` or `claurst`.
 
-## 1. Remove the three kortex pieces
+## 1. kortex
 
-Why: [kortex/LICENSE](../kortex/LICENSE) reserves all rights, and the author's published version is AGPL-3.0. Neither allows it inside an app under the DLWAY licences.
+Removed from the working tree on 2026-12-03. Replacements were written from what the app needs, without opening kortex's source:
 
-It is compiled in through three lines in `src-tauri/Cargo.toml`: `libaim`, `daemon` and `dlway-harness`. Paths below are under `src-tauri/src/` unless they start with `src/`.
+- [x] Compile check: `src-tauri/src/domain/tools/compile_check.rs` (`cargo check` on a copy of the project)
+- [x] File fingerprint: `src-tauri/src/domain/indexing/path_fingerprint.rs` (nothing reads the value yet)
+- [x] Attachment gist: `src-tauri/src/domain/workspace/attachment_gist.rs` (outline, columns or image note)
+- [x] Never-called functions deleted, three dependency lines removed, `kortex/` deleted
+- [ ] **kortex is still in the git history, which is pushed.** Before the repository is made public, rewrite the history (`git filter-repo --path kortex --invert-paths`, then force-push) or publish a fresh repository.
 
-- [ ] **Code check** (the only part that does something useful): `domain/tools/web_edit.rs`, `verify_implementation` calls `harness.verify_candidate` to test-compile a Rust change. Replace it with our own compile check.
-- [ ] **File fingerprint:** `domain/indexing/context_indexer.rs` uses `PythagoreanEmbedder`. The result (`geometry_map`) is never read. Delete.
-- [ ] **Attachment gist:** `domain/workspace/attachment_manager.rs` uses `GistInjector` and `VECTOR_DIM`. Delete, along with the `[Gist-1536]` text in `src/agent.ts` and the `gist` field in `src/application/chat/chatAttachments.ts`.
-- [ ] **Never called:** `verify_code_change`, `get_dlway_harness` and the `ReasoningLoop` field in `domain/ai/engine/sentient.rs`, and `execute_agent_step` and `validate_verity` in `domain/ai/dlway_harness.rs`. Delete.
-- [ ] Remove the three dependency lines, then delete the `kortex/` folder. `.vscode/settings.json` points into `kortex/llama.cpp`.
+## 2. claurst
 
-`libaim` is listed as a dependency but the app never calls it.
+Decided 2026-12-03: keep it as an optional engine, never the default (OpenCode is the other one).
 
-Write any replacement **without reading kortex's source**: work from what the app needs.
+Being optional does not change the GPL duties: they come from shipping it, and the installer currently ships `claurst.exe`. Either do these, or stop bundling it (then users install it themselves; DLWAY still finds it on PATH or through `CLAURST_BIN`):
 
-## 2. Stop bundling claurst
-
-Why: it is GPL-3.0, so shipping it means shipping its licence and source. It is off by default.
-
-- [ ] Remove the claurst build step from `scripts/prebuild-release.ts` and `scripts/release.ps1`.
-- [ ] Delete `src-tauri/binaries/claurst.exe` on every machine that builds. The installer takes everything in `binaries/`, so a leftover copy still ships.
-- [ ] Remove claurst from `.github/workflows/release.yml` (the Rust cache and the check for bundled tools).
-- [ ] Hide the claurst choice in `src/components/settings/panels.tsx` and `src/components/copilot/TopBar.tsx`, and move anyone who picked it back to the built-in agent.
-- [ ] Decide whether to delete the `claurst/` folder. If it stays, it stays GPL.
+- [ ] Add the full GPL-3.0 text (`claurst/src-rust/LICENSE` only has the preamble and notice) and include it in the installer.
+- [ ] Publish the source of the exact `claurst.exe` that is shipped, next to the download.
+- [ ] Rebuild `src-tauri/binaries/claurst.exe` from the committed source before a release, so the two match.
 
 ## After either change
 

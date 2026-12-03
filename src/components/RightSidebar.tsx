@@ -474,24 +474,9 @@ const RightSidebar: React.FC = () => {
         if (isAttaching) return;
         setIsAttaching(true);
         try {
-            // Filter for dedicated embedding models only
-            const dedicatedEmbedder = availableModels.find(m =>
-                m.provider === 'ollama' && (
-                    m.id.toLowerCase().includes('embed') ||
-                    m.id.toLowerCase().includes('nomic') ||
-                    m.id.toLowerCase().includes('mxbai')
-                )
-            )?.id;
-
-            let cleanInvokeModel = "";
-            if (dedicatedEmbedder) {
-                cleanInvokeModel = dedicatedEmbedder.includes('|') ? dedicatedEmbedder.split('|').pop()! :
-                    (dedicatedEmbedder.includes('/') ? dedicatedEmbedder.split('/').pop()! : dedicatedEmbedder);
-            }
-
             let results: any[];
             try {
-                results = await invoke('select_and_process_attachment', { model: cleanInvokeModel });
+                results = await invoke('select_and_process_attachment');
             } catch (invokeError: any) {
                 console.error('[ERROR] Attachment selection failed:', invokeError);
                 throw invokeError;
@@ -510,8 +495,8 @@ const RightSidebar: React.FC = () => {
                 attachFile(formatted);
             }
         } catch (error: any) {
-            console.error('Failed to neuralize, attempting raw attachment:', error);
-            alert('Ollama failed to neuralize the file. Falling back to standard attachment...');
+            console.error('Attachment failed:', error);
+            alert('Could not attach the file.');
         } finally {
             setIsAttaching(false);
         }

@@ -5,6 +5,7 @@ import type { ChatSurface } from '../../application/chat/chatNavigation';
 import { deriveTitle, formatRelativeTime } from '../../domain/chat/chatFormat';
 import { CONTEXT_SOURCES } from '../../domain/chat/mentions';
 import { SLASH_COMMANDS } from '../../domain/chat/slashCommands';
+import { AGENT_BACKENDS, AGENT_BACKEND_LABELS } from '../../domain/agent/agentBackend';
 import { Flyout, Icon, IconButton, Switch, useFlyout } from './primitives';
 
 /* ── Conversations ───────────────────────────────────────────────────────── */
@@ -117,7 +118,7 @@ const PanelMenu: React.FC<{ open: boolean; onClose: () => void; anchorRef: React
     const act = (fn: () => void) => () => { onClose(); fn(); };
 
     return (
-        <Flyout open={open} onClose={onClose} anchorRef={anchorRef} placement="below-end" width={280} role="menu" label="Chat options">
+        <Flyout open={open} onClose={onClose} anchorRef={anchorRef} placement="below-end" width={310} role="menu" label="Chat options">
             <div className="cx-flyout-scroll">
                 <div className="cx-flyout-group cx-section-label">View</div>
                 <MenuToggle icon="eye-closed" label="Hide tool noise in replies" on={clean} onToggle={() => st().setAgentCleanUi(!clean)} />
@@ -130,8 +131,8 @@ const PanelMenu: React.FC<{ open: boolean; onClose: () => void; anchorRef: React
                     <Icon name="server" />
                     <span className="cx-item-text">Engine</span>
                     <span className="cx-segmented" role="radiogroup" aria-label="Agent engine">
-                        {(['sentient', 'claurst'] as const).map((b) => (
-                            <button key={b} type="button" role="radio" aria-checked={backend === b} className={backend === b ? 'is-active' : ''} onClick={() => st().setAgentBackend(b)} style={{ textTransform: 'capitalize' }}>{b}</button>
+                        {AGENT_BACKENDS.map((b) => (
+                            <button key={b} type="button" role="radio" aria-checked={backend === b} className={backend === b ? 'is-active' : ''} onClick={() => st().setAgentBackend(b)}>{AGENT_BACKEND_LABELS[b]}</button>
                         ))}
                     </span>
                 </div>

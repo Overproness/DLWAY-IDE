@@ -293,11 +293,25 @@ export function StudioApp() {
     const [theme, setTheme] = useState<{ kind: ThemeKind; version: number }>(() => ({ kind: hostIde()?.getThemeKind() ?? 'dark', version: 0 }));
     // False while the IDE has only loaded the frame ahead of use; nothing touches the project until then.
     const [active, setActive] = useState(() => hostIde()?.isStudioOpen() ?? true);
+    // A module that sends you to another (PrepFlow's "Open Data Hub") goes through the IDE, so its tab or
+    // page and the activity bar follow; the IDE then navigates this frame.
+    const navigate = useCallback((next: StudioViewName) => {
+        const ide = hostIde();
+        if (ide) ide.openView(next);
+        else setView(next);
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
         // Once a module is on screen, give it a moment before fetching the others.
-        const timer = window.setTimeout(() => void preloadAll(VIEWS, () => cancelled), active ? 1500 : 0);
+        const timer = window.setTimeout(
+            () =>
+                void preloadAll(VIEWS, () => cancelled).then(() => {
+                    // Read by the real-window checks.
+                    if (!cancelled) document.documentElement.dataset.studioPreloaded = 'true';
+                }),
+            active ? 1500 : 0,
+        );
         return () => {
             cancelled = true;
             window.clearTimeout(timer);
@@ -332,7 +346,7 @@ export function StudioApp() {
         <ThemeProvider>
             <ThemeSync kind={theme.kind} version={theme.version} />
             <TooltipProvider>
-                {active ? <Shell view={view} workspaceRoot={workspaceRoot} navigate={setView} /> : <Loading />}
+                {active ? <Shell view={view} workspaceRoot={workspaceRoot} navigate={navigate} /> : <Loading />}
             </TooltipProvider>
             <Toaster />
         </ThemeProvider>

@@ -5,7 +5,7 @@
 import { create } from 'zustand';
 import { listen } from '@tauri-apps/api/event';
 
-import { createEditorSlice, type EditorSlice } from './editorSlice';
+import { createEditorSlice, watchStudioPage, type EditorSlice } from './editorSlice';
 import { createLayoutSlice, type LayoutSlice } from './layoutSlice';
 import { createAgentSlice, type AgentSlice } from './agentSlice';
 import { createInferenceSlice, type InferenceSlice } from './inferenceSlice';
@@ -54,6 +54,9 @@ export const useStore = create<AppState>()((...a) => ({
     ...createModuleSlice(...a),
     ...createCanvasSlice(...a),
 }));
+
+// A DLWAY module shown as a page goes away (and gives the side bar back) once something else is shown.
+watchStudioPage(useStore);
 
 // Wire global Tauri event listeners once (deferred — not needed for first paint).
 function wireGlobalStoreListeners(): void {

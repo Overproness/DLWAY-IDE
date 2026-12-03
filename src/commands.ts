@@ -98,6 +98,8 @@ function registerCoreCommands() {
             label: `DLWAY: Open ${m.title}`,
             run: () => openStudioModule(m.view),
         })),
+        { id: 'dlway.modules.openAsPages', label: 'DLWAY: Open Modules as Pages (like the Web Studio)', run: () => getStore().setStudioOpenMode('page') },
+        { id: 'dlway.modules.openAsTabs', label: 'DLWAY: Open Modules as Editor Tabs', run: () => getStore().setStudioOpenMode('tabs') },
         { id: 'dlway.python.manage', label: 'DLWAY: Manage Python', run: () => openPythonView() },
         { id: 'dlway.python.setup', label: 'DLWAY: Set up Python for this project', run: () => { usePythonStore.getState().requestPython(); openPythonView(); } },
         { id: 'dlway.python.runFile', label: 'Python: Run Python File', run: () => void runActivePythonFile() },

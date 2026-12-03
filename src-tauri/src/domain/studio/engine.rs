@@ -95,7 +95,7 @@ impl Engine {
             let _shared = database.sampling.read().unwrap_or_else(|p| p.into_inner());
             run(&connection, &rewritten)
         };
-        outcome.map_err(|error| database.hide_paths(&error))
+        outcome.map_err(|error| database.hide_paths(&error, rewritten != sql))
     }
 
     /// Reserves `name` and returns the file to write its content to.
@@ -264,8 +264,13 @@ impl Database {
     }
 
     /// Error messages name files as the Studio does, not by where the engine keeps them.
-    fn hide_paths(&self, message: &str) -> String {
-        let mut message = message.to_string();
+    fn hide_paths(&self, message: &str, rewritten: bool) -> String {
+        // DuckDB quotes the failing SQL under "LINE n:", cut to length. After a rewrite that is not what the person
+        // wrote, and the cut can leave part of an engine path that the replacements below no longer match.
+        let mut message = match message.find("\nLINE ") {
+            Some(at) if rewritten => message[..at].trim_end().to_string(),
+            _ => message.to_string(),
+        };
         for (name, path) in lock(&self.names).iter() {
             message = message.replace(&slashed(path), name);
         }
@@ -584,7 +589,10 @@ mod tests {
         f.engine.copy_in("t.csv", &f.source("o.csv", "x\n1\n")).unwrap();
         let error = f.rows("SELECT missing FROM read_csv_auto('t.csv')").unwrap_err();
         assert!(error.contains("missing"), "{error}");
-        assert!(!error.contains("dlway-engine-test"), "{error}");
+        assert!(!error.contains("dlway-engine-test") && !error.contains("LINE "), "{error}");
+        // SQL that was not rewritten keeps DuckDB's pointer to the failing line.
+        let plain = f.rows("SELECT missing FROM range(1)").unwrap_err();
+        assert!(plain.contains("LINE 1"), "{plain}");
         let closed = f.engine.open_session().unwrap();
         f.engine.close_session(closed);
         assert!(f.engine.query(closed, "SELECT 1").is_err());

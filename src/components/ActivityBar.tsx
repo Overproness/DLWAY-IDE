@@ -1,7 +1,8 @@
 import React from 'react';
 import { Package } from 'lucide-react';
 import { useStore } from '../store';
-import { STUDIO_MODULES, openStudioModule } from '../application/studio/studioViews';
+import { STUDIO_MODULES, toggleStudioModule } from '../application/studio/studioViews';
+import { STUDIO_PAGE_TAB_ID } from '../store/editorSlice';
 import { openPythonView } from '../application/python/runFile';
 import { invoke } from '../tauri_bridge';
 import { togglePyTorchStudio } from '../application/pytorch/openPyTorchStudio';
@@ -16,6 +17,9 @@ const ActivityBar: React.FC = () => {
     const layoutMode = useStore(state => state.layoutMode);
     const externalBrowserActive = useStore(state => state.externalBrowserActive);
     const setActiveView = useStore(state => state.setActiveSidebarView);
+    const isSidebarOpen = useStore(state => state.isSidebarOpen);
+    // A DLWAY module shown as a page (Settings → Appearance → Layout) fills the editor area, as in the web Studio.
+    const onStudioPage = useStore(state => state.layoutMode === 'editor' && state.activeTabId === STUDIO_PAGE_TAB_ID);
 
     const extensionItems = useStore(
         state => state.extensionContributions?.viewsContainers?.activitybar ?? EMPTY_EXTENSION_ITEMS
@@ -52,10 +56,10 @@ const ActivityBar: React.FC = () => {
             }))
     ];
 
-    // The DLWAY modules open as editor tabs, so their slot lights up with the tab, not with the side bar view.
+    // The DLWAY modules open as a page or as editor tabs, so their slot lights up with that, not with the side bar view.
     const activeTab = useStore(state => (state.layoutMode === 'editor' ? state.tabs.find(t => t.id === state.activeTabId) : undefined));
     const dlwayItems = [
-        ...STUDIO_MODULES.map(m => ({ id: m.view as string, icon: m.icon, title: `${m.title}: ${m.description}`, label: m.title, active: activeTab?.studioView === m.view, open: () => openStudioModule(m.view) })),
+        ...STUDIO_MODULES.map(m => ({ id: m.view as string, icon: m.icon, title: `${m.title}: ${m.description}`, label: m.title, active: activeTab?.studioView === m.view, open: () => toggleStudioModule(m.view) })),
         { id: 'python', icon: Package, title: 'Python: environments, packages and GPU', label: 'Python', active: activeTab?.type === 'python', open: () => openPythonView() },
     ];
     // The everyday IDE views stay above the modules; canvases, extensions and PyTorch Studio sit below them.
@@ -69,7 +73,7 @@ const ActivityBar: React.FC = () => {
     const renderViewItem = (item: (typeof items)[number]) => (
         <div
             key={item.id}
-            className={`activity-item ${activeView === item.id || ((item as any).isBrowser && externalBrowserActive) || ((item as any).isPyTorch && layoutMode === 'ml-studio') ? 'active' : ''}`}
+            className={`activity-item ${(activeView === item.id && isSidebarOpen && !onStudioPage) || ((item as any).isBrowser && externalBrowserActive) || ((item as any).isPyTorch && layoutMode === 'ml-studio') ? 'active' : ''}`}
             title={item.title}
             onClick={() => {
                 if ((item as any).isBrowser) {
@@ -84,7 +88,13 @@ const ActivityBar: React.FC = () => {
                 if (store && store.layoutMode !== 'editor') {
                     store.setLayoutMode('editor');
                 }
-                setActiveView(item.id);
+                if (onStudioPage) {
+                    // From a module page, Explorer, Search and the rest go back to the editor with that view open.
+                    useStore.getState().closeStudioPage();
+                    useStore.setState({ activeSidebarView: item.id, isSidebarOpen: true });
+                } else {
+                    setActiveView(item.id);
+                }
                 invoke("check_activation_event", { event: `onView:${item.id}` });
             }}
         >

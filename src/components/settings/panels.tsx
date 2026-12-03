@@ -5,6 +5,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { invoke } from '../../tauri_bridge';
 import { useStore } from '../../store';
+import type { StudioOpenMode } from '../../store/editorSlice';
 import { applyColorTheme, getCurrentColorThemeId, listColorThemes, type ColorThemeEntry } from '../../application/theme/themeService';
 import { type FeatureName, type ProviderName, defaultModelSelectionOfFeature } from '../../model_capabilities';
 
@@ -166,6 +167,7 @@ export function AgentBackendCard() {
     const agentBackend = useStore((s: any) => s.agentBackend || 'sentient');
     const setAgentBackend = useStore((s: any) => s.setAgentBackend);
     const [claurstSt, setClaurstSt] = React.useState<any>(null);
+    const [openCodeSt, setOpenCodeSt] = React.useState<any>(null);
     const [shellSt, setShellSt] = React.useState<any>(null);
     const [hermesSt, setHermesSt] = React.useState<any>(null);
     const [checking, setChecking] = React.useState(false);
@@ -173,16 +175,19 @@ export function AgentBackendCard() {
     const refresh = React.useCallback(async () => {
         setChecking(true);
         try {
-            const [{ claurstStatus }, { ideShellStatus, hermesIntegrationStatus }] = await Promise.all([
+            const [{ claurstStatus }, { openCodeStatus }, { ideShellStatus, hermesIntegrationStatus }] = await Promise.all([
                 import('../../claurst/bridge'),
+                import('../../application/agent/openCodeBackend'),
                 import('../../hermes/bridge'),
             ]);
-            const [c, shell, h] = await Promise.all([
+            const [c, openCode, shell, h] = await Promise.all([
                 claurstStatus(true),
+                openCodeStatus(true),
                 ideShellStatus(),
                 hermesIntegrationStatus(),
             ]);
             setClaurstSt(c);
+            setOpenCodeSt(openCode);
             setShellSt(shell);
             setHermesSt(h);
         } catch (e) {
@@ -194,18 +199,20 @@ export function AgentBackendCard() {
 
     React.useEffect(() => { refresh(); }, [refresh]);
 
-    const status = agentBackend === 'claurst' ? claurstSt : null;
+    const status = agentBackend === 'claurst' ? claurstSt : agentBackend === 'opencode' ? openCodeSt : null;
+    const statusName = agentBackend === 'opencode' ? 'OpenCode' : 'claurst';
 
     return (
         <div className="settings-card">
             <div className="settings-card-title">Agent Backend</div>
             <SettingsRow
                 label="Agent Engine"
-                description="Sentient = built-in Rust loop with native Hermes skills + DLWAY Git Bash. Claurst = optional GPL external CLI only."
+                description="Sentient = built-in Rust loop with native Hermes skills + DLWAY Git Bash. Claurst = optional GPL external CLI. OpenCode = your own OpenCode install, with its own sign-in and models."
                 control={
                     <select className="settings-select" value={agentBackend} onChange={e => setAgentBackend?.(e.target.value)}>
                         <option value="sentient">Sentient (built-in) ★</option>
                         <option value="claurst">Claurst (GPL external)</option>
+                        <option value="opencode">OpenCode (your install)</option>
                     </select>
                 }
             />
@@ -218,9 +225,14 @@ export function AgentBackendCard() {
                 ) : checking ? (
                     <span>⏳ checking…</span>
                 ) : status?.available ? (
-                    <span>✅ claurst ready{status.version ? ` — ${status.version}` : ''}</span>
+                    <span>✅ {statusName} ready{status.version ? ` — ${status.version}` : ''}</span>
                 ) : (
-                    <span>⚠ {status?.reason || 'claurst not found'}</span>
+                    <span>⚠ {status?.reason || `${statusName} not found`}</span>
+                )}
+                {agentBackend === 'opencode' && (
+                    <div style={{ marginTop: 4 }}>
+                        Follows the chat mode: Chat only answers, Planning only reads, other modes edit files, and run commands without asking when auto-approve is on (Harness and Agent turn it on).
+                    </div>
                 )}
             </div>
             <div style={{ marginTop: 8 }}>
@@ -843,6 +855,70 @@ export function EditorPanel({ vsSettings, handleVsSettingChange }: { vsSettings:
                         </select>
                     }
                 />
+            </div>
+        </div>
+    );
+}
+
+/** A small drawing of the workbench in each layout, so the choice reads at a glance. */
+function LayoutSketch({ mode }: { mode: StudioOpenMode }) {
+    return (
+        <div className="layout-sketch" aria-hidden>
+            <div className="layout-sketch-rail">
+                <span /><span /><span className="on" /><span />
+            </div>
+            <div className="layout-sketch-main">
+                {mode === 'tabs' && (
+                    <div className="layout-sketch-tabs">
+                        <span /><span className="on" /><span />
+                    </div>
+                )}
+                <div className="layout-sketch-body">
+                    <span className="wide" /><span /><span className="short" />
+                </div>
+            </div>
+        </div>
+    );
+}
+
+const STUDIO_OPEN_MODES: { id: StudioOpenMode; label: string; description: string }[] = [
+    {
+        id: 'page',
+        label: 'Pages, like the web Studio',
+        description: 'A module fills the editor area, with no tab, and opening another module replaces it. Click Explorer, open a file, or click the module again to get back to your code. Modules keep their work while you are away.',
+    },
+    {
+        id: 'tabs',
+        label: 'Editor tabs',
+        description: 'Each module opens in its own tab next to your files, and the side bar stays open.',
+    },
+];
+
+export function LayoutPanel() {
+    const mode = useStore(s => s.studioOpenMode);
+    const setMode = useStore(s => s.setStudioOpenMode);
+    return (
+        <div style={{ maxWidth: 680 }}>
+            <SectionTitle>Layout</SectionTitle>
+            <p className="settings-section-subtitle">Choose how DLWAY lays out its modules.</p>
+            <div className="settings-card">
+                <div className="settings-card-title">Open modules as</div>
+                <p className="settings-row-description" style={{ margin: '0 0 12px' }}>
+                    For Data Hub, PrepFlow, Model Builder and the other modules in the activity bar.
+                </p>
+                <div className="layout-choice" role="radiogroup" aria-label="Open modules as">
+                    {STUDIO_OPEN_MODES.map(option => (
+                        <label key={option.id} className={`layout-choice-option${mode === option.id ? ' selected' : ''}`}>
+                            <input type="radio" name="studio-open-mode" value={option.id} checked={mode === option.id} onChange={() => setMode(option.id)} />
+                            <LayoutSketch mode={option.id} />
+                            <span className="layout-choice-label">
+                                {option.label}
+                                {option.id === 'page' && <span className="settings-badge layout-choice-default">Default</span>}
+                            </span>
+                            <span className="layout-choice-description">{option.description}</span>
+                        </label>
+                    ))}
+                </div>
             </div>
         </div>
     );

@@ -49,11 +49,6 @@ Write-Host "  2. In DLWAY settings, use:" -ForegroundColor Gray
 Write-Host "     Ollama URL: http://localhost:11434" -ForegroundColor White
 Write-Host "     Connection Mode: direct (not proxy)" -ForegroundColor Gray
 Write-Host ""
-Write-Host "  NOTE: Some AIRI modules expect port 1536 (AIM proxy)." -ForegroundColor Yellow
-Write-Host "  If you see ':1536 connection refused' errors, either:" -ForegroundColor Yellow
-Write-Host "  a) Start AIM proxy: .\kortex\target\release\aim-proxy.exe" -ForegroundColor Cyan
-Write-Host "  b) Or update AIRI modules to use :11434 instead" -ForegroundColor Cyan
-Write-Host ""
 Write-Host "========================================" -ForegroundColor Green
 Write-Host "  Ready to code with Cloud GPU!       " -ForegroundColor Green
 Write-Host "========================================" -ForegroundColor Green

@@ -43,9 +43,9 @@ export async function emitBackendEvent(event: string, payload: unknown): Promise
     } catch { /* not running under Tauri */ }
 }
 
-/** Native file picker → files summarized ("neural gist") by the given embedding model. */
-export async function pickAndProcessAttachments(embeddingModel: string): Promise<ProcessedAttachment[]> {
-    const results = await invoke<ProcessedAttachment[]>('select_and_process_attachment', { model: embeddingModel });
+/** Native file picker → each file with its gist (outline, columns, or what the image is). */
+export async function pickAndProcessAttachments(): Promise<ProcessedAttachment[]> {
+    const results = await invoke<ProcessedAttachment[]>('select_and_process_attachment');
     return Array.isArray(results) ? results : [];
 }
 

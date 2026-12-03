@@ -64,8 +64,7 @@ api_keys.json
 .kortex/
 **/.kortex/
 
-# Kortex context savepoints — timestamped local snapshots, not for version control
-kortex/.savepoints/
+# Context savepoints — timestamped local snapshots, not for version control
 **/.savepoints/
 
 # AIM neural memory — large binaries, never commit
@@ -133,7 +132,6 @@ cmder
 airi/docs/
 airi/packages/font-cjkfonts-allseto/
 airi/packages/font-xiaolai/
-kortex/llama.cpp/models/*.gguf
 src/public/models/airi.vrm
 
 # Separate repo (Community AI portfolio/website) — has its own git, never embed here
@@ -151,7 +149,6 @@ claude-map/
 
 src-tauri/binaries/
 public/models/
-kortex/llama.cpp/models/
 *.exe
 *.pdb
 *.gguf

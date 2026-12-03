@@ -6,6 +6,7 @@ pub mod architecture_imports;
 pub mod context_indexer;
 pub mod embeddings;
 pub mod knowledge_distiller;
+pub mod path_fingerprint;
 pub mod ripgrep_search;
 pub mod symbols;
 pub mod vector_indexer;

@@ -44,3 +44,41 @@ Checked in the real app window (WebView2, Windows 11) by driving it through its 
 ### Linux
 
 The Rust modules (files, secrets, network, databases, Python, kernel) compile and their tests pass on Ubuntu 24.04 (57 tests, in WSL), including the kernel with the distribution's Python and the PostgreSQL integration test against a real server. The `keyring` crate builds there with its Secret Service backend and vendored D-Bus. The desktop app itself was not run on a Linux desktop. CI for both systems is `.github/workflows/mvs.yml` (not yet run on GitHub).
+
+## Native query engine and module loading (3 December 2026)
+
+Windows 11, 12 cores. Debug build of the app (DuckDB itself compiled optimised).
+
+**Why modules were slow.** Under `tauri dev` the page is served unbundled: opening Data Hub alone made 1,346 requests
+(48 MB) and took 5.1 s (4.0 s on a second start). A production build took 1.3 s (200 requests). In both, each first
+switch to another module added about 0.35 s, most of it React holding its "Loading…" placeholder.
+
+| Measurement | Before | After |
+|---|---|---|
+| Switching module, production build, headless Chrome | 345–551 ms | 34–108 ms |
+| First open of Data Hub, real window under `tauri dev` | 5.1 s (headless, same server) | 0.27 s |
+| First open of other modules, real window under `tauri dev` | 0.7–3.7 s (headless, same server) | 0.23–0.55 s |
+
+**Engine, inside the app window** (1 million rows, 36 MB CSV; identical results):
+
+| Step | Native | WebAssembly |
+|---|---|---|
+| Start the engine | 21 ms | 758 ms |
+| Hand it an in-memory file | 765 ms | 1 ms |
+| Load into a table | 248 ms | 405 ms |
+| Group by (median, distinct count) | 84 ms | 215 ms |
+| Sort | 15 ms | 50 ms |
+| Join | 50 ms | 128 ms |
+| 100,000 rows into the page | 297 ms | 231 ms |
+| Write Parquet | 152 ms | 755 ms |
+| Read it back | 46 ms | 4 ms |
+
+Outside the app (Node, 2 million rows, 109 MB) the same queries were 1.8 to 11.5 times faster natively.
+
+**Checked in the real window with the native engine:** Data Hub import, profile, dataset page, Transform with
+"Apply & save" to a new version, and a Dashboard chart on that version. No engine call failed.
+
+**Known limit:** moving file bytes between the page and Rust is slow in this debug build (about 36 MB/s writing from
+the Studio frame, 54 MB/s from the IDE window, 70 MB/s reading). A release build was not measured. It affects
+importing large files and files that only exist in memory; files already in the project are copied by Rust directly.
+The 512 MB limit on opening one file in the page is unchanged.

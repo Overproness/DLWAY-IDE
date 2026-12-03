@@ -35,7 +35,7 @@ import AneAccelerationPanel from './AneAccelerationPanel';
 import ModelSelectorPanel from './ModelSelectorPanel';
 import {
     ChatPanel, ModelsPanel, ProvidersPanel,
-    ApexSettingsPanel, PrivacyPanel, WorkflowPanel, EditorPanel, ThemePanel,
+    ApexSettingsPanel, PrivacyPanel, WorkflowPanel, EditorPanel, ThemePanel, LayoutPanel,
     type VsCodeSettings,
 } from './settings/panels';
 import '../settings.css';
@@ -67,6 +67,7 @@ function renderPanel(
     switch (key) {
         case 'editor': return <EditorPanel vsSettings={vsSettings} handleVsSettingChange={onVsChange} />;
         case 'theme': return <ThemePanel vsSettings={vsSettings} handleVsSettingChange={onVsChange} />;
+        case 'layout': return <LayoutPanel />;
         case 'workspace': return <WorkspaceSettingsPanel />;
         case 'models': return <><ModelsPanel /><ProvidersPanel /></>;
         case 'model-selection': return <ModelSelectorPanel />;

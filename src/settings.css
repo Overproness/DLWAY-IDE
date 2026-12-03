@@ -704,3 +704,126 @@
     border-color: var(--color-accent, #007acc);
     color: #fff;
 }
+
+/* ── Appearance → Layout: how the DLWAY modules open ───────────────────── */
+.layout-choice {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+}
+.layout-choice-option {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+.layout-choice-option:hover {
+    border-color: rgba(255, 255, 255, 0.22);
+}
+.layout-choice-option.selected {
+    border-color: var(--brand-primary);
+    background: color-mix(in srgb, var(--brand-primary) 8%, transparent);
+}
+.layout-choice-option:has(input:focus-visible) {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: 2px;
+}
+.layout-choice-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+.layout-choice-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--vscode-foreground);
+}
+.layout-choice-default {
+    background: color-mix(in srgb, var(--brand-primary) 15%, transparent);
+    color: var(--brand-primary);
+    border: 1px solid color-mix(in srgb, var(--brand-primary) 35%, transparent);
+}
+.layout-choice-description {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--vscode-descriptionForeground);
+}
+.layout-sketch {
+    display: flex;
+    height: 84px;
+    margin-bottom: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--vscode-editor-background);
+}
+.layout-sketch-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 18px;
+    padding-top: 8px;
+    background: var(--vscode-activityBar-background);
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+.layout-sketch-rail span {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--vscode-activityBar-inactiveForeground);
+    opacity: 0.5;
+}
+.layout-sketch-rail span.on {
+    background: var(--brand-primary);
+    opacity: 1;
+}
+.layout-sketch-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+.layout-sketch-tabs {
+    display: flex;
+    height: 14px;
+    background: var(--vscode-editorGroupHeader-tabsBackground);
+}
+.layout-sketch-tabs span {
+    width: 34px;
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+.layout-sketch-tabs span.on {
+    background: var(--vscode-tab-activeBackground);
+    box-shadow: inset 0 2px 0 var(--brand-primary);
+}
+.layout-sketch-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+}
+.layout-sketch-body span {
+    height: 6px;
+    width: 60%;
+    border-radius: 3px;
+    background: var(--vscode-foreground);
+    opacity: 0.18;
+}
+.layout-sketch-body span.wide {
+    width: 85%;
+    height: 10px;
+    opacity: 0.28;
+}
+.layout-sketch-body span.short {
+    width: 35%;
+}
