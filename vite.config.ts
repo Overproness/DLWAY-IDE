@@ -2,6 +2,8 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import { resolve } from 'node:path';
+import tailwindcss from '@tailwindcss/vite';
+import { studioDefines, studioResolver } from './scripts/vite-studio.mjs';
 
 const DEV_OLLAMA_DEFAULT = 'https://example.invalid';
 
@@ -12,17 +14,25 @@ export default defineConfig(({ mode }) => {
   return {
     root: './src',
     plugins: [
+      studioResolver(),
+      // Only the Studio frame's stylesheet imports Tailwind.
+      tailwindcss(),
       react(),
       nodePolyfills({
         protocolImports: true,
         include: ['path', 'buffer', 'stream', 'util'],
       }),
     ],
+    define: studioDefines(),
+    worker: {
+      format: 'es' as const,
+      plugins: () => [studioResolver(), nodePolyfills({ protocolImports: true, include: ['path', 'buffer', 'stream', 'util'] })],
+    },
     resolve: {
       alias: {
-        'fs/promises': resolve(import.meta.dirname, 'src/airi/fs-stub.ts'),
-        fs: resolve(import.meta.dirname, 'src/airi/fs-stub.ts'),
-        child_process: resolve(import.meta.dirname, 'src/airi/fs-stub.ts'),
+        'fs/promises': resolve(import.meta.dirname, 'src/shims/node-builtins.ts'),
+        fs: resolve(import.meta.dirname, 'src/shims/node-builtins.ts'),
+        child_process: resolve(import.meta.dirname, 'src/shims/node-builtins.ts'),
         ollama: resolve(import.meta.dirname, 'node_modules/ollama/dist/browser.mjs'),
       },
     },
@@ -35,10 +45,12 @@ export default defineConfig(({ mode }) => {
       reportCompressedSize: false,
       chunkSizeWarningLimit: 1500,
       rollupOptions: {
+        input: {
+          main: resolve(import.meta.dirname, 'src/index.html'),
+          studio: resolve(import.meta.dirname, 'src/studio.html'),
+        },
         output: {
           manualChunks: {
-            'three': ['three'],
-            'vrm': ['@pixiv/three-vrm', '@pixiv/three-vrm-springbone'],
             'monaco': ['monaco-editor', '@monaco-editor/react'],
             'xterm': [
               '@xterm/xterm',

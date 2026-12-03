@@ -102,7 +102,7 @@ const McpManager: React.FC = () => {
                             return (
                                 <div key={entry.id} style={{ padding: '10px 12px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--vscode-panel-border, rgba(255,255,255,0.08))', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <i className={`codicon codicon-${entry.icon}`} style={{ color: '#007acc' }}></i>
+                                        <i className={`codicon codicon-${entry.icon}`} style={{ color: 'var(--brand-primary)' }}></i>
                                         <span style={{ fontSize: '13px', fontWeight: 600 }}>{entry.name}</span>
                                     </div>
                                     <div style={{ fontSize: '11px', opacity: 0.6, lineHeight: 1.4, minHeight: '30px' }}>{entry.description}</div>
@@ -112,7 +112,7 @@ const McpManager: React.FC = () => {
                                     <button
                                         onClick={() => handleInstall(entry)}
                                         disabled={installed || installing === entry.id}
-                                        style={{ marginTop: 'auto', padding: '4px 8px', fontSize: '11px', fontWeight: 600, borderRadius: '4px', cursor: installed ? 'default' : 'pointer', border: 'none', background: installed ? 'rgba(74,222,128,0.15)' : '#007acc', color: installed ? '#4ade80' : '#fff' }}
+                                        style={{ marginTop: 'auto', padding: '4px 8px', fontSize: '11px', fontWeight: 600, borderRadius: '4px', cursor: installed ? 'default' : 'pointer', border: 'none', background: installed ? 'rgba(74,222,128,0.15)' : 'var(--vscode-button-background)', color: installed ? '#4ade80' : 'var(--vscode-button-foreground)' }}
                                     >
                                         {installed ? '✓ Installed' : installing === entry.id ? 'Installing…' : '+ Install'}
                                     </button>
@@ -139,7 +139,7 @@ const McpManager: React.FC = () => {
                                 borderRadius: '4px',
                                 marginBottom: '8px'
                             }}>
-                                <i className="codicon codicon-server" style={{ color: '#007acc' }}></i>
+                                <i className="codicon codicon-server" style={{ color: 'var(--brand-primary)' }}></i>
                                 <span style={{ fontSize: '13px' }}>{server.name}</span>
                                 <span style={{ marginLeft: 'auto', fontSize: '11px', opacity: 0.5 }}>Connected</span>
                             </div>
@@ -183,7 +183,7 @@ const McpManager: React.FC = () => {
                             style={{
                                 marginTop: '8px',
                                 padding: '6px 12px',
-                                background: '#007acc',
+                                background: 'var(--vscode-button-background)',
                                 color: 'white',
                                 border: 'none',
                                 borderRadius: '2px',

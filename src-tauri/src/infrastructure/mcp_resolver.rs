@@ -38,7 +38,7 @@ pub fn resolve_executable(name: &str) -> Result<String> {
         return Ok(p.to_string_lossy().to_string());
     }
     Err(anyhow!(
-        "'{name}' not found on PATH. Install it or add it to your user PATH, then restart the IDE."
+        "'{name}' not found on PATH. Install it or add it to your user PATH, then restart DLWAY."
     ))
 }
 

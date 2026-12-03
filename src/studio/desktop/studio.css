@@ -1,0 +1,44 @@
+/* Styles of the Studio frame. The frame is its own document, so Tailwind's reset and the web's global
+   styles apply here and nowhere in the IDE. */
+@import "tailwindcss" source(none);
+@source "../vendor";
+@source "./";
+@import "./generated/web-globals.css";
+
+@font-face {
+  font-family: "DLWAY Inter";
+  src: url("/fonts/Inter-latin-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DLWAY Space Grotesk";
+  src: url("/fonts/SpaceGrotesk-latin-variable.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DLWAY JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-latin-variable.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root {
+  --font-inter: "DLWAY Inter";
+  --font-space-grotesk: "DLWAY Space Grotesk";
+  --font-jetbrains-mono: "DLWAY JetBrains Mono";
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+/* The web is laid out for 16px; the IDE reads denser. */
+html {
+  font-size: 15px;
+}

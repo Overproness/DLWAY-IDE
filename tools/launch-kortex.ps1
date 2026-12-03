@@ -11,7 +11,7 @@
 #
 # Profiling and planning live in the Tauri app's `kortex_gac` module. This script
 # is the CLI shim — it shells out to a minimal helper binary built from the same
-# Rust crate (`dlway-ide` exposes `kortex-gac-cli` as a side bin), or
+# Rust crate (`dlway` exposes `kortex-gac-cli` as a side bin), or
 # falls back to using the already-running IDE if that binary is not built.
 #
 # The "geometry of consolidation" theorem is what makes this not a meme:

@@ -1,5 +1,5 @@
 /**
- * Master parity map: DLWAY IDE vs Claude Code (claude-map) vs Claurst vs Hermes Agent.
+ * Master parity map: DLWAY vs Claude Code (claude-map) vs Claurst vs Hermes Agent.
  * Open-source integration targets — MIT/GPL boundaries respected via subprocess bridges.
  */
 
@@ -20,14 +20,6 @@ export interface AgentFirstIdeFeature {
 
 export const AGENT_FIRST_IDE_FEATURES: AgentFirstIdeFeature[] = [
     // ── DLWAY advantages (already ahead) ──
-    {
-        id: 'aim-memory',
-        name: '.aim binary memory + AIM proxy',
-        description: 'Zero-grep project brain, memmap context injection on :1536',
-        tier: 'dlway-advantage',
-        sources: ['kortex/libaim', 'aim-proxy'],
-        dlwayPath: 'memory_store.rs, aim_store.rs, kortex/',
-    },
     {
         id: 'shadow-mcts',
         name: 'Shadow VFS + MCTS verify',
@@ -149,7 +141,7 @@ export const AGENT_FIRST_IDE_FEATURES: AgentFirstIdeFeature[] = [
         description: 'Browser SpeechRecognition STT in chat + ElevenLabs/Qwen TTS',
         tier: 'wired',
         sources: ['tools/voice_mode.py'],
-        dlwayPath: 'RightSidebar.tsx, voice.ts, AIRI',
+        dlwayPath: 'RightSidebar.tsx, voice.ts',
     },
     {
         id: 'hermes-soul',

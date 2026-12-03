@@ -91,7 +91,7 @@ const ModuleInstallerPanel: React.FC = () => {
             <div style={{ marginBottom: 16 }}>
                 <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>Extension Modules</div>
                 <p className="settings-section-subtitle" style={{ margin: 0 }}>
-                    Keep the IDE lean — install ML, documentation, productivity, and compliance tools on demand.
+                    Keep DLWAY lean — install ML, documentation, productivity, and compliance tools on demand.
                     Modules are fetched from the DLWAY GitHub catalog and stored under your DLWAY home directory.
                 </p>
             </div>

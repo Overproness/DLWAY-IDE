@@ -1,0 +1,607 @@
+//! The Studio's query engine: DuckDB running natively, behind the same interface the web's
+//! DuckDB-WASM engine has (docs/mvs/decisions.md D-11). No `tauri::` imports here.
+//!
+//! The SQL it runs includes what a person types, what a pipeline file holds and what an AI proposes, and
+//! the WebAssembly engine it replaces could not touch the disk. So the database is locked to a folder of
+//! its own (`allowed_directories` + `enable_external_access = false`, enforced by DuckDB itself and not
+//! reversible). Files are copied into that folder under the name the Studio registers them with, and
+//! those names are rewritten to their full path in the SQL, as DuckDB refuses relative ones when locked.
+
+use std::collections::HashMap;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, RwLock};
+
+use arrow::ipc::writer::StreamWriter;
+use duckdb::Connection;
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// A path as DuckDB is given it: forward slashes.
+fn slashed(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
+/// A single-quoted SQL literal.
+fn literal(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "''"))
+}
+
+pub struct Engine {
+    /// Where each run of the app keeps its engine folder.
+    home: PathBuf,
+    /// Where DuckDB keeps downloaded extensions; `None` leaves time zone support out.
+    extensions: Option<PathBuf>,
+    database: Mutex<Option<Arc<Database>>>,
+    sessions: Mutex<HashMap<u64, Arc<Mutex<Connection>>>>,
+    next: AtomicU64,
+}
+
+struct Database {
+    root: Mutex<Connection>,
+    files: PathBuf,
+    /// Registered name -> file inside `files`.
+    names: Mutex<HashMap<String, PathBuf>>,
+    /// Repeatable samples need a single thread, which is a setting of the whole database.
+    sampling: RwLock<()>,
+    aliases: AtomicU64,
+}
+
+impl Engine {
+    pub fn new(home: PathBuf, extensions: Option<PathBuf>) -> Self {
+        Engine { home, extensions, database: Mutex::new(None), sessions: Mutex::new(HashMap::new()), next: AtomicU64::new(1) }
+    }
+
+    fn database(&self) -> Result<Arc<Database>, String> {
+        let mut slot = lock(&self.database);
+        if let Some(database) = slot.as_ref() {
+            return Ok(database.clone());
+        }
+        let database = Arc::new(Database::open(&self.home, self.extensions.as_deref())?);
+        *slot = Some(database.clone());
+        Ok(database)
+    }
+
+    /// A new connection to the app's one database, like a DuckDB-WASM connection.
+    pub fn open_session(&self) -> Result<u64, String> {
+        let database = self.database()?;
+        let connection = lock(&database.root).try_clone().map_err(|e| e.to_string())?;
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        lock(&self.sessions).insert(id, Arc::new(Mutex::new(connection)));
+        Ok(id)
+    }
+
+    pub fn close_session(&self, id: u64) {
+        lock(&self.sessions).remove(&id);
+    }
+
+    /// Runs `sql` (one statement or several; the last one's result is returned) and gives the result as an
+    /// Arrow IPC stream, the form DuckDB-WASM hands its results to JavaScript in.
+    pub fn query(&self, id: u64, sql: &str) -> Result<Vec<u8>, String> {
+        let database = self.database()?;
+        let session = lock(&self.sessions).get(&id).cloned().ok_or("That connection to the data engine is closed.")?;
+        let rewritten = database.rewrite(sql);
+        let connection = lock(&session);
+        let outcome = if sql.to_ascii_uppercase().contains("REPEATABLE") {
+            let _alone = database.sampling.write().unwrap_or_else(|p| p.into_inner());
+            connection.execute_batch("SET threads = 1").map_err(|e| e.to_string())?;
+            let outcome = run(&connection, &rewritten);
+            let _ = connection.execute_batch("RESET threads");
+            outcome
+        } else {
+            let _shared = database.sampling.read().unwrap_or_else(|p| p.into_inner());
+            run(&connection, &rewritten)
+        };
+        outcome.map_err(|error| database.hide_paths(&error))
+    }
+
+    /// Reserves `name` and returns the file to write its content to.
+    pub fn register(&self, name: &str) -> Result<PathBuf, String> {
+        self.database()?.register(name)
+    }
+
+    /// Registers a copy of a file on disk under `name`. A copy, not a link: SQL that writes to a registered
+    /// name must never reach the original.
+    pub fn copy_in(&self, name: &str, source: &Path) -> Result<(), String> {
+        let target = self.register(name)?;
+        std::fs::copy(source, &target).map(|_| ()).map_err(|e| format!("Could not read {name}: {e}"))
+    }
+
+    pub fn drop_file(&self, name: &str) -> Result<(), String> {
+        let database = self.database()?;
+        let removed = lock(&database.names).remove(name);
+        if let Some(path) = removed {
+            let _ = std::fs::remove_file(path);
+        }
+        Ok(())
+    }
+
+    /// Reads back a registered file, or one the SQL wrote with `COPY ... TO`.
+    pub fn read_file(&self, name: &str) -> Result<Vec<u8>, String> {
+        let database = self.database()?;
+        let path = lock(&database.names).get(name).cloned().ok_or_else(|| format!("{name} is not a file of the data engine."))?;
+        std::fs::read(path).map_err(|e| format!("Could not read {name}: {e}"))
+    }
+}
+
+fn run(connection: &Connection, sql: &str) -> Result<Vec<u8>, String> {
+    // The crate panics, rather than erring, on a few column types it cannot convert.
+    catch_unwind(AssertUnwindSafe(|| {
+        let mut statement = connection.prepare(sql).map_err(|e| e.to_string())?;
+        let result = statement.query_arrow([]).map_err(|e| e.to_string())?;
+        let schema = result.get_schema();
+        let mut bytes = Vec::new();
+        {
+            let mut writer = StreamWriter::try_new(&mut bytes, &schema).map_err(|e| e.to_string())?;
+            for batch in result {
+                writer.write(&batch).map_err(|e| e.to_string())?;
+            }
+            writer.finish().map_err(|e| e.to_string())?;
+        }
+        Ok(bytes)
+    }))
+    .unwrap_or_else(|_| Err("The data engine could not return this result. Cast unusual column types to text and try again.".into()))
+}
+
+impl Database {
+    fn open(home: &Path, extensions: Option<&Path>) -> Result<Database, String> {
+        let describe = |e: std::io::Error| format!("The data engine could not make its folder: {e}");
+        std::fs::create_dir_all(home).map_err(describe)?;
+        remove_abandoned(home);
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or_default();
+        let own = home.join(format!("{}-{stamp}", std::process::id()));
+        let files = own.join("files");
+        let spill = own.join("spill");
+        std::fs::create_dir_all(&files).map_err(describe)?;
+        std::fs::create_dir_all(&spill).map_err(describe)?;
+
+        let connection = Connection::open_in_memory().map_err(|e| e.to_string())?;
+        let mut system = sysinfo::System::new();
+        system.refresh_memory();
+        // Half the machine: training and the editor need the rest. Larger work spills to `spill`.
+        let memory = (system.total_memory() / 2 / 1_048_576).max(1024);
+        connection
+            .execute_batch(&format!("SET temp_directory = {}; SET memory_limit = '{memory}MiB';", literal(&slashed(&spill))))
+            .map_err(|e| e.to_string())?;
+        if let Some(folder) = extensions {
+            load_time_zones(&connection, folder);
+        }
+        connection
+            .execute_batch(&format!(
+                "SET allowed_directories = [{}, {}]; SET enable_external_access = false;",
+                literal(&slashed(&files)),
+                literal(&slashed(&spill)),
+            ))
+            .map_err(|e| format!("The data engine could not be locked to its folder: {e}"))?;
+        Ok(Database { root: Mutex::new(connection), files, names: Mutex::new(HashMap::new()), sampling: RwLock::new(()), aliases: AtomicU64::new(1) })
+    }
+
+    fn register(&self, name: &str) -> Result<PathBuf, String> {
+        if name.is_empty() {
+            return Err("A file needs a name.".into());
+        }
+        let mut names = lock(&self.names);
+        let path = match names.get(name) {
+            Some(path) => path.clone(),
+            None => {
+                let wanted = plain_relative(name).map(|relative| self.files.join(relative));
+                // A name the file system cannot hold, or one differing only in case from another, gets an alias.
+                let taken = |path: &Path| names.values().any(|p| slashed(p).eq_ignore_ascii_case(&slashed(path)));
+                match wanted.filter(|path| !taken(path)) {
+                    Some(path) => path,
+                    None => self.files.join(format!("_{}{}", self.aliases.fetch_add(1, Ordering::Relaxed), extension_of(name))),
+                }
+            }
+        };
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let _ = std::fs::remove_file(&path);
+        names.insert(name.to_string(), path.clone());
+        Ok(path)
+    }
+
+    /// Replaces registered names in the SQL with their full path, and sends a relative `COPY ... TO` target
+    /// into the engine's folder (registered, so `read_file` finds it).
+    fn rewrite(&self, sql: &str) -> String {
+        let mut out = String::with_capacity(sql.len());
+        let mut statement_start: Option<String> = None;
+        let mut previous_word = String::new();
+        let mut depth = 0usize;
+        for token in tokens(sql) {
+            match token {
+                Token::Word(word) => {
+                    let upper = word.to_ascii_uppercase();
+                    statement_start.get_or_insert_with(|| upper.clone());
+                    previous_word = upper;
+                    out.push_str(word);
+                }
+                Token::Text { raw, value } => {
+                    let copy_target = depth == 0 && previous_word == "TO" && statement_start.as_deref() == Some("COPY");
+                    let registered = lock(&self.names).get(&value).cloned();
+                    let path = match registered {
+                        Some(path) => Some(path),
+                        None if copy_target && is_relative(&value) => self.register(&value).ok(),
+                        None => None,
+                    };
+                    match path {
+                        Some(path) => out.push_str(&literal(&slashed(&path))),
+                        None => out.push_str(raw),
+                    }
+                    previous_word.clear();
+                }
+                Token::Identifier { raw, value } => {
+                    // `FROM "file.parquet"` reads the file of that name.
+                    let registered = matches!(previous_word.as_str(), "FROM" | "JOIN").then(|| lock(&self.names).get(&value).cloned()).flatten();
+                    match registered {
+                        Some(path) => out.push_str(&literal(&slashed(&path))),
+                        None => out.push_str(raw),
+                    }
+                    previous_word.clear();
+                }
+                Token::Symbol(symbol) => {
+                    match symbol {
+                        '(' => depth += 1,
+                        ')' => depth = depth.saturating_sub(1),
+                        ';' => {
+                            statement_start = None;
+                            depth = 0;
+                        }
+                        _ => {}
+                    }
+                    if !symbol.is_whitespace() {
+                        previous_word.clear();
+                    }
+                    out.push(symbol);
+                }
+                Token::Comment(comment) => out.push_str(comment),
+            }
+        }
+        out
+    }
+
+    /// Error messages name files as the Studio does, not by where the engine keeps them.
+    fn hide_paths(&self, message: &str) -> String {
+        let mut message = message.to_string();
+        for (name, path) in lock(&self.names).iter() {
+            message = message.replace(&slashed(path), name);
+        }
+        message.replace(&format!("{}/", slashed(&self.files)), "")
+    }
+}
+
+/// Loads DuckDB's time zone extension while the database may still do so. It is downloaded the first time
+/// only; without a network the engine works, minus named time zones.
+fn load_time_zones(connection: &Connection, folder: &Path) {
+    if std::fs::create_dir_all(folder).is_err() {
+        return;
+    }
+    if connection.execute_batch(&format!("SET extension_directory = {};", literal(&slashed(folder)))).is_err() {
+        return;
+    }
+    if connection.execute_batch("LOAD icu;").is_err() && connection.execute_batch("INSTALL icu; LOAD icu;").is_err() {
+        return;
+    }
+    // The WebAssembly engine works in UTC, whatever this computer's zone is.
+    let _ = connection.execute_batch("SET GLOBAL TimeZone = 'UTC';");
+}
+
+/// Engine folders of app runs that have ended.
+fn remove_abandoned(home: &Path) {
+    let Ok(entries) = std::fs::read_dir(home) else { return };
+    let mut system = sysinfo::System::new();
+    system.refresh_processes();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(pid) = name.split('-').next().and_then(|p| p.parse::<u32>().ok()) else { continue };
+        if pid != std::process::id() && system.process(sysinfo::Pid::from_u32(pid)).is_none() {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+fn is_relative(name: &str) -> bool {
+    !name.contains("://") && !name.starts_with('/') && !name.starts_with('\\') && !name.starts_with('~') && name.as_bytes().get(1) != Some(&b':')
+}
+
+/// `name` as a path inside the engine folder, if the file system can hold it as it is.
+fn plain_relative(name: &str) -> Option<PathBuf> {
+    let reserved = |part: &str| {
+        let stem = part.split('.').next().unwrap_or_default().to_ascii_uppercase();
+        matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL") || (stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && stem.as_bytes()[3].is_ascii_digit())
+    };
+    let mut path = PathBuf::new();
+    for part in name.split('/') {
+        let bad = part.is_empty()
+            || part == "."
+            || part == ".."
+            || part.len() > 120
+            || part.ends_with('.')
+            || part.ends_with(' ')
+            || part.chars().any(|c| c.is_control() || "\\:*?\"<>|".contains(c))
+            || reserved(part);
+        if bad {
+            return None;
+        }
+        path.push(part);
+    }
+    Some(path)
+}
+
+/// `.parquet` and the like, which DuckDB reads the format from.
+fn extension_of(name: &str) -> String {
+    match name.rsplit_once('.') {
+        Some((_, ext)) if !ext.is_empty() && ext.len() <= 10 && ext.chars().all(|c| c.is_ascii_alphanumeric()) => format!(".{ext}"),
+        _ => String::new(),
+    }
+}
+
+enum Token<'a> {
+    Word(&'a str),
+    /// A string literal: as written, and what it means.
+    Text { raw: &'a str, value: String },
+    Identifier { raw: &'a str, value: String },
+    Comment(&'a str),
+    Symbol(char),
+}
+
+/// Just enough of SQL's lexical rules to tell strings, quoted names and comments from everything else.
+fn tokens(sql: &str) -> Vec<Token<'_>> {
+    let bytes = sql.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    // The index just past a quoted run starting at `start`, where a doubled quote is the quote itself.
+    let quoted = |start: usize, quote: u8, backslash: bool| -> Option<usize> {
+        let mut j = start + 1;
+        while j < bytes.len() {
+            if backslash && bytes[j] == b'\\' {
+                j += 2;
+                continue;
+            }
+            if bytes[j] == quote {
+                if bytes.get(j + 1) == Some(&quote) {
+                    j += 2;
+                    continue;
+                }
+                return Some(j + 1);
+            }
+            j += 1;
+        }
+        None
+    };
+    while i < bytes.len() {
+        let c = bytes[i];
+        if c == b'-' && bytes.get(i + 1) == Some(&b'-') {
+            let end = sql[i..].find('\n').map_or(sql.len(), |n| i + n);
+            out.push(Token::Comment(&sql[i..end]));
+            i = end;
+        } else if c == b'/' && bytes.get(i + 1) == Some(&b'*') {
+            let end = sql[i + 2..].find("*/").map_or(sql.len(), |n| i + 2 + n + 2);
+            out.push(Token::Comment(&sql[i..end]));
+            i = end;
+        } else if c == b'\'' || c == b'"' {
+            // E'...' also takes backslash escapes; the E is the word before.
+            let escapes = c == b'\'' && matches!(out.last(), Some(Token::Word(w)) if w.eq_ignore_ascii_case("e"));
+            match quoted(i, c, escapes) {
+                Some(end) => {
+                    let raw = &sql[i..end];
+                    let inner = &raw[1..raw.len() - 1];
+                    let value = inner.replace(if c == b'\'' { "''" } else { "\"\"" }, if c == b'\'' { "'" } else { "\"" });
+                    out.push(if c == b'\'' { Token::Text { raw, value } } else { Token::Identifier { raw, value } });
+                    i = end;
+                }
+                None => {
+                    out.push(Token::Comment(&sql[i..]));
+                    i = sql.len();
+                }
+            }
+        } else if c == b'$' {
+            // $$text$$ or $tag$text$tag$
+            let tag_end = sql[i + 1..].find('$').map(|n| i + 1 + n);
+            let tag = tag_end.filter(|&e| sql[i + 1..e].chars().all(|ch| ch.is_alphabetic() || ch == '_'));
+            match tag {
+                Some(e) => {
+                    let marker = &sql[i..=e];
+                    let end = sql[e + 1..].find(marker).map_or(sql.len(), |n| e + 1 + n + marker.len());
+                    out.push(Token::Comment(&sql[i..end]));
+                    i = end;
+                }
+                None => {
+                    out.push(Token::Symbol('$'));
+                    i += 1;
+                }
+            }
+        } else {
+            let ch = sql[i..].chars().next().unwrap_or(' ');
+            if ch.is_alphanumeric() || ch == '_' {
+                let end = sql[i..].find(|ch: char| !(ch.is_alphanumeric() || ch == '_')).map_or(sql.len(), |n| i + n);
+                out.push(Token::Word(&sql[i..end]));
+                i = end;
+            } else {
+                out.push(Token::Symbol(ch));
+                i += ch.len_utf8();
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arrow::array::{Array, Int64Array, StringArray};
+    use arrow::ipc::reader::StreamReader;
+    use arrow::record_batch::RecordBatch;
+
+    struct Fixture {
+        engine: Engine,
+        folder: PathBuf,
+        session: u64,
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.folder);
+        }
+    }
+
+    fn fixture(tag: &str) -> Fixture {
+        let folder = std::env::temp_dir().join(format!("dlway-engine-test-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let engine = Engine::new(folder.join("engine"), None);
+        let session = engine.open_session().unwrap();
+        Fixture { engine, folder, session }
+    }
+
+    impl Fixture {
+        fn rows(&self, sql: &str) -> Result<Vec<RecordBatch>, String> {
+            let bytes = self.engine.query(self.session, sql)?;
+            Ok(StreamReader::try_new(std::io::Cursor::new(bytes), None).unwrap().map(Result::unwrap).collect())
+        }
+        fn first_int(&self, sql: &str) -> i64 {
+            let batches = self.rows(sql).unwrap();
+            batches[0].column(0).as_any().downcast_ref::<Int64Array>().expect("an integer column").value(0)
+        }
+        fn first_text(&self, sql: &str) -> String {
+            let batches = self.rows(sql).unwrap();
+            batches[0].column(0).as_any().downcast_ref::<StringArray>().expect("a text column").value(0).to_string()
+        }
+        fn source(&self, name: &str, content: &str) -> PathBuf {
+            let path = self.folder.join(name);
+            std::fs::write(&path, content).unwrap();
+            path
+        }
+    }
+
+    #[test]
+    fn a_registered_file_is_queried_by_its_name() {
+        let f = fixture("read");
+        f.engine.copy_in("sales.csv", &f.source("original.csv", "city,amount\nLahore,5\nKarachi,7\n")).unwrap();
+        assert_eq!(f.first_int("SELECT CAST(sum(amount) AS BIGINT) FROM read_csv_auto('sales.csv')"), 12);
+        assert_eq!(f.first_int("SELECT count(*) FROM 'sales.csv'"), 2);
+        assert_eq!(f.first_int("SELECT count(*) FROM \"sales.csv\""), 2);
+        // A second connection sees the same files, as in DuckDB-WASM.
+        let other = f.engine.open_session().unwrap();
+        assert!(f.engine.query(other, "SELECT * FROM read_csv_auto('sales.csv')").is_ok());
+    }
+
+    #[test]
+    fn names_are_only_replaced_where_they_name_a_file() {
+        let f = fixture("literal");
+        f.engine.copy_in("a.csv", &f.source("o.csv", "x\n1\n")).unwrap();
+        assert_eq!(f.first_text("SELECT 'not a.csv' -- 'a.csv'\n"), "not a.csv");
+        assert_eq!(f.first_text("SELECT \"a.csv\" FROM (SELECT 'column' AS \"a.csv\") t"), "column");
+        assert_eq!(f.first_text("/* 'a.csv' */ SELECT $$'a.csv'$$"), "'a.csv'");
+        assert_eq!(f.first_text("SELECT 'it''s'"), "it's");
+    }
+
+    #[test]
+    fn names_the_file_system_cannot_hold_still_work() {
+        let f = fixture("alias");
+        let source = f.source("o.csv", "x\n1\n2\n");
+        for name in ["hf:org/repo?.csv", "A.csv", "a.CSV", "year=2025/part.csv", "it's.csv"] {
+            f.engine.copy_in(name, &source).unwrap();
+            let quoted = literal(name);
+            assert_eq!(f.first_int(&format!("SELECT count(*) FROM read_csv_auto({quoted})")), 2, "{name}");
+            assert_eq!(f.engine.read_file(name).unwrap(), b"x\n1\n2\n", "{name}");
+        }
+    }
+
+    #[test]
+    fn copy_to_a_relative_name_stays_inside_and_can_be_read_back() {
+        let f = fixture("copy");
+        f.rows("COPY (SELECT 7 AS v) TO 'out.parquet' (FORMAT PARQUET, COMPRESSION ZSTD)").unwrap();
+        let bytes = f.engine.read_file("out.parquet").unwrap();
+        assert_eq!(&bytes[..4], b"PAR1");
+        assert_eq!(f.first_int("SELECT CAST(v AS BIGINT) FROM read_parquet('out.parquet')"), 7);
+        // A LIKE ... TO inside the copied query is not a target.
+        f.rows("COPY (SELECT 'abc' SIMILAR TO 'abc' AS m) TO 'm.csv'").unwrap();
+        assert!(String::from_utf8(f.engine.read_file("m.csv").unwrap()).unwrap().contains("true"));
+        f.engine.drop_file("out.parquet").unwrap();
+        assert!(f.engine.read_file("out.parquet").is_err());
+    }
+
+    #[test]
+    fn nothing_outside_the_engine_folder_can_be_read_or_written() {
+        let f = fixture("sandbox");
+        let secret = slashed(&f.source("secret.txt", "password"));
+        let target = slashed(&f.folder.join("written.csv"));
+        for sql in [
+            format!("SELECT * FROM read_text({})", literal(&secret)),
+            format!("SELECT * FROM {}", literal(&secret)),
+            "SELECT * FROM read_text('../../secret.txt')".to_string(),
+            format!("COPY (SELECT 1) TO {}", literal(&target)),
+            format!("ATTACH {}", literal(&slashed(&f.folder.join("x.db")))),
+            "SET enable_external_access = true".to_string(),
+            format!("SET allowed_directories = [{}]", literal(&slashed(&f.folder))),
+            "INSTALL httpfs".to_string(),
+        ] {
+            assert!(f.rows(&sql).is_err(), "should be refused: {sql}");
+        }
+        // A relative target, however it is spelled, is a file of the engine and not a path on this computer.
+        f.rows("COPY (SELECT 1) TO '../../written.csv'").unwrap();
+        assert!(f.engine.read_file("../../written.csv").is_ok());
+        assert!(!f.folder.join("written.csv").exists());
+        assert!(!f.folder.parent().unwrap().join("written.csv").exists());
+    }
+
+    #[test]
+    fn writing_to_a_registered_name_leaves_the_original_alone() {
+        let f = fixture("original");
+        let source = f.source("mine.csv", "x\n1\n");
+        f.engine.copy_in("mine.csv", &source).unwrap();
+        f.rows("COPY (SELECT 99 AS x) TO 'mine.csv'").unwrap();
+        assert_eq!(std::fs::read_to_string(&source).unwrap(), "x\n1\n");
+    }
+
+    #[test]
+    fn several_statements_run_and_the_last_result_is_returned() {
+        let f = fixture("multi");
+        assert_eq!(f.first_int("CREATE TEMP TABLE t AS SELECT 41::BIGINT AS v; UPDATE t SET v = v + 1; SELECT v FROM t"), 42);
+        let empty = f.engine.query(f.session, "SELECT 1 AS a, 'x' AS b WHERE false").unwrap();
+        let reader = StreamReader::try_new(std::io::Cursor::new(empty), None).unwrap();
+        assert_eq!(reader.schema().fields().len(), 2, "an empty result keeps its columns");
+    }
+
+    #[test]
+    fn a_repeatable_sample_repeats() {
+        let f = fixture("sample");
+        let sql = "SELECT string_agg(CAST(range AS VARCHAR), ',') FROM (SELECT * FROM range(500000) USING SAMPLE reservoir(20 ROWS) REPEATABLE (42))";
+        let first = f.first_text(sql);
+        for _ in 0..3 {
+            assert_eq!(f.first_text(sql), first);
+        }
+        assert!(f.first_int("SELECT CAST(current_setting('threads') AS BIGINT)") >= 1);
+    }
+
+    #[test]
+    fn errors_name_the_file_as_the_studio_does() {
+        let f = fixture("errors");
+        f.engine.copy_in("t.csv", &f.source("o.csv", "x\n1\n")).unwrap();
+        let error = f.rows("SELECT missing FROM read_csv_auto('t.csv')").unwrap_err();
+        assert!(error.contains("missing"), "{error}");
+        assert!(!error.contains("dlway-engine-test"), "{error}");
+        let closed = f.engine.open_session().unwrap();
+        f.engine.close_session(closed);
+        assert!(f.engine.query(closed, "SELECT 1").is_err());
+    }
+
+    #[test]
+    #[ignore = "downloads DuckDB's icu extension"]
+    fn named_time_zones_work_after_the_lock_down() {
+        let folder = std::env::temp_dir().join(format!("dlway-engine-test-icu-{}", std::process::id()));
+        let engine = Engine::new(folder.join("engine"), Some(folder.join("extensions")));
+        let session = engine.open_session().unwrap();
+        engine.query(session, "SELECT timezone('Asia/Karachi', TIMESTAMPTZ '2020-01-01 10:00:00+00')").unwrap();
+        for session in [session, engine.open_session().unwrap()] {
+            let bytes = engine.query(session, "SELECT current_setting('TimeZone')").unwrap();
+            let batch = StreamReader::try_new(std::io::Cursor::new(bytes), None).unwrap().next().unwrap().unwrap();
+            assert_eq!(batch.column(0).as_any().downcast_ref::<StringArray>().unwrap().value(0), "UTC");
+        }
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+}

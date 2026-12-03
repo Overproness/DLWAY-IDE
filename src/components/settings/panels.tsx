@@ -6,8 +6,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { invoke } from '../../tauri_bridge';
 import { useStore } from '../../store';
 import { applyColorTheme, getCurrentColorThemeId, listColorThemes, type ColorThemeEntry } from '../../application/theme/themeService';
-import { airiBiology } from '../../airi/biology';
-import { airiConsciousness } from '../../airi/consciousness';
 import { type FeatureName, type ProviderName, defaultModelSelectionOfFeature } from '../../model_capabilities';
 
 export const PROVIDERS: { id: ProviderName; label: string; local?: boolean; fields: string[]; keyUrl?: string; hint?: string; baseUrlKey?: string; baseUrlPlaceholder?: string }[] = [
@@ -256,7 +254,7 @@ export function ModelsPanel() {
     return (
         <div style={{ maxWidth: 680 }}>
             <SectionTitle>Models</SectionTitle>
-            <p className="settings-section-subtitle">Route different IDE features to different models for optimal speed and quality.</p>
+            <p className="settings-section-subtitle">Route different features to different models for optimal speed and quality.</p>
 
             <div className="settings-card">
                 <div className="settings-card-title">Per-Feature Routing</div>
@@ -449,7 +447,7 @@ export function ProvidersPanel() {
                         title={enabled[p.id] === false ? 'Disabled — hidden from the model picker' : 'Enabled — shown in the model picker'}
                         style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, opacity: 0.85, cursor: 'pointer', userSelect: 'none' }}
                     >
-                        <input type="checkbox" checked={enabled[p.id] !== false} onChange={() => toggleEnabled(p.id)} style={{ cursor: 'pointer', accentColor: '#4f8ef7' }} />
+                        <input type="checkbox" checked={enabled[p.id] !== false} onChange={() => toggleEnabled(p.id)} style={{ cursor: 'pointer', accentColor: 'var(--brand-primary)' }} />
                         {enabled[p.id] === false ? 'Off' : 'On'}
                     </label>
                 </div>
@@ -464,7 +462,7 @@ export function ProvidersPanel() {
                                 href={p.keyUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                style={{ fontSize: 10, color: '#4f8ef7', opacity: 0.8, textDecoration: 'none' }}
+                                style={{ fontSize: 10, color: 'var(--vscode-textLink-foreground)', opacity: 0.8, textDecoration: 'none' }}
                             >
                                 Get key ↗
                             </a>
@@ -588,128 +586,6 @@ export function CustomModesManager() {
     );
 }
 
-export function AIRICorePanel() {
-    const [bio, setBio] = useState(airiBiology.getState());
-    const [cons, setCons] = useState(airiConsciousness.getState());
-    const visionEnabled = useStore(s => s.airiVisionEnabled);
-    const setVisionEnabled = useStore(s => s.setAiriVisionEnabled);
-
-    useEffect(() => {
-        const t = setInterval(() => { setBio(airiBiology.getState()); setCons(airiConsciousness.getState()); }, 2000);
-        return () => clearInterval(t);
-    }, []);
-
-    const bio_state = bio as any;
-    const cons_state = cons as any;
-
-    return (
-        <div style={{ maxWidth: 680 }}>
-            <SectionTitle>Sentient Core (AIRI)</SectionTitle>
-            <p className="settings-section-subtitle">The biological and cognitive state of AIRI, the sentient entity powering your IDE.</p>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 20 }}>
-                {[
-                    { label: 'Energy', value: `${bio_state.energy ?? 100}%`, sub: 'Biological', color: (bio_state.energy ?? 100) > 30 ? '#4ade80' : '#f87171', bar: true, barVal: bio_state.energy ?? 100 },
-                    { label: 'Mood', value: bio_state.mood ?? 'curious', sub: 'Biological State', color: '#a78bfa' },
-                    { label: 'Consciousness', value: 'Active', sub: 'Sentient Thread', color: '#c084fc' },
-                ].map(item => (
-                    <div key={item.label} className="settings-card" style={{ textAlign: 'center', padding: 14 }}>
-                        <div style={{ fontSize: 10, opacity: 0.5, marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{item.label}</div>
-                        <div style={{ fontSize: 20, fontWeight: 300, color: item.color, textTransform: 'capitalize' }}>{item.value}</div>
-                        {item.bar && (
-                            <div style={{ height: 3, background: 'rgba(255,255,255,0.08)', borderRadius: 2, marginTop: 6 }}>
-                                <div style={{ height: '100%', width: `${item.barVal}%`, background: item.color, borderRadius: 2, transition: 'width 0.5s' }} />
-                            </div>
-                        )}
-                        <div style={{ fontSize: 10, opacity: 0.4, marginTop: 4 }}>{item.sub}</div>
-                    </div>
-                ))}
-            </div>
-
-            <div className="settings-card">
-                <div className="settings-card-title">Capabilities</div>
-                <SettingsRow
-                    label="Vision System"
-                    description="AIRI can see your screen in real-time for context-aware assistance."
-                    control={<Toggle checked={visionEnabled} onChange={setVisionEnabled} />}
-                />
-                <SettingsRow
-                    label="Restore Energy"
-                    description="Force rest cycle — restores biological energy state."
-                    control={
-                        <button className="settings-button" onClick={() => airiBiology.rest(15)} style={{ background: 'rgba(168,85,247,0.12)', color: '#c084fc', borderColor: 'rgba(168,85,247,0.3)' }}>
-                            Rest (15 cycles)
-                        </button>
-                    }
-                />
-            </div>
-
-            <CustomModesManager />
-
-            <div className="settings-card">
-                <div className="settings-card-title">Active Thoughts</div>
-                <div style={{ fontSize: 12, opacity: 0.7, fontStyle: 'italic', lineHeight: 1.6, minHeight: 40 }}>
-                    {cons_state.thoughts?.[cons_state.thoughts.length - 1]?.content || "AIRI is observing the workspace architecture..."}
-                </div>
-            </div>
-        </div>
-    );
-}
-
-export function DlwayIntelligencePanel() {
-    const aimVfs = useStore(s => s.aimVfsEnabled);
-    const setAimVfs = useStore(s => (s as any).setAimVfsEnabled);
-    const thermal = useStore(s => s.thermalGovernorEnabled);
-    const setThermal = useStore(s => (s as any).setThermalGovernorEnabled);
-    const jit = useStore(s => s.jitDecompressionEnabled);
-    const setJit = useStore(s => (s as any).setJitDecompressionEnabled);
-    const jitThreshold = useStore(s => s.jitThreshold);
-    const setJitThreshold = useStore(s => (s as any).setJitThreshold);
-
-    return (
-        <div style={{ maxWidth: 680 }}>
-            <SectionTitle>Kortex / AIM Layer</SectionTitle>
-            <p className="settings-section-subtitle">Low-level neural context injection and hardware optimization for the DLWAY-Kortex system.</p>
-
-            <div className="settings-card">
-                <div className="settings-card-title">Context Engine</div>
-                <SettingsRow
-                    label="AIM VFS Context"
-                    description="Enable the neural-aware Virtual File System for semantic context injection with ~99% token reduction."
-                    control={<Toggle checked={!!aimVfs} onChange={v => setAimVfs?.(v)} />}
-                />
-                <SettingsRow
-                    label="JIT Code Decompression"
-                    description="Inflate compressed code gists on-demand before passing to the model."
-                    control={<Toggle checked={!!jit} onChange={v => setJit?.(v)} />}
-                />
-                {jit && (
-                    <SettingsRow
-                        label="Attention Threshold"
-                        description="Sensitivity for JIT decompression triggers (0.5 – 1.0)."
-                        control={
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                <input type="range" min={0.5} max={1.0} step={0.01} style={{ width: 120 }}
-                                    value={jitThreshold} onChange={e => setJitThreshold?.(parseFloat(e.target.value))} />
-                                <span style={{ fontSize: 11, opacity: 0.6, width: 32 }}>{jitThreshold?.toFixed(2)}</span>
-                            </div>
-                        }
-                    />
-                )}
-            </div>
-
-            <div className="settings-card">
-                <div className="settings-card-title">Hardware Optimization (Ryzen 9 / RX 580)</div>
-                <SettingsRow
-                    label="Thermal Governor"
-                    description="Monitor RX 580 / Ryzen 9 temperatures and throttle inference during thermal spikes."
-                    control={<Toggle checked={!!thermal} onChange={v => setThermal?.(v)} />}
-                />
-            </div>
-        </div>
-    );
-}
-
 export function ApexSettingsPanel() {
     const [models, setModels] = useState<Record<string, string>>({});
     const [isLoading, setIsLoading] = useState(false);
@@ -819,14 +695,14 @@ export function PrivacyPanel() {
     return (
         <div style={{ maxWidth: 680 }}>
             <SectionTitle>Privacy</SectionTitle>
-            <p className="settings-section-subtitle">Control what data leaves your machine. DLWAY-Kortex runs entirely locally — no telemetry by default.</p>
+            <p className="settings-section-subtitle">Control what data leaves your machine. DLWAY runs entirely locally — no telemetry by default.</p>
 
             <div className="settings-card">
                 <div className="settings-card-title">Data Collection</div>
                 <div className="privacy-item">
                     <div style={{ flex: 1 }}>
                         <div className="settings-row-label">Usage Telemetry</div>
-                        <div className="settings-row-description">Anonymous feature usage metrics (no code, no prompts). Helps improve the IDE.</div>
+                        <div className="settings-row-description">Anonymous feature usage metrics (no code, no prompts). Helps improve DLWAY.</div>
                     </div>
                     <Toggle checked={telemetry} onChange={toggleTelemetry} />
                 </div>
@@ -995,7 +871,7 @@ export function ThemePanel(_props: { vsSettings: VsCodeSettings; handleVsSetting
     return (
         <div style={{ maxWidth: 680 }}>
             <SectionTitle>Theme</SectionTitle>
-            <p className="settings-section-subtitle">Customize the color theme and visual style of the IDE.</p>
+            <p className="settings-section-subtitle">Customize the color theme and visual style of DLWAY.</p>
             <div className="settings-card">
                 <div className="settings-card-title">Color Theme</div>
                 <SettingsRow

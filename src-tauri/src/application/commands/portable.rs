@@ -132,6 +132,14 @@ pub fn handle_link(app: &AppHandle, url: &str) {
     }
 }
 
+/// A `dlway://` link made inside the app (the Studio's "Train on GPU"), handled as if the operating system had delivered it.
+#[tauri::command]
+pub fn portable_deliver_link(app: AppHandle, url: String) -> Result<(), String> {
+    portable::parse_deep_link(&url)?;
+    handle_link(&app, &url);
+    Ok(())
+}
+
 /// Whether a link is waiting, without taking it: the shell opens the panel for it, and the panel takes it.
 #[tauri::command]
 pub fn portable_peek_link() -> bool {
@@ -190,10 +198,14 @@ pub fn portable_events(path: String, run_id: String, offset: u64) -> Result<Even
 
 // ── D-4: the environment ───────────────────────────────────────────────────────────────────────
 
-/// The Python to run the runner with: the one the person chose, `DLWAY_PYTHON`, a `.venv` in the project, then the one on the path.
+/// The Python to run the runner with: the one the person chose, the project's selected environment, `DLWAY_PYTHON`, a `.venv` in the project, then the one on the path.
 fn python_for(root: &Path, chosen: Option<&str>) -> Result<String, String> {
     if let Some(chosen) = chosen.filter(|c| !c.trim().is_empty()) {
         return Ok(chosen.to_string());
+    }
+    // The project's own choice (DLWAY: Manage Python) comes before anything the machine happens to have.
+    if let Some(env) = crate::domain::pyenv::config::selected_env(root) {
+        return Ok(env.python.display().to_string());
     }
     if let Ok(env) = std::env::var("DLWAY_PYTHON") {
         if !env.trim().is_empty() {

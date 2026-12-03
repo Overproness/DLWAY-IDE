@@ -223,7 +223,7 @@ const McpStorePanel: React.FC = () => {
                     </h1>
                     <p className="mcp-store-sub">
                         {view === 'store'
-                            ? 'Same model as Antigravity MCP Store: Install registers config; the IDE spawns an external MCP process.'
+                            ? 'Same model as Antigravity MCP Store: Install registers config; DLWAY spawns an external MCP process.'
                             : view === 'manage'
                             ? 'Toggle servers, refresh tools, or edit raw JSON (Antigravity: Manage MCP Servers → View raw config).'
                             : 'Edit mcp_servers.json here (Antigravity opens mcp_config.json inline). Save reloads all MCP servers.'}

@@ -162,7 +162,7 @@ const App: React.FC = () => {
     }, []);
 
     return (
-        <div id="vscodium-app-root" style={{ width: '100%', height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div id="dlway-app-root" style={{ width: '100%', height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <Suspense fallback={null}>
                 <CommandPalette />
                 <QuickOpen />

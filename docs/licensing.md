@@ -1,14 +1,14 @@
 # Licensing questions
 
-DLWAY IDE uses the same two-licence model as DLWAY: the source is available, non-commercial use is free, and businesses buy a commercial licence. The legal text is in [LICENSE.md](../LICENSE.md) (the DLWAY Community License). This page explains it in plain words; where the two differ, the licence text wins.
+The DLWAY desktop app uses the same two-licence model as the DLWAY Web Studio: the source is available, non-commercial use is free, and businesses buy a commercial licence. The legal text is in [LICENSE.md](../LICENSE.md) (the DLWAY Community License). This page explains it in plain words; where the two differ, the licence text wins.
 
-## Who can use DLWAY IDE for free?
+## Who can use DLWAY for free?
 
 Anyone using it for a non-commercial purpose: students, teachers, researchers, hobbyists, and non-commercial organisations such as charities, schools, universities, public research bodies and government institutions. They may use, copy, change and share it.
 
 ## What counts as commercial use?
 
-Any use by or for a for-profit business, including internal use by its staff, and offering DLWAY IDE or a changed version of it as part of a paid or commercial product or service. Commercial use needs a commercial licence: write to info@dlway.org.
+Any use by or for a for-profit business, including internal use by its staff, and offering DLWAY or a changed version of it as part of a paid or commercial product or service. Commercial use needs a commercial licence: write to info@dlway.org.
 
 ## Can I fork it?
 
@@ -18,12 +18,12 @@ Yes, for non-commercial purposes. If you share your fork, or let others use it o
 
 They cover what DLWAY wrote. Other code keeps its own licence:
 
-- The application DLWAY IDE started from, [H4D3ZS/vscodium-rust](https://github.com/H4D3ZS/vscodium-rust), is under the MIT License ([notice](../LICENSE-UPSTREAM-MIT.txt)). Anyone can still get that original code from its own repository on MIT terms.
+- The application DLWAY started from, [H4D3ZS/vscodium-rust](https://github.com/H4D3ZS/vscodium-rust), is under the MIT License ([notice](../LICENSE-UPSTREAM-MIT.txt)). Anyone can still get that original code from its own repository on MIT terms.
 - `kortex/` has its own terms ([kortex/LICENSE](../kortex/LICENSE)).
 - `claurst/` is under the GNU GPL version 3.
 - Packages and bundled programs are listed in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
-## Is DLWAY IDE open source?
+## Is DLWAY open source?
 
 Not by the Open Source Initiative's definition, which does not allow limits on commercial use. "Source-available" or "fair-code" is the accurate description.
 

@@ -3,6 +3,8 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { invoke } from '../tauri_bridge';
 import { useStore } from '../store';
 import DlwayAppIcon from './DlwayAppIcon';
+import { version as APP_VERSION } from '../../package.json';
+import { AI_ENGINEER_TAGLINE } from '../lib/aiEngineerManifesto';
 
 // ---------------------------------------------------------------------------
 // Tauri window helpers
@@ -244,7 +246,7 @@ function executeMenuAction(item: string) {
             }
             break;
         case 'New Agents Window':
-            store.openAiriPanel?.();
+            store.openChatPanel?.();
             void store.createNewSession?.();
             break;
         case 'Open Folder...':
@@ -392,11 +394,10 @@ function executeMenuAction(item: string) {
             store.setActiveSidebarView('steering-view');
             break;
         case 'Toggle Chat Panel':
-        case 'Toggle AIRI Panel':
-            store.isAiriPanelOpen && store.isRightSidebarOpen ? store.closeAiriPanel() : store.openAiriPanel();
+            store.isChatPanelOpen && store.isRightSidebarOpen ? store.closeChatPanel() : store.openChatPanel();
             break;
         case 'Open Chat':
-            store.openAiriPanel();
+            store.openChatPanel();
             break;
         // External browser hidden:
         // case 'Launch External Browser':
@@ -485,7 +486,7 @@ function executeMenuAction(item: string) {
             exec?.('workbench.action.showWelcome');
             break;
         case 'About':
-            alert('DLWAY IDE\nVS Code-native shell · Agentic chat · PyTorch ML Studio\n\nNeural VFS · Local Ollama BYOB');
+            alert(`DLWAY ${APP_VERSION}\nDeep Learning, Your Way.\n\n${AI_ENGINEER_TAGLINE}\n\ndlway.org`);
             break;
 
         default:
@@ -519,7 +520,7 @@ const TitleBar: React.FC = () => {
     const [gearOpen, setGearOpen] = useState(false);
     const gearRef = useRef<HTMLDivElement>(null);
 
-    const isAiriPanelOpen = useStore(state => state.isAiriPanelOpen);
+    const isChatPanelOpen = useStore(state => state.isChatPanelOpen);
     const isAgentThinking = useStore(state => state.isAgentThinking);
     const activeRoot = useStore(state => state.activeRoot);
     // Native VSCode layout toggles (primary sidebar / panel / secondary sidebar).
@@ -559,7 +560,7 @@ const TitleBar: React.FC = () => {
     // Gear (Manage) menu actions — VSCode/Antigravity entry points.
     const gearItems: { label: string; shortcut?: string; run: () => void; separatorBefore?: boolean }[] = [
         { label: 'Editor Settings', run: () => openSettings('user') },
-        { label: 'Open IDE User Settings', shortcut: 'Ctrl+,', run: () => openSettings('user') },
+        { label: 'Open User Settings', shortcut: 'Ctrl+,', run: () => openSettings('user') },
         { label: 'Extensions', shortcut: 'Ctrl+Shift+X', separatorBefore: true, run: () => setActiveSidebarView('extensions-view') },
         { label: 'Keyboard Shortcuts', shortcut: 'Ctrl+K Ctrl+S', run: () => (window as any).executeCommand?.('workbench.action.openGlobalKeybindings') },
         { label: 'Tasks', separatorBefore: true, run: () => { try { (window as any).executeCommand?.('workbench.action.tasks.runTask'); } catch { /* */ } } },
@@ -575,12 +576,12 @@ const TitleBar: React.FC = () => {
         setActiveMenu(null);
     }, []);
 
-    const handleAiriClick = useCallback(() => {
+    const handleChatClick = useCallback(() => {
         const s = useStore.getState();
-        if (s.isAiriPanelOpen) {
-            s.closeAiriPanel?.();
+        if (s.isChatPanelOpen) {
+            s.closeChatPanel?.();
         } else {
-            s.openAiriPanel?.();
+            s.openChatPanel?.();
         }
     }, []);
 
@@ -590,8 +591,8 @@ const TitleBar: React.FC = () => {
     }, []);
 
     const rootName = activeRoot
-        ? activeRoot.split(/[\\/]/).filter(Boolean).pop() ?? 'DLWAY IDE'
-        : 'DLWAY IDE';
+        ? activeRoot.split(/[\\/]/).filter(Boolean).pop() ?? 'DLWAY'
+        : 'DLWAY';
 
     // Programmatic drag on mousedown of the bare title bar (not on buttons),
     // mirroring Tauri's own drag-region script: the first press starts a native
@@ -654,7 +655,7 @@ const TitleBar: React.FC = () => {
             )}
             {/* ── Left: logo + menus ── */}
             <div className="title-bar-left" ref={menuRef}>
-                {/* IDE logo */}
+                {/* DLWAY logo */}
                 <div
                     className="ide-logo hoverable"
                     title={rootName}
@@ -739,7 +740,7 @@ const TitleBar: React.FC = () => {
                 </div>
             </div>
 
-            {/* ── Right: layout toggles + AIRI button + window controls ── */}
+            {/* ── Right: layout toggles + chat button + window controls ── */}
             <div className="title-bar-right" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
                 {/* Gear (Manage) menu — Antigravity-style settings entry points */}
                 <div ref={gearRef} style={{ position: 'relative', marginRight: '4px' }}>
@@ -812,20 +813,20 @@ const TitleBar: React.FC = () => {
                             display: 'flex',
                             alignItems: 'center',
                             padding: '4px',
-                            opacity: isAiriPanelOpen ? 1 : 0.3,
-                            color: isAiriPanelOpen ? 'var(--vscode-titleBar-activeForeground, #ccc)' : 'inherit',
+                            opacity: isChatPanelOpen ? 1 : 0.3,
+                            color: isChatPanelOpen ? 'var(--vscode-titleBar-activeForeground, #ccc)' : 'inherit',
                             transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
                         }}
                     >
                         <i className="codicon codicon-shield" style={{ fontFamily: 'codicon', fontStyle: 'normal', fontSize: '13px' }} />
                     </div>
 
-                    {/* AIRI toggle button */}
+                    {/* Chat toggle button */}
                     <div
                         role="button"
-                        className={`title-toggle-btn ${isAiriPanelOpen ? 'active' : ''}`}
-                        title={isAiriPanelOpen ? 'Close Chat Panel' : 'Open Chat Panel'}
-                        onClick={handleAiriClick}
+                        className={`title-toggle-btn ${isChatPanelOpen ? 'active' : ''}`}
+                        title={isChatPanelOpen ? 'Close Chat Panel' : 'Open Chat Panel'}
+                        onClick={handleChatClick}
                     >
                         {isAgentThinking ? (
                             <i className="codicon codicon-loading codicon-modifier-spin" style={{ fontSize: '14px' }} />
@@ -834,7 +835,7 @@ const TitleBar: React.FC = () => {
                         )}
                         <span style={{ letterSpacing: '0.3px', whiteSpace: 'nowrap' }}>Chat</span>
 
-                        {isAiriPanelOpen && (
+                        {isChatPanelOpen && (
                             <i
                                 className="codicon codicon-add hoverable"
                                 title="New Chat (Ctrl+T)"

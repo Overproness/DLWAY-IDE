@@ -111,7 +111,7 @@ impl TaskPlanner {
         json!({
             "state": state,
             "steps": steps,
-            "metadata": "Sentient IDE Task Framework"
+            "metadata": "DLWAY Sentient Task Framework"
         })
     }
 }

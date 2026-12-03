@@ -21,9 +21,8 @@ export interface LayoutSlice {
     layoutMode: 'editor' | 'ml-studio' | 'browser-preview';
     /** True while the external stealth-Firefox OS window is (expected to be) running. */
     externalBrowserActive: boolean;
-    isAiriOpen: boolean;
     isComposerOpen: boolean;
-    isAiriPanelOpen: boolean;
+    isChatPanelOpen: boolean;
 
     // Actions
     toggleSidebar: () => void;
@@ -41,11 +40,10 @@ export interface LayoutSlice {
     setCommandPaletteQuery: (query: string) => void;
     setLayoutMode: (mode: 'editor' | 'ml-studio' | 'browser-preview' | 'browser' | 'browser-ml') => void;
     setExternalBrowserActive: (active: boolean) => void;
-    toggleAiri: (open?: boolean) => void;
     toggleComposer: (open?: boolean) => void;
-    toggleAiriPanel: () => void;
-    openAiriPanel: () => void;
-    closeAiriPanel: () => void;
+    toggleChatPanel: () => void;
+    openChatPanel: () => void;
+    closeChatPanel: () => void;
     // Zen mode
     isZenMode: boolean;
     toggleZenMode: () => void;
@@ -90,9 +88,8 @@ export const createLayoutSlice: StateCreator<AppState, [], [], LayoutSlice> = (s
     commandPaletteQuery: '',
     layoutMode: 'editor',
     externalBrowserActive: false,
-    isAiriOpen: true,
     isComposerOpen: false,
-    isAiriPanelOpen: true,
+    isChatPanelOpen: true,
     isZenMode: false,
     isGitBlameVisible: false,
     isOutlinePanelOpen: false,
@@ -111,8 +108,8 @@ export const createLayoutSlice: StateCreator<AppState, [], [], LayoutSlice> = (s
     toggleRightSidebar: () => set((s) => {
         const open = !s.isRightSidebarOpen;
         return open
-            ? { isRightSidebarOpen: true, isAiriPanelOpen: true }
-            : { isRightSidebarOpen: false, isAiriPanelOpen: false };
+            ? { isRightSidebarOpen: true, isChatPanelOpen: true }
+            : { isRightSidebarOpen: false, isChatPanelOpen: false };
     }),
     setTheme: (theme) => {
         set({ theme });
@@ -140,11 +137,10 @@ export const createLayoutSlice: StateCreator<AppState, [], [], LayoutSlice> = (s
         layoutMode: mode === 'browser' || mode === 'browser-ml' ? 'browser-preview' : mode,
     }),
     setExternalBrowserActive: (externalBrowserActive) => set({ externalBrowserActive }),
-    toggleAiri: (open?) => set((s) => ({ isAiriOpen: open !== undefined ? open : !s.isAiriOpen })),
     toggleComposer: (open?) => set((s) => ({ isComposerOpen: open !== undefined ? open : !s.isComposerOpen })),
-    toggleAiriPanel: () => set((s) => ({ isRightSidebarOpen: true, isAiriPanelOpen: !s.isAiriPanelOpen })),
-    openAiriPanel: () => set({ isRightSidebarOpen: true, isAiriPanelOpen: true }),
-    closeAiriPanel: () => set({ isAiriPanelOpen: false, isRightSidebarOpen: false }),
+    toggleChatPanel: () => set((s) => ({ isRightSidebarOpen: true, isChatPanelOpen: !s.isChatPanelOpen })),
+    openChatPanel: () => set({ isRightSidebarOpen: true, isChatPanelOpen: true }),
+    closeChatPanel: () => set({ isChatPanelOpen: false, isRightSidebarOpen: false }),
     toggleZenMode: () => set((s) => ({ isZenMode: !s.isZenMode })),
     toggleGitBlame: () => set((s) => ({ isGitBlameVisible: !s.isGitBlameVisible })),
     toggleOutlinePanel: () => set((s) => ({ isOutlinePanelOpen: !s.isOutlinePanelOpen })),

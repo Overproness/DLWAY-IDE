@@ -48,18 +48,6 @@ async function openFileInternal(path: string, withPreview: boolean): Promise<voi
         } catch { /* fall through to raw JSON */ }
     }
 
-    if (path.toLowerCase().endsWith('.aim')) {
-        const filename = path.replace(/\\/g, '/').split('/').pop() ?? path;
-        const id = `tab-${Date.now()}-${Math.random()}`;
-        const tab = { id, filename, path, content: '', isModified: false, language: '', type: 'aim' } as unknown as EditorTab;
-        useStore.setState((state) => {
-            const history = state.tabHistory.slice(0, state.tabHistoryIndex + 1);
-            history.push(id);
-            return { tabs: [...state.tabs, tab], activeTabId: id, tabHistory: history, tabHistoryIndex: history.length - 1 };
-        });
-        return;
-    }
-
     const content = await fileRepository.read(path);
     const filename = path.replace(/\\/g, '/').split('/').pop() ?? path;
     const id = `tab-${Date.now()}-${Math.random()}`;

@@ -31,7 +31,7 @@ const InferenceBackendPanel: React.FC = () => {
         <div style={{ maxWidth: 640, display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ fontSize: 13, fontWeight: 600 }}>Inference Backend</div>
             <p style={{ fontSize: 11, opacity: 0.65, margin: 0 }}>
-                Ollama is the default local stack. llama.cpp (Kortex) is the power tier for GGUF + AIM context.
+                Ollama is the default local stack. llama.cpp (llama-server) is the alternative for GGUF models.
             </p>
 
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer' }}>
@@ -60,7 +60,7 @@ const InferenceBackendPanel: React.FC = () => {
                     checked={backend === 'llama-cpp'}
                     onChange={() => setBackend('llama-cpp')}
                 />
-                llama.cpp / Kortex — {statusDot(llamaCppStatus)}
+                llama.cpp — {statusDot(llamaCppStatus)}
             </label>
 
             {backend === 'llama-cpp' && (

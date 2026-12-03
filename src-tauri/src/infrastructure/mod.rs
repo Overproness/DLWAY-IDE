@@ -16,4 +16,5 @@ pub mod airi_bridge;
 pub mod claurst_bridge;
 pub mod ghost_runtime;
 pub mod hermes_gateway;
+pub mod legacy_identifier;
 pub mod system_profile;

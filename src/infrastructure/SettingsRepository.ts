@@ -16,8 +16,6 @@ const LEGACY_LOCALSTORAGE_KEYS = [
     'void.globalSettings',
     'reasoning.budget',
     'settings.item',
-    'airi.companion',
-    'airi.autonomous24x7',
 ] as const;
 
 const MIGRATION_FLAG = 'ui-settings.migrated.v1';

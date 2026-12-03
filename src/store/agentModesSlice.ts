@@ -1,4 +1,4 @@
-// Agent modes slice: mode/model/backend toggles, planner, AIRI, custom modes, hooks, steering.
+// Agent modes slice: mode/model/backend toggles, planner, custom modes, hooks, steering.
 // Split from agentSlice.ts; combined in the agentSlice.ts barrel.
 
 import type { StateCreator } from 'zustand';
@@ -36,17 +36,12 @@ export interface AgentModesSlice {
     agentRootAccess: boolean;
     agentHooks: { id: string; pattern: string; prompt: string; enabled: boolean; trigger?: string; name?: string }[];
     globalSteeringRule: string;
-    agentUiMode: 'chat' | 'airi';
     /** Cursor-style chat: hide raw tool names/JSON in panel; tooling lives in terminal. */
     agentCleanUi: boolean;
     ttsStrategy: 'elevenlabs' | 'openai' | 'browser' | 'qwen' | 'qwen-native';
-    airiVisionEnabled: boolean;
-    airiVisionModel: string;
     customModes: CustomMode[];
     addCustomMode: (m: CustomMode) => void;
     removeCustomMode: (id: string) => void;
-    airiConsciousnessEnabled: boolean;
-    airiConsciousnessModel: string;
     taskPlannerState: any | null;
     isPlanMode: boolean;
     isCascadeWriteMode: boolean;
@@ -68,11 +63,6 @@ export interface AgentModesSlice {
     /** Fire all enabled hooks whose trigger matches the given event (e.g. 'on_commit'). */
     fireHooks: (trigger: string, context?: string) => void;
     setGlobalSteeringRule: (rule: string) => void;
-    setAiriVisionEnabled: (v: boolean) => void;
-    setAiriVisionModel: (model: string) => void;
-    setAiriConsciousnessEnabled: (v: boolean) => void;
-    setAiriConsciousnessModel: (model: string) => void;
-    setAgentUiMode: (mode: 'chat' | 'airi') => void;
     setAgentCleanUi: (v: boolean) => void;
     setTtsStrategy: (strategy: 'elevenlabs' | 'openai' | 'browser' | 'qwen' | 'qwen-native') => void;
     setArtifactReviewPolicy: (policy: 'always_proceed' | 'request_review') => void;
@@ -113,34 +103,19 @@ export const createAgentModesSlice: StateCreator<AppState, [], [], AgentModesSli
         { id: '2', pattern: 'src/backend/*.rs', prompt: 'Ensure all public functions have rustdoc comments.', enabled: false },
     ],
     globalSteeringRule: '',
-    agentUiMode: (localStorage.getItem('agentUiMode') as 'chat' | 'airi') || 'chat',
     agentCleanUi: (typeof localStorage !== 'undefined') ? localStorage.getItem('agent.cleanUi') !== '0' : true,
     ttsStrategy: (localStorage.getItem('ttsStrategy') as any) || 'elevenlabs',
     customModes: loadCustomModes(),
     addCustomMode: (m: CustomMode) => set((s: any) => {
         const next = [...(s.customModes || []).filter((x: CustomMode) => x.id !== m.id), m];
-        try { localStorage.setItem('airi.customModes', JSON.stringify(next)); } catch { }
+        try { localStorage.setItem('agent.customModes', JSON.stringify(next)); } catch { }
         return { customModes: next };
     }),
     removeCustomMode: (id: string) => set((s: any) => {
         const next = (s.customModes || []).filter((x: CustomMode) => x.id !== id);
-        try { localStorage.setItem('airi.customModes', JSON.stringify(next)); } catch { }
+        try { localStorage.setItem('agent.customModes', JSON.stringify(next)); } catch { }
         return { customModes: next };
     }),
-    airiVisionEnabled: (typeof localStorage !== 'undefined' && localStorage.getItem('airi.vision.enabled') === '1' && !!localStorage.getItem('airi.vision.model')?.trim()) || false,
-    airiVisionModel: (() => {
-        if (typeof localStorage === 'undefined') return '';
-        const saved = localStorage.getItem('airi.vision.model') || '';
-        if (saved === 'qwen2.5vl:72b') { localStorage.removeItem('airi.vision.model'); return ''; }
-        return saved;
-    })(),
-    airiConsciousnessEnabled: (typeof localStorage !== 'undefined' && localStorage.getItem('airi.consciousness.enabled') === '1') || false,
-    airiConsciousnessModel: (() => {
-        if (typeof localStorage === 'undefined') return '';
-        const saved = localStorage.getItem('airi.consciousness.model') || '';
-        if (saved === 'airi-fast:latest') { localStorage.removeItem('airi.consciousness.model'); return ''; }
-        return saved;
-    })(),
     taskPlannerState: null,
     isPlanMode: false,
     isCascadeWriteMode: (typeof localStorage !== 'undefined') && localStorage.getItem('agent.cascadeWrite') === '1',
@@ -199,68 +174,6 @@ export const createAgentModesSlice: StateCreator<AppState, [], [], AgentModesSli
     },
     setGlobalSteeringRule: (rule) => set({ globalSteeringRule: rule }),
 
-    setAiriVisionEnabled: (enabled) => {
-        if (enabled) {
-            const currentModel = get().airiVisionModel;
-            if (!currentModel || currentModel.trim() === '') {
-                alert('Please specify an AI vision model tag in the settings/AIRI panel first.');
-                set({ airiVisionEnabled: false });
-                try { localStorage.setItem('airi.vision.enabled', '0'); } catch { }
-                return;
-            }
-        }
-        try { localStorage.setItem('airi.vision.enabled', enabled ? '1' : '0'); } catch { }
-        set({ airiVisionEnabled: enabled });
-        (async () => {
-            try {
-                const mod = await import('../airi/vision-system');
-                if (enabled) await mod.airiVision.start();
-                else if (typeof (mod.airiVision as any).stop === 'function') (mod.airiVision as any).stop();
-            } catch (err) { console.warn('[store] toggling AIRI vision failed:', err); }
-        })();
-    },
-    setAiriVisionModel: (model) => {
-        try { localStorage.setItem('airi.vision.model', model); } catch { }
-        set({ airiVisionModel: model });
-        if (!model || model.trim() === '') {
-            set({ airiVisionEnabled: false });
-            try { localStorage.setItem('airi.vision.enabled', '0'); } catch { }
-        } else {
-            (async () => {
-                try {
-                    const { visionAnalyzer } = await import('../airi/vision-analysis');
-                    if (typeof (visionAnalyzer as any).reconfigure === 'function') (visionAnalyzer as any).reconfigure({ model });
-                } catch { }
-            })();
-        }
-    },
-    setAiriConsciousnessEnabled: (enabled) => {
-        try { localStorage.setItem('airi.consciousness.enabled', enabled ? '1' : '0'); } catch { }
-        set({ airiConsciousnessEnabled: enabled });
-        (async () => {
-            try {
-                const { airiConsciousness } = await import('../airi/consciousness');
-                if (enabled) {
-                    if (typeof (airiConsciousness as any).resumeThoughts === 'function') (airiConsciousness as any).resumeThoughts();
-                    else if (typeof (airiConsciousness as any).wakeUp === 'function') (airiConsciousness as any).wakeUp();
-                    else if (typeof (airiConsciousness as any).start === 'function') (airiConsciousness as any).start();
-                } else if (typeof (airiConsciousness as any).pauseThoughts === 'function') {
-                    (airiConsciousness as any).pauseThoughts();
-                }
-            } catch (err) { console.warn('[store] toggling consciousness failed:', err); }
-        })();
-    },
-    setAiriConsciousnessModel: (model) => {
-        try { localStorage.setItem('airi.consciousness.model', model); } catch { }
-        set({ airiConsciousnessModel: model });
-        (async () => {
-            try {
-                const { airiConsciousness } = await import('../airi/consciousness');
-                if (typeof (airiConsciousness as any).reconfigure === 'function') (airiConsciousness as any).reconfigure({ model });
-            } catch { }
-        })();
-    },
-    setAgentUiMode: (agentUiMode) => { localStorage.setItem('agentUiMode', agentUiMode); set({ agentUiMode }); },
     setAgentCleanUi: (agentCleanUi) => {
         localStorage.setItem('agent.cleanUi', agentCleanUi ? '1' : '0');
         set({ agentCleanUi });

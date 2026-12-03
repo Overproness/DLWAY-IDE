@@ -36,8 +36,8 @@ pub async fn debug_start(
         "type": "request",
         "command": "initialize",
         "arguments": {
-            "clientID": "dlway-ide",
-            "clientName": "DLWAY IDE",
+            "clientID": "dlway",
+            "clientName": "DLWAY",
             "adapterID": adapter_id,
             "pathFormat": "path",
             "linesStartAt1": true,

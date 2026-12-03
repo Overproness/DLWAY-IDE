@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { classifyModels, modelKey } from '../../model_capabilities';
+import { classifyModels, modelKey } from '../../../model_capabilities';
 
 // Hybrid planner/executor auto-detection. The strongest available model should
 // plan (deep reasoning), the fastest capable model should execute (act/edit).

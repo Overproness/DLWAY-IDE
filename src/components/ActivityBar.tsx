@@ -1,5 +1,8 @@
 import React from 'react';
+import { Package } from 'lucide-react';
 import { useStore } from '../store';
+import { STUDIO_MODULES, openStudioModule } from '../application/studio/studioViews';
+import { openPythonView } from '../application/python/runFile';
 import { invoke } from '../tauri_bridge';
 import { togglePyTorchStudio } from '../application/pytorch/openPyTorchStudio';
 
@@ -27,7 +30,7 @@ const ActivityBar: React.FC = () => {
         { id: 'extensions-view', icon: 'extensions', title: 'Extensions (Ctrl+Shift+X)' },
         // External browser hidden:
         // { id: 'browser-panel', icon: 'globe', title: 'External Browser — live Firefox (Ctrl+Shift+U)', isBrowser: true },
-        { id: 'pytorch-studio', icon: 'flame', title: 'PyTorch ML Studio — friend of AI engineers (click again to close)', isPyTorch: true },
+        { id: 'pytorch-studio', icon: 'flame', title: 'PyTorch ML Studio (click again to close)', isPyTorch: true },
         ...extensionItems
             .filter((ext: any) => {
                 const id = String(ext.id || '').toLowerCase();
@@ -49,43 +52,75 @@ const ActivityBar: React.FC = () => {
             }))
     ];
 
+    // The DLWAY modules open as editor tabs, so their slot lights up with the tab, not with the side bar view.
+    const activeTab = useStore(state => (state.layoutMode === 'editor' ? state.tabs.find(t => t.id === state.activeTabId) : undefined));
+    const dlwayItems = [
+        ...STUDIO_MODULES.map(m => ({ id: m.view as string, icon: m.icon, title: `${m.title}: ${m.description}`, label: m.title, active: activeTab?.studioView === m.view, open: () => openStudioModule(m.view) })),
+        { id: 'python', icon: Package, title: 'Python: environments, packages and GPU', label: 'Python', active: activeTab?.type === 'python', open: () => openPythonView() },
+    ];
+    // The everyday IDE views stay above the modules; canvases, extensions and PyTorch Studio sit below them.
+    const below = ['canvas-view', 'extensions-view', 'pytorch-studio'];
+    const coreItems = items.filter(item => !below.includes(item.id) && !(item as any).isExtension);
+    const otherItems = items.filter(item => !coreItems.includes(item));
+
     // Same picker as Ctrl+K Ctrl+T (components/ColorThemePicker.tsx).
     const openThemePicker = () => (window as any).executeCommand?.('workbench.action.selectTheme');
+
+    const renderViewItem = (item: (typeof items)[number]) => (
+        <div
+            key={item.id}
+            className={`activity-item ${activeView === item.id || ((item as any).isBrowser && externalBrowserActive) || ((item as any).isPyTorch && layoutMode === 'ml-studio') ? 'active' : ''}`}
+            title={item.title}
+            onClick={() => {
+                if ((item as any).isBrowser) {
+                    import('../application/browser/openBrowserPanel').then(m => m.toggleExternalBrowser());
+                    return;
+                }
+                if ((item as any).isPyTorch) {
+                    togglePyTorchStudio();
+                    return;
+                }
+                const store = (window as any).useStore?.getState();
+                if (store && store.layoutMode !== 'editor') {
+                    store.setLayoutMode('editor');
+                }
+                setActiveView(item.id);
+                invoke("check_activation_event", { event: `onView:${item.id}` });
+            }}
+        >
+            <div className="activity-item-icon">
+                {item.base64_icon ? (
+                    <img src={item.base64_icon} style={{ width: '24px', height: '24px', opacity: activeView === item.id ? 1 : 0.6 }} alt="" />
+                ) : (
+                    <i className={`codicon codicon-${item.icon}`} style={{ fontFamily: 'codicon', fontStyle: 'normal' }}></i>
+                )}
+            </div>
+        </div>
+    );
 
     return (
         <aside className="activity-bar" id="activity-bar">
             <div className="activity-bar-top">
-                {items.map(item => (
+                {coreItems.map(renderViewItem)}
+                <div className="activity-separator" role="separator" />
+                {dlwayItems.map(item => (
                     <div
                         key={item.id}
-                        className={`activity-item ${activeView === item.id || ((item as any).isBrowser && externalBrowserActive) || ((item as any).isPyTorch && layoutMode === 'ml-studio') ? 'active' : ''}`}
+                        className={`activity-item ${item.active ? 'active' : ''}`}
                         title={item.title}
-                        onClick={() => {
-                            if ((item as any).isBrowser) {
-                                import('../application/browser/openBrowserPanel').then(m => m.toggleExternalBrowser());
-                                return;
-                            }
-                            if ((item as any).isPyTorch) {
-                                togglePyTorchStudio();
-                                return;
-                            }
-                            const store = (window as any).useStore?.getState();
-                            if (store && store.layoutMode !== 'editor') {
-                                store.setLayoutMode('editor');
-                            }
-                            setActiveView(item.id);
-                            invoke("check_activation_event", { event: `onView:${item.id}` });
-                        }}
+                        role="button"
+                        aria-label={item.label}
+                        aria-pressed={item.active}
+                        data-dlway-module={item.id}
+                        onClick={item.open}
                     >
                         <div className="activity-item-icon">
-                            {item.base64_icon ? (
-                                <img src={item.base64_icon} style={{ width: '24px', height: '24px', opacity: activeView === item.id ? 1 : 0.6 }} alt="" />
-                            ) : (
-                                <i className={`codicon codicon-${item.icon}`} style={{ fontFamily: 'codicon', fontStyle: 'normal' }}></i>
-                            )}
+                            <item.icon className="module-icon" size={20} strokeWidth={1.6} aria-hidden />
                         </div>
                     </div>
                 ))}
+                <div className="activity-separator" role="separator" />
+                {otherItems.map(renderViewItem)}
             </div>
             <div className="activity-bar-bottom">
                 <div

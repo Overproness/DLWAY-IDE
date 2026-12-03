@@ -35,8 +35,7 @@
     "src"
   ],
   "exclude": [
-    "src/airi",
     "src/public",
-    "src/digital-life.ts"
+    "src/studio"
   ]
 }

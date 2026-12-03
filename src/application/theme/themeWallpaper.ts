@@ -1,23 +1,17 @@
 /**
- * Wallpaper and corner sticker that go with Doki themes (or the user's own
- * avatar images from Settings → Avatar). Moved from theme_engine.ts.
+ * Wallpaper and corner sticker that go with Doki themes. Moved from theme_engine.ts.
  */
 
 function clearWallpaper(): void {
     const root = document.documentElement;
-    root.style.setProperty('--airi-sticker', 'none');
-    root.style.setProperty('--airi-wallpaper', 'none');
-    document.body.classList.remove('has-airi-wallpaper');
+    root.style.setProperty('--dlway-sticker', 'none');
+    root.style.setProperty('--dlway-wallpaper', 'none');
+    document.body.classList.remove('has-theme-wallpaper');
 }
 
 /** Show the wallpaper for a theme, if it has one. Returns whether one is shown. */
 export function applyThemeWallpaper(themeName: string): boolean {
-    let customAvatar = false;
-    try {
-        const config = JSON.parse(localStorage.getItem('avatarCustomConfig') || '{}');
-        customAvatar = Boolean(config?.enabled && (config.stickerUrl || config.wallpaperUrl));
-    } catch { /* bad saved config */ }
-    if (!customAvatar && !/doki/i.test(themeName)) {
+    if (!/doki/i.test(themeName)) {
         clearWallpaper();
         return false;
     }
@@ -25,10 +19,6 @@ export function applyThemeWallpaper(themeName: string): boolean {
 }
 
 function applyDokiAssets(themeName: string): boolean {
-    // Check for custom avatar configuration first
-    const customConfig = JSON.parse(localStorage.getItem('avatarCustomConfig') || '{}');
-    const hasCustomAvatar = customConfig?.enabled && (customConfig.stickerUrl || customConfig.wallpaperUrl);
-    
     // Doki Theme Asset CDN Base URLs
     const STICKER_BASE = 'https://doki.assets.unthrottled.io/stickers/vscode/v2';
     const WALLPAPER_BASE = 'https://doki.assets.unthrottled.io/backgrounds/wallpapers/transparent';
@@ -61,18 +51,6 @@ function applyDokiAssets(themeName: string): boolean {
 
     const root = document.documentElement;
     
-    // Apply custom avatar if enabled
-    if (hasCustomAvatar) {
-        if (customConfig.stickerUrl) {
-            root.style.setProperty('--airi-sticker', `url('${customConfig.stickerUrl}')`);
-        }
-        if (customConfig.wallpaperUrl) {
-            root.style.setProperty('--airi-wallpaper', `url('${customConfig.wallpaperUrl}')`);
-        }
-        document.body.classList.add('has-airi-wallpaper');
-        return true; // Skip Doki theme assets when using custom avatar
-    }
-
     // Clean theme name (remove known suffixes for better matching)
     const cleanName = themeName
         .replace('Doki Theme ', '')
@@ -86,15 +64,15 @@ function applyDokiAssets(themeName: string): boolean {
     const assets = assetKey ? themeToAssetPath[assetKey] : null;
 
     if (assets) {
-        root.style.setProperty('--airi-sticker', `url('${STICKER_BASE}${assets.sticker}')`);
-        root.style.setProperty('--airi-wallpaper', `url('${WALLPAPER_BASE}${assets.wallpaper}')`);
-        document.body.classList.add('has-airi-wallpaper');
+        root.style.setProperty('--dlway-sticker', `url('${STICKER_BASE}${assets.sticker}')`);
+        root.style.setProperty('--dlway-wallpaper', `url('${WALLPAPER_BASE}${assets.wallpaper}')`);
+        document.body.classList.add('has-theme-wallpaper');
         return true;
     } else {
         // Fallback or Clear
-        root.style.setProperty('--airi-sticker', 'none');
-        root.style.setProperty('--airi-wallpaper', 'none');
-        document.body.classList.remove('has-airi-wallpaper');
+        root.style.setProperty('--dlway-sticker', 'none');
+        root.style.setProperty('--dlway-wallpaper', 'none');
+        document.body.classList.remove('has-theme-wallpaper');
         return false;
     }
 }

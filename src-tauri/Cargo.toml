@@ -1,11 +1,11 @@
 [package]
-name = "dlway-ide"
+name = "dlway"
 version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
+description = "DLWAY: a desktop IDE for machine learning"
+authors = ["DLWAY"]
 license-file = "../LICENSE.md"
 edition = "2021"
-default-run = "dlway-ide"
+default-run = "dlway"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -13,13 +13,20 @@ default-run = "dlway-ide"
 # The `_lib` suffix may seem redundant but it is necessary
 # to make the lib name unique and wouldn't conflict with the bin name.
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
-name = "dlway_ide_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+name = "dlway_lib"
+# Desktop only. Add "staticlib" (iOS) and "cdylib" (Android) back for mobile targets;
+# in debug builds they cost several GB of disk.
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+# The Studio's query engine (domain/studio/engine.rs). The crate version names DuckDB 1.5.4, the release the
+# web's WebAssembly engine is built from, so both read SQL alike. `bundled` compiles DuckDB itself (a few
+# minutes, once).
+duckdb = { version = "=1.10504.0", features = ["bundled", "json", "parquet"] }
+arrow = { version = "58", default-features = false, features = ["ipc"] }
 boa_engine = "0.20"
 memmap2 = "0.9.10"
 tauri = { version = "2", features = ["protocol-asset"] }
@@ -45,7 +52,7 @@ tree-sitter-typescript = "=0.23.0" # 0.23.2 parser.c fails MSVC 14.50 (C2099)
 tree-sitter-javascript = "0.23"
 tree-sitter-python = "0.23"
 tl = "0.7" # pure-Rust HTML parser, zero transitive deps — used by the Accessibility Checker
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "io-util", "net", "time", "fs"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "io-util", "net", "time", "fs", "process"] }
 walkdir = "2"
 tauri-plugin-dialog = "2"
 portable-pty = "0.8.1"
@@ -64,6 +71,7 @@ sysinfo = "0.30"
 lz4_flex = "0.11"
 zip = "0.6"
 flate2 = "1"
+tar = "0.4" # unpacking the Python manager (uv) on Linux
 rand = { version = "=0.8.5", features = ["small_rng"] }
 base64 = "0.21"
 ring = "0.17" # Ed25519 check of Open VSX extension signatures (already in the tree via rustls)
@@ -141,6 +149,23 @@ name = "kortex-kvcache-cli"
 path = "src/bin/kortex_kvcache_cli.rs"
 
 
+# Less debug info keeps target/ small. Raise to `debug = true` to inspect variables
+# in a debugger.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# The query engine is only usable optimised, also under `tauri dev`.
+[profile.dev.package.libduckdb-sys]
+opt-level = 3
+debug = false
+
+[profile.dev.package.duckdb]
+opt-level = 3
+debug = false
+
 [profile.bench]
 debug = true
 
@@ -158,6 +183,20 @@ strip = true # smaller installer
 [patch.crates-io]
 rand = { git = "https://github.com/rust-random/rand", tag = "0.8.5" }
 half = { git = "https://github.com/starkat99/half-rs", tag = "v2.3.1" }
+
+# Secrets (API keys, database passwords) live in the OS keychain, never in the WebView.
+# (The Studio's query engine is `duckdb` and `arrow`, listed under [dependencies].)
+[target.'cfg(windows)'.dependencies.keyring]
+version = "3"
+features = ["windows-native"]
+
+[target.'cfg(target_os = "linux")'.dependencies.keyring]
+version = "3"
+features = ["sync-secret-service", "crypto-rust", "vendored"]
+
+[target.'cfg(target_os = "macos")'.dependencies.keyring]
+version = "3"
+features = ["apple-native"]
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.58", features = [

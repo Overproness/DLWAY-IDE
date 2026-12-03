@@ -1,1 +1,4 @@
 deploy/*.sh text eol=lf
+
+# The web Studio, copied by `npm run studio:sync`: not edited here
+src/studio/vendor/** linguist-vendored -diff

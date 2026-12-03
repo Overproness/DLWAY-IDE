@@ -12,7 +12,7 @@ What to expect:
 
 ## Scope
 
-- The DLWAY IDE desktop application, its installer, and this repository's code.
+- The DLWAY desktop application, its installer, and this repository's code.
 - Of particular interest: the agent running commands or changing files without the permission its settings require, a project or extension that can run code just by being opened, API keys or tokens leaking out of the app, and any way to make the app install something DLWAY did not release.
 
 Out of scope: denial-of-service tests, social engineering, physical attacks, and reports from automated scanners without a demonstrated impact.

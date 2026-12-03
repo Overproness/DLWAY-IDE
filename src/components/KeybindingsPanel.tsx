@@ -75,7 +75,7 @@ const KeybindingsPanel: React.FC = () => {
         try {
             const ok = await setUserKeybinding(editing, draftKey);
             if (!ok) {
-                setSavingError(`"${draftKey}" is not a key combination the IDE understands.`);
+                setSavingError(`"${draftKey}" is not a key combination DLWAY understands.`);
                 return;
             }
             cancel();

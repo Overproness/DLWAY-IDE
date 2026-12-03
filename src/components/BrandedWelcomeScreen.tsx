@@ -12,11 +12,11 @@ const PILLARS = AI_ENGINEER_PILLARS;
 const PILLAR_ICONS = ['shield', 'beaker', 'sparkle'] as const;
 
 const START_ACTIONS = [
-    { label: 'New File...', desc: 'Create in workspace', icon: 'new-file', cmd: 'explorer.newFile' },
-    { label: 'Open Folder...', desc: 'Open from filesystem', icon: 'folder-opened', cmd: 'explorer.openFolder' },
-    { label: 'PyTorch ML Studio', desc: 'Train & experiment locally', icon: 'beaker', cmd: 'pytorch.mlStudio' },
-    { label: 'Clone Repository...', desc: 'Sync with Git', icon: 'source-control', cmd: 'git.clone' },
-    { label: 'New AI Project...', desc: 'Specs-to-Code Pipeline', icon: 'sparkle', cmd: 'specs.newProject' },
+    { label: 'New File…', desc: 'Start an empty file', icon: 'new-file', cmd: 'explorer.newFile' },
+    { label: 'Open Folder…', desc: 'Open a project from your computer', icon: 'folder-opened', cmd: 'explorer.openFolder' },
+    { label: 'PyTorch ML Studio', desc: 'Train and compare models on your GPU', icon: 'beaker', cmd: 'pytorch.mlStudio' },
+    { label: 'Clone Repository…', desc: 'Copy a Git repository to your computer', icon: 'source-control', cmd: 'git.clone' },
+    { label: 'New AI Project…', desc: 'Turn an idea into a planned project', icon: 'sparkle', cmd: 'specs.newProject' },
 ] as const;
 /** Start actions shown as the hero's buttons rather than in the list below it. */
 const HERO_COMMANDS: ReadonlySet<string> = new Set(['explorer.openFolder', 'git.clone']);
@@ -87,10 +87,10 @@ const BrandedWelcomeScreen: React.FC<BrandedWelcomeScreenProps> = ({ compact = f
         return (
             <div className="welcome-compact">
                 <DlwayAppIcon size={48} />
-                <h2 className="welcome-compact-title">DLWAY IDE</h2>
+                <h2 className="welcome-compact-title">DLWAY</h2>
                 <p className="welcome-compact-sub">{AI_ENGINEER_TAGLINE}</p>
-                <button type="button" className="welcome-compact-link" onClick={() => useStore.getState().openAiriPanel?.()}>
-                    Code with Agent · {getKeybindingLabel('agent.action.focusChat') ?? 'Ctrl+Alt+I'}
+                <button type="button" className="welcome-compact-link" onClick={() => useStore.getState().openChatPanel?.()}>
+                    Open the agent chat · {getKeybindingLabel('agent.action.focusChat') ?? 'Ctrl+Alt+I'}
                 </button>
             </div>
         );
@@ -109,14 +109,14 @@ const BrandedWelcomeScreen: React.FC<BrandedWelcomeScreenProps> = ({ compact = f
         <div className="welcome-simple welcome-screen-overlay">
             <div className="welcome-atmosphere" aria-hidden />
             <div className="welcome-simple-inner">
-                <header className="welcome-hero">
-                    <p className="dlway-pill">Desktop IDE · v{APP_VERSION}</p>
-                    <h1 className="welcome-hero-title">
+                <header className="welcome-intro">
+                    <p className="dlway-pill">Desktop · v{APP_VERSION}</p>
+                    <h1 className="welcome-intro-title">
                         Deep learning,<br />
                         <em className="dlway-gradient-text">your way.</em>
                     </h1>
-                    <p className="welcome-hero-lede">{AI_ENGINEER_TAGLINE}</p>
-                    <div className="welcome-hero-actions">
+                    <p className="welcome-intro-lede">{AI_ENGINEER_TAGLINE}</p>
+                    <div className="welcome-intro-actions">
                         <button type="button" className="dlway-btn dlway-btn-primary" onClick={() => runAction('explorer.openFolder')}>
                             Open Folder
                             <i className="codicon codicon-arrow-right" aria-hidden />

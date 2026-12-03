@@ -144,7 +144,7 @@ if (-not $global:__vscr_si) {
 /// Bash/Zsh OSC 133 shell integration (Warp-style command blocks) + cmder aliases.
 /// Sourced via `--init-file` (bash) or `ENV` (zsh) at startup.
 const BASH_SHELL_INTEGRATION_SH: &str = r#"
-# DLWAY IDE terminal — OSC 133 blocks + cmder-style aliases (no AI)
+# DLWAY terminal — OSC 133 blocks + cmder-style aliases (no AI)
 if [ -z "${__vscr_si:-}" ]; then
   export __vscr_si=1
   __vscr_osc() { printf '\033]%s\007' "$1"; }
@@ -328,6 +328,15 @@ pub async fn spawn_terminal(
     };
     if let Some(ref cwd) = effective_cwd {
         cmd.cwd(cwd.as_os_str().to_owned());
+        // DLWAY's Python: the project's environment goes first on PATH for this terminal only, so `python`,
+        // `pip` and installed tools just work (docs/mvs/05-managed-python.md section 4).
+        if let Some(env) = crate::domain::pyenv::config::selected_env(cwd) {
+            let base: Vec<(std::ffi::OsString, std::ffi::OsString)> = cmd.iter_full_env_as_str().map(|(k, v)| (k.into(), v.into())).collect();
+            for (key, value) in crate::domain::pyenv::exec::command_env(&env, &base, &crate::domain::studio::dlway_home()) {
+                cmd.env(key, value);
+            }
+            cmd.env_remove("PYTHONHOME");
+        }
     }
 
     let child_result = pair.slave.spawn_command(cmd);

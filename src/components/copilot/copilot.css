@@ -261,12 +261,13 @@
     display: grid;
     place-items: center;
     border-radius: var(--cx-r-lg);
-    background: var(--cx-accent-soft);
-    color: var(--cx-accent);
+    /* The brand mark's tile: the iris→orchid gradient (styles/brand.css). */
+    background: var(--brand-gradient, var(--cx-accent-soft));
+    color: var(--brand-on-primary, var(--cx-accent));
     margin-bottom: 6px;
 }
 .cx-hello-mark .codicon { font-size: 16px; }
-.cx-hello h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.cx-hello h2 { font-family: var(--font-display, inherit); font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
 .cx-hello-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--cx-muted); font-size: 12px; }
 .cx-hello-meta .cx-dot-sep { opacity: 0.5; }
 
@@ -830,14 +831,14 @@ button.cx-send {
     height: 26px;
     border: 0;
     border-radius: var(--cx-r) !important;
-    background: var(--vscode-button-background, #0e639c);
+    background: var(--brand-gradient, var(--vscode-button-background, #0e639c)) !important;
     color: var(--vscode-button-foreground, #fff);
     flex: none;
 }
-button.cx-send:hover:not(:disabled) { background: var(--vscode-button-hoverBackground, #1177bb); }
-button.cx-send:disabled { background: var(--cx-raise-2); color: var(--cx-faint); }
-button.cx-send.is-stop { background: var(--cx-raise-2); color: var(--cx-fg); border: 1px solid var(--cx-line-strong); }
-button.cx-send.is-stop:hover { background: var(--cx-hover); }
+button.cx-send:hover:not(:disabled) { filter: brightness(1.08); }
+button.cx-send:disabled { background: var(--cx-raise-2) !important; color: var(--cx-faint); }
+button.cx-send.is-stop { background: var(--cx-raise-2) !important; color: var(--cx-fg); border: 1px solid var(--cx-line-strong); }
+button.cx-send.is-stop:hover { background: var(--cx-hover) !important; }
 
 .cx-footnote { display: flex; align-items: center; gap: 8px; padding: 0 2px; font-size: 11px; color: var(--cx-faint); min-height: 14px; }
 .cx-footnote .cx-tag { height: 16px; font-size: 10.5px; }
@@ -982,21 +983,3 @@ button.cx-send.is-stop:hover { background: var(--cx-hover); }
 
 .cx-center-note { padding: 28px 16px; text-align: center; color: var(--cx-muted); font-size: 12.5px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
 
-/* ── AIRI stage ──────────────────────────────────────────────────────────── */
-
-.cx-stage { position: relative; height: 190px; flex: none; border-bottom: 1px solid var(--cx-line); overflow: hidden; }
-.cx-stage.is-collapsed { height: 0; border-bottom: 0; }
-.cx-stage-caption {
-    position: absolute;
-    left: 10px;
-    right: 10px;
-    bottom: 8px;
-    padding: 6px 9px;
-    border-radius: var(--cx-r-lg);
-    background: color-mix(in srgb, var(--cx-overlay) 85%, transparent);
-    border: 1px solid var(--cx-line);
-    font-size: 12px;
-    max-height: 64px;
-    overflow: hidden;
-}
-.cx-stage-toggle { position: absolute; top: 6px; right: 6px; }

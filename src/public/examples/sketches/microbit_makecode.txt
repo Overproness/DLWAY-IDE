@@ -1,0 +1,9 @@
+DLWAY example for a micro:bit (MakeCode, JavaScript view). Paste it in, download it to the micro:bit, then record it in DLWAY
+as a USB board at 115200 baud. The micro:bit's built-in accelerometer prints in milli-g, about 50 times a second.
+
+serial.redirectToUSB()
+serial.setBaudRate(BaudRate.BaudRate115200)
+basic.forever(function () {
+    serial.writeLine("ms:" + input.runningTime() + ",ax:" + input.acceleration(Dimension.X) + ",ay:" + input.acceleration(Dimension.Y) + ",az:" + input.acceleration(Dimension.Z))
+    basic.pause(20)
+})

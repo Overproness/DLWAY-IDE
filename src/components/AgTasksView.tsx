@@ -72,9 +72,9 @@ const AgTasksView: React.FC = () => {
             <div style={{ padding: '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', gap: 8, alignItems: 'center' }}>
                 <span
                     style={{ fontSize: 10, padding: '2px 7px', borderRadius: 10, cursor: 'pointer',
-                        background: filter === 'pending' ? 'rgba(79,142,247,0.2)' : 'rgba(255,255,255,0.05)',
-                        color: filter === 'pending' ? '#4f8ef7' : 'rgba(255,255,255,0.5)',
-                        border: `1px solid ${filter === 'pending' ? 'rgba(79,142,247,0.4)' : 'rgba(255,255,255,0.1)'}`,
+                        background: filter === 'pending' ? 'color-mix(in srgb, var(--brand-primary) 20%, transparent)' : 'rgba(255,255,255,0.05)',
+                        color: filter === 'pending' ? 'var(--vscode-textLink-foreground)' : 'rgba(255,255,255,0.5)',
+                        border: `1px solid ${filter === 'pending' ? 'color-mix(in srgb, var(--brand-primary) 40%, transparent)' : 'rgba(255,255,255,0.1)'}`,
                     }}
                     onClick={() => setFilter('pending')}
                 >
@@ -129,7 +129,7 @@ const AgTasksView: React.FC = () => {
                                 type="checkbox"
                                 checked={task.done}
                                 onChange={() => !task.done && markDone(task)}
-                                style={{ marginTop: 2, cursor: task.done ? 'default' : 'pointer', accentColor: '#4f8ef7' }}
+                                style={{ marginTop: 2, cursor: task.done ? 'default' : 'pointer', accentColor: 'var(--brand-primary)' }}
                             />
                             <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ fontSize: 11, fontWeight: 600, color: task.done ? 'rgba(255,255,255,0.4)' : 'var(--vscode-foreground)', textDecoration: task.done ? 'line-through' : 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -151,7 +151,7 @@ const AgTasksView: React.FC = () => {
                                 <button
                                     onClick={() => executeTask(task)}
                                     title="Execute with AI"
-                                    style={{ background: 'rgba(79,142,247,0.1)', border: '1px solid rgba(79,142,247,0.25)', borderRadius: 4, color: '#4f8ef7', cursor: 'pointer', padding: '2px 5px', fontSize: 11, flexShrink: 0 }}
+                                    style={{ background: 'color-mix(in srgb, var(--brand-primary) 10%, transparent)', border: '1px solid color-mix(in srgb, var(--brand-primary) 25%, transparent)', borderRadius: 4, color: 'var(--vscode-textLink-foreground)', cursor: 'pointer', padding: '2px 5px', fontSize: 11, flexShrink: 0 }}
                                 >
                                     <i className="codicon codicon-play" />
                                 </button>

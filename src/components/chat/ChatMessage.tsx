@@ -30,7 +30,7 @@ const AgentToolSteps: React.FC<{ steps: NonNullable<AgentMessage['steps']>; clea
         return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', marginBottom: '8px' }}>
                 {steps.map((step, sIdx) => {
-                    const statusColor = step.status === 'running' ? '#3794ff' : step.status === 'success' ? 'rgba(255,255,255,0.45)' : step.status === 'error' ? '#f48771' : '#555';
+                    const statusColor = step.status === 'running' ? 'var(--brand-primary)' : step.status === 'success' ? 'rgba(255,255,255,0.45)' : step.status === 'error' ? '#f48771' : '#555';
                     const detail = step.args ? (typeof step.args === 'string' ? step.args : JSON.stringify(step.args)) : undefined;
                     const text = step.summary
                         || formatCursorActivityLine(step.name, getToolLabel(step.name), detail, step.status === 'success' ? true : step.status === 'error' ? false : undefined);
@@ -57,7 +57,7 @@ const AgentToolSteps: React.FC<{ steps: NonNullable<AgentMessage['steps']>; clea
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', marginBottom: '8px' }}>
             {steps.map((step, sIdx) => {
-                const statusColor = step.status === 'running' ? '#3794ff' : step.status === 'success' ? '#89d185' : step.status === 'error' ? '#f48771' : '#555';
+                const statusColor = step.status === 'running' ? 'var(--brand-primary)' : step.status === 'success' ? '#89d185' : step.status === 'error' ? '#f48771' : '#555';
                 return (
                     <div key={sIdx} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '10px', opacity: 0.7 }}>
                         <span style={{ color: statusColor, fontSize: '8px' }}>●</span>

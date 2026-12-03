@@ -91,7 +91,7 @@ export function registerTerminalKeybindings(manager: TerminalManager): void {
             return;
         }
 
-        // Ctrl+Shift+C — copy entire scrollback (handy for AIRI activity export)
+        // Ctrl+Shift+C — copy entire scrollback (handy for exporting the agent activity feed)
         if (ctrlShift && code === 'KeyC') {
             e.preventDefault();
             manager.copyAll(instance);

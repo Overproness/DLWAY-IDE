@@ -30,7 +30,6 @@ export const COMPOSER2_GPU_SERVER_ONLY_PATTERNS = [
 /** Safe local chat tags for hybrid mode (3900X / RX 580). */
 export const COMPOSER2_LOCAL_CHAT_DEFAULTS = [
     'qwen2.5-coder:7b',
-    'airi-fast:latest',
     'qwen2.5-coder:14b',
 ] as const;
 
@@ -138,7 +137,7 @@ export const COMPOSER2_STACKS: Composer2Stack[] = [
         localHost: 'http://127.0.0.1:11434',
         planner: '',
         executor: 'ollama|qwen2.5-coder:14b',
-        chatFast: 'ollama|airi-fast:latest',
+        chatFast: 'ollama|qwen2.5-coder:7b',
         enableHybrid: false,
     },
     {
@@ -155,11 +154,11 @@ export const COMPOSER2_STACKS: Composer2Stack[] = [
     {
         id: 'composer2-fast',
         label: 'Composer 2 Fast (single machine)',
-        desc: 'Cursor default tier: airi-fast chat + optional Kimi hybrid when installed locally.',
+        desc: 'Cursor default tier: qwen2.5-coder:7b chat + optional Kimi hybrid when installed locally.',
         ollamaMode: 'local',
         planner: 'ollama|moonshotai/kimi-k2.5:cloud',
-        executor: 'ollama|airi-fast:latest',
-        chatFast: 'ollama|airi-fast:latest',
+        executor: 'ollama|qwen2.5-coder:7b',
+        chatFast: 'ollama|qwen2.5-coder:7b',
         enableHybrid: true,
     },
 ];
@@ -243,7 +242,7 @@ async function resolveOllamaTagAtUrl(
     const base = url.replace(/\/$/, '');
     await invoke('set_ollama_url', { url: base }).catch(() => {});
     try {
-        const { resolveOllamaModelTag } = await import('../airi/shared-ollama');
+        const { resolveOllamaModelTag } = await import('../infrastructure/agent/ollamaModelTags');
         return await resolveOllamaModelTag(requested);
     } catch {
         return requested;

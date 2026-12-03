@@ -2,8 +2,6 @@ import { useStore } from '../../store';
 import { mapBackendChatMessages } from '../../store/agentSlice';
 import { attachAgentStreamSubscriber, registerAgentKeyboardShortcuts } from '../../infrastructure/agent/AgentStreamSubscriber';
 import { attachAgentToolStream } from '../../infrastructure/agent/attachAgentToolStream';
-import { tryActivateAiriCompanion } from './tryActivateAiriCompanion';
-import { bootstrapHeavyFeaturesDefaults } from './bootstrapHeavyFeaturesDefaults';
 import { scheduleDeferredHeavyStacks } from './bootstrapDeferredStacks';
 import { invoke } from '../../tauri_bridge';
 import { scheduleDeferredInit } from '../../memory_budget';
@@ -11,12 +9,10 @@ import { scheduleDeferredInit } from '../../memory_budget';
 /**
  * Use-case: boot the agent event spine once per app session.
  *
- * WHY defer AIRI + legacy engine?
- * Chat listeners are lightweight; sentient-core + tool_registry load only when
- * companion mode is on or the user sends a message.
+ * Chat listeners are lightweight; the tool registry loads only when the user
+ * sends a message.
  */
 export async function bootstrapAgentRuntime(): Promise<void> {
-    bootstrapHeavyFeaturesDefaults();
     scheduleDeferredHeavyStacks();
     console.log('[bootstrapAgentRuntime] attaching stream subscriber');
     registerAgentKeyboardShortcuts();
@@ -26,7 +22,6 @@ export async function bootstrapAgentRuntime(): Promise<void> {
     scheduleDeferredInit(async () => {
         const { validateStartupModel } = await import('./validateStartupModel');
         await validateStartupModel();
-        void tryActivateAiriCompanion();
         const root = useStore.getState().activeRoot;
         if (root) {
             import('../../infrastructure/workspace/workspaceProject').then(m => m.syncWorkspaceCompat(root));

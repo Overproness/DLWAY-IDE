@@ -8,6 +8,8 @@ import { RIGHT_SIDEBAR_MIN_WIDTH } from '../store/layoutSlice';
 import TabStrip from './workbench/TabStrip';
 import ToastManager from './ToastManager';
 import WorkspaceTrustBanner from './WorkspaceTrustBanner';
+import { ErrorBoundary } from './ErrorBoundary';
+import { useOpenOnPortableLink } from '../application/modules/portable/useOpenOnLink';
 import { invoke } from '@tauri-apps/api/core';
 import { getChatPanelVariant, PANEL_VARIANT_EVENT, type ChatPanelVariant } from '../application/chat/chatNavigation';
 
@@ -19,8 +21,8 @@ const ClassicChatPanel = lazy(() => import('./RightSidebar'));
 const Editor = lazy(() => import('./Editor'));
 const SettingsPage = lazy(() => import('./SettingsPage'));
 const McpStorePanel = lazy(() => import('./McpStorePanel'));
-const AimViewer = lazy(() => import('./AimViewer'));
 const CanvasView = lazy(() => import('./canvas/CanvasView'));
+const PythonView = lazy(() => import('./dlway/python/PythonView'));
 const VisualLab = lazy(() => import('./visual/VisualLab'));
 const SpecsToCodeWizard = lazy(() => import('./SpecsToCodeWizard'));
 const ActiveModulePanelHost = lazy(() => import('./modules/ActiveModulePanelHost'));
@@ -29,10 +31,9 @@ const MlStudioWorkbench = lazy(() => import('./browser/MlStudioWorkbench'));
 const DiffViewer = lazy(() => import('./DiffViewer'));
 const PlanningPanel = lazy(() => import('./PlanningPanel').then(m => ({ default: m.PlanningPanel })));
 const GhostRuntimePanel = lazy(() => import('./GhostRuntimePanel').then(m => ({ default: m.GhostRuntimePanel })));
-const ThoughtProcess = lazy(() => import('./ThoughtProcess').then(m => ({ default: m.ThoughtProcess })));
-const AiriOverlay = lazy(() => import('./AiriOverlay').then(m => ({ default: m.AiriOverlay })));
 const ComposerOverlay = lazy(() => import('./ComposerOverlay'));
 const DocumentOutline = lazy(() => import('./DocumentOutline'));
+const StudioFrame = lazy(() => import('./dlway/StudioFrame'));
 
 const PanelFallback = () => null;
 
@@ -47,6 +48,9 @@ function useChatPanelVariant(): ChatPanelVariant {
 }
 
 const Workbench: React.FC = () => {
+    // A dlway:// link (the Studio's "Train on GPU", or one from the web) opens the Portable Projects panel. This has to be here and not in
+    // the panel's host, which is only mounted once a panel is already open.
+    useOpenOnPortableLink();
     const isSidebarOpen = useStore(state => state.isSidebarOpen);
     const isBottomPanelOpen = useStore(state => state.isBottomPanelOpen);
     const isRightSidebarOpen = useStore(state => state.isRightSidebarOpen);
@@ -54,9 +58,6 @@ const Workbench: React.FC = () => {
     const sidebarWidth = useStore(state => state.sidebarWidth);
     const rightSidebarWidth = useStore(state => state.rightSidebarWidth);
     const bottomPanelHeight = useStore(state => state.bottomPanelHeight);
-
-    // Panel state (from store)
-    const isAiriPanelOpen = useStore(state => state.isAiriPanelOpen);
 
     const setSidebarWidth = useStore(state => state.setSidebarWidth);
     const setRightSidebarWidth = useStore(state => state.setRightSidebarWidth);
@@ -179,17 +180,19 @@ const Workbench: React.FC = () => {
                                 <TabStrip />
 
                                 <div className="editor-wrapper" style={{ position: 'relative', width: '100%', height: '100%', flex: 1, overflow: 'hidden' }}>
+                                    {/* DLWAY Studio modules: kept mounted, shown when a Studio tab is active */}
+                                    <ErrorBoundary><Suspense fallback={<PanelFallback />}><StudioFrame /></Suspense></ErrorBoundary>
                                     {(!activeRoot && tabs.length === 0) ? (
                                         <BrandedWelcomeScreen />
                                     ) : hasOpenFile ? (
                                         /* Monaco Editor or Settings Page */
                                         <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: (isVisualLabSplitView && isVisualLabOpen) ? 'row' : 'column', position: 'relative' }}>
-                                            {tabs.find(t => t.id === activeTabId)?.type === 'settings' ? (
+                                            {tabs.find(t => t.id === activeTabId)?.type === 'studio' ? null : tabs.find(t => t.id === activeTabId)?.type === 'settings' ? (
                                                 <Suspense fallback={<PanelFallback />}><SettingsPage /></Suspense>
                                             ) : tabs.find(t => t.id === activeTabId)?.type === 'mcp-store' ? (
                                                 <Suspense fallback={<PanelFallback />}><McpStorePanel /></Suspense>
-                                            ) : (tabs.find(t => t.id === activeTabId) as any)?.type === 'aim' ? (
-                                                <Suspense fallback={<PanelFallback />}><AimViewer path={(tabs.find(t => t.id === activeTabId) as any)?.path} /></Suspense>
+                                            ) : tabs.find(t => t.id === activeTabId)?.type === 'python' ? (
+                                                <ErrorBoundary><Suspense fallback={<PanelFallback />}><PythonView /></Suspense></ErrorBoundary>
                                             ) : tabs.find(t => t.id === activeTabId)?.type === 'canvas' ? (
                                                 <Suspense fallback={<PanelFallback />}><CanvasView path={tabs.find(t => t.id === activeTabId)?.path || ''} /></Suspense>
                                             ) : (
@@ -323,12 +326,6 @@ const Workbench: React.FC = () => {
             </div>
 
             <Suspense fallback={<PanelFallback />}><DocumentOutline /></Suspense>
-            {localStorage.getItem('airi.companion') === '1' && (
-                <>
-                    <Suspense fallback={<PanelFallback />}><AiriOverlay /></Suspense>
-                    <Suspense fallback={<PanelFallback />}><ThoughtProcess /></Suspense>
-                </>
-            )}
             <Suspense fallback={<PanelFallback />}><SpecsToCodeWizard /></Suspense>
             {useStore(state => state.activeModulePanel) != null && (
                 <Suspense fallback={<PanelFallback />}><ActiveModulePanelHost /></Suspense>

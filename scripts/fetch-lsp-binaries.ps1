@@ -32,7 +32,7 @@ function Expand-ZipExe($ZipUrl, $DestDir, $ExeName) {
 }
 
 # rust-analyzer (Windows x64)
-$raRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/rust-lang/rust-analyzer/releases/latest" -Headers @{ "User-Agent" = "dlway-ide" }
+$raRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/rust-lang/rust-analyzer/releases/latest" -Headers @{ "User-Agent" = "dlway" }
 $raAsset = $raRelease.assets | Where-Object { $_.name -match "x86_64-pc-windows-msvc\.zip$" } | Select-Object -First 1
 Expand-ZipExe $raAsset.browser_download_url (Join-Path $Root "rust-analyzer") "rust-analyzer.exe"
 

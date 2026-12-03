@@ -124,7 +124,7 @@ const BackgroundAgentsTray: React.FC = memo(() => {
 });
 
 
-// One-shot AIRI bootstrap latch. Module-scoped so it survives unmount/remount
+// One-shot bootstrap latch. Module-scoped so it survives unmount/remount
 // and (critically) React.StrictMode's deliberate double-invoke of effects.
 
 

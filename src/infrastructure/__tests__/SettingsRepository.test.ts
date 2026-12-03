@@ -55,11 +55,11 @@ describe('SettingsRepository', () => {
 
     it('remove deletes from cache and backend', async () => {
         await hydrate();
-        await set('airi.companion', '1');
-        await remove('airi.companion');
+        await set('settings.item', '1');
+        await remove('settings.item');
         _resetCacheForTests();
         await hydrate();
-        expect(get('airi.companion', 'absent')).toBe('absent');
+        expect(get('settings.item', 'absent')).toBe('absent');
     });
 
     it('get falls back when key missing', async () => {

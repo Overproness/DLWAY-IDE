@@ -8,7 +8,7 @@ import { portableRepository as repo } from '../../../infrastructure/modules/port
 import type { PortableDevice, PortableEnv, PortableEvent, PortableProject, PortableRun, RememberedProject } from '../../../domain/modules/portable';
 import { deviceLabel, envAdvice, foldEvents, formatDuration, formatMetric, lossCurve, noticesOf, runProgress, runStateLabel } from '../../../application/modules/portable/service';
 import ModulePanelShell, { PanelEmptyState, PanelErrorBanner } from '../ModulePanelShell';
-import { pytorchRepository } from '../../../infrastructure/pytorch/TauriPyTorchRepository';
+import { pyenv, withJob } from '../../../infrastructure/pyenv/api';
 
 const MODULE_ID = 'portable-projects';
 const POLL_MS = 1000;
@@ -345,7 +345,7 @@ const PortableProjectsPanel: React.FC = () => {
                                         type="button"
                                         className="settings-button"
                                         disabled={!!busy}
-                                        onClick={() => guard('Installing PyTorch with CUDA (about 2.5 GB)…', async () => { await pytorchRepository.install('cu124'); setEnv(await repo.envCheck(project.root)); })}
+                                        onClick={() => guard('Installing PyTorch with CUDA (about 2.5 GB)…', async () => { await withJob('torch', (jobId) => pyenv.installTorch(jobId, { root: project.root }, 'cuda')); setEnv(await repo.envCheck(project.root)); })}
                                     >
                                         Install PyTorch with CUDA
                                     </button>

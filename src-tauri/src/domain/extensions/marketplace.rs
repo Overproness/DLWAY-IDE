@@ -23,7 +23,7 @@ const BLOCKLIST_TTL: std::time::Duration = std::time::Duration::from_secs(6 * 60
 
 fn http_client() -> Client {
     Client::builder()
-        .user_agent("DLWAY-IDE")
+        .user_agent("DLWAY")
         .timeout(std::time::Duration::from_secs(60))
         .build()
         .unwrap_or_else(|_| Client::new())

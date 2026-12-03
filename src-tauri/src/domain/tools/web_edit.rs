@@ -173,7 +173,7 @@ impl AiTools {
             .to_string();
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(30))
-            .user_agent("Mozilla/5.0 dlway-ide/1.0")
+            .user_agent("Mozilla/5.0 dlway/1.0")
             .build()
             .map_err(|e| anyhow!(e.to_string()))?;
         let body = client
@@ -205,7 +205,7 @@ impl AiTools {
         );
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(12))
-            .user_agent("Mozilla/5.0 dlway-ide/1.0")
+            .user_agent("Mozilla/5.0 dlway/1.0")
             .build()
             .map_err(|e| anyhow!(e.to_string()))?;
 

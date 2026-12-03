@@ -1,0 +1,30 @@
+/* PrepFlow uses the Studio theme; the larger editor makes controls comfortable to read. */
+.prep-settings input:not([type="checkbox"]):not([type="radio"]),
+.prep-settings select,
+.prep-settings [role="combobox"] {
+  min-height: 2.5rem;
+  font-size: 0.875rem;
+}
+.prep-settings label {
+  font-size: 0.875rem;
+}
+.prep-settings .text-xs,
+.prep-settings [class*="text-[11px]"],
+.prep-settings [class*="text-[11.5px]"],
+.prep-settings [class*="text-[10px]"] {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.prep-settings input:focus-visible,
+.prep-settings select:focus-visible,
+.prep-settings button:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .prep-settings,
+  .prep-settings * {
+    animation-duration: 0ms !important;
+    transition-duration: 0ms !important;
+  }
+}

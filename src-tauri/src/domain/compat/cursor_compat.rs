@@ -516,7 +516,7 @@ pub fn ensure_scaffold(root: &Path) -> Result<Value> {
              ---\n\
              # Project rules\n\
              \n\
-             Add `.mdc` or `.md` files here. Cursor and DLWAY IDE both load them.\n",
+             Add `.mdc` or `.md` files here. Cursor and DLWAY both load them.\n",
         )?;
     }
 

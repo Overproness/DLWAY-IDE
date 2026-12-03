@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dlway.org/schemas/portable/v1/run-config.schema.json",
+  "title": "DLWAY run configuration (config.json)",
+  "type": "object",
+  "properties": {
+    "formatVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "designId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "irHash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "datasetVersionId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "dataContentHash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "training": {
+      "type": "object",
+      "properties": {
+        "loss": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "cross_entropy",
+                "bce",
+                "mse",
+                "mae",
+                "huber"
+              ]
+            },
+            "from": {
+              "type": "string",
+              "enum": [
+                "logits",
+                "probabilities",
+                "values"
+              ]
+            },
+            "labelSmoothing": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "kind",
+            "from"
+          ],
+          "additionalProperties": {}
+        },
+        "optimizer": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "adam",
+                "adamw",
+                "sgd",
+                "rmsprop"
+              ]
+            },
+            "lr": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "beta1": {
+              "type": "number"
+            },
+            "beta2": {
+              "type": "number"
+            },
+            "epsilon": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "weightDecay": {
+              "type": "number",
+              "minimum": 0
+            },
+            "momentum": {
+              "type": "number",
+              "minimum": 0
+            },
+            "nesterov": {
+              "type": "boolean"
+            },
+            "rho": {
+              "type": "number"
+            },
+            "centered": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "lr"
+          ],
+          "additionalProperties": {}
+        },
+        "epochs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "batchSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "shuffle": {
+          "type": "boolean"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "earlyStopping": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "monitor": {
+                  "type": "string",
+                  "enum": [
+                    "loss",
+                    "val_loss",
+                    "accuracy",
+                    "val_accuracy"
+                  ]
+                },
+                "patience": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "monitor",
+                "patience"
+              ],
+              "additionalProperties": {}
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "loss",
+        "optimizer",
+        "epochs",
+        "batchSize",
+        "shuffle",
+        "seed",
+        "earlyStopping"
+      ],
+      "additionalProperties": {}
+    },
+    "startFrom": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^[^/\\\\:\\u0000-\\u001f][^\\\\:\\u0000-\\u001f]*$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "createdBy": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "string",
+          "enum": [
+            "web-studio",
+            "desktop",
+            "runner"
+          ]
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        }
+      },
+      "required": [
+        "app",
+        "version",
+        "at"
+      ],
+      "additionalProperties": {}
+    }
+  },
+  "required": [
+    "formatVersion",
+    "id",
+    "designId",
+    "irHash",
+    "datasetVersionId",
+    "dataContentHash",
+    "training",
+    "startFrom",
+    "createdBy"
+  ],
+  "additionalProperties": {}
+}

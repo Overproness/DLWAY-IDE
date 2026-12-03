@@ -225,7 +225,7 @@ pub async fn fetch_catalog(url: Option<String>) -> Result<ModuleCatalog, String>
 
     let client = Client::builder()
         .timeout(std::time::Duration::from_secs(30))
-        .user_agent("DLWAY-IDE-ModuleInstaller/1.0")
+        .user_agent("DLWAY-ModuleInstaller/1.0")
         .build()
         .map_err(|e| e.to_string())?;
 

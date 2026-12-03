@@ -20,7 +20,6 @@ import {
     clearGitStatusCache,
     type SystemPromptConfig,
 } from './system_prompt.ts';
-import { getAimTrustManifest, queryAimSpans } from './kortex/aim-vfs';
 import { extractSearchReplaceBlocks, classifyModels, modelKey, isHeavyLocalModel } from './model_capabilities';
 import { hybridPlannerAllowed } from './lib/localOllamaAgentDefaults';
 import { cleanAgentContent, formatToolSummary } from './domain/agent/cleanAgentContent';
@@ -28,9 +27,6 @@ import { isHighwayApiModel, isTrivialChat, looksLikeActionRequest } from './doma
 import { isManagedCloudOllama, probeOllamaEndpoint } from './application/agent/ollamaPreflight';
 import { appendProjectMemory, loadProjectMemory } from './application/agent/projectMemory';
 import { isLocalOllamaUrl } from './lib/composer2Stack';
-
-/** Set once the AIRI bridge has been initialised (Sentient mode). */
-let airiInitialized = false;
 
 export async function sendAgentMessage(
     prompt: string,
@@ -51,12 +47,12 @@ export async function sendAgentMessage(
     }
     // Auto-open the live activity terminal (once) ────────────────────────
     // Surfaces what the agent is doing in real time — every tool call + live
-    // command stdout streams into the "AIRI" terminal. Created on the first
+    // command stdout streams into the "Agent Activity" terminal. Created on the first
     // agent run of the session so the user actually sees it; reused after.
     try {
         const st: any = store.getState();
-        const hasAiri = (st.terminalGroups || []).some((g: any) => g.name === 'AIRI');
-        if (!hasAiri) st.addAiriActivityTerminal?.();
+        const hasActivity = (st.terminalGroups || []).some((g: any) => g.name === 'Agent Activity');
+        if (!hasActivity) st.addAgentActivityTerminal?.();
     } catch { /* non-fatal */ }
     // Plan-before-execute mode (Claude Code / Cursor-style) ───────────
     // When enabled, prepend a planning directive so the model generates a
@@ -116,7 +112,7 @@ export async function sendAgentMessage(
         } catch { /* non-fatal */ }
     }
 
-    // === Legacy Backend Flow (Ollama, llama.cpp/Kortex, OpenAI, Google, Anthropic, etc.) ===
+    // === Legacy Backend Flow (Ollama, llama.cpp, OpenAI, Google, Anthropic, etc.) ===
     // Local inference uses Rust `ai_chat` with full tools — never bypass via HTTP-only helpers.
     const { agentMessages, setAiStatus, availableModels, agentModel, inferenceBackend } = store.getState();
 
@@ -252,7 +248,7 @@ export async function sendAgentMessage(
             // has installed.
             if (fastProvider.toLowerCase() === 'ollama') {
                 try {
-                    const { resolveOllamaModelTag } = await import('./airi/shared-ollama');
+                    const { resolveOllamaModelTag } = await import('./infrastructure/agent/ollamaModelTags');
                     const resolved = await resolveOllamaModelTag(fastModel);
                     if (resolved && resolved !== fastModel) {
                         console.warn(`[agent] Model "${fastModel}" not installed — swapping to "${resolved}".`);
@@ -284,7 +280,7 @@ export async function sendAgentMessage(
                     messages: [
                         {
                             role: 'system',
-                            content: 'You are AIRI, a friendly AI coding assistant. For this message, respond conversationally in 1–2 short sentences. Do NOT call any tools or describe what you would do — just chat back.',
+                            content: 'You are the DLWAY AI assistant, a friendly AI coding assistant. For this message, respond conversationally in 1–2 short sentences. Do NOT call any tools or describe what you would do — just chat back.',
                         },
                         { role: 'user', content: userPrompt },
                     ],
@@ -333,7 +329,7 @@ export async function sendAgentMessage(
     // If the user has configured a dedicated Chat model, use it.
     // EXCEPTION: if the global agentModel is already a cloud provider (Google,
     // Anthropic, OpenAI…), the per-feature local-Ollama override must NOT win —
-    // that was causing Gemini to silently swap to airi-fast:latest.
+    // that was causing Gemini to silently swap to a local fallback model.
     // Toolbar model wins over Settings → Chat feature default. The old override
     // sent gemini-2.5-pro to the Ollama gateway when users picked e.g. BugTraceAI.
     const toolbarModelChosen = !!(agentModel?.trim());
@@ -405,7 +401,7 @@ export async function sendAgentMessage(
         return;
     }
 
-    // Route full Kortex (llama-server + KDKVC) through the same OpenAI-compatible
+    // Route llama-server through the same OpenAI-compatible
     // stack in `ai_engine` that Ollama uses: `get_endpoint("ollama")` →
     // `{base}/v1/chat/completions`.  The only difference is which base URL we
     // pass — Ollama Desktop vs llama.cpp URL from settings.
@@ -503,30 +499,6 @@ export async function sendAgentMessage(
 
     const tabs = (storeState as any).tabs || [];
     const aiInstructions: string = (storeState as any).voidGlobalSettings?.aiInstructions || '';
-    // Load AIM brain for system prompt (non-blocking, best-effort)
-    let kortexBrain: { summary: string; indexedFiles: number; confidence: number } | undefined;
-    try {
-        // Hard-bound every AIM call so a slow/hanging index can never block the turn
-        // before the first token. The brain is also injected backend-side, so a timeout
-        // here only costs a little context, never correctness.
-        const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T | null> =>
-            Promise.race([p, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
-        const manifest: any = await withTimeout(getAimTrustManifest(), 1200);
-        if (manifest && manifest.confidence > 30) {
-            const packed: any = await withTimeout(
-                invoke('aim_pack_context', { query: userPrompt.slice(0, 200), maxSlots: 15 }).catch(() => null),
-                1200,
-            );
-            if (packed) {
-                kortexBrain = {
-                    summary: packed.project_summary ?? '',
-                    indexedFiles: packed.total_indexed_files ?? 0,
-                    confidence: manifest.confidence ?? 0,
-                };
-            }
-        }
-    } catch { /* non-fatal */ }
-
     const promptConfig: SystemPromptConfig = {
         activeRoot,
         activeFile: storeState.activeEditorPath || undefined,
@@ -539,7 +511,6 @@ export async function sendAgentMessage(
         userPrompt,
         projectMemory: storeState.projectMemory || undefined,
         attachedContext: attachmentContext,
-        kortexBrain,
     };
     let systemContext = await buildSystemPrompt(promptConfig);
     // Void: inject user's custom AI instructions at the end of the system prompt
@@ -588,7 +559,7 @@ export async function sendAgentMessage(
     }
 
     // Cap history sent to model — keeps UI display full but limits context window.
-    // Local servers (Ollama + llama.cpp/Kortex) get a smaller default to fit small
+    // Local servers (Ollama + llama.cpp) get a smaller default to fit small
     // context windows, BUT autonomous action modes need real working memory across
     // many tool calls — so we bump it for Agent / Sentient / Fast.
     const isLocalRoute =
@@ -643,7 +614,7 @@ export async function sendAgentMessage(
                     const hasTextData = ac.data && !isImageUrl;
 
                     if (hasGist) {
-                        parts[0].text = `### [Neural Context: ${ac.name}]\n[Gist-1536] ${ac.gist}\n\n${parts[0].text}`;
+                        parts[0].text = `### [Context: ${ac.name}]\n${ac.gist}\n\n${parts[0].text}`;
                     }
 
                     // IMPORTANT: If we have a visual summary (text data) even with a gist, we MUST include it
@@ -684,36 +655,6 @@ export async function sendAgentMessage(
             };
         })
     ];
-
-    // ─────────────────────────────────────────────────────────────────────────────
-    // NEW: Sentient Core Route (AIRI Digital Entity)
-    // If we're in Sentient mode, route through the bridge so AIRI's 
-    // autonomy, biology, and learning systems are engaged.
-    // 
-    // Note: handleAgentChat also checks this, but we keep it here as a safety
-    // net for other callers of sendAgentMessage.
-    // ─────────────────────────────────────────────────────────────────────────────
-    const isSentient = activeMode === 'Sentient';
-    console.log('[Agent] sendAgentMessage: isSentient=', isSentient, 'activeMode=', activeMode);
-    if (isSentient) {
-        try {
-            console.log('[Agent] Registering user prompt to Sentient AIRI Core...');
-            if (!airiInitialized) {
-                console.log('[Agent] Initializing AIRI Bridge on demand...');
-                const { airiAgentBridge } = await import('./airi_agent_bridge');
-                await airiAgentBridge.initialize();
-                airiInitialized = true;
-            }
-            // Record interaction in consciousness natively without double-triggering inference
-            const { airiConsciousness } = await import('./airi/consciousness');
-            airiConsciousness.recordInteraction();
-            logTaskToMemory(userPrompt).catch(() => { });
-
-            // Allow prompt to fall through to the Rust ai_chat autonomous execution loop!
-        } catch (err: any) {
-            console.error('[Agent] ❌ AIRI Sentient Core memory update failed:', err);
-        }
-    }
 
     setAiStatus('alive');
 
@@ -771,7 +712,7 @@ export async function sendAgentMessage(
                 }
             }
             if (!ok) {
-                const hint = `Cannot reach llama-server/Kortex at ${base}. Open **Settings → Local Inference (Kortex)** and click **Start Kortex stack**, or set **llama.cpp URL** to a running server (include KDKVC proxy port if you use disk KV cache).`;
+                const hint = `Cannot reach llama-server at ${base}. Start llama-server, or set **llama.cpp URL** in Settings to a running server.`;
                 store.getState().setIsAgentThinking(false);
                 store.getState().updateLastAgentMessage(`**Inference endpoint offline**\n\n${hint}`);
                 setAiStatus('dead');
@@ -791,7 +732,7 @@ export async function sendAgentMessage(
     const looksCloud = /^(claude|gpt|o1|o3|gemini|mimo|grok|deepseek-(chat|reasoner|v\d))/i.test(routingModel || '');
     if (routingProvider === 'ollama' && routingModel && !looksCloud) {
         try {
-            const { resolveOllamaModelTag } = await import('./airi/shared-ollama');
+            const { resolveOllamaModelTag } = await import('./infrastructure/agent/ollamaModelTags');
             const resolved = await resolveOllamaModelTag(routingModel);
             if (resolved && resolved !== routingModel) {
                 console.warn(`[agent] Full-loop model "${routingModel}" not installed — swapping to "${resolved}".`);
@@ -800,40 +741,6 @@ export async function sendAgentMessage(
             }
         } catch (_) { /* fall through and let the call fail loudly */ }
     }
-
-    // ── Kortex AIM: inject pre-loaded brain context before every full loop ──
-    // Query the AIM index for spans relevant to the user's prompt and prepend
-    // as a system message. This eliminates grep/list_files calls in the first
-    // iteration ("zero-grep mode").
-    try {
-        // Hard-bound the AIM enhancement so a slow/hanging index can NEVER block
-        // the turn (previously this awaited with no timeout → "Thinking…" forever
-        // when the AIM VFS was slow). The brain is also injected backend-side, so
-        // skipping this on timeout costs nothing but latency.
-        const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T> =>
-            Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('aim-timeout')), ms))]);
-        const { getAimTrustManifest, queryAimSpans } = await import('./kortex/aim-vfs');
-        const manifest = await withTimeout(getAimTrustManifest(), 2000);
-        const totalFiles = (manifest as any)?.total_files ?? (manifest as any)?.file_count ?? 0;
-        const confidence = (manifest as any)?.confidence ?? 0;
-        if (manifest && (confidence > 25 || totalFiles > 0)) {
-            let preview = '';
-            try {
-                const spans: any = await withTimeout(queryAimSpans({ query: userPrompt.slice(0, 300) }), 2000);
-                const hits = spans?.spans ?? spans?.results ?? [];
-                if (hits.length > 0) {
-                    preview = hits.slice(0, 8).map((r: any) =>
-                        `- ${r.file ?? r.path ?? ''}${r.line ? ':' + r.line : ''} [${r.kind ?? r.category ?? 'code'}] ${(r.preview ?? r.snippet ?? r.summary ?? '').slice(0, 90)}`
-                    ).join('\n');
-                }
-            } catch { /* spans optional */ }
-            const aimMsg = `### BRAIN (AIM — ${totalFiles || '?'} files indexed, ${confidence}% confidence)\n\
-**Zero-grep orientation:** use BRAIN for structure — don't root-list or shell-ls the repo.\n\
-**Tools still available:** targeted grep, scoped glob, search_codebase, view_file, run_command (build/test/git).\n\
-${preview ? preview + '\n' : ''}Call aim_pack_context for the full semantic map.`;
-            messages.unshift({ role: 'system' as const, content: aimMsg, tool_calls: null, metadata: null });
-        }
-    } catch { /* non-fatal — AIM enhancement is best-effort */ }
 
     // === Custom mode (Kilo-style) resolution ===
     // When a user-defined mode is active (value "custom:<id>"), inject its
@@ -1006,8 +913,8 @@ ${preview ? preview + '\n' : ''}Call aim_pack_context for the full semantic map.
                 ipcDead
                     ? `**Backend disconnected** during the agent run (\`ai_chat\` IPC failed).\n\n` +
                       `Partial events may have streamed, but the loop did not finish. ` +
-                      `Restart the IDE with \`npm run dev:tauri\` (not Vite-only). ` +
-                      `If you were editing DLWAY IDE, a Rust rebuild may have killed the backend mid-run.\n\n` +
+                      `Restart DLWAY with \`npm run dev:tauri\` (not Vite-only). ` +
+                      `If you were editing DLWAY itself, a Rust rebuild may have killed the backend mid-run.\n\n` +
                       `Raw: \`${msg}\``
                     : `**Agent loop error:** ${msg}\n\n` +
                       `Provider: \`${routingProvider}\`  ·  Model: \`${routingModel}\`  ·  URL: \`${routingOllamaUrl || '(default)'}\``
@@ -1584,7 +1491,7 @@ async function processSlashCommand(prompt: string): Promise<boolean> {
             const q = args.trim() || 'Research the current project context and summarize actionable findings.';
             const urlMatch = q.match(/\bhttps?:\/\/[^\s)]+/i);
             addAgentMessage('assistant', `🌐 **Web mission started** — invisible_playwright stealth browser → scrape → site summary → terminal.\n\nQuery: ${q}`);
-            store.getState().openAiriPanel?.();
+            store.getState().openChatPanel?.();
             window.dispatchEvent(new CustomEvent('ide:open-studio', {
                 detail: { tab: 'research', query: q, url: urlMatch?.[0] },
             }));
@@ -1801,7 +1708,7 @@ async function processSlashCommand(prompt: string): Promise<boolean> {
                     `- Tests sit next to the code they exercise.\n` +
                     `- Don't add narrating comments — comments explain non-obvious *why*.\n\n` +
                     `## Files / Areas the Agent Should Care About\n` +
-                    `<!-- e.g. src/, packages/foo/, kortex/libaim, etc. -->\n\n` +
+                    `<!-- e.g. src/, packages/foo/, crates/bar, etc. -->\n\n` +
                     `## Things the Agent Must Not Do\n` +
                     `- Never push to \`main\` without an explicit user request.\n` +
                     `- Never commit secrets (\`.env\`, credentials).\n` +
@@ -2743,20 +2650,6 @@ listen('ai-tool-call', (event: { payload: { name: string, args: string | any } |
         }
         addAgentStep(event.payload.name, 'other', args, event.payload.call_id);
         updateAgentStepStatus(event.payload.name, 'running', 'Executing...', undefined, event.payload.call_id);
-
-        // ═══════════════════════════════════════════════════════════
-        // AIRI SELF-LEARNING - Learn from every tool action
-        // AIRI observes what she does and learns from outcomes
-        // ═══════════════════════════════════════════════════════════
-        if (airiInitialized) {
-            void import('./airi/self-learning').then(({ airiSelfLearning: sl }) =>
-                sl.learnFromEvent(
-                    'experiment',
-                    JSON.stringify({ tool: event.payload.name, args, callId: event.payload.call_id }),
-                    'neutral' // Will be updated to success/failure when result arrives
-                )
-            ).catch(console.error);
-        }
     }
 });
 
@@ -2771,17 +2664,6 @@ listen('ai-tool-result', (event: { payload: { name: string, result: string, bloc
 
         const summary = formatToolSummary(event.payload.name, args, event.payload.result);
         updateAgentStepStatus(event.payload.name, event.payload.blocked ? 'running' : 'success', event.payload.result, summary, event.payload.call_id);
-
-        if (airiInitialized) {
-            const outcome = event.payload.blocked ? 'failure' : 'success';
-            void import('./airi/self-learning').then(({ airiSelfLearning: sl }) =>
-                sl.learnFromEvent(
-                    'observation',
-                    JSON.stringify({ tool: event.payload.name, result: event.payload.result, outcome }),
-                    outcome
-                )
-            ).catch(console.error);
-        }
     }
 });
 

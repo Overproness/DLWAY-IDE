@@ -47,7 +47,7 @@ pub async fn lsp_auto_start(
 
     let _ = app.emit(
         "lsp-bundle-progress",
-        json!({ "phase": "ensure", "message": "Preparing IDE language server…" }),
+        json!({ "phase": "ensure", "message": "Preparing language server…" }),
     );
 
     let config_dir = state.config_dir.clone();

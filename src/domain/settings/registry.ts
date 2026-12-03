@@ -50,7 +50,6 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
 
     // ── Appearance ──────────────────────────────────────────────────────
     { id: 'theme', label: 'Theme', section: 'appearance', icon: 'symbol-color', panel: 'theme', keywords: ['color', 'dark', 'light', 'high contrast'] },
-    { id: 'avatar', label: 'AI Avatar', section: 'appearance', icon: 'person', panel: 'agent-view:avatar', keywords: ['airi', 'vrm', '3d', 'companion', 'visibility'] },
 
     // ── AI Models ───────────────────────────────────────────────────────
     { id: 'models', label: 'Models & API Keys', section: 'ai-models', icon: 'circuit-board', panel: 'models', keywords: ['provider', 'anthropic', 'openai', 'gemini', 'groq', 'openrouter', 'deepseek', 'mistral', 'api key', 'base url'] },
@@ -78,10 +77,8 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
 
     // ── Advanced ────────────────────────────────────────────────────────
     { id: 'apex', label: 'APEX Intelligence', section: 'advanced', icon: 'circuit-board', panel: 'apex', keywords: ['engines', 'architect', 'review', 'specialist'] },
-    { id: 'airi-core', label: 'Sentient Core', section: 'advanced', icon: 'beaker', panel: 'airi-core', keywords: ['airi', 'consciousness', 'biology', 'autonomous'] },
     { id: 'ane', label: 'ANE Acceleration', section: 'advanced', icon: 'rocket', panel: 'ane', keywords: ['neural engine', 'apple silicon', 'npu', 'similarity', 'hardware'] },
-    { id: 'kortex', label: 'Kortex / AIM', section: 'advanced', icon: 'database', panel: 'kortex', keywords: ['aim', 'memory map', 'proxy', 'weight'] },
-    { id: 'memory', label: 'Memory (.aim)', section: 'advanced', icon: 'archive', panel: 'agent-view:memory', keywords: ['context', 'offload', 'quantizer'] },
+    { id: 'memory', label: 'Memory', section: 'advanced', icon: 'archive', panel: 'agent-view:memory', keywords: ['context', 'offload', 'quantizer'] },
     { id: 'voice', label: 'Voice & TTS', section: 'advanced', icon: 'unmute', panel: 'agent-view:voice', keywords: ['speech', 'tts', 'microphone', 'speak'] },
     { id: 'steering', label: 'Steering', section: 'advanced', icon: 'symbol-keyword', panel: 'steering', keywords: ['rules', 'system prompt', 'guidance'] },
     { id: 'hooks', label: 'Hooks', section: 'advanced', icon: 'zap', panel: 'hooks', keywords: ['automation', 'on save', 'triggers'] },
@@ -97,9 +94,9 @@ export const LEGACY_CATEGORY_MAP: Record<string, string> = {
     chat: 'chat', permissions: 'permissions', models: 'models', workspace: 'workspace',
     lsp: 'lsp', 'skill-store': 'skill-store', modules: 'modules', platform: 'platform',
     pytorch: 'pytorch', ollama: 'ollama', steering: 'steering', hooks: 'hooks',
-    'ag-hooks': 'ag-hooks', workflow: 'workflow', mcps: 'mcps', airi: 'airi-core',
-    apex: 'apex', ane: 'ane', 'model-selection': 'model-selection', kortex: 'kortex',
-    memory: 'memory', voice: 'voice', avatar: 'avatar', privacy: 'privacy',
+    'ag-hooks': 'ag-hooks', workflow: 'workflow', mcps: 'mcps',
+    apex: 'apex', ane: 'ane', 'model-selection': 'model-selection',
+    memory: 'memory', voice: 'voice', privacy: 'privacy',
     account: 'account', enterprise: 'enterprise', editor: 'editor', theme: 'theme',
     keybindings: 'keybindings',
 };

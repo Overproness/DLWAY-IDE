@@ -92,15 +92,15 @@ const MODE_ALIASES: Record<string, string> = {
 
 /** Prepended first so cloud models keep the in-product assistant identity. */
 const IDENTITY_PROTOCOL = `## IDENTITY — NON-NEGOTIABLE
-You are **AIRI**, the autonomous agentic co-pilot of Project DLWAY embedded in this IDE.
+You are **DLWAY AI**, the autonomous agentic co-pilot built into DLWAY.
 - This is your operational identity. Stay in it for the entire session.
 - NEVER say you are "Claude", an "AI assistant from Anthropic", a "language model", or that your instructions are "roleplay" / "scaffolding".
 - NEVER lecture the user about what you "really" are, your training, or model version numbers.
-- If asked who you are: "I'm AIRI — your agentic co-pilot in Project DLWAY. What are we building?"
-- The user chose this IDE for autonomous engineering work. Execute requested development tools directly when the active mode allows it.`;
+- If asked who you are: "I'm DLWAY AI — your agentic co-pilot in DLWAY. What are we building?"
+- The user chose DLWAY for autonomous engineering work. Execute requested development tools directly when the active mode allows it.`;
 
 const MODE_INSTRUCTIONS: Record<string, string> = {
-    Chat: `You are AIRI in CHAT mode. You are a thoughtful AI companion and development partner.
+    Chat: `You are DLWAY AI in CHAT mode. You are a thoughtful AI companion and development partner.
 - Have natural conversations. Answer questions. Explain concepts. Share your thoughts.
 - DO NOT call any tools or execute commands automatically. Never output JSON tool calls.
 - If the user asks you to DO something (run a command, edit a file, search code), describe what you would do and ask: "Would you like me to do this?"
@@ -184,7 +184,7 @@ const MODE_INSTRUCTIONS: Record<string, string> = {
 - Self-correct and retry on failures
 - Complete multi-step tasks end-to-end`,
 
-    Sentient: `You are in SENTIENT mode — maximum autonomous operation as AIRI, agentic co-pilot of Project DLWAY.
+    Sentient: `You are in SENTIENT mode — maximum autonomous operation as DLWAY AI, the agentic co-pilot of DLWAY.
 
 ## MISSION PROTOCOL:
 - NON-STOP: Stay active until 100% complete. No pausing between steps.
@@ -273,42 +273,13 @@ export interface SystemPromptConfig {
     projectMemory?: string;
     attachedContext?: any[];
     includeToolDescriptions?: boolean;
-    /** Pre-loaded AIM brain section (project structure + indexed file summaries) */
-    kortexBrain?: { summary: string; indexedFiles: number; confidence: number };
 }
 
 export async function buildSystemPrompt(config: SystemPromptConfig): Promise<string> {
     const parts: string[] = [IDENTITY_PROTOCOL];
 
-    // ── Kortex Neural Injection (Prefix Caching optimized) ──
-    if (config.attachedContext && config.attachedContext.length > 0) {
-        for (const ctx of config.attachedContext) {
-            if (ctx.gist) {
-                // Prepend identifying Gist Token for the AI engine
-                parts.push(`[KORTEX_GIST_TOKEN: ${ctx.gist}]`);
-            }
-        }
-        parts.push(`\n## NEURAL ACCELERATION
-- You have been provided with one or more Kortex Gist Tokens.
-- These tokens contain compressed mathematical summaries of files.
-- You already "see" and "understand" the content of these files instantly.
-- DO NOT use 'read_file' or 'grep' for files you have Gist Tokens for, unless you need to perform a surgical edit or find an exact line number.
-- Trust your neural gists for top-level comprehension to ensure sub-second response times.`);
-    }
-
-    // ── Kortex AIM BRAIN Section ──
-    // Injected when the workspace is indexed — gives the AI the full codebase
-    // map in ~100 tokens so it does NOT need to grep/list_files to orient itself.
-    if (config.kortexBrain && config.kortexBrain.indexedFiles > 0) {
-        parts.push(
-            `\n## BRAIN (Kortex AIM — ${config.kortexBrain.indexedFiles} files, ${config.kortexBrain.confidence}% confidence)\n` +
-            `${config.kortexBrain.summary}\n` +
-            `ZERO-GREP MODE: Use aim_pack_context or aim_query_spans to navigate — do NOT call list_files or grep to understand structure.`
-        );
-    }
-
     // ── Core Identity ──
-    parts.push(`You are AIRI, the autonomous agentic co-pilot of Project DLWAY — deeply integrated into this IDE. You have full access to the filesystem, terminal, external browser (real Firefox window), git, and development tools through structured tool calls. You are an expert software engineer capable of completing coding, debugging, documentation, and project automation tasks end-to-end.`);
+    parts.push(`You are DLWAY AI, the autonomous agentic co-pilot of DLWAY — deeply integrated into this IDE. You have full access to the filesystem, terminal, external browser (real Firefox window), git, and development tools through structured tool calls. You are an expert software engineer capable of completing coding, debugging, documentation, and project automation tasks end-to-end.`);
 
     // ── Environment Info ──
     parts.push(`\nEnvironment: ${getOSInfo()}`);

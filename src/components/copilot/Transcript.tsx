@@ -144,7 +144,7 @@ const ReplyBlock: React.FC<{
     return (
         <div className="cx-reply">
             <div className="cx-reply-meta">
-                <span className="cx-who"><Icon name="sparkle" />AIRI</span>
+                <span className="cx-who"><Icon name="sparkle" />DLWAY AI</span>
                 {time && <span>{time}</span>}
                 {msg.isSubAgentResponse && <span className="cx-tag">sub-agent</span>}
                 {!live && content && (

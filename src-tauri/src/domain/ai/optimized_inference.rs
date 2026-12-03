@@ -118,7 +118,7 @@ impl OptimizedInferenceEngine {
                 "note": "decode tok/s is memory-bandwidth bound; the ANE cannot raise it",
             },
             "workflow": [
-                "1. IDE starts → auto-detect RAM budget (8GB)",
+                "1. DLWAY starts → auto-detect RAM budget (8GB)",
                 "2. Load qwen3.5:12b into 5GB + enable ANE",
                 "3. Cold models auto-evict to .aim (SSD memmap2)",
                 "4. MoE routing: active experts in RAM, cold → disk",

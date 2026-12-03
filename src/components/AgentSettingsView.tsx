@@ -21,8 +21,7 @@ export type AgentSettingsCategory =
     | 'agents'
     | 'mcps'
     | 'memory'
-    | 'voice'
-    | 'avatar';
+    | 'voice';
 
 interface AgentSettingsViewProps {
     category?: AgentSettingsCategory;
@@ -73,14 +72,6 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
     const setMcpServerEnabled = useStore(state => state.setMcpServerEnabled);
     const isPullingModel = useStore(state => state.isPullingModel);
     const pullOllamaModel = useStore(state => state.pullOllamaModel);
-    const avatarCharacter = useStore(state => state.avatarCharacter);
-    const setAvatarCharacter = useStore(state => state.setAvatarCharacter);
-    const avatarCustomConfig = useStore(state => state.avatarCustomConfig);
-    const setAvatarCustomConfig = useStore(state => state.setAvatarCustomConfig);
-    const avatar3dConfig = useStore(state => state.avatar3dConfig);
-    const setAvatar3dConfig = useStore(state => state.setAvatar3dConfig);
-    const showVrmAvatar = useStore(state => state.showVrmAvatar);
-    const setShowVrmAvatar = useStore(state => state.setShowVrmAvatar);
     const [pullInput, setPullInput] = useState('');
     /** Raw bearer for nginx-proxied Ollama; persisted in api_keys.json as `ollama`. */
     const [ollamaBearerDraft, setOllamaBearerDraft] = useState('');
@@ -143,18 +134,6 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
         }
     };
 
-    // AI Avatar Characters
-    const avatarCharacters = [
-        { id: 'airi', name: 'AIRI', desc: 'Primary avatar - energetic anime AI', color: '#c084fc' },
-        { id: 'sage', name: 'Sage', desc: 'Mature assistant - calm & wise', color: '#60a5fa' },
-        { id: 'nova', name: 'Nova', desc: 'Young & energetic - futuristic', color: '#f472b6' },
-        { id: 'kawaii', name: 'Kawaii', desc: 'Cute & friendly - adorable', color: '#f472b6' },
-        { id: 'sentinel', name: 'Sentinel', desc: 'Reliability-focused - protective', color: '#22c55e' },
-        { id: 'oracle', name: 'Oracle', desc: 'Knowledge-focused - all-knowing', color: '#eab308' },
-        { id: 'phantom', name: 'Phantom', desc: 'Stealthy - mysterious & quiet', color: '#a855f7' },
-        { id: 'titan', name: 'Titan', desc: 'Powerful - strong & reliable', color: '#ef4444' },
-    ];
-
     // API Key state
     const [apiKeys, setApiKeys] = useState({
         anthropic: '',
@@ -188,15 +167,6 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
     // ElevenLabs voice selection state
     const [selectedElevenLabsVoice, setSelectedElevenLabsVoice] = useState<string | undefined>(undefined);
 
-    // Custom avatar configuration state
-    const [customStickerUrl, setCustomStickerUrl] = useState('');
-    const [customWallpaperUrl, setCustomWallpaperUrl] = useState('');
-    const [isCustomAvatarEnabled, setIsCustomAvatarEnabled] = useState(false);
-
-    // 3D VRM avatar configuration state
-    const [vrmModelUrl, setVrmModelUrl] = useState('');
-    const [vrmModelId, setVrmModelId] = useState('');
-    const [customVrmModels, setCustomVrmModels] = useState<Array<{ id: string; name: string; url: string }>>([]);
 
     const [isDetectingModels, setIsDetectingModels] = useState(false);
     const [detectedModelCount, setDetectedModelCount] = useState<number | null>(null);
@@ -281,28 +251,6 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
                 console.error('[Settings] ❌ Failed to load API keys:', err);
             });
 
-        // Load custom avatar configuration
-        if (avatarCustomConfig?.stickerUrl) setCustomStickerUrl(avatarCustomConfig.stickerUrl);
-        if (avatarCustomConfig?.wallpaperUrl) setCustomWallpaperUrl(avatarCustomConfig.wallpaperUrl);
-        if (avatarCustomConfig?.enabled) setIsCustomAvatarEnabled(true);
-
-        // Load 3D VRM avatar configuration
-        if (avatar3dConfig?.modelUrl) setVrmModelUrl(avatar3dConfig.modelUrl);
-        if (avatar3dConfig?.modelId) setVrmModelId(avatar3dConfig.modelId);
-        if (avatar3dConfig?.customModels) setCustomVrmModels(avatar3dConfig.customModels);
-
-        // Load persisted model selection from localStorage
-        const savedModel = localStorage.getItem('airi-vrm-model');
-        if (savedModel) {
-            try {
-                const { modelId, modelUrl } = JSON.parse(savedModel);
-                if (modelId) setVrmModelId(modelId);
-                if (modelUrl) setVrmModelUrl(modelUrl);
-                console.log('[Settings] ✅ Loaded VRM model from localStorage:', modelId);
-            } catch (e) {
-                console.warn('[Settings] Failed to load VRM model from localStorage:', e);
-            }
-        }
 
         console.log('[Settings] === Loading complete ===');
     }, []);
@@ -473,7 +421,7 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
                         )}
                     </div>
                     <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--vscode-editor-foreground, #fff)', letterSpacing: '-0.5px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        AIRI Neural Engine
+                        DLWAY AI Engine
                         <div style={{
                             padding: '2px 8px',
                             background: 'rgba(255,255,255,0.05)',
@@ -490,474 +438,6 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
                 </div>
             )}
 
-            {/* ── AI Character Selection ── */}
-            {visibleInCategory(category, 'avatar') && (
-                <section data-cat="avatar">
-                    <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--vscode-sideBarSectionHeader-foreground)', marginBottom: '12px', textTransform: 'uppercase' }}>
-                        AI Character
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
-                        {avatarCharacters.map((char) => (
-                            <div
-                                key={char.id}
-                                onClick={() => setAvatarCharacter(char.id)}
-                                style={{
-                                    padding: '10px 8px',
-                                    background: avatarCharacter === char.id ? `${char.color}20` : 'rgba(255,255,255,0.02)',
-                                    border: `1px solid ${avatarCharacter === char.id ? char.color : 'rgba(255,255,255,0.08)'}`,
-                                    borderRadius: '8px',
-                                    cursor: 'pointer',
-                                    textAlign: 'center',
-                                    transition: 'all 0.2s',
-                                    opacity: avatarCharacter === char.id ? 1 : 0.7,
-                                }}
-                            >
-                                <div style={{
-                                    width: '32px', height: '32px',
-                                    background: `linear-gradient(135deg, ${char.color} 0%, ${char.color}80 100%)`,
-                                    borderRadius: '50%',
-                                    margin: '0 auto 6px',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                    fontSize: '14px', fontWeight: 800, color: 'var(--vscode-editor-foreground, #fff)',
-                                }}>
-                                    {char.name[0]}
-                                </div>
-                                <div style={{ fontSize: '10px', fontWeight: 600, color: 'var(--vscode-editor-foreground, #fff)' }}>{char.name}</div>
-                                <div style={{ fontSize: '8px', opacity: 0.5, marginTop: '2px' }}>{char.desc}</div>
-                            </div>
-                        ))}
-                    </div>
-                    <div style={{ marginTop: '12px' }}>
-                        <input
-                            type="text"
-                            placeholder="Or add custom character ID..."
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' && e.currentTarget.value) {
-                                    setAvatarCharacter(e.currentTarget.value);
-                                    e.currentTarget.value = '';
-                                }
-                            }}
-                            style={{
-                                width: '100%',
-                                background: 'var(--vscode-input-background)',
-                                color: 'var(--vscode-input-foreground)',
-                                border: '1px solid var(--vscode-input-border)',
-                                padding: '6px 10px', fontSize: '11px', borderRadius: '4px'
-                            }}
-                        />
-                    </div>
-
-                    {/* Custom Avatar Configuration */}
-                    <div style={{
-                        marginTop: '16px',
-                        padding: '12px',
-                        background: 'rgba(255,255,255,0.02)',
-                        borderRadius: '8px',
-                        border: '1px solid rgba(255,255,255,0.08)',
-                    }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                            <div style={{ fontSize: '10px', fontWeight: 600, color: 'var(--vscode-editor-foreground, #fff)', textTransform: 'uppercase' }}>
-                                <i className="codicon codicon-image" style={{ marginRight: '4px', fontFamily: 'codicon', fontStyle: 'normal' }}></i>
-                                Custom Avatar URLs
-                            </div>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '10px', cursor: 'pointer' }}>
-                                <input
-                                    type="checkbox"
-                                    checked={isCustomAvatarEnabled}
-                                    onChange={(e) => {
-                                        setIsCustomAvatarEnabled(e.target.checked);
-                                        setAvatarCustomConfig({ enabled: e.target.checked });
-                                    }}
-                                    style={{ accentColor: 'var(--vscode-button-background)' }}
-                                />
-                                Enable Custom
-                            </label>
-                        </div>
-
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            <div>
-                                <label style={{ fontSize: '9px', opacity: 0.7, display: 'block', marginBottom: '4px' }}>
-                                    Sticker URL (avatar overlay)
-                                </label>
-                                <input
-                                    type="text"
-                                    value={customStickerUrl}
-                                    onChange={(e) => setCustomStickerUrl(e.target.value)}
-                                    placeholder="https://example.com/avatar.png"
-                                    disabled={!isCustomAvatarEnabled}
-                                    style={{
-                                        width: '100%',
-                                        background: 'var(--vscode-input-background)',
-                                        color: 'var(--vscode-input-foreground)',
-                                        border: '1px solid var(--vscode-input-border)',
-                                        padding: '6px 10px',
-                                        fontSize: '11px',
-                                        borderRadius: '4px',
-                                        opacity: isCustomAvatarEnabled ? 1 : 0.5,
-                                    }}
-                                />
-                            </div>
-
-                            <div>
-                                <label style={{ fontSize: '9px', opacity: 0.7, display: 'block', marginBottom: '4px' }}>
-                                    Wallpaper URL (background)
-                                </label>
-                                <input
-                                    type="text"
-                                    value={customWallpaperUrl}
-                                    onChange={(e) => setCustomWallpaperUrl(e.target.value)}
-                                    placeholder="https://example.com/background.png"
-                                    disabled={!isCustomAvatarEnabled}
-                                    style={{
-                                        width: '100%',
-                                        background: 'var(--vscode-input-background)',
-                                        color: 'var(--vscode-input-foreground)',
-                                        border: '1px solid var(--vscode-input-border)',
-                                        padding: '6px 10px',
-                                        fontSize: '11px',
-                                        borderRadius: '4px',
-                                        opacity: isCustomAvatarEnabled ? 1 : 0.5,
-                                    }}
-                                />
-                            </div>
-
-                            <button
-                                onClick={() => {
-                                    setAvatarCustomConfig({
-                                        stickerUrl: customStickerUrl,
-                                        wallpaperUrl: customWallpaperUrl,
-                                        enabled: isCustomAvatarEnabled,
-                                    });
-                                }}
-                                disabled={!isCustomAvatarEnabled || (!customStickerUrl && !customWallpaperUrl)}
-                                style={{
-                                    background: isCustomAvatarEnabled && (customStickerUrl || customWallpaperUrl)
-                                        ? 'var(--vscode-button-background)'
-                                        : 'rgba(255,255,255,0.1)',
-                                    color: isCustomAvatarEnabled && (customStickerUrl || customWallpaperUrl)
-                                        ? 'var(--vscode-button-foreground)'
-                                        : 'rgba(255,255,255,0.3)',
-                                    border: 'none',
-                                    padding: '6px 12px',
-                                    fontSize: '10px',
-                                    borderRadius: '4px',
-                                    cursor: isCustomAvatarEnabled && (customStickerUrl || customWallpaperUrl) ? 'pointer' : 'not-allowed',
-                                    alignSelf: 'flex-start',
-                                    marginTop: '4px',
-                                }}
-                            >
-                                Save Custom Avatar
-                            </button>
-
-                            <div style={{ fontSize: '9px', opacity: 0.6, marginTop: '4px' }}>
-                                <i className="codicon codicon-info" style={{ marginRight: '4px', fontFamily: 'codicon', fontStyle: 'normal' }}></i>
-                                Use PNG URLs for best quality. Avatars persist across reloads.
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* 3D VRM Avatar Configuration */}
-                    <div style={{
-                        marginTop: '16px',
-                        padding: '12px',
-                        background: 'rgba(168,85,247,0.05)',
-                        borderRadius: '8px',
-                        border: '1px solid rgba(168,85,247,0.2)',
-                    }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                <i className="codicon codicon-preview" style={{ fontFamily: 'codicon', fontStyle: 'normal' }}></i>
-                                <span style={{ fontSize: '10px', fontWeight: 600, color: '#c084fc', textTransform: 'uppercase' }}>
-                                    3D VRM Avatar (Airi Panel)
-                                </span>
-                            </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '10px', cursor: 'pointer', color: '#c084fc', fontWeight: 600 }}>
-                                    <input
-                                        type="checkbox"
-                                        checked={showVrmAvatar}
-                                        onChange={(e) => {
-                                            setShowVrmAvatar(e.target.checked);
-                                            if (e.target.checked) {
-                                                // Trigger event
-                                                window.dispatchEvent(new CustomEvent('airi-vrm-model-change', {
-                                                    detail: { modelId: vrmModelId, modelUrl: vrmModelUrl }
-                                                }));
-                                            }
-                                        }}
-                                        style={{ accentColor: '#a855f7' }}
-                                    />
-                                    Enable 3D Render
-                                </label>
-                                <button
-                                    onClick={() => {
-                                        if (!showVrmAvatar) return;
-                                        // Trigger iframe reload with new model
-                                        window.dispatchEvent(new CustomEvent('airi-vrm-model-change', {
-                                            detail: { modelId: vrmModelId, modelUrl: vrmModelUrl }
-                                        }));
-                                        console.log('[VRM] Model change signal sent:', { modelId: vrmModelId, modelUrl: vrmModelUrl });
-                                        // Persist selection to localStorage
-                                        localStorage.setItem('airi-vrm-model', JSON.stringify({ modelId: vrmModelId, modelUrl: vrmModelUrl }));
-                                        console.log('[VRM] Model selection saved to localStorage');
-                                    }}
-                                    disabled={!showVrmAvatar}
-                                    style={{
-                                        padding: '4px 12px',
-                                        fontSize: '9px',
-                                        fontWeight: 600,
-                                        background: showVrmAvatar ? 'linear-gradient(135deg, #c084fc 0%, #a855f7 100%)' : 'rgba(255,255,255,0.05)',
-                                        color: showVrmAvatar ? '#fff' : 'rgba(255,255,255,0.3)',
-                                        border: 'none',
-                                        borderRadius: '4px',
-                                        cursor: showVrmAvatar ? 'pointer' : 'not-allowed',
-                                        textTransform: 'uppercase',
-                                    }}
-                                >
-                                    Apply Model
-                                </button>
-                            </div>
-                        </div>
-
-                        <div style={{ fontSize: '9px', opacity: 0.7, marginBottom: '10px', lineHeight: 1.4 }}>
-                            Configure the 3D anime avatar that appears in the AIRI panel. Supports VRM 0.x/1.0 models.
-                        </div>
-
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', opacity: showVrmAvatar ? 1 : 0.4, pointerEvents: showVrmAvatar ? 'auto' : 'none', transition: 'all 0.2s' }}>
-                            {/* Pre-loaded Models */}
-                            <div>
-                                <label style={{ fontSize: '9px', opacity: 0.7, display: 'block', marginBottom: '6px' }}>
-                                    Pre-loaded Models (from AIRI cache)
-                                </label>
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
-                                    {[
-                                        { id: 'hiyori_pro', name: 'Hiyori Pro', desc: 'Professional Live2D' },
-                                        { id: 'hiyori_free', name: 'Hiyori Free', desc: 'Free version' },
-                                        { id: 'avatar_a', name: 'Avatar A', desc: 'VRM sample' },
-                                        { id: 'avatar_b', name: 'Avatar B', desc: 'VRM sample' },
-                                        { id: 'airi', name: 'AIRI Default', desc: 'Default avatar' },
-                                        { id: 'sage', name: 'Sage', desc: 'Mature assistant' },
-                                        { id: 'nova', name: 'Nova', desc: 'Energetic & futuristic' },
-                                        { id: 'kawaii', name: 'Kawaii', desc: 'Cute & adorable' },
-                                        { id: 'sentinel', name: 'Sentinel', desc: 'Reliability-focused' },
-                                        { id: 'oracle', name: 'Oracle', desc: 'All-knowing' },
-                                        { id: 'phantom', name: 'Phantom', desc: 'Mysterious' },
-                                        { id: 'titan', name: 'Titan', desc: 'Powerful & strong' },
-                                    ].map(model => (
-                                        <button
-                                            key={model.id}
-                                            onClick={() => {
-                                                setVrmModelId(model.id);
-                                                setVrmModelUrl('');
-                                                setAvatar3dConfig({ modelId: model.id, modelUrl: undefined });
-                                            }}
-                                            style={{
-                                                background: vrmModelId === model.id && !vrmModelUrl
-                                                    ? 'rgba(168,85,247,0.3)'
-                                                    : 'rgba(255,255,255,0.05)',
-                                                border: `1px solid ${vrmModelId === model.id && !vrmModelUrl ? '#c084fc' : 'rgba(255,255,255,0.1)'}`,
-                                                padding: '6px 8px',
-                                                borderRadius: '4px',
-                                                color: 'var(--vscode-foreground)',
-                                                fontSize: '9px',
-                                                cursor: 'pointer',
-                                                textAlign: 'left',
-                                            }}
-                                        >
-                                            <div style={{ fontWeight: 600, marginBottom: '2px' }}>{model.name}</div>
-                                            <div style={{ fontSize: '7px', opacity: 0.6 }}>{model.desc}</div>
-                                        </button>
-                                    ))}
-                                </div>
-                                <div style={{ fontSize: '8px', opacity: 0.5, marginTop: '4px' }}>
-                                    <i className="codicon codicon-check" style={{ marginRight: '4px', fontFamily: 'codicon', fontStyle: 'normal' }}></i>
-                                    These models are already cached locally - no download needed!
-                                </div>
-                            </div>
-
-                            {/* Custom VRM URL */}
-                            <div>
-                                <label style={{ fontSize: '9px', opacity: 0.7, display: 'block', marginBottom: '4px' }}>
-                                    Custom VRM Model URL
-                                </label>
-                                <input
-                                    type="text"
-                                    value={vrmModelUrl}
-                                    onChange={(e) => setVrmModelUrl(e.target.value)}
-                                    placeholder="https://example.com/model.vrm"
-                                    style={{
-                                        width: '100%',
-                                        background: 'var(--vscode-input-background)',
-                                        color: 'var(--vscode-input-foreground)',
-                                        border: '1px solid var(--vscode-input-border)',
-                                        padding: '6px 10px',
-                                        fontSize: '11px',
-                                        borderRadius: '4px',
-                                    }}
-                                />
-                                <div style={{ fontSize: '8px', opacity: 0.6, marginTop: '4px' }}>
-                                    Enter a direct URL to a .vrm file (must be publicly accessible or local server)
-                                </div>
-                            </div>
-
-                            {/* Custom Models List */}
-                            {customVrmModels.length > 0 && (
-                                <div>
-                                    <label style={{ fontSize: '9px', opacity: 0.7, display: 'block', marginBottom: '6px' }}>
-                                        Saved Custom Models
-                                    </label>
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                                        {customVrmModels.map(model => (
-                                            <div
-                                                key={model.id}
-                                                style={{
-                                                    display: 'flex',
-                                                    justifyContent: 'space-between',
-                                                    alignItems: 'center',
-                                                    padding: '6px 8px',
-                                                    background: vrmModelUrl === model.url
-                                                        ? 'rgba(168,85,247,0.2)'
-                                                        : 'rgba(255,255,255,0.02)',
-                                                    border: `1px solid ${vrmModelUrl === model.url ? '#c084fc' : 'rgba(255,255,255,0.1)'}`,
-                                                    borderRadius: '4px',
-                                                }}
-                                            >
-                                                <div style={{ fontSize: '9px' }}>
-                                                    <div style={{ fontWeight: 600 }}>{model.name}</div>
-                                                    <div style={{ opacity: 0.6, fontSize: '8px' }}>{model.url}</div>
-                                                </div>
-                                                <div style={{ display: 'flex', gap: '4px' }}>
-                                                    <button
-                                                        onClick={() => {
-                                                            setVrmModelUrl(model.url);
-                                                            setVrmModelId(undefined);
-                                                            setAvatar3dConfig({ modelUrl: model.url, modelId: undefined });
-                                                        }}
-                                                        style={{
-                                                            background: vrmModelUrl === model.url
-                                                                ? 'var(--vscode-button-background)'
-                                                                : 'rgba(255,255,255,0.1)',
-                                                            color: 'var(--vscode-button-foreground)',
-                                                            border: 'none',
-                                                            padding: '3px 8px',
-                                                            fontSize: '8px',
-                                                            borderRadius: '2px',
-                                                            cursor: 'pointer',
-                                                        }}
-                                                    >
-                                                        {vrmModelUrl === model.url ? '✓ Active' : 'Use'}
-                                                    </button>
-                                                    <button
-                                                        onClick={() => {
-                                                            const updated = customVrmModels.filter(m => m.id !== model.id);
-                                                            setCustomVrmModels(updated);
-                                                            setAvatar3dConfig({ customModels: updated });
-                                                        }}
-                                                        style={{
-                                                            background: 'rgba(239,68,68,0.2)',
-                                                            color: '#f87171',
-                                                            border: 'none',
-                                                            padding: '3px 8px',
-                                                            fontSize: '8px',
-                                                            borderRadius: '2px',
-                                                            cursor: 'pointer',
-                                                        }}
-                                                        title="Delete"
-                                                    >
-                                                        <i className="codicon codicon-trash" style={{ fontFamily: 'codicon', fontStyle: 'normal' }}></i>
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Add Custom Model */}
-                            <div style={{
-                                display: 'flex',
-                                gap: '6px',
-                                alignItems: 'flex-end',
-                                marginTop: '4px',
-                            }}>
-                                <div style={{ flex: 1 }}>
-                                    <label style={{ fontSize: '8px', opacity: 0.6, display: 'block', marginBottom: '2px' }}>
-                                        Model Name
-                                    </label>
-                                    <input
-                                        type="text"
-                                        id="newModelName"
-                                        placeholder="My Custom Model"
-                                        style={{
-                                            width: '100%',
-                                            background: 'var(--vscode-input-background)',
-                                            color: 'var(--vscode-input-foreground)',
-                                            border: '1px solid var(--vscode-input-border)',
-                                            padding: '4px 8px',
-                                            fontSize: '10px',
-                                            borderRadius: '3px',
-                                        }}
-                                    />
-                                </div>
-                                <div style={{ flex: 2 }}>
-                                    <label style={{ fontSize: '8px', opacity: 0.6, display: 'block', marginBottom: '2px' }}>
-                                        VRM URL
-                                    </label>
-                                    <input
-                                        type="text"
-                                        id="newModelUrl"
-                                        placeholder="https://example.com/model.vrm"
-                                        style={{
-                                            width: '100%',
-                                            background: 'var(--vscode-input-background)',
-                                            color: 'var(--vscode-input-foreground)',
-                                            border: '1px solid var(--vscode-input-border)',
-                                            padding: '4px 8px',
-                                            fontSize: '10px',
-                                            borderRadius: '3px',
-                                        }}
-                                    />
-                                </div>
-                                <button
-                                    onClick={() => {
-                                        const nameInput = document.getElementById('newModelName') as HTMLInputElement;
-                                        const urlInput = document.getElementById('newModelUrl') as HTMLInputElement;
-                                        if (nameInput.value && urlInput.value) {
-                                            const newModel = {
-                                                id: `custom_${Date.now()}`,
-                                                name: nameInput.value,
-                                                url: urlInput.value,
-                                            };
-                                            const updated = [...customVrmModels, newModel];
-                                            setCustomVrmModels(updated);
-                                            setAvatar3dConfig({ customModels: updated });
-                                            nameInput.value = '';
-                                            urlInput.value = '';
-                                        }
-                                    }}
-                                    style={{
-                                        background: 'var(--vscode-button-background)',
-                                        color: 'var(--vscode-button-foreground)',
-                                        border: 'none',
-                                        padding: '5px 12px',
-                                        fontSize: '9px',
-                                        borderRadius: '3px',
-                                        cursor: 'pointer',
-                                        whiteSpace: 'nowrap',
-                                    }}
-                                >
-                                    Add Model
-                                </button>
-                            </div>
-
-                            <div style={{ fontSize: '9px', opacity: 0.6 }}>
-                                <i className="codicon codicon-info" style={{ marginRight: '4px', fontFamily: 'codicon', fontStyle: 'normal' }}></i>
-                                3D avatar requires AIRI panel running at localhost:5174
-                            </div>
-                        </div>
-                    </div>
-                </section>
-            )}
 
             {visibleInCategory(category, 'models') && (
                 <section data-cat="models">
@@ -1624,12 +1104,12 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
             {visibleInCategory(category, 'voice') && (
                 <section data-cat="voice">
                     <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--vscode-sideBarSectionHeader-foreground)', marginBottom: '12px', textTransform: 'uppercase' }}>
-                        Voice & TTS (AIRI Speech)
+                        Voice & TTS
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '12px', background: 'rgba(192,132,252,0.05)', borderRadius: '6px', border: '1px solid rgba(192,132,252,0.15)' }}>
                         <div style={{ fontSize: '11px', opacity: 0.7, display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <i className="codicon codicon-mic" style={{ fontFamily: 'codicon', fontStyle: 'normal' }}></i>
-                            Enable anime-style voice synthesis for AIRI responses
+                            Enable voice synthesis for AI responses
                         </div>
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -1783,7 +1263,7 @@ const AgentSettingsView: React.FC<AgentSettingsViewProps> = ({ category, hideHea
                         </div>
 
                         <div style={{ fontSize: '10px', opacity: 0.5, paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-                            Voice presets: AIRI (energetic), Sage (calm), Nova (young), Kawaii (cute)
+                            Voice presets: Airi (energetic), Sage (calm), Nova (young), Kawaii (cute)
                         </div>
                     </div>
                 </section>

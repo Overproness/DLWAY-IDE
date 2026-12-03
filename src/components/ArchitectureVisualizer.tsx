@@ -27,7 +27,7 @@ const ClassNode = ({ data }: any) => {
         }}>
             {/* Header */}
             <div style={{
-                background: 'rgba(0, 122, 204, 0.2)',
+                background: 'color-mix(in srgb, var(--brand-primary) 20%, transparent)',
                 padding: '10px 14px',
                 borderBottom: '1px solid var(--vscode-panel-border)',
                 display: 'flex',
@@ -36,7 +36,7 @@ const ClassNode = ({ data }: any) => {
                 cursor: 'pointer'
             }} onClick={() => setIsExpanded(!isExpanded)}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <FileCode size={14} color="#007acc" />
+                    <FileCode size={14} style={{ color: 'var(--brand-primary)' }} />
                     <span style={{ fontWeight: 600, fontSize: '13px' }}>{data.name}</span>
                 </div>
                 {isExpanded ? <ChevronDown size={14} opacity={0.6} /> : <ChevronRight size={14} opacity={0.6} />}

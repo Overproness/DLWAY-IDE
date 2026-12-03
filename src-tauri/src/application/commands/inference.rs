@@ -102,7 +102,7 @@ pub async fn inference_get_setup_recommendation() -> Result<Value, String> {
         },
         "optimization_path": [
             "1. Run: ollama pull qwen3.5:2b",
-            "2. IDE Settings → Model Selection → Auto-Detect",
+            "2. Settings → Model Selection → Auto-Detect",
             "3. Settings → ANE Acceleration → Enable (offloads semantic search to the NPU)",
             "4. Semantic search stays fast while a generation stream is active",
         ],

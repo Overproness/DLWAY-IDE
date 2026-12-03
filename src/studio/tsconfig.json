@@ -1,0 +1,51 @@
+{
+  "//": "The vendored web code follows the web repo's settings, not the IDE's. Vite's esbuild reads the nearest tsconfig, so this file keeps verbatimModuleSyntax off for src/studio.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable",
+      "ESNext"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "allowJs": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "vite/client"
+    ],
+    "paths": {
+      "@/*": [
+        "./desktop/overrides/*",
+        "./vendor/*"
+      ],
+      "next/server": [
+        "./desktop/shims/next-server.ts"
+      ],
+      "@tauri-apps/api/core": [
+        "./desktop/shims/tauri-core.ts"
+      ],
+      "@tauri-apps/api/event": [
+        "./desktop/shims/tauri-event.ts"
+      ],
+      "@tauri-apps/plugin-dialog": [
+        "./desktop/shims/tauri-dialog.ts"
+      ]
+    },
+    "rootDirs": [
+      "./vendor",
+      "./desktop/overrides"
+    ]
+  },
+  "include": [
+    "desktop/**/*",
+    "vendor/**/*.d.ts"
+  ]
+}

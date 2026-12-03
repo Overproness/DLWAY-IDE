@@ -340,7 +340,7 @@ pub fn install_skills_from_git(
 ) -> Result<Vec<(SkillInstallRecord, SkillAuditReport)>, String> {
     let git_url = git_url_from_source(source)?;
     let git_exe = resolve_git_exe().ok_or(
-        "Git not available. Bundled PortableGit installs on first IDE launch — restart and retry.",
+        "Git not available. Bundled PortableGit installs the first time DLWAY starts — restart and retry.",
     )?;
 
     let tmp = skills_home().join("_tmp_clone");

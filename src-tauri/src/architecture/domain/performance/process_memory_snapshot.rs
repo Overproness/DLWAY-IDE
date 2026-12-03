@@ -3,7 +3,7 @@ use serde::Serialize;
 /// One line in the memory breakdown tooltip (status bar / diagnostics).
 #[derive(Serialize, Clone, Debug)]
 pub struct ProcessMemoryLineItem {
-    /// OS process name, e.g. `dlway-ide`, `msedgewebview2`.
+    /// OS process name, e.g. `dlway`, `msedgewebview2`.
     pub name: String,
     pub pid: u32,
     /// Resident set / working set in megabytes.

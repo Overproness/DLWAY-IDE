@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-echo "🚀 DLWAY IDE - Production Build for macOS"
+echo "🚀 DLWAY - Production Build for macOS"
 echo "=================================================="
 
 # Colors
@@ -12,7 +12,7 @@ NC='\033[0m' # No Color
 
 # Version
 VERSION="$(node -p "require('./package.json').version")"
-IDENTIFIER="com.dlway.ide"
+IDENTIFIER="com.dlway.desktop"
 
 echo -e "${BLUE}[1/5] Cleaning previous builds...${NC}"
 rm -rf dist src-tauri/target/release
@@ -44,7 +44,7 @@ fi
 echo -e "${BLUE}[5/5] Creating production DMG...${NC}"
 
 # Find the built app
-APP_PATH="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/DLWAY IDE.app"
+APP_PATH="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/DLWAY.app"
 
 if [ ! -d "$APP_PATH" ]; then
     echo -e "${RED}App bundle not found at $APP_PATH${NC}"
@@ -52,7 +52,7 @@ if [ ! -d "$APP_PATH" ]; then
 fi
 
 # Create DMG
-DMG_NAME="DLWAY-IDE-${VERSION}-arm64.dmg"
+DMG_NAME="DLWAY-${VERSION}-arm64.dmg"
 DMG_PATH="src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/${DMG_NAME}"
 
 echo -e "${GREEN}✓ Build complete!${NC}"

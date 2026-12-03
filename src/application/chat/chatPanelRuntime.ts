@@ -87,8 +87,6 @@ function onToolCall(p: any): void {
         }
     }
     st.pushTrajectoryEvent({ kind: 'tool_call', tool: name, title: getToolLabel(name), detail: argsPreview(p?.args, 400) });
-    // The AIRI avatar wakes up on tool use.
-    window.dispatchEvent(new CustomEvent('airi-bubble-wake'));
 }
 
 function onToolResult(p: any): void {

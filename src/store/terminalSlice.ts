@@ -11,7 +11,7 @@ export interface TerminalSlice {
     activeTerminalGroupId: string | null;
 
     addTerminalGroup: (shell?: string) => Promise<string>;
-    addAiriActivityTerminal: () => Promise<string>;
+    addAgentActivityTerminal: () => Promise<string>;
     splitTerminal: (groupId: string, instanceId: string, direction?: 'horizontal' | 'vertical') => Promise<string>;
     closeTerminalInstance: (groupId: string, instanceId: string) => Promise<void>;
     setActiveTerminalGroup: (id: string) => void;
@@ -27,18 +27,18 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
 
     addTerminalGroup: async (shell) => spawnTerminalGroup(shell),
 
-    addAiriActivityTerminal: async () => {
+    addAgentActivityTerminal: async () => {
         const terminalManager = await getTerminalManager();
-        const existing = get().terminalGroups.find((g) => g.name === 'AIRI');
+        const existing = get().terminalGroups.find((g) => g.name === 'Agent Activity');
         if (existing) {
             set({ activeTerminalGroupId: existing.id, activePanelTab: 'TERMINAL', isBottomPanelOpen: true });
             return existing.id;
         }
-        const groupId = `group-airi-${Date.now()}`;
-        const instanceId = await terminalManager.createAiriActivityTerminal(`airi-activity-${Date.now()}`);
+        const groupId = `group-agent-activity-${Date.now()}`;
+        const instanceId = await terminalManager.createAgentActivityTerminal(`agent-activity-${Date.now()}`);
         const newGroup: TerminalGroup = {
             id: groupId,
-            name: 'AIRI',
+            name: 'Agent Activity',
             instances: [instanceId],
             activeInstanceId: instanceId,
             layout: 'single',

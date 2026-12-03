@@ -19,10 +19,10 @@ fn main() {
     if target_os == "macos" {
         // Scope dylib link flags to the IDE binary only — the lib crate also
         // builds a cdylib; global link-arg would duplicate LC_RPATH on the exe.
-        println!("cargo:rustc-link-arg-bin=dlway-ide=-Wl,-ld_classic");
-        println!("cargo:rustc-link-arg-bin=dlway-ide=-Wl,-rpath,@executable_path/");
+        println!("cargo:rustc-link-arg-bin=dlway=-Wl,-ld_classic");
+        println!("cargo:rustc-link-arg-bin=dlway=-Wl,-rpath,@executable_path/");
         println!(
-            "cargo:rustc-link-arg-bin=dlway-ide=-Wl,-rpath,@executable_path/../Resources"
+            "cargo:rustc-link-arg-bin=dlway=-Wl,-rpath,@executable_path/../Resources"
         );
 
         // libane_bridge.dylib is a prebuilt arm64-only binary. Linking it on

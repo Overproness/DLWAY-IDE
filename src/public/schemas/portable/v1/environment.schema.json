@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dlway.org/schemas/portable/v1/environment.schema.json",
+  "title": "DLWAY environment (env/environment.json)",
+  "type": "object",
+  "properties": {
+    "formatVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "python": {
+      "type": "string",
+      "minLength": 1
+    },
+    "torch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "torchBackend": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "cpu",
+        "cuda",
+        "rocm",
+        "mps",
+        "xpu"
+      ]
+    },
+    "packages": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "tfjs": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runnerTemplate": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "formatVersion",
+    "python",
+    "torch",
+    "torchBackend",
+    "packages",
+    "tfjs",
+    "runnerTemplate"
+  ],
+  "additionalProperties": {}
+}

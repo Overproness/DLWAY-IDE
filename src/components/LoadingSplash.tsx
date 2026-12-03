@@ -1,7 +1,7 @@
 import React, { useId } from 'react';
 import { useLoadingSplash } from '../application/layout/loadingSplash';
 
-// Branded splash card (brand/Artwork/Desktop IDE splash). Shown over the
+// Branded splash card (brand/Artwork/Desktop splash). Shown over the
 // workbench, below the title bar so the window can still be moved or closed.
 // Paths are the brand SVGs from brand/extracted artwork, inlined.
 
@@ -51,7 +51,7 @@ const LoadingSplash: React.FC = () => {
                 <div className="dlway-splash-brand">
                     <DlwaySymbol gradientId={gradientId} />
                     <DlwayWordmark />
-                    <div className="dlway-splash-subtitle">DESKTOP IDE</div>
+                    <div className="dlway-splash-subtitle">DESKTOP</div>
                 </div>
                 <div className="dlway-splash-status">
                     <div className="dlway-splash-status-row">

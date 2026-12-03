@@ -1,0 +1,4 @@
+export const SAMPLE_LIMIT = 5_000;
+export const SAMPLE_VALUES_LIMIT = 5;
+export const LARGE_DATASET_THRESHOLD = 50_000;
+export const HIGH_CARDINALITY_THRESHOLD = 0.9;

@@ -5,7 +5,7 @@
    interface, Space Grotesk for headings, JetBrains Mono for code and labels),
    soft 6–12px corners, and an iris→orchid gradient on the few things that carry
    the brand: the primary action, the active tab, the active view, progress.
-   This file gives the desktop IDE the same. Colors still come from the color
+   This file gives the desktop app the same. Colors still come from the color
    theme (DLWAY Dark / DLWAY Light by default, see src/assets/themes), so any
    other theme recolors all of it; the gradient then falls back to the theme's
    button color.
@@ -95,11 +95,9 @@ code, kbd, pre, samp,
     font-family: var(--font-mono);
 }
 
-/* ── Scrollbars: the site's thin, rounded pill that turns iris on hover ───── */
-* {
-    scrollbar-color: color-mix(in srgb, var(--vscode-descriptionForeground) 28%, transparent) transparent;
-}
-
+/* ── Scrollbars: the site's thin, rounded pill that turns iris on hover ─────
+   Only the ::-webkit-scrollbar parts: Chromium (WebView2) ignores them on any
+   element that sets the standard scrollbar-color / scrollbar-width. */
 ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
@@ -138,6 +136,15 @@ button, input, textarea, select {
 
 [class*="card"], [class*="dialog"], [class*="modal"], [class*="popover"] {
     border-radius: var(--radius-lg) !important;
+}
+
+/* Window controls keep the platform's shapes: square on Windows/Linux, round on macOS. */
+.wc-btn {
+    border-radius: 0 !important;
+}
+
+.wc-traffic {
+    border-radius: 50% !important;
 }
 
 /* Menus, pickers and palettes: rounded, inset rows, the site's soft shadow. */
@@ -278,6 +285,43 @@ button, input, textarea, select {
 
 .activity-bar-top {
     padding-top: 4px;
+}
+
+/* One slot per DLWAY module makes the rail about twenty items long: they shrink to fit a short window
+   (down to 30px) before the top group scrolls, and the account/settings group never moves. */
+.activity-bar {
+    min-height: 0;
+}
+
+.activity-bar .activity-bar-top {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+
+.activity-bar .activity-bar-top .activity-item {
+    flex: 0 1 38px;
+    min-height: 30px;
+    margin: 1px 0;
+}
+
+.activity-bar .activity-bar-bottom {
+    flex: none;
+    margin-bottom: 8px;
+}
+
+.activity-separator {
+    flex: none;
+    width: 22px;
+    height: 1px;
+    margin: 4px 0;
+    background: var(--vscode-panel-border);
+}
+
+/* Dimmed by colour, like the codicons beside them, not by colour and opacity both. */
+.activity-bar .activity-item .activity-item-icon > svg.module-icon {
+    opacity: 1;
 }
 
 /* ── Editor tabs: the active tab is marked with the brand gradient ────────── */

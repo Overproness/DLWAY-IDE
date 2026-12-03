@@ -1,0 +1,78 @@
+import { z } from "zod";
+import { getAsset, getProjectAssets } from "@/lib/project-store";
+import { registerStudioCapability, describeCapabilities } from "./catalog";
+import { currentProjectFiles, writeAgentFile, assertAgentPath } from "./files";
+import { boundAgentContext } from "./context";
+import { policyOffReason } from "../policy";
+
+export function registerProjectCapabilities() {
+  registerStudioCapability({ id: "studio.discover", domain: "studio", title: "Discover module capabilities", description: "List tools in a domain. Supply up to six exact ids to retrieve their full input schemas. Retrieve schemas only for tools needed by the workflow. Domains include dataHub, prepFlow, visuals, modelBuilder, pipelines, code, research, fineTune and deployment.", inputSchema: z.object({ domain: z.string().max(80), ids: z.array(z.string()).max(6).default([]) }).strict(), effects: "read", network: "none", cancellable: false, retryable: true,
+    async execute(input, ctx) { const ids = input.ids as string[]; return { outputs: { capabilities: ids.length ? describeCapabilities(ctx.policy, String(input.domain)).filter(item => ids.includes(item.id)) : describeCapabilities(ctx.policy).filter(item => item.domain === input.domain), schemasIncluded: ids.length > 0 }, summary: `Loaded ${input.domain} ${ids.length ? "schemas" : "tool inventory"}.` }; },
+  });
+  registerStudioCapability({ id: "project.inventory", domain: "studio", title: "Inspect project assets", description: "List project-local asset IDs, types, revisions, modules and lineage, without raw records or credentials. This is independent of global feature search.", inputSchema: z.object({ module: z.string().optional() }).strict(), effects: "read", network: "none", cancellable: false, retryable: true,
+    async execute(input, ctx) {
+      const assets = getProjectAssets(ctx.projectId).filter(asset => !input.module || asset.module === input.module);
+      return { outputs: { assets: assets.map(asset => ({ id: asset.id, name: asset.name, type: asset.type, module: asset.module, revision: asset.version, status: asset.status, inputs: asset.inputs, currentVersionId: asset.metadata.currentVersionId })) }, summary: `${assets.length} assets in this project.` };
+    },
+  });
+  registerStudioCapability({ id: "project.inspectAsset", domain: "studio", title: "Inspect asset configuration", description: "Read a selected asset's bounded configuration and lineage. Raw dataset contents and credentials are excluded.", inputSchema: z.object({ assetId: z.string() }).strict(), effects: "read", network: "none", cancellable: false, retryable: true,
+    async execute(input, ctx) {
+      const asset = getAsset(String(input.assetId), ctx.projectId); if (!asset) throw new Error("Asset is not in the active project.");
+      if (asset.module === "research") { const disabled = policyOffReason(ctx.policy, "research", ctx.projectId); if (disabled) throw new Error(disabled); }
+      const { effectiveLabelOf, effectivePrivacyOf } = await import("@/lib/governance/assets");
+      const { isSensitive } = await import("@/lib/governance/labels");
+      if (ctx.policy.mode === "normal" && (isSensitive(effectiveLabelOf(ctx.projectId, asset.id)) || effectivePrivacyOf(ctx.projectId, asset.id) === "private")) throw new Error("Sensitive/private asset content is excluded from external AI context.");
+      return { outputs: JSON.parse(boundAgentContext(asset, ctx.policy.controls)), summary: `Read ${asset.name}'s bounded configuration.` };
+    },
+  });
+  registerStudioCapability({ id: "files.list", domain: "code", title: "List project files", description: "List paths in the active project. Never indexes project files into global search.", inputSchema: z.object({ prefix: z.string().default("") }).strict(), effects: "read", network: "none", cancellable: false, retryable: true,
+    async execute(input, ctx) { const paths = Object.keys(currentProjectFiles(ctx.projectId)).filter(path => path.startsWith(String(input.prefix)) && !/(^|\/)(\.env|\.git|credentials?)/i.test(path)).slice(0, 500); return { outputs: { paths }, summary: `${paths.length} permitted project paths.` }; },
+  });
+  registerStudioCapability({ id: "files.read", domain: "code", title: "Read project file", description: "Read a bounded project text file. Credentials, environment files and application settings are excluded. Requires file context to be enabled.", inputSchema: z.object({ path: z.string().max(300) }).strict(), effects: "read", network: "none", cancellable: false, retryable: true,
+    async execute(input, ctx) {
+      assertAgentPath(String(input.path));
+      const { getAISettings } = await import("@/lib/account-store");
+      if (!getAISettings().includeFileContext) throw new Error("File context is disabled in AI settings.");
+      const text = currentProjectFiles(ctx.projectId)[String(input.path)];
+      if (typeof text !== "string") throw new Error("This project file was not found.");
+      if (new TextEncoder().encode(text).byteLength > 32768) throw new Error("File exceeds the 32 KiB context limit. Attach a smaller excerpt.");
+      return { outputs: { path: input.path, untrustedContent: text }, summary: `Read ${input.path}.` };
+    },
+  });
+  registerStudioCapability({ id: "files.write", domain: "code", title: "Write project file or notebook", description: "Create an editable code, notebook, or text file using the headless project file service. Existing content can only be replaced with its exact approved expectedContent. Does not execute code.",
+    inputSchema: z.object({ path: z.string().max(300), content: z.string().max(200000), expectedContent: z.string().max(200000).nullable().default(null) }).strict(), effects: "artifact", network: "none", cancellable: false, retryable: false,
+    async execute(input, ctx) { const saved = await writeAgentFile(ctx, String(input.path), String(input.content), input.expectedContent as string | null); return { outputs: saved, artifacts: [{ label: String(input.path), module: "code", ...saved }], summary: "Saved the project file." }; },
+  });
+  registerStudioCapability({ id: "research.sessions", domain: "research", title: "List research work", description: "List existing research sessions and specification IDs in this project.", feature: "research", inputSchema: z.object({}).strict(), effects: "read", network: "none", cancellable: false, retryable: true,
+    async execute(_, ctx) { const repository = await import("@/lib/research/repository"); return { outputs: { sessions: await repository.listSessions(ctx.projectId), specifications: (await repository.listSpecs(ctx.projectId)).map(spec => ({ id: spec.id, title: spec.title })) }, summary: "Read project research sessions." }; },
+  });
+  registerStudioCapability({ id: "research.create", domain: "research", title: "Create research session", description: "Create a Research session with optional manually supplied source text.", feature: "research", inputSchema: z.object({ title: z.string().min(1).max(200), sourceText: z.string().max(100000).default("") }).strict(), effects: "artifact", network: "none", cancellable: false, retryable: false,
+    async execute(input, ctx) { const { createSession } = await import("@/lib/research/repository"); const session = await createSession(ctx.projectId, String(input.title)); if (input.sourceText) { const { addManualText } = await import("@/lib/research/ingestion/manual"); await addManualText(session, String(input.title), String(input.sourceText)); } return { outputs: { sessionId: session.id }, artifacts: [{ label: session.title, assetId: session.id, module: "research" }], summary: "Created the Research session." }; },
+  });
+  registerStudioCapability({ id: "research.importPaper", domain: "research", title: "Import research paper", description: "Download an exact arXiv paper into a Research session. Requires an approved external network action.", feature: "research", inputSchema: z.object({ sessionId: z.string(), arxivId: z.string() }).strict(), effects: "external", network: "external", cancellable: true, retryable: false, destinations: () => ["https://arxiv.org"],
+    async execute(input, ctx) { const { getSession } = await import("@/lib/research/repository"); const session = await getSession(String(input.sessionId)); if (session.projectId !== ctx.projectId) throw new Error("Research session is outside this project."); const { downloadArxiv } = await import("@/lib/research/ingestion/arxiv"); const { ingestFiles } = await import("@/lib/research/ingestion/files"); const paper = await downloadArxiv(String(input.arxivId), ctx.signal); const result = await ingestFiles(session, [paper.file], { signal: ctx.signal, arxivId: paper.id, metadata: paper.metadata }); const failure = result.outcomes.find(item => item.error); if (failure) throw new Error(failure.error); return { outputs: { sessionId: session.id, documents: result.outcomes.map(item => item.document?.id) }, summary: "Imported the paper with its exact source version." }; },
+  });
+  registerStudioCapability({ id: "research.analyze", domain: "research", title: "Analyze research sources", description: "Run the existing evidence-backed Research analysis and save a specification. Uses the shared AI provider and Research budgets.", feature: "research", inputSchema: z.object({ sessionId: z.string(), target: z.enum(["tfjs", "pytorch", "sklearn"]) }).strict(), effects: "execution", network: "configured", cancellable: true, retryable: false,
+    async execute(input, ctx) { const { getSession } = await import("@/lib/research/repository"); const session = await getSession(String(input.sessionId)); if (session.projectId !== ctx.projectId) throw new Error("Research session is outside this project."); const { analyzeSession } = await import("@/lib/research/extraction/extract"); const spec = await analyzeSession(session.id, input.target as "tfjs" | "pytorch" | "sklearn", ctx.signal, message => ctx.progress(message), ctx.idempotencyKey); return { outputs: { specId: spec.id, sessionId: session.id }, artifacts: [{ label: spec.title, assetId: spec.id, module: "research" }], summary: "Created an evidence-backed research specification." }; },
+  });
+  registerStudioCapability({ id: "research.generate", domain: "research", title: "Generate research project", description: "Compile an existing research specification into a validated project artifact. Optionally bind a complete supported dataset version. Does not publish or overwrite files.", feature: "research", inputSchema: z.object({ specId: z.string(), experimentId: z.string(), target: z.enum(["tfjs", "pytorch", "sklearn"]), datasetId: z.string().optional(), versionId: z.string().optional() }).strict(), effects: "artifact", network: "none", cancellable: false, retryable: false,
+    async execute(input, ctx) {
+      const { getSpec, saveGeneration } = await import("@/lib/research/repository"); const spec = await getSpec(String(input.specId)); if (spec.projectId !== ctx.projectId) throw new Error("Research specification is outside this project.");
+      let files: Record<string, string> = {};
+      if (input.datasetId || input.versionId) { if (!input.datasetId || !input.versionId) throw new Error("Dataset bindings require an explicit dataset and version."); const { bindDataset } = await import("@/lib/research/execution/dataset"); const binding = await bindDataset(ctx.projectId, String(input.datasetId), String(input.versionId), input.target as "tfjs" | "pytorch" | "sklearn"); files = binding.files; }
+      const { compileProject } = await import("@/lib/research/generation/compile"); const generation = await compileProject(spec, String(input.experimentId), input.target as "tfjs" | "pytorch" | "sklearn", files); await saveGeneration(generation); return { outputs: { generationId: generation.id }, artifacts: [{ label: spec.title, assetId: generation.id, module: "research" }], summary: "Generated the validated research project; files have not been published." };
+    },
+  });
+  registerStudioCapability({ id: "research.publish", domain: "research", title: "Save generated research files", description: "Publish a validated research generation into editable project files using the existing conflict-aware publication service. Does not execute code or upload externally.", feature: "research", inputSchema: z.object({ generationId: z.string() }).strict(), effects: "artifact", network: "none", cancellable: false, retryable: false,
+    async execute(input, ctx) { const { listGenerations, getSpec } = await import("@/lib/research/repository"); const generation = (await listGenerations(ctx.projectId)).find(item => item.id === input.generationId); if (!generation) throw new Error("Research generation is unavailable."); const spec = await getSpec(generation.specId); const { publishGeneration } = await import("@/lib/research/generation/publish"); const before = currentProjectFiles(ctx.projectId); for (const [path, content] of Object.entries(generation.files)) if (!path.startsWith(".dlway/")) await ctx.recordFileChange?.(path, before[path] ?? null, content); const saved = await publishGeneration(generation, spec); if (saved.status !== "committed") throw new Error(saved.diagnostic ?? "Research publication did not commit."); return { outputs: { generationId: saved.id }, artifacts: Object.keys(saved.files).filter(path => !path.startsWith(".dlway/")).map(path => ({ label: path, path, module: "code" })), summary: "Saved the generated research project without overwriting conflicting edits." }; },
+  });
+  registerStudioCapability({ id: "research.run", domain: "research", title: "Run research experiment", description: "Execute an existing committed research generation in browser compute or an attached compatible runtime. Full runs require a bound complete dataset; smoke results are explicitly synthetic.", feature: "research", inputSchema: z.object({ generationId: z.string(), mode: z.enum(["smoke", "full"]), publishFigures: z.boolean().default(true) }).strict(), effects: "code", network: "configured", heavy: true, cancellable: true, retryable: false,
+    async execute(input, ctx) {
+      const { listGenerations, getSpec } = await import("@/lib/research/repository"); const generation = (await listGenerations(ctx.projectId)).find(item => item.id === input.generationId && item.status === "committed"); if (!generation) throw new Error("Save the validated research generation before running it."); const spec = await getSpec(generation.specId);
+      const result = generation.target === "tfjs" ? await (await import("@/lib/research/execution/browser")).runBrowser(generation, spec, input.mode as "smoke" | "full", ctx.signal, observation => ctx.progress(String(observation.epoch ?? "Training")), undefined, id => ctx.recordJob(`research:${id}`, true)) : await (await import("@/lib/research/execution/native")).runNative(generation, spec, input.mode as "smoke" | "full", ctx.signal, message => ctx.progress(message), undefined, false, id => ctx.recordJob(`research:${id}`, false));
+      if (result.status !== "completed") throw new Error(result.diagnostic ?? `Research run ${result.status}.`);
+      if (input.publishFigures) await (await import("@/lib/research/figures/coordinator")).publishRunFigures(spec, result, ctx.signal);
+      return { outputs: { runId: result.id, metrics: result.metrics, mode: result.mode }, artifacts: [{ label: `${spec.title} · ${result.mode} results`, assetId: generation.id, module: "research" }], summary: result.mode === "smoke" ? "Synthetic smoke experiment completed; these are not full-data results." : "The full-data experiment completed with measured results." };
+    },
+  });
+}

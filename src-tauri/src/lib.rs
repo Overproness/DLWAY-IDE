@@ -67,6 +67,8 @@ pub(crate) use application::commands::portable as portable_commands;
 pub(crate) use application::commands::pytorch as pytorch_commands;
 pub(crate) use application::commands::remote as remote_commands;
 pub(crate) use application::commands::specs as specs_commands;
+pub(crate) use application::commands::studio as studio_commands;
+pub(crate) use application::commands::pyenv as pyenv_commands;
 pub(crate) use application::commands::system as system_commands;
 pub(crate) use application::commands::terminal as terminal_commands;
 pub(crate) use application::commands::test as test_commands;
@@ -190,6 +192,8 @@ pub fn run() {
         .with(fmt::layer())
         .init();
 
+    infrastructure::legacy_identifier::migrate();
+
     tauri::Builder::default()
         // Must be the first plugin: a second launch (a dlway:// link clicked while the app is open) is handed to the running app instead of starting another. With the plugin's
         // "deep-link" feature the link itself reaches the deep-link plugin's open-url handler below; a launch without one only brings the window forward.
@@ -211,14 +215,19 @@ pub fn run() {
         .setup(|app| {
             app.manage(EditorState::new(app.handle()));
             app.manage(std::sync::Arc::new(jobs::JobManager::new()));
+            app.manage(domain::studio::StudioHost::new());
+            app.manage(pyenv_commands::PyenvState::default());
 
             // "Open in Desktop" (M3, D-3): dlway://open?project=<id>[&run=<id>] from the web Studio. The link carries ids, never a path; the page resolves the id through the folder registry.
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
                 // An installed build registers the scheme through its bundle; a build run from a folder (a dev build, a portable copy) registers itself for this user.
+                // A test instance (DLWAY_TEST_INSTANCE) must not take the scheme away from the installed or dev app.
                 #[cfg(any(windows, target_os = "linux"))]
-                if let Err(error) = app.deep_link().register_all() {
-                    tracing::warn!("could not register the dlway:// scheme: {error}");
+                if std::env::var_os("DLWAY_TEST_INSTANCE").is_none() {
+                    if let Err(error) = app.deep_link().register_all() {
+                        tracing::warn!("could not register the dlway:// scheme: {error}");
+                    }
                 }
                 if let Ok(Some(urls)) = app.deep_link().get_current() {
                     for url in urls {
@@ -318,10 +327,12 @@ pub fn run() {
             // Dev builds: native fullscreen (hides macOS Dock / uses full display).
             // Release builds keep the normal resizable window from tauri.conf.json.
             #[cfg(debug_assertions)]
-            if let Some(w) = app.get_webview_window("main") {
+            if std::env::var_os("DLWAY_TEST_INSTANCE").is_none() {
+              if let Some(w) = app.get_webview_window("main") {
                 if let Err(e) = w.set_fullscreen(true) {
                     eprintln!("[dev] set_fullscreen failed: {e}");
                 }
+              }
             }
 
             // Release builds: keys reach the IDE's own shortcuts instead of WebView2's
@@ -368,6 +379,62 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            // ═══ Managed Python and the Studio kernels ═══
+            pyenv_commands::pyenv_cancel,
+            pyenv_commands::pyenv_status,
+            pyenv_commands::pyenv_gpu,
+            pyenv_commands::pyenv_env_list,
+            pyenv_commands::pyenv_env_current,
+            pyenv_commands::pyenv_python_available,
+            pyenv_commands::pyenv_python_install,
+            pyenv_commands::pyenv_env_create,
+            pyenv_commands::pyenv_env_select,
+            pyenv_commands::pyenv_env_clear,
+            pyenv_commands::pyenv_env_remove,
+            pyenv_commands::pyenv_selection,
+            pyenv_commands::pyenv_packages,
+            pyenv_commands::pyenv_outdated,
+            pyenv_commands::pyenv_install,
+            pyenv_commands::pyenv_uninstall,
+            pyenv_commands::pyenv_install_requirements,
+            pyenv_commands::pyenv_install_torch,
+            pyenv_commands::pyenv_package_info,
+            pyenv_commands::pyenv_run,
+            pyenv_commands::kernel_start,
+            pyenv_commands::kernel_send,
+            pyenv_commands::kernel_stop,
+            // ═══ Studio: project files, secrets, network ═══
+            studio_commands::fsx_allow,
+            studio_commands::fsx_allow_file,
+            studio_commands::fsx_stat,
+            studio_commands::fsx_list,
+            studio_commands::fsx_read,
+            studio_commands::fsx_mkdir,
+            studio_commands::fsx_remove,
+            studio_commands::fsx_write_open,
+            studio_commands::fsx_write,
+            studio_commands::fsx_write_truncate,
+            studio_commands::fsx_write_close,
+            studio_commands::fsx_write_abort,
+            studio_commands::fsx_disk_free,
+            studio_commands::secret_set,
+            studio_commands::secret_has,
+            studio_commands::secret_delete,
+            studio_commands::egress_fetch,
+            studio_commands::egress_stream,
+            studio_commands::egress_allow_host,
+            studio_commands::egress_download,
+            studio_commands::egress_cancel,
+            studio_commands::engine_open,
+            studio_commands::engine_query,
+            studio_commands::engine_close,
+            studio_commands::engine_register,
+            studio_commands::engine_copy_in,
+            studio_commands::engine_drop,
+            studio_commands::engine_read,
+            studio_commands::db_test,
+            studio_commands::db_query,
+            studio_commands::db_forget,
             // ═══ AI Auth & API Keys ═══
             ai_auth::get_api_keys,
             ai_auth::save_api_keys,
@@ -565,6 +632,7 @@ pub fn run() {
             portable_commands::portable_forget,
             portable_commands::portable_take_link,
             portable_commands::portable_peek_link,
+            portable_commands::portable_deliver_link,
             portable_commands::portable_parse_link,
             portable_commands::portable_web_url,
             portable_commands::portable_runs,

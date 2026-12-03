@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "id": "tutorial-spec",
+  "sessionId": "tutorial-session",
+  "projectId": "tutorial-project",
+  "revision": 1,
+  "hash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "title": "Research tutorial (CC0)",
+  "sources": [
+    {
+      "documentId": "tutorial",
+      "hash": "1111111111111111111111111111111111111111111111111111111111111111",
+      "title": "Original CC0 tutorial specification",
+      "role": "primary",
+      "arxivId": null
+    }
+  ],
+  "experiments": [
+    {
+      "id": "mlp",
+      "title": "CC0 tutorial MLP",
+      "task": "tabular_classification",
+      "sourceDocumentId": "tutorial",
+      "architecture": {
+        "inputShape": [
+          4
+        ],
+        "layout": "NC",
+        "outputId": "head",
+        "output": "logits",
+        "operations": [
+          {
+            "id": "hidden",
+            "kind": "dense",
+            "inputs": [
+              "input"
+            ],
+            "params": {
+              "units": 8
+            },
+            "evidence": []
+          },
+          {
+            "id": "relu",
+            "kind": "relu",
+            "inputs": [
+              "hidden"
+            ],
+            "params": {},
+            "evidence": []
+          },
+          {
+            "id": "head",
+            "kind": "dense",
+            "inputs": [
+              "relu"
+            ],
+            "params": {
+              "units": 3
+            },
+            "evidence": []
+          }
+        ]
+      },
+      "parameters": {},
+      "dataset": {
+        "name": "Synthetic smoke fixture",
+        "version": "1",
+        "protocol": "Seeded held-out split; tutorial only",
+        "preprocessing": "Train-only standardization"
+      },
+      "metrics": []
+    }
+  ],
+  "figures": [
+    {
+      "id": "loss",
+      "label": "Tutorial Figure 1",
+      "panel": "",
+      "title": "Epoch losses",
+      "caption": "Observed training and validation losses; this is an original tutorial, not a published result.",
+      "evidence": [],
+      "kind": "learning_curve",
+      "experimentIds": [
+        "mlp"
+      ],
+      "metric": {
+        "name": "loss",
+        "definition": "Mean task loss",
+        "unit": "value",
+        "split": "train",
+        "averaging": "none",
+        "direction": "lower"
+      },
+      "xLabel": "Epoch",
+      "yLabel": "Mean loss",
+      "normalization": "none",
+      "supported": true,
+      "included": true,
+      "diagnostic": null,
+      "reported": []
+    },
+    {
+      "id": "confusion",
+      "label": "Tutorial Figure 2",
+      "panel": "",
+      "title": "Confusion counts",
+      "caption": "Observed training and validation losses; this is an original tutorial, not a published result.",
+      "evidence": [],
+      "kind": "confusion_matrix",
+      "experimentIds": [
+        "mlp"
+      ],
+      "metric": {
+        "name": "accuracy",
+        "definition": "Correct predictions / split size",
+        "unit": "fraction",
+        "split": "test",
+        "averaging": "none",
+        "direction": "higher"
+      },
+      "xLabel": "Predicted class",
+      "yLabel": "Actual class",
+      "normalization": "none",
+      "supported": true,
+      "included": true,
+      "diagnostic": null,
+      "reported": []
+    }
+  ],
+  "conflicts": [],
+  "assumptions": [
+    "Original CC0 tutorial fixture; no paper accuracy is claimed.",
+    "Synthetic input is limited to diagnostic smoke runs. Full data must be explicitly bound."
+  ],
+  "createdAt": 1
+}

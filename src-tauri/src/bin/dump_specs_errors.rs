@@ -4,7 +4,7 @@ use std::path::PathBuf;
 fn main() {
     let app_data = std::env::var("APPDATA").expect("APPDATA not set");
     let db_path = PathBuf::from(app_data)
-        .join("com.dlway.ide")
+        .join("com.dlway.desktop")
         .join("specs.db");
     let conn = Connection::open(&db_path).expect("Failed to open DB");
 

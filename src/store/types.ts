@@ -8,7 +8,9 @@ export interface EditorTab {
     content: string;
     isModified: boolean;
     language: string;
-    type?: 'file' | 'settings' | 'mcp-store' | 'aim' | 'canvas';
+    type?: 'file' | 'settings' | 'mcp-store' | 'canvas' | 'studio' | 'python';
+    /** The DLWAY Studio module a 'studio' tab shows. */
+    studioView?: import('../studio/desktop/bridge').StudioViewName;
     diagnostics?: any[];
 }
 

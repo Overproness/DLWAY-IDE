@@ -1,0 +1,25 @@
+// Shared between the old ledger's StepCard.tsx (removed once the canvas fully replaces it) and
+// the new canvas/StepNode.tsx, so the category → color mapping has exactly one definition.
+export const CATEGORY_COLORS: Record<string, string> = {
+  structural: "bg-blue-100 text-blue-800",
+  cleaning: "bg-green-100 text-green-800",
+  encoding: "bg-purple-100 text-purple-800",
+  scaling: "bg-orange-100 text-orange-800",
+  text: "bg-yellow-100 text-yellow-800",
+  datetime: "bg-cyan-100 text-cyan-800",
+  timeseries: "bg-teal-100 text-teal-800",
+  signal: "bg-blue-100 text-blue-800",
+  custom: "bg-fuchsia-100 text-fuchsia-800",
+  imbalance: "bg-red-100 text-red-800",
+  validation: "bg-gray-100 text-gray-800",
+  mlprep: "bg-indigo-100 text-indigo-800",
+  featureEngineering: "bg-pink-100 text-pink-800",
+  imaging: "bg-violet-100 text-violet-800",
+  audio: "bg-lime-100 text-lime-800",
+  specialized: "bg-amber-100 text-amber-800",
+  combine: "bg-sky-100 text-sky-800",
+  row: "bg-emerald-100 text-emerald-800",
+  aggregate: "bg-fuchsia-100 text-fuchsia-800",
+  derive: "bg-rose-100 text-rose-800",
+  code: "bg-slate-100 text-slate-800",
+};

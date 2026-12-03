@@ -1,0 +1,35 @@
+{
+  "license": "CC0-1.0",
+  "experimentId": "classifier",
+  "inputShape": [
+    4
+  ],
+  "operators": [
+    "dense",
+    "relu",
+    "dense"
+  ],
+  "units": [
+    8,
+    3
+  ],
+  "omitted": [
+    "epsilon",
+    "weightDecay"
+  ],
+  "learningRateCandidates": [
+    0.001,
+    0.002
+  ],
+  "classOrder": [
+    "0",
+    "1",
+    "2"
+  ],
+  "figures": {
+    "Figure 1": "learning_curve",
+    "Figure 2": "confusion_matrix",
+    "Figure 3": "method_comparison",
+    "Figure 4": "ablation"
+  }
+}

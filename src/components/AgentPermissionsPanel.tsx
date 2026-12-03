@@ -138,7 +138,7 @@ const AgentPermissionsPanel: React.FC = () => {
                 />
                 <RowToggle
                     title="Enable Shell Integration"
-                    desc="When enabled, Agent will use the IDE's shell integration to detect and report terminal command execution."
+                    desc="When enabled, Agent will use DLWAY's shell integration to detect and report terminal command execution."
                     value={shellInt}
                     onChange={(v) => { setShellInt(v); setLS('agent.shellIntegration', v ? '1' : '0'); }}
                 />
@@ -188,7 +188,7 @@ const AgentPermissionsPanel: React.FC = () => {
                 />
                 <RowToggle
                     title="Live Agent Vision"
-                    desc="Mirror the agent's browser into the IDE panel by polling screenshots while it works. OFF by default — it's memory/CPU-heavy on low-spec machines. Leave off if you rely on a cloud vision model (e.g. MiMo) instead."
+                    desc="Mirror the agent's browser into a DLWAY panel by polling screenshots while it works. OFF by default — it's memory/CPU-heavy on low-spec machines. Leave off if you rely on a cloud vision model (e.g. MiMo) instead."
                     value={visionEnabled}
                     onChange={(v) => setVision(v)}
                 />

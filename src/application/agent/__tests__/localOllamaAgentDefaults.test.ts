@@ -3,7 +3,7 @@ import {
     applyLocalOllamaAgentDefaults,
     hybridPlannerAllowed,
     migrateLocalOllamaPlannerSettings,
-} from '../../lib/localOllamaAgentDefaults';
+} from '../../../lib/localOllamaAgentDefaults';
 
 describe('localOllamaAgentDefaults', () => {
     it('disables hybrid planner when applying local defaults', () => {

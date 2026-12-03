@@ -104,8 +104,8 @@ const AgSteeringView: React.FC = () => {
                         onClick={() => setTab(t)}
                         style={{
                             padding: '6px 10px', fontSize: 11, cursor: 'pointer',
-                            borderBottom: `2px solid ${tab === t ? '#4f8ef7' : 'transparent'}`,
-                            color: tab === t ? '#4f8ef7' : 'rgba(255,255,255,0.5)',
+                            borderBottom: `2px solid ${tab === t ? 'var(--brand-primary)' : 'transparent'}`,
+                            color: tab === t ? 'var(--vscode-textLink-foreground)' : 'var(--vscode-descriptionForeground)',
                             textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 500,
                         }}
                     >

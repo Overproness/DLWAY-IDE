@@ -3,6 +3,9 @@ import { invoke } from './tauri_bridge';
 import { MODULE_PANELS } from './components/modules/modulePanels';
 import { showToast } from './components/ToastManager';
 import { installKeybindingDispatcher } from './application/keybindings/keybindingService';
+import { STUDIO_MODULES, openStudioModule } from './application/studio/studioViews';
+import { openPythonView, runActivePythonFile } from './application/python/runFile';
+import { usePythonStore } from './application/python/pythonStore';
 
 export type Command = {
     id: string;
@@ -90,6 +93,14 @@ function registerCoreCommands() {
     const store = getStore();
 
     coreCommands = [
+        ...STUDIO_MODULES.map((m) => ({
+            id: `dlway.open.${m.view}`,
+            label: `DLWAY: Open ${m.title}`,
+            run: () => openStudioModule(m.view),
+        })),
+        { id: 'dlway.python.manage', label: 'DLWAY: Manage Python', run: () => openPythonView() },
+        { id: 'dlway.python.setup', label: 'DLWAY: Set up Python for this project', run: () => { usePythonStore.getState().requestPython(); openPythonView(); } },
+        { id: 'dlway.python.runFile', label: 'Python: Run Python File', run: () => void runActivePythonFile() },
         {
             id: 'workbench.action.toggleSidebarVisibility',
             label: 'View: Toggle Side Bar Visibility',
@@ -154,13 +165,13 @@ function registerCoreCommands() {
                 const text = model.getValueInRange(sel);
                 const path = store.activeEditorPath || 'selection';
                 store.attachFile?.({ id: `sel-${Date.now()}`, path, name: path.split(/[\\/]/).pop() || 'selection', type: 'file', gist: text });
-                store.openAiriPanel?.();
+                store.openChatPanel?.();
             },
         },
         {
             id: 'workbench.action.openChat',
             label: 'View: Open Chat',
-            run: () => store.openAiriPanel?.(),
+            run: () => store.openChatPanel?.(),
         },
         {
             id: 'workbench.action.openMcpStore',
@@ -192,8 +203,8 @@ function registerCoreCommands() {
             label: 'View: Toggle Chat Panel',
             run: () => {
                 const s = getStore();
-                if (s.isAiriPanelOpen && s.isRightSidebarOpen) s.closeAiriPanel?.();
-                else s.openAiriPanel?.();
+                if (s.isChatPanelOpen && s.isRightSidebarOpen) s.closeChatPanel?.();
+                else s.openChatPanel?.();
             },
         },
         {
@@ -618,7 +629,7 @@ function registerCoreCommands() {
             id: 'agent.action.focusChat',
             label: 'Agent: Focus Chat',
             run: () => {
-                getStore().openAiriPanel?.();
+                getStore().openChatPanel?.();
                 import('./application/chat/chatNavigation').then(m => m.focusChatComposer());
             },
         },
@@ -628,7 +639,7 @@ function registerCoreCommands() {
             run: () => {
                 const s = getStore();
                 s.createNewSession?.();
-                s.openAiriPanel?.();
+                s.openChatPanel?.();
             },
         },
         {

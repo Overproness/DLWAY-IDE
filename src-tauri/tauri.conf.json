@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "DLWAY IDE",
+  "productName": "DLWAY",
   "version": "../package.json",
-  "identifier": "com.dlway.ide",
+  "identifier": "com.dlway.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "beforeBuildCommand": "npm run prebuild:sidecar && npm run build",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "DLWAY IDE",
+        "title": "DLWAY",
         "url": "index.html",
         "width": 1280,
         "height": 800,
@@ -25,6 +25,7 @@
         "decorations": false,
         "transparent": false,
         "maximized": false,
+        "dragDropEnabled": false,
         "additionalBrowserArgs": "--disable-features=msTrackingPrevention"
       }
     ],
@@ -36,11 +37,17 @@
           "$HOME/Library/Caches/**"
         ]
       },
-      "csp": "default-src 'self'; connect-src 'self' http://127.0.0.1:* http://localhost:* http://127.0.0.1:11434 http://localhost:5173 http://localhost:5175 https://*.gallery.vsassets.io https://open-vsx.org https://api.github.com https://github.com https://example.invalid https://example.invalid; script-src 'self' https://cdn.jsdelivr.net; frame-src 'self' http://localhost:5173 http://localhost:5175 http://127.0.0.1:*; worker-src 'self' blob: https://cdn.jsdelivr.net; img-src 'self' data: https: asset: http://asset.localhost https://asset.localhost http://127.0.0.1:* http://localhost:*; style-src 'self' 'unsafe-inline' data: http://localhost:5173 http://localhost:5175 https://fonts.googleapis.com asset:; font-src 'self' data: https://fonts.gstatic.com asset:;"
+      "csp": "default-src 'self'; connect-src 'self' http://127.0.0.1:* http://localhost:* http://127.0.0.1:11434 http://localhost:5173 http://localhost:5175 https://*.gallery.vsassets.io https://open-vsx.org https://api.github.com https://github.com https://example.invalid https://example.invalid ws://127.0.0.1:* ws://localhost:* blob: data: https://huggingface.co https://*.huggingface.co https://*.hf.co asset: http://asset.localhost; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval' blob:; frame-src 'self' http://localhost:5173 http://localhost:5175 http://127.0.0.1:* blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; img-src 'self' data: https: asset: http://asset.localhost https://asset.localhost http://127.0.0.1:* http://localhost:* blob:; style-src 'self' 'unsafe-inline' data: http://localhost:5173 http://localhost:5175 https://fonts.googleapis.com asset:; font-src 'self' data: https://fonts.gstatic.com asset:; media-src 'self' blob:;"
     }
   },
   "bundle": {
     "active": true,
+    "publisher": "DLWAY",
+    "homepage": "https://dlway.org",
+    "copyright": "Copyright (c) 2026 DLWAY",
+    "category": "DeveloperTool",
+    "shortDescription": "A desktop IDE for machine learning",
+    "longDescription": "DLWAY is a desktop IDE for machine learning. Write code, train PyTorch models on your own GPU, and work with an AI agent that can use local models through Ollama or your own API key. Your code and data stay on your machine.",
     "targets": [
       "nsis",
       "deb",

@@ -519,12 +519,12 @@ export class TerminalManager {
   }
 
   // ═══════════════════════════════════════════════════════════════════════
-  // AIRI ACTIVITY TERMINAL
+  // AGENT ACTIVITY TERMINAL
   //
   // A virtual terminal (no PTY) that mirrors every AI tool invocation in
   // real time. Subscribed to the same `ai-tool-call` / `ai-tool-result` /
   // `ai-action` events the right-sidebar agent panel uses, so the user can
-  // *watch* AIRI work instead of only seeing a finished card in the UI.
+  // *watch* the agent work instead of only seeing a finished card in the UI.
   // ═══════════════════════════════════════════════════════════════════════
 
   private activityIds: Set<string> = new Set();
@@ -536,7 +536,7 @@ export class TerminalManager {
    * Create the activity terminal if it does not exist, otherwise return the
    * existing id. Idempotent — safe to wire to a toolbar button.
    */
-  async createAiriActivityTerminal(explicitId?: string): Promise<string> {
+  async createAgentActivityTerminal(explicitId?: string): Promise<string> {
     // Reuse the existing activity terminal so the button doesn't spawn many.
     if (!explicitId) {
       for (const id of this.activityIds) {
@@ -545,7 +545,7 @@ export class TerminalManager {
     }
     const id = explicitId && explicitId.trim().length > 0
       ? explicitId.trim()
-      : `airi-activity-${Date.now()}`;
+      : `agent-activity-${Date.now()}`;
 
     const element = document.createElement('div');
     element.className = 'terminal-instance-element terminal-activity-feed';
@@ -577,13 +577,13 @@ export class TerminalManager {
 
     const instance: TerminalInstance = {
       id,
-      name: 'AIRI',
+      name: 'Agent Activity',
       term,
       fitAddon,
       searchAddon,
       webLinksAddon,
       element,
-      shell: '<virtual:airi>',
+      shell: '<virtual:agent-activity>',
       isBusy: false,
     };
     this.terminals.set(id, instance);
@@ -592,7 +592,7 @@ export class TerminalManager {
 
     // Banner
     term.writeln('\x1b[1;36m╔════════════════════════════════════════════════════════════╗\x1b[0m');
-    term.writeln('\x1b[1;36m║  AIRI LIVE ACTIVITY · tool calls + actions stream below   ║\x1b[0m');
+    term.writeln('\x1b[1;36m║  AGENT LIVE ACTIVITY · tool calls + actions stream below  ║\x1b[0m');
     term.writeln('\x1b[1;36m╚════════════════════════════════════════════════════════════╝\x1b[0m');
     term.writeln('\x1b[2mRead-only feed (no shell). Drag to select · Ctrl+C copy · right-click Copy all.\x1b[0m');
     term.writeln('');
@@ -754,7 +754,7 @@ export class TerminalManager {
   }
 
   /**
-   * True if this terminal is an AIRI activity feed (no PTY backing).
+   * True if this terminal is an agent activity feed (no PTY backing).
    * Used by keystroke/resize hooks to avoid posting to a non-existent PTY.
    */
   isActivityTerminal(id: string): boolean {

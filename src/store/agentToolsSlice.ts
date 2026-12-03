@@ -281,7 +281,7 @@ export const createAgentToolsSlice: StateCreator<AppState, [], [], AgentToolsSli
                 request: {
                     provider, model,
                     messages: [
-                        { role: 'system', content: 'You are a persistent autonomous coding agent inside DLWAY IDE. Execute tools, inspect the workspace, write fixes, run verification, and continue until the requested goal is actually finished.' },
+                        { role: 'system', content: 'You are a persistent autonomous coding agent inside DLWAY. Execute tools, inspect the workspace, write fixes, run verification, and continue until the requested goal is actually finished.' },
                         { role: 'user', content: prompt },
                     ],
                     autonomous: true, root_access: true,

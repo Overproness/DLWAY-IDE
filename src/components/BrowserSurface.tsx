@@ -367,7 +367,7 @@ const BrowserStart: React.FC<{ onPick: (u: string) => void }> = ({ onPick }) => 
                 ))}
             </div>
             <p style={{ color: '#94a3b8', fontSize: 11, marginTop: 18 }}>
-                Tip: port 5173 is this IDE's own dev server — use your project's port.
+                Tip: port 5173 is DLWAY's own dev server — use your project's port.
                 Toggle <b>visible vs hidden</b> browser in Settings → Permissions.
             </p>
         </div>
@@ -378,10 +378,10 @@ const BrowserSelfWarning: React.FC<{ url: string; onClear: () => void }> = ({ ur
     <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff7ed' }}>
         <div style={{ textAlign: 'center', maxWidth: 460, padding: 24 }}>
             <div style={{ fontSize: 40, marginBottom: 12 }}>♾️</div>
-            <h2 style={{ color: '#9a3412', margin: '0 0 6px', fontSize: 18 }}>That's this IDE</h2>
+            <h2 style={{ color: '#9a3412', margin: '0 0 6px', fontSize: 18 }}>That's DLWAY itself</h2>
             <p style={{ color: '#7c2d12', fontSize: 13, lineHeight: 1.5, margin: '0 0 18px' }}>
-                <code>{url}</code> is this IDE's own dev server — loading it here would just
-                show the IDE inside itself. Enter your <b>project's</b> dev-server URL instead.
+                <code>{url}</code> is DLWAY's own dev server — loading it here would just
+                show DLWAY inside itself. Enter your <b>project's</b> dev-server URL instead.
             </p>
             <button
                 onClick={onClear}

@@ -109,13 +109,9 @@ const MenuAction: React.FC<{ icon: string; label: string; onClick: () => void; d
 
 const PanelMenu: React.FC<{ open: boolean; onClose: () => void; anchorRef: React.RefObject<HTMLElement | null>; onHelp: () => void }> = ({ open, onClose, anchorRef, onHelp }) => {
     const clean = useStore((s) => s.agentCleanUi);
-    const uiMode = useStore((s) => s.agentUiMode);
     const vision = useStore((s) => s.isAgentVisionEnabled);
     const rootAccess = useStore((s) => s.agentRootAccess);
     const backend = useStore((s) => s.agentBackend);
-    const airiVision = useStore((s) => s.airiVisionEnabled);
-    const airiVisionModel = useStore((s) => s.airiVisionModel);
-    const consciousness = useStore((s) => s.airiConsciousnessEnabled);
     const checkpoint = useStore((s) => s.checkpoint);
     const st = useStore.getState;
     const act = (fn: () => void) => () => { onClose(); fn(); };
@@ -125,7 +121,6 @@ const PanelMenu: React.FC<{ open: boolean; onClose: () => void; anchorRef: React
             <div className="cx-flyout-scroll">
                 <div className="cx-flyout-group cx-section-label">View</div>
                 <MenuToggle icon="eye-closed" label="Hide tool noise in replies" on={clean} onToggle={() => st().setAgentCleanUi(!clean)} />
-                <MenuToggle icon="smiley" label="AIRI avatar" on={uiMode === 'airi'} onToggle={() => st().setAgentUiMode(uiMode === 'airi' ? 'chat' : 'airi')} />
 
                 <div className="cx-flyout-sep" />
                 <div className="cx-flyout-group cx-section-label">Agent</div>
@@ -140,8 +135,6 @@ const PanelMenu: React.FC<{ open: boolean; onClose: () => void; anchorRef: React
                         ))}
                     </span>
                 </div>
-                <MenuToggle icon="device-camera" label="AIRI vision" hint={airiVisionModel ? airiVisionModel : 'Set a vision model in settings first'} on={airiVision} disabled={!airiVisionModel && !airiVision} onToggle={() => st().setAiriVisionEnabled(!airiVision)} />
-                <MenuToggle icon="pulse" label="AIRI consciousness" on={consciousness} onToggle={() => st().setAiriConsciousnessEnabled(!consciousness)} />
 
                 <div className="cx-flyout-sep" />
                 <MenuAction icon="type-hierarchy" label="Run timeline" onClick={act(() => st().openTrajectory())} />
@@ -237,7 +230,7 @@ const TopBar: React.FC<TopBarProps> = ({ surface, onSurface, helpOpen, setHelpOp
             <span className="cx-topbar-sep" />
             <IconButton icon="add" label="New conversation" onClick={() => { void useStore.getState().createNewSession(); onSurface('chat'); }} />
             <IconButton icon="ellipsis" label="Chat options" buttonRef={menu.anchorRef} onClick={menu.toggle} expanded={menu.open} />
-            <IconButton icon="close" label="Hide chat" onClick={() => useStore.getState().closeAiriPanel()} />
+            <IconButton icon="close" label="Hide chat" onClick={() => useStore.getState().closeChatPanel()} />
             <ConversationFlyout open={convo.open} onClose={convo.close} anchorRef={convo.anchorRef} />
             <PanelMenu open={menu.open} onClose={menu.close} anchorRef={menu.anchorRef} onHelp={() => setHelpOpen(true)} />
             <HelpFlyout open={helpOpen} onClose={() => setHelpOpen(false)} anchorRef={menu.anchorRef} />

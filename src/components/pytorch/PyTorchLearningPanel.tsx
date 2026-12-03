@@ -72,7 +72,7 @@ const PyTorchLearningPanel: React.FC = () => {
                 <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>PyTorch learning hub</div>
                 <p className="afi-lead">
                     One-click install for beginners, then a guided path from tensors → autograd → training loops.
-                    Built for PyTorch ambassadors teaching in the IDE.
+                    Built for PyTorch ambassadors teaching in DLWAY.
                 </p>
 
                 <div className="settings-card" style={{ marginBottom: 16 }}>

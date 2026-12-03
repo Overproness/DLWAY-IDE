@@ -70,7 +70,7 @@ if (Test-Path $manifestPath) {
                 Write-Host "To use with llama.cpp:" -ForegroundColor Cyan
                 Write-Host "  llama-server -m $outputFile -ngl 99 --port 8080"
                 Write-Host ""
-                Write-Host "Then in DLWAY IDE:" -ForegroundColor Cyan
+                Write-Host "Then in DLWAY:" -ForegroundColor Cyan
                 Write-Host "  1. Open Settings > Inference Backend"
                 Write-Host "  2. Select 'llama.cpp + DLWAY'"
                 Write-Host "  3. Set Model Path to: $outputFile"

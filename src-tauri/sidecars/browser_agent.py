@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Browser sidecar for DLWAY IDE.
+"""Browser sidecar for DLWAY.
 
 Drives invisible_playwright (a patched, stealth Firefox that beats bot/
 fingerprint detection) through a line-delimited JSON protocol:

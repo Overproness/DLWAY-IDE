@@ -3,7 +3,7 @@
 //
 // The palette is the website's (dlway.org): its design tokens in app/globals.css and the editor
 // colours of its Studio's "DLWAY Dark" / "DLWAY Light" themes (lib/studio/explorerThemes.ts), so
-// code and chrome look the same in the browser Studio and in the desktop IDE. Change a colour
+// code and chrome look the same in the browser Studio and in the desktop app. Change a colour
 // here, run `node scripts/build-dlway-themes.mjs`, and commit both JSON files.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';

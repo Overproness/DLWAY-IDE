@@ -16,24 +16,24 @@ type Persona = 'dev' | 'workflow' | 'ml';
 const PERSONAS: { id: Persona; title: string; desc: string; mode: string; modelHint: string }[] = [
     {
         id: 'dev',
-        title: 'Software engineer',
-        desc: 'Ship features with the engineering harness loop.',
+        title: 'Software engineering',
+        desc: 'Build features and fix bugs, with checks after every change.',
         mode: 'Harness',
-        modelHint: 'Local: `ollama pull gemma4:12b` — strong SWE + agentic on 16 GB. Cloud: add your own API key in Settings.',
+        modelHint: 'For a local model, run `ollama pull gemma4:12b`: it codes well and fits in 16 GB of memory. For a cloud model, add your own API key in Settings.',
     },
     {
         id: 'workflow',
         title: 'Workflow automation',
-        desc: 'Autonomous planning, browser research, structured reports.',
+        desc: 'Plan long tasks, research on the web and write reports.',
         mode: 'Agent',
-        modelHint: 'Use a local Ollama model or one from your own API key — not “Antigravity” (that is workflow memory, not a model).',
+        modelHint: 'Pick a local Ollama model, or a cloud model from your own API key.',
     },
     {
         id: 'ml',
-        title: 'ML / PyTorch',
-        desc: 'Local training + agent-assisted notebooks.',
+        title: 'Machine learning',
+        desc: 'Train PyTorch models on your GPU, with the agent helping in notebooks.',
         mode: 'Agent',
-        modelHint: 'Local Ollama or cloud — open ML Studio from the activity bar.',
+        modelHint: 'Pick a local Ollama model or a cloud one. The PyTorch ML Studio opens from the flame icon in the activity bar.',
     },
 ];
 
@@ -84,18 +84,18 @@ const AgentSetupWizard: React.FC = () => {
         <div className="ollama-wizard-overlay" role="dialog" aria-modal="true" aria-labelledby="agent-setup-title">
             <div className="ollama-wizard-card">
                 <header className="ollama-wizard-header">
-                    <span className="ollama-wizard-badge">Enterprise-ready agent IDE</span>
-                    <h2 id="agent-setup-title">How the agent works</h2>
+                    <span className="ollama-wizard-badge">Welcome to DLWAY</span>
+                    <h2 id="agent-setup-title">Set up the agent</h2>
                     <p className="ollama-wizard-sub">
-                        Three separate knobs — do not mix them up:
-                        <strong> Mode</strong> (behavior) · <strong> Model</strong> (which LLM) ·{' '}
-                        <strong> Antigravity</strong> (mission memory on disk, not a model name).
+                        Two settings decide how the agent works: the <strong>mode</strong>, how much it may do on
+                        its own, and the <strong>model</strong>, which language model answers. Both sit in the chat
+                        bar, and you can change them at any time.
                     </p>
                 </header>
 
                 {step === 'persona' && (
                     <div className="ollama-wizard-body">
-                        <p style={{ fontSize: 12, opacity: 0.75, marginBottom: 10 }}>What are you here to do?</p>
+                        <p style={{ fontSize: 12, opacity: 0.75, marginBottom: 10 }}>What will you mostly use DLWAY for?</p>
                         <div className="ollama-wizard-models">
                             {PERSONAS.map((p) => (
                                 <button
@@ -123,7 +123,7 @@ const AgentSetupWizard: React.FC = () => {
                 {step === 'keymap' && (
                     <div className="ollama-wizard-body">
                         <p style={{ fontSize: 12, opacity: 0.75, marginBottom: 10 }}>
-                            Which keyboard shortcuts do you know? Everything else is VS Code’s either way; you can switch later in Settings → Keyboard Shortcuts.
+                            Which shortcuts are you used to? Everything else follows VS Code either way, and you can switch later in Settings → Keyboard Shortcuts.
                         </p>
                         <div className="ollama-wizard-models">
                             {KEYMAP_PRESETS.map((k) => (
@@ -153,19 +153,19 @@ const AgentSetupWizard: React.FC = () => {
                     <div className="ollama-wizard-body">
                         <ul className="ollama-wizard-list">
                             <li>
-                                <strong>Mode → {chosen.mode}</strong> — set in the chat toolbar pill (Agent, Harness, Sentient…).
+                                <strong>Mode: {chosen.mode}.</strong> The first button in the chat bar, for example Agent, Harness or Planning.
                             </li>
                             <li>
-                                <strong>Model</strong> — second pill in chat; must be a real Ollama or API model.
+                                <strong>Model.</strong> The second button. Pick an Ollama model or one from your own API key.
                             </li>
                             <li>{chosen.modelHint}</li>
                             <li>
-                                <strong>YOLO / AUTO</strong> — auto-approve tools during autonomous runs.
+                                <strong>YOLO / AUTO.</strong> Lets the agent use its tools without asking first, for long unattended runs.
                             </li>
                         </ul>
                         <div className="ollama-wizard-actions">
                             <button type="button" className="ollama-wizard-primary" onClick={() => void finish()}>
-                                Set mode to {chosen.mode} &amp; start
+                                Start with {chosen.mode}
                             </button>
                             <button type="button" className="ollama-wizard-ghost" onClick={() => setStep('keymap')}>
                                 Back
@@ -177,7 +177,7 @@ const AgentSetupWizard: React.FC = () => {
                 {step === 'done' && (
                     <div className="ollama-wizard-body ollama-wizard-center">
                         <p className="ollama-wizard-success">
-                            ✓ Mode set to <strong>{chosen.mode}</strong> — open chat with <kbd>{getKeybindingLabel('agent.action.focusChat') ?? 'Ctrl+Alt+I'}</kbd>, pick a model, send a mission.
+                            ✓ Mode set to <strong>{chosen.mode}</strong>. Open the chat with <kbd>{getKeybindingLabel('agent.action.focusChat') ?? 'Ctrl+Alt+I'}</kbd>, pick a model and describe the task.
                         </p>
                     </div>
                 )}

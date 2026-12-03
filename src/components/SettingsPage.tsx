@@ -34,7 +34,7 @@ import ModuleInstallerPanel from './settings/ModuleInstallerPanel';
 import AneAccelerationPanel from './AneAccelerationPanel';
 import ModelSelectorPanel from './ModelSelectorPanel';
 import {
-    ChatPanel, ModelsPanel, ProvidersPanel, AIRICorePanel, DlwayIntelligencePanel,
+    ChatPanel, ModelsPanel, ProvidersPanel,
     ApexSettingsPanel, PrivacyPanel, WorkflowPanel, EditorPanel, ThemePanel,
     type VsCodeSettings,
 } from './settings/panels';
@@ -82,9 +82,7 @@ function renderPanel(
         case 'privacy': return <PrivacyPanel />;
         case 'keybindings': return <KeybindingsPanel />;
         case 'apex': return <ApexSettingsPanel />;
-        case 'airi-core': return <AIRICorePanel />;
         case 'ane': return <AneAccelerationPanel />;
-        case 'kortex': return <DlwayIntelligencePanel />;
         case 'steering': return <SteeringPanel />;
         case 'hooks': return <HooksPanel />;
         case 'ag-hooks': return <AntigravityHooksPanel />;

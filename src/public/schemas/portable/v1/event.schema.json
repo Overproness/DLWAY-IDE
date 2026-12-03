@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dlway.org/schemas/portable/v1/event.schema.json",
+  "title": "DLWAY run event (one line of events.jsonl)",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "minLength": 1
+    },
+    "t": {
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "kind",
+    "t"
+  ],
+  "additionalProperties": {}
+}

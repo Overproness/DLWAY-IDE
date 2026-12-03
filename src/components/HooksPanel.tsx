@@ -263,7 +263,7 @@ const HooksPanel: React.FC = () => {
                 <span className="settings-badge new">Agent</span>
             </div>
             <p className="settings-section-subtitle">
-                Hooks trigger AI actions on IDE events. Save/on-create/manual hooks persist to
+                Hooks trigger AI actions on editor events. Save/on-create/manual hooks persist to
                 <code style={{ margin: '0 4px' }}>.hooks/*.json</code>
                 (Kiro-compatible). Commit and test-fail hooks stay in local settings until wired.
             </p>

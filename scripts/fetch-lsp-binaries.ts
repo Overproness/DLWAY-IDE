@@ -44,7 +44,7 @@ interface GithubRelease {
 }
 
 async function fetchBuffer(url: string): Promise<Buffer> {
-    const headers: Record<string, string> = { 'user-agent': 'dlway-ide' };
+    const headers: Record<string, string> = { 'user-agent': 'dlway' };
     // On CI, an authenticated API call avoids GitHub's low anonymous rate limit.
     if (process.env.GITHUB_TOKEN && url.startsWith('https://api.github.com/')) {
         headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
@@ -55,7 +55,7 @@ async function fetchBuffer(url: string): Promise<Buffer> {
 }
 
 async function downloadTo(url: string, dest: string): Promise<void> {
-    const res = await fetch(url, { headers: { 'user-agent': 'dlway-ide' }, redirect: 'follow' });
+    const res = await fetch(url, { headers: { 'user-agent': 'dlway' }, redirect: 'follow' });
     if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} for ${url}`);
     await pipeline(res.body, createWriteStream(dest));
 }
@@ -141,7 +141,7 @@ async function fetchRustAnalyzer(): Promise<void> {
         const found = findFile(dir, (n) => n === 'rust-analyzer.exe');
         if (found && found !== dest) cpSync(found, dest);
     } else {
-        const res = await fetch(url, { headers: { 'user-agent': 'dlway-ide' }, redirect: 'follow' });
+        const res = await fetch(url, { headers: { 'user-agent': 'dlway' }, redirect: 'follow' });
         if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} for ${url}`);
         await pipeline(res.body, createGunzip(), createWriteStream(dest));
         makeExecutable(dest);

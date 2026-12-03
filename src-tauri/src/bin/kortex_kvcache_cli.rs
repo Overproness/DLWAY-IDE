@@ -13,7 +13,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use dlway_ide_lib::kortex_kvcache::{
+use dlway_lib::kortex_kvcache::{
     proxy::{self, ProxyState, SharedProxy},
     types::KvCacheOptions,
     CacheStore, LlamaCppClient,

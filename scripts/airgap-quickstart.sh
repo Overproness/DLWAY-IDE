@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Air-gap quickstart for DLWAY IDE — local Ollama + optional AIM proxy + offline models.
+# Air-gap quickstart for DLWAY — local Ollama + optional AIM proxy + offline models.
 set -euo pipefail
 
-echo "=== DLWAY IDE air-gap stack ==="
+echo "=== DLWAY air-gap stack ==="
 
 if ! command -v ollama >/dev/null 2>&1; then
   echo "Install Ollama first: https://ollama.com"

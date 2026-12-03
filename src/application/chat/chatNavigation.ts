@@ -21,7 +21,6 @@ export function normalizeSurface(view: string | undefined | null): { surface: Ch
         case 'chat':
         case 'history':
             return { surface: 'chat' };
-        case 'kortex':
         case 'memory':
             return { surface: 'memory' };
         case 'studio':
@@ -38,7 +37,7 @@ export function normalizeSurface(view: string | undefined | null): { surface: Ch
 }
 
 export function openStudioView(tab: AgentStudioSubView, detail?: { query?: string; url?: string }): void {
-    useStore.getState().openAiriPanel?.();
+    useStore.getState().openChatPanel?.();
     window.dispatchEvent(new CustomEvent(OPEN_STUDIO_EVENT, { detail: { tab, ...detail } }));
 }
 

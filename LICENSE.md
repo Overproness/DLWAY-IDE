@@ -1,4 +1,4 @@
-# Licensing of DLWAY IDE
+# Licensing of the DLWAY desktop app
 
 Copyright (c) 2026 DLWAY. All rights not expressly granted are reserved.
 
@@ -6,7 +6,7 @@ DLWAY's source code is available, but it is not open source in the sense of the 
 
 1. **Code by others.** Third-party code included in or used by this repository keeps its own licence, stated in or beside that code. This includes:
    - `kortex/`: by Rolando H. Ferrer Jr. (Cyber-Ifrit). The copy here carries the notice in [kortex/LICENSE](kortex/LICENSE), which reserves all rights; its author has since published kortex under the GNU Affero General Public License version 3. Parts of it are compiled into the application. (`kortex/llama.cpp/` is under the MIT License.)
-   - `claurst/`: GNU General Public License version 3, in [claurst/src-rust/LICENSE](claurst/src-rust/LICENSE). It is built as a separate program that DLWAY IDE can start.
+   - `claurst/`: GNU General Public License version 3, in [claurst/src-rust/LICENSE](claurst/src-rust/LICENSE). It is built as a separate program that DLWAY can start.
    - The application this one started from, [H4D3ZS/vscodium-rust](https://github.com/H4D3ZS/vscodium-rust): Copyright (c) 2026 Cyber-Ifrit / H4D3ZS, published under the MIT License in [LICENSE-UPSTREAM-MIT.txt](LICENSE-UPSTREAM-MIT.txt). That notice must be kept in every copy.
    - The programs and packages listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 2. **What DLWAY wrote** is licensed under the DLWAY Community License 1.0, below.

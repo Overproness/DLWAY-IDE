@@ -24,7 +24,8 @@ export interface CustomMode {
 
 export function loadCustomModes(): CustomMode[] {
     try {
-        const raw = localStorage.getItem('airi.customModes');
+        // 'airi.customModes' is where earlier builds kept them.
+        const raw = localStorage.getItem('agent.customModes') ?? localStorage.getItem('airi.customModes');
         const arr = raw ? JSON.parse(raw) : [];
         return Array.isArray(arr) ? arr : [];
     } catch { return []; }

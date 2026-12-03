@@ -1,0 +1,928 @@
+/* Written by scripts/studio-sync.mjs from the web's app/globals.css. Do not edit. */
+
+/* A small mechanical flywheel: only the rotor moves, leaving the mark and copy steady. */
+.studio-loader { position: relative; width: 88px; height: 88px; }
+.studio-loader-track { position: absolute; inset: 0; border: 1px solid hsl(var(--border)); border-radius: 50%; box-shadow: inset 0 2px 5px hsl(var(--foreground) / 0.06), 0 5px 12px hsl(var(--foreground) / 0.06); }
+.studio-loader-core { position: absolute; inset: 17px; display: grid; place-items: center; border-radius: 50%; background: hsl(var(--card)); box-shadow: 0 2px 6px hsl(var(--foreground) / 0.1); }
+.studio-loader-rotor { position: absolute; inset: 5px; border: 2px solid transparent; border-top-color: hsl(var(--primary)); border-bottom-color: hsl(var(--primary) / 0.25); border-radius: 50%; animation: studio-loader-turn 1.6s linear infinite; }
+.studio-loader-rotor span { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: hsl(var(--primary)); box-shadow: 0 2px 3px hsl(var(--foreground) / 0.15); }
+.studio-loader-rotor span:nth-child(1) { top: 7px; right: 7px; }
+.studio-loader-rotor span:nth-child(2) { bottom: 7px; left: 7px; opacity: 0.5; }
+.studio-loader-rotor span:nth-child(3) { top: 33px; left: -4px; opacity: 0.3; }
+.studio-loader-paused .studio-loader-rotor { animation-play-state: paused; opacity: 0.5; }
+@keyframes studio-loader-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .studio-loader-rotor { animation: studio-loader-breathe 2s ease-in-out infinite; }
+  @keyframes studio-loader-breathe { 50% { opacity: 0.4; } }
+}
+
+/* `plain:` styles the landing page for a visitor who is not given the 3D scene: a crawler (served
+   `data-plain` by the server) or a browser with no graphics card to draw it with (set once the page has
+   loaded, see lib/hardwareWebGL.ts). It is used next to `motion-reduce:`, with the same classes: they get
+   the plain, stacked page that a visitor who asks for reduced motion gets. */
+@custom-variant plain (&:where([data-plain], [data-plain] *));
+
+/* The page's colour scheme follows the app's theme (the `.dark`/`.light` class hooks/use-theme sets),
+   not just the operating system's. Embedded documents — the dashboard's chart frames — must declare
+   the same scheme to stay transparent; a frame whose scheme differs from its parent's is painted
+   on an opaque canvas. Until the class is applied (first paint) the page follows the system. */
+:root {
+  color-scheme: light dark;
+}
+:root.light {
+  color-scheme: light;
+}
+:root.dark {
+  color-scheme: dark;
+}
+
+/* The logo comes as two files (components/brand/Logo.tsx): dark artwork for a light page, white artwork
+   for a dark one. The `.dark` class decides, as it does for the rest of the page. */
+.brand-logo-for-dark {
+  display: none;
+}
+.dark .brand-logo-for-light {
+  display: none;
+}
+.dark .brand-logo-for-dark {
+  display: block;
+}
+
+/* ------------------------------------------------------------------
+   DLWAY Design Tokens
+   Brand: iris violet primary, orchid accent, near-black neutrals.
+   ------------------------------------------------------------------ */
+
+/* `.light-tokens` gives a part of the page the light values whatever the page's own mode is, as
+   `.dark` does the dark ones: an Explorer colour theme (lib/studio/explorerThemes.ts) starts from
+   its scheme's set. */
+:root,
+.light-tokens {
+  --background: 0 0% 100%;
+  --foreground: 240 10% 9%;
+
+  --card: 0 0% 100%;
+  --card-foreground: 240 10% 9%;
+
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 10% 9%;
+
+  --primary: 252 78% 56%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 240 6% 96%;
+  --secondary-foreground: 240 10% 9%;
+
+  --muted: 240 6% 96%;
+  --muted-foreground: 240 5% 44%;
+
+  --accent: 292 70% 52%;
+  /* The accent, darkened so small text in it reads at 4.5:1 on white and on the light grey sections. */
+  --accent-text: 292 70% 46%;
+  /* Text colours for small status badges (success, warning, danger). The brand tints sit behind them, so
+     these are darker than the plain palette greens, ambers and reds to stay readable at 10px. */
+  --tone-success: 142 64% 24%;
+  --tone-warning: 32 81% 29%;
+  --tone-danger: 0 74% 42%;
+  --accent-foreground: 0 0% 100%;
+
+  --destructive: 0 78% 56%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 240 6% 90%;
+  --input: 240 6% 90%;
+  --ring: 252 78% 56%;
+
+  --radius: 0.75rem;
+
+  --sidebar-background: 240 8% 98%;
+  --sidebar-foreground: 240 6% 26%;
+  --sidebar-primary: 252 78% 56%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 240 6% 96%;
+  --sidebar-accent-foreground: 240 10% 9%;
+  --sidebar-border: 240 6% 90%;
+  --sidebar-ring: 252 78% 56%;
+
+  --studio-bg: 240 8% 97%;
+  --studio-sidebar: 0 0% 100%;
+  --studio-panel: 0 0% 100%;
+  --studio-border: 240 6% 90%;
+  --studio-active: 252 78% 56%;
+  --studio-tab-active: 0 0% 100%;
+  --studio-tab-inactive: 240 8% 97%;
+  --studio-terminal: 240 8% 97%;
+  --studio-icon: 240 5% 48%;
+  --studio-icon-active: 252 78% 56%;
+  --studio-line-highlight: 240 6% 96%;
+  --studio-line-number: 240 5% 70%;
+  --success: 152 64% 38%;
+  --success-foreground: 152 70% 14%;
+  --warning: 38 92% 50%;
+  --warning-foreground: 38 92% 16%;
+
+  /* DataHub status tones — taken from design/DataHub Design.dc.html's light artboards (2a, 4e–4h). */
+  --hub-success: oklch(0.62 0.15 165);
+  --hub-warn: oklch(0.66 0.15 70);
+  --hub-danger: oklch(0.55 0.2 25);
+
+  /* Series colours for Research's run charts (train / validation / test). Fixed per split and
+     checked per theme for colour-vision separation; change them only as a validated set. */
+  --viz-1: #2a78d6;
+  --viz-2: #eb6834;
+  --viz-3: #1baf7a;
+}
+
+.dark {
+  --background: 240 10% 4%;
+  --foreground: 240 8% 97%;
+
+  --card: 240 8% 6%;
+  --card-foreground: 240 8% 97%;
+
+  --popover: 240 8% 6%;
+  --popover-foreground: 240 8% 97%;
+
+  --primary: 252 92% 70%;
+  --primary-foreground: 240 10% 5%;
+
+  --secondary: 240 6% 12%;
+  --secondary-foreground: 240 8% 97%;
+
+  --muted: 240 6% 12%;
+  --muted-foreground: 240 6% 64%;
+
+  --accent: 292 84% 70%;
+  --accent-text: 292 84% 70%;
+  --tone-success: 142 69% 58%;
+  --tone-warning: 48 96% 53%;
+  --tone-danger: 0 91% 71%;
+  --accent-foreground: 240 10% 5%;
+
+  --destructive: 0 70% 52%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 240 6% 14%;
+  --input: 240 6% 14%;
+  --ring: 252 92% 70%;
+
+  --sidebar-background: 240 10% 4%;
+  --sidebar-foreground: 240 8% 97%;
+  --sidebar-primary: 252 92% 70%;
+  --sidebar-primary-foreground: 240 10% 5%;
+  --sidebar-accent: 240 6% 12%;
+  --sidebar-accent-foreground: 240 8% 97%;
+  --sidebar-border: 240 6% 14%;
+  --sidebar-ring: 252 92% 70%;
+
+  --studio-bg: 240 10% 3%;
+  --studio-sidebar: 240 9% 5%;
+  --studio-panel: 240 8% 7%;
+  --studio-border: 240 6% 12%;
+  --studio-active: 252 92% 70%;
+  --studio-tab-active: 240 8% 7%;
+  --studio-tab-inactive: 240 10% 4%;
+  --studio-terminal: 240 10% 3%;
+  --studio-icon: 240 5% 56%;
+  --studio-icon-active: 252 92% 70%;
+  --studio-line-highlight: 240 6% 10%;
+  --studio-line-number: 240 5% 36%;
+  --success: 152 60% 44%;
+  --success-foreground: 152 65% 82%;
+  --warning: 38 95% 58%;
+  --warning-foreground: 38 90% 85%;
+
+  /* DataHub status tones — the design's dark artboards. */
+  --hub-success: oklch(0.78 0.14 165);
+  --hub-warn: oklch(0.8 0.14 80);
+  --hub-danger: oklch(0.72 0.19 25);
+
+  --viz-1: #3987e5;
+  --viz-2: #d95926;
+  --viz-3: #199e70;
+}
+
+/* ------------------------------------------------------------------
+   Tailwind v4 theme mapping
+   Maps the HSL design tokens above to Tailwind's color namespace so
+   utilities like bg-background, text-foreground, border-border, etc.
+   keep working exactly as before.
+   ------------------------------------------------------------------ */
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+
+  --color-accent: hsl(var(--accent));
+  --color-accent-text: hsl(var(--accent-text));
+  --color-tone-success: hsl(var(--tone-success));
+  --color-tone-warning: hsl(var(--tone-warning));
+  --color-tone-danger: hsl(var(--tone-danger));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+
+  --color-sidebar: hsl(var(--sidebar-background));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-primary: hsl(var(--sidebar-primary));
+  --color-sidebar-primary-foreground: hsl(var(--sidebar-primary-foreground));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-ring: hsl(var(--sidebar-ring));
+
+  --color-studio-bg: hsl(var(--studio-bg));
+  --color-studio-sidebar: hsl(var(--studio-sidebar));
+  --color-studio-panel: hsl(var(--studio-panel));
+  --color-studio-border: hsl(var(--studio-border));
+  --color-studio-active: hsl(var(--studio-active));
+  --color-studio-tab-active: hsl(var(--studio-tab-active));
+  --color-studio-tab-inactive: hsl(var(--studio-tab-inactive));
+  --color-studio-terminal: hsl(var(--studio-terminal));
+  --color-studio-icon: hsl(var(--studio-icon));
+  --color-studio-icon-active: hsl(var(--studio-icon-active));
+  --color-studio-line-highlight: hsl(var(--studio-line-highlight));
+  --color-studio-line-number: hsl(var(--studio-line-number));
+
+  --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
+
+  --color-warning: hsl(var(--warning));
+  --color-warning-foreground: hsl(var(--warning-foreground));
+
+  --color-hub-success: var(--hub-success);
+  --color-hub-warn: var(--hub-warn);
+  --color-hub-danger: var(--hub-danger);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  button:not(:disabled):hover,
+  [role="button"]:not([aria-disabled="true"]):hover {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: hsl(var(--primary) / 0.25);
+  }
+}
+
+@layer utilities {
+  .glass {
+    @apply bg-background/80 backdrop-blur-xl border border-border/50;
+  }
+
+  /* The public site's navbar (components/layout/Navbar). Fully transparent at the top of a page, as
+     on apple.com; once the page scrolls (or the mobile menu is open) it takes a translucent,
+     saturated blur so links stay legible over whatever slides underneath. */
+  .navbar-glass {
+    background-color: transparent;
+    border-bottom: 1px solid transparent;
+    transition: background-color 0.25s ease, border-color 0.25s ease, backdrop-filter 0.25s ease,
+      -webkit-backdrop-filter 0.25s ease;
+  }
+
+  .navbar-glass[data-scrolled="true"],
+  .navbar-glass[data-open="true"] {
+    background-color: hsl(var(--background) / 0.72);
+    border-bottom-color: hsl(var(--border) / 0.5);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .navbar-glass[data-scrolled="true"],
+    .navbar-glass[data-open="true"] {
+      background-color: hsl(var(--background));
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  .gradient-text {
+    @apply bg-gradient-to-r from-primary via-accent to-accent bg-clip-text text-transparent;
+  }
+
+  .gradient-brand {
+    @apply bg-gradient-to-br from-primary to-accent;
+  }
+
+  .glow-primary {
+    box-shadow: 0 0 24px hsl(var(--primary) / 0.18), 0 0 80px hsl(var(--primary) / 0.06);
+  }
+
+  .glow-accent {
+    box-shadow: 0 0 24px hsl(var(--accent) / 0.18), 0 0 80px hsl(var(--accent) / 0.06);
+  }
+
+  /* Subtle blueprint grid for hero sections */
+  .bg-grid {
+    background-image:
+      linear-gradient(to right, hsl(var(--border) / 0.6) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--border) / 0.6) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+
+  .bg-grid-fade {
+    -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 30%, transparent 75%);
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 30%, transparent 75%);
+  }
+
+  /* DataHub screens (design/DataHub Design.dc.html) */
+  .hub-gradient {
+    background-image: linear-gradient(120deg, hsl(var(--primary)), hsl(var(--accent)));
+  }
+
+  .hub-surface {
+    background: linear-gradient(180deg, hsl(255 60% 99%), hsl(0 0% 100%) 38%);
+  }
+
+  .dark .hub-surface {
+    background: linear-gradient(180deg, hsl(240 12% 6%), hsl(240 10% 4%) 40%);
+  }
+
+  /* Full-screen takeovers (add-data wizard, connections) glow from the top edge. */
+  .hub-glow {
+    background:
+      radial-gradient(900px 420px at 50% -160px, hsl(252 92% 62% / 0.12), transparent 65%),
+      linear-gradient(180deg, hsl(255 60% 99%), hsl(0 0% 100%) 55%);
+  }
+
+  .dark .hub-glow {
+    background:
+      radial-gradient(900px 420px at 50% -160px, hsl(252 60% 22% / 0.55), transparent 65%),
+      linear-gradient(180deg, hsl(240 12% 6%), hsl(240 10% 4%) 55%);
+  }
+
+  /* First-run empty state glows from the middle. */
+  .hub-spotlight {
+    background:
+      radial-gradient(760px 400px at 50% 32%, hsl(252 92% 62% / 0.1), transparent 68%),
+      linear-gradient(180deg, hsl(255 60% 99%), hsl(0 0% 100%) 55%);
+  }
+
+  .dark .hub-spotlight {
+    background:
+      radial-gradient(760px 400px at 50% 32%, hsl(252 60% 22% / 0.5), transparent 68%),
+      linear-gradient(180deg, hsl(240 12% 6%), hsl(240 10% 4%) 55%);
+  }
+
+  /* Dotted canvas behind the ERD and lineage graphs. */
+  .hub-dots {
+    background-image: radial-gradient(hsl(var(--foreground) / 0.07) 1px, transparent 1px);
+    background-size: 20px 20px;
+    background-position: 10px 10px;
+  }
+
+  /* Model Builder (design/ModelBuilder.dc.html): a layer's badge, tinted by its category.
+     The hue comes from the element (--mb-hue); the tint and ink are set per theme here. */
+  .mb-badge {
+    background: hsl(var(--mb-hue) 70% 50% / 0.12);
+    color: hsl(var(--mb-hue) 64% 36%);
+  }
+
+  .dark .mb-badge {
+    background: hsl(var(--mb-hue) 85% 68% / 0.15);
+    color: hsl(var(--mb-hue) 88% 79%);
+  }
+
+  /* The same hue as a solid block, for a template's layer-by-layer sketch. */
+  .mb-block {
+    background: hsl(var(--mb-hue) 62% 52%);
+  }
+
+  .dark .mb-block {
+    background: hsl(var(--mb-hue) 72% 66%);
+  }
+
+  /* An Explorer colour theme (lib/studio/explorerThemes.ts) repaints the Explorer inside a Studio
+     that keeps its own mode: the Explorer's root, and the element its menus open in, carry the
+     theme's tokens and name its scheme. What differs by scheme above follows the theme's here,
+     not the page's — a light theme in a dark Studio, or the other way round. */
+  .explorer-theme {
+    color-scheme: dark;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+  }
+
+  .explorer-theme[data-scheme="light"] {
+    color-scheme: light;
+  }
+
+  .explorer-theme[data-scheme="light"] .mb-badge {
+    background: hsl(var(--mb-hue) 70% 50% / 0.12);
+    color: hsl(var(--mb-hue) 64% 36%);
+  }
+
+  .explorer-theme[data-scheme="dark"] .mb-badge {
+    background: hsl(var(--mb-hue) 85% 68% / 0.15);
+    color: hsl(var(--mb-hue) 88% 79%);
+  }
+
+  .explorer-theme[data-scheme] .hub-spotlight {
+    background: radial-gradient(760px 400px at 50% 32%, hsl(var(--primary) / 0.1), transparent 68%);
+  }
+
+  /* Landing page (design/3d-scroll-prototype). Theme variants use `.dark`
+     selectors because Tailwind's `dark:` follows the OS here, not the toggle. */
+  .landing-backdrop {
+    background: linear-gradient(180deg, hsl(255 60% 99%), hsl(0 0% 100%) 38%);
+  }
+
+  .dark .landing-backdrop {
+    background: linear-gradient(180deg, hsl(240 12% 6%), hsl(240 10% 4%) 40%);
+  }
+
+  .landing-atmosphere {
+    background:
+      radial-gradient(70% 55% at 78% 8%, hsl(266 90% 62% / 0.1), transparent 70%),
+      radial-gradient(60% 50% at 8% 96%, hsl(292 80% 60% / 0.07), transparent 70%);
+  }
+
+  .dark .landing-atmosphere {
+    background:
+      radial-gradient(70% 55% at 78% 6%, hsl(266 90% 62% / 0.16), transparent 70%),
+      radial-gradient(60% 50% at 6% 96%, hsl(292 84% 62% / 0.1), transparent 70%),
+      radial-gradient(ellipse 120% 80% at 50% 50%, transparent 40%, hsl(240 10% 4% / 0.55) 100%);
+  }
+
+  .landing-brand {
+    background-image: linear-gradient(120deg, hsl(var(--primary)), hsl(var(--accent)));
+  }
+
+  .landing-brand-text {
+    background-image: linear-gradient(120deg, hsl(var(--primary)), hsl(var(--accent)));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .landing-card {
+    background: hsl(0 0% 100% / 0.72);
+    box-shadow: 0 18px 50px hsl(250 40% 30% / 0.1), 0 2px 8px hsl(250 40% 30% / 0.04);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+
+  .dark .landing-card {
+    background: hsl(240 8% 8% / 0.62);
+    box-shadow: 0 20px 60px hsl(0 0% 0% / 0.45);
+  }
+
+  .landing-solid {
+    background: hsl(0 0% 100%);
+  }
+
+  .dark .landing-solid {
+    background: hsl(240 8% 7%);
+  }
+
+  .landing-chip {
+    background: hsl(240 6% 97%);
+  }
+
+  .dark .landing-chip {
+    background: hsl(240 8% 97% / 0.04);
+  }
+
+  /* An opaque, feathered wash behind the copy keeps the original scene visible around it
+     while passing nodes and edges stay behind readable text. */
+  .landing-copy {
+    position: relative;
+  }
+
+  .landing-copy::before {
+    --feather: 48px;
+    content: "";
+    position: absolute;
+    inset: -48px -64px;
+    z-index: -1;
+    pointer-events: none;
+    background: hsl(var(--background));
+    -webkit-mask-image:
+      linear-gradient(to right, transparent, #000 var(--feather), #000 calc(100% - var(--feather)), transparent),
+      linear-gradient(to bottom, transparent, #000 var(--feather), #000 calc(100% - var(--feather)), transparent);
+    mask-image:
+      linear-gradient(to right, transparent, #000 var(--feather), #000 calc(100% - var(--feather)), transparent),
+      linear-gradient(to bottom, transparent, #000 var(--feather), #000 calc(100% - var(--feather)), transparent);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+
+}
+
+/* Firefox blurs a backdrop again every time what is behind it changes, and behind the landing
+   page's glass is a canvas that changes on every frame. There the glass is a flat tint instead.
+   Unlayered so it wins over the backdrop-blur utilities. */
+@supports (-moz-appearance: none) {
+  .landing-root :is(.landing-card, .landing-chip, [class*="backdrop-blur"]),
+  :root:has(.landing-root) .navbar-glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .landing-root .landing-card {
+    background: hsl(0 0% 100% / 0.9);
+  }
+
+  .dark .landing-root .landing-card {
+    background: hsl(240 8% 8% / 0.88);
+  }
+
+  :root:has(.landing-root) .navbar-glass:is([data-scrolled="true"], [data-open="true"]) {
+    background-color: hsl(var(--background) / 0.9);
+  }
+}
+
+/* Graph canvases (components/studio/canvas). Unlayered, as React Flow's own stylesheet is, so
+   these win over it.
+
+   The select tool is an arrow, as on a desktop; React Flow's own cursor for it is a pointing
+   hand. A drag that starts on empty canvas draws a selection box and must not also start
+   selecting the page's text. */
+.react-flow .react-flow__pane {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.react-flow .react-flow__pane.selection {
+  cursor: default;
+}
+
+/* The selection box, in the theme's accent. */
+.react-flow {
+  --xy-selection-background-color: hsl(var(--primary) / 0.08);
+  --xy-selection-border: 1px solid hsl(var(--primary) / 0.55);
+}
+
+/* The outline a box selection leaves around what it caught is only a picture: the nodes inside it
+   stay clickable, and dragging any one of them moves them all. */
+.react-flow .react-flow__nodesselection-rect {
+  pointer-events: none;
+  border-style: dashed;
+  background: transparent;
+}
+
+/* Studio's icon sidebar scrolls when the window is too short for it. A scrollbar would eat a
+   quarter of a 64px rail, so icons fade at the edge they continue past instead. */
+.studio-rail {
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+}
+
+.studio-rail::-webkit-scrollbar {
+  display: none;
+}
+
+/* A module's own tools slide in under it when the module opens, and are simply gone when it closes. */
+.studio-rail-tools {
+  animation: studio-rail-tools-in 160ms ease-out both;
+}
+
+@keyframes studio-rail-tools-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-rail-tools {
+    animation: none;
+  }
+}
+
+/* Toast motion uses the same short, eased movement as Studio panels. These
+   rules are explicit because the legacy Tailwind animation plugin is not
+   loaded by the v4 stylesheet. Radix retains the node until exit completes. */
+.dlway-toast {
+  --toast-enter-y: -8px;
+}
+
+.dlway-toast[data-state="open"] {
+  animation: dlway-toast-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dlway-toast[data-state="closed"] {
+  pointer-events: none;
+  animation: dlway-toast-exit 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dlway-toast[data-swipe="move"] {
+  animation: none;
+}
+
+.dlway-toast[data-swipe="end"] {
+  animation: dlway-toast-swipe-exit 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes dlway-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--toast-enter-y));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dlway-toast-exit {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+@keyframes dlway-toast-swipe-exit {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+@media (min-width: 640px) {
+  .dlway-toast {
+    --toast-enter-y: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dlway-toast[data-state],
+  .dlway-toast[data-swipe] {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* DataHub indeterminate progress (add-data wizard uploads) */
+@keyframes hub-indeterminate {
+  0% {
+    left: -35%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+/* Landing page: live-run indicator and the hero's scroll cue */
+@keyframes landing-blink {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes landing-cue {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(8px);
+  }
+}
+
+/* -------------------------------------------------
+   Modern Thin Scrollbars
+-------------------------------------------------- */
+
+@layer base {
+  /* Firefox */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--primary) / 0.45) transparent;
+  }
+
+  /* Chromium */
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px; /* horizontal scrollbar */
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted-foreground) / 0.18);
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background-clip: padding-box;
+    transition: background 150ms ease;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--primary) / 0.65);
+  }
+
+  *::-webkit-scrollbar-thumb:active {
+    background: hsl(var(--primary));
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+/* A spot a link scrolled to (Settings' `#provider`): a short ring so the eye finds it. */
+[data-anchor-flash] {
+  animation: anchor-flash 1.8s ease-out;
+}
+
+@keyframes anchor-flash {
+  0%,
+  60% {
+    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.7);
+  }
+  100% {
+    box-shadow: 0 0 0 2px hsl(var(--primary) / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-anchor-flash] {
+    animation: none;
+    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.7);
+  }
+}
+
+/* Keep the original chapter composition readable on the smallest phones, with
+   space above the copy for the same 3D journey. Desktop typography stays intact. */
+@media (max-width: 380px) {
+  .landing-chapter-layout {
+    padding-inline: 20px;
+    padding-bottom: 8svh;
+  }
+
+  .landing-copy {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .landing-root [data-cue] {
+    left: 20px;
+    bottom: 1svh;
+  }
+
+  .landing-title {
+    font-size: 36px;
+    margin-bottom: 18px;
+  }
+
+  .landing-heading {
+    font-size: 30px;
+    margin-bottom: 16px;
+  }
+
+  .landing-description {
+    font-size: 14.5px;
+    line-height: 1.5;
+    margin-bottom: 18px;
+  }
+
+  .landing-action {
+    min-height: 44px;
+    padding: 11px 12px;
+    font-size: 13px;
+  }
+
+  .landing-card-head {
+    gap: 8px;
+    padding: 10px 12px;
+    font-size: 10px;
+  }
+
+  .landing-card-tag {
+    padding-inline: 7px;
+    font-size: 9px;
+  }
+
+  .landing-snippet-row {
+    gap: 6px;
+    padding: 6px 12px;
+    font-size: 11px;
+  }
+
+  .landing-snippet-row > span,
+  .landing-snippet-row > em {
+    font-size: 10px;
+  }
+
+  .landing-metric {
+    min-width: 0;
+    padding: 11px 8px;
+  }
+
+  .landing-metric > span {
+    font-size: 9px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .landing-metric > output {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .landing-chip {
+    padding: 7px 10px;
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 380px) and (max-height: 660px) {
+  .landing-chapter-layout {
+    padding-bottom: 5svh;
+  }
+
+  .landing-heading {
+    font-size: 28px;
+    margin-bottom: 12px;
+  }
+
+  .landing-description {
+    font-size: 14px;
+    line-height: 1.45;
+    margin-bottom: 14px;
+  }
+
+  .landing-snippet-row {
+    padding-block: 4px;
+  }
+
+  .landing-copy .landing-card {
+    margin-bottom: 12px;
+  }
+}
+
+/* Static chapters participate in document layout, so their feathered backdrop
+   must stay within the copy column rather than extending the scroll width. */
+@media (prefers-reduced-motion: reduce) {
+  .landing-copy::before {
+    inset: -32px 0;
+  }
+}
+
+.landing-root[data-plain] .landing-copy::before {
+  inset: -32px 0;
+}
+
+/* Google's file picker is appended to <body>; without this a modal panel of ours would leave it unclickable. */
+.picker-dialog-bg,
+.picker-dialog {
+  pointer-events: auto !important;
+  z-index: 10000 !important;
+}

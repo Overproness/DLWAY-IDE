@@ -1,5 +1,5 @@
 /**
- * Hermes Agent (MIT) native integration map for DLWAY IDE.
+ * Hermes Agent (MIT) native integration map for DLWAY.
  * Submodule: hermes-agent/ — skills catalog + reference; no Python subprocess backend.
  */
 
@@ -78,7 +78,7 @@ export const HERMES_INTEGRATION: HermesIntegrationFeature[] = [
         id: 'voice',
         name: 'Voice mode STT/TTS',
         hermesPath: 'tools/voice_mode.py, tools/tts_tool.py',
-        dlwayPath: 'voice.ts, AIRI',
+        dlwayPath: 'voice.ts',
         status: 'planned',
     },
     {

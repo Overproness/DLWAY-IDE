@@ -1,4 +1,4 @@
-# Contributing to DLWAY IDE
+# Contributing to DLWAY
 
 Thank you for helping. This page covers how to set up, what every change must keep true, and how a pull request is reviewed.
 

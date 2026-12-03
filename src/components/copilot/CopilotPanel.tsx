@@ -1,4 +1,4 @@
-// Secondary side bar: the AIRI agent panel.
+// Secondary side bar: the agent chat panel.
 //
 //   top bar   conversation switcher · Chat / Studio / Memory · new · options
 //   body      transcript (or empty state) | Agent Studio | memory browser
@@ -7,9 +7,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 
 import { useStore } from '../../store';
 import type { AgentStudioSubView } from '../../domain/agentStudio/AgentStudioSubView';
 import type { Starter } from '../../domain/chat/starters';
-import { cleanAgentContent } from '../../domain/agent/cleanAgentContent';
 import { attachChatPanelRuntime } from '../../application/chat/chatPanelRuntime';
-import { startAiriCompanionOnce } from '../../application/chat/airiCompanion';
 import { resendFrom, sendChatTurn, type SendOutcome } from '../../application/chat/sendChatTurn';
 import { stopSpeaking } from '../../application/chat/chatVoice';
 import {
@@ -22,37 +20,13 @@ import EmptyState from './EmptyState';
 import ActivityStrip, { useActivityLabel } from './ActivityStrip';
 import Notices from './Notices';
 import Composer, { type ComposerHandle } from './Composer';
-import { IconButton, useStoredFlag, useStoredString } from './primitives';
+import { useStoredFlag, useStoredString } from './primitives';
 import './copilot.css';
 
 const AgentStudioPanel = lazy(() => import('../agentStudio/AgentStudioPanel'));
 const MemoryView = lazy(() => import('./MemoryView'));
-const AiriPanel = lazy(() => import('../AiriPanel').then((m) => ({ default: m.AiriPanel })));
 
 const Loading: React.FC = () => <div className="cx-center-note">Loading…</div>;
-
-const AiriStage: React.FC<{ speaking: boolean }> = ({ speaking }) => {
-    const character = useStore((s) => s.avatarCharacter);
-    const messages = useStore((s) => s.agentMessages);
-    const [collapsed, setCollapsed] = useStoredFlag('copilot.avatarCollapsed', false);
-    const last = [...messages].reverse().find((m) => m.role === 'assistant' && m.content);
-    const caption = speaking && last ? cleanAgentContent(last.content).slice(0, 220) : '';
-    return (
-        <div className={`cx-stage${collapsed ? ' is-collapsed' : ''}`}>
-            {!collapsed && (
-                <Suspense fallback={null}>
-                    <AiriPanel character={character || 'airi'} transparent style={{ width: '100%', height: '100%' }} />
-                </Suspense>
-            )}
-            {!collapsed && caption && <div className="cx-stage-caption">{caption}</div>}
-            {!collapsed && (
-                <span className="cx-stage-toggle">
-                    <IconButton icon="chevron-up" label="Hide avatar" onClick={() => setCollapsed(true)} />
-                </span>
-            )}
-        </div>
-    );
-};
 
 const CopilotPanel: React.FC = () => {
     const [surface, setSurface] = useState<ChatSurface>('chat');
@@ -65,12 +39,10 @@ const CopilotPanel: React.FC = () => {
 
     const hasMessages = useStore((s) => s.agentMessages.length > 0);
     const isThinking = useStore((s) => s.isAgentThinking);
-    const uiMode = useStore((s) => s.agentUiMode);
     const activity = useActivityLabel();
 
     // Headless wiring that must live as long as the panel.
     useEffect(() => attachChatPanelRuntime(), []);
-    useEffect(() => { startAiriCompanionOnce(); }, []);
     useEffect(() => {
         if (Object.keys(useStore.getState().agentThreads || {}).length === 0) {
             useStore.getState().createAgentThread('Chat 1');
@@ -87,7 +59,7 @@ const CopilotPanel: React.FC = () => {
             case 'routed-to-specs': setSurface('studio'); setStudioView('specs'); break;
             case 'background': showToast('Started a background agent', 'info'); break;
             case 'continuous-stopped': showToast('Looping run will stop after this step', 'info'); break;
-            case 'busy': showToast('AIRI is still working — stop the run or wait for it to finish', 'warning'); break;
+            case 'busy': showToast('The agent is still working — stop the run or wait for it to finish', 'warning'); break;
             default: break;
         }
     }, []);
@@ -124,17 +96,11 @@ const CopilotPanel: React.FC = () => {
                 setTimeout(() => window.dispatchEvent(new CustomEvent('manus:prefill', { detail: { query: d.query, url: d.url } })), 250);
             }
         };
-        const onVoiceMission = (e: Event) => {
-            const text = (e as CustomEvent).detail?.text;
-            if (text) void send(text);
-        };
         window.addEventListener(SET_VIEW_EVENT, onSetView);
         window.addEventListener(OPEN_STUDIO_EVENT, onOpenStudio);
-        window.addEventListener('airi-voice-mission', onVoiceMission);
         return () => {
             window.removeEventListener(SET_VIEW_EVENT, onSetView);
             window.removeEventListener(OPEN_STUDIO_EVENT, onOpenStudio);
-            window.removeEventListener('airi-voice-mission', onVoiceMission);
         };
     }, [send]);
 
@@ -154,12 +120,11 @@ const CopilotPanel: React.FC = () => {
     }, []);
 
     return (
-        <div className="cx-scope cx-root" aria-label="AIRI agent">
+        <div className="cx-scope cx-root" aria-label="Agent chat">
             <TopBar surface={surface} onSurface={setSurface} helpOpen={helpOpen} setHelpOpen={setHelpOpen} />
 
             {surface === 'chat' && (
                 <>
-                    {uiMode === 'airi' && <AiriStage speaking={speaking || isThinking} />}
                     <div className="cx-body">
                         {hasMessages
                             ? <Transcript onResend={resend} activity={activity} readAloudPreset={voicePreset} />

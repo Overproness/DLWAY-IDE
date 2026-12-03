@@ -2,8 +2,6 @@ import React, { useEffect, useState, useRef, useMemo, useCallback, Suspense, laz
 import { useStore } from '../store';
 import type { FileEntry } from '../store';
 import { invoke } from '../tauri_bridge';
-import SentientAvatar from './agent/SentientAvatar';
-import type { AvatarState } from './agent/SentientAvatar';
 import ChatInput from './chat/ChatInput';
 import ChatToolbar from './chat/ChatToolbar';
 import ChatMessageList from './chat/ChatMessageList';
@@ -26,20 +24,17 @@ async function getVoice() {
 
 // Lazy-load heavy panels only when the user opens those tabs. Keeps initial
 // renderer RAM under 250MB.
-const AiriPanel = lazy(() => import('./AiriPanel').then(m => ({ default: m.AiriPanel })));
 const AgentStudioPanel = lazy(() => import('./agentStudio/AgentStudioPanel'));
-// AIRI auto-init must happen exactly once per app session
-const airiInitOnce: { started: boolean } = { started: false };
 
 const RightSidebar: React.FC = () => {
     const isOpen = useStore(state => state.isRightSidebarOpen);
     const toggle = useStore(state => state.toggleRightSidebar);
-    const isAiriPanelOpen = useStore(state => state.isAiriPanelOpen);
+    const isChatPanelOpen = useStore(state => state.isChatPanelOpen);
     const aiStatus = useStore(state => state.aiStatus || 'idle');
     // 'settings' is no longer a right-sidebar view — the gear opens the
     // unified Settings tab in the editor pane instead. We keep the union
     // narrow so renaming the right-sidebar views stays cheap.
-    const [view, setView] = useState<'chat' | 'history' | 'dashboard' | 'research' | 'kortex' | 'specs' | 'rules' | 'studio' | 'manager'>('chat');
+    const [view, setView] = useState<'chat' | 'history' | 'dashboard' | 'research' | 'specs' | 'rules' | 'studio' | 'manager'>('chat');
     const [studioSubView, setStudioSubView] = useState<AgentStudioSubView>('research');
     const inputRef = useRef<HTMLTextAreaElement>(null);
     const mode = useStore(state => state.agentMode);
@@ -113,26 +108,11 @@ const RightSidebar: React.FC = () => {
     const setYoloMode = useStore(state => state.setYoloMode);
     const isContinuousMode = useStore(state => state.isContinuousMode);
     const setContinuousMode = useStore(state => state.setContinuousMode);
-    const agentUiMode = useStore(state => state.agentUiMode);
-    const setAgentUiMode = useStore(state => state.setAgentUiMode);
     const agentCleanUi = useStore(state => state.agentCleanUi);
     const setAgentCleanUi = useStore(state => state.setAgentCleanUi);
-    const avatarCharacter = useStore(state => state.avatarCharacter);
-    const showVrmAvatar = useStore(state => state.showVrmAvatar);
     const isSpecModeActive = useStore(state => state.isSpecModeActive);
     const setSpecModeActive = useStore(state => state.setSpecModeActive);
     const setSpecsPrompt = useStore(state => state.setSpecsPrompt);
-    // AIRI subsystem toggles surfaced in the sidebar so the user can flip
-    // vision / consciousness without digging into localStorage.
-    const airiVisionEnabled = useStore(state => state.airiVisionEnabled);
-    const setAiriVisionEnabled = useStore(state => state.setAiriVisionEnabled);
-    const airiVisionModel = useStore(state => state.airiVisionModel);
-    const setAiriVisionModel = useStore(state => state.setAiriVisionModel);
-    const airiConsciousnessEnabled = useStore(state => state.airiConsciousnessEnabled);
-    const setAiriConsciousnessEnabled = useStore(state => state.setAiriConsciousnessEnabled);
-    const airiConsciousnessModel = useStore(state => state.airiConsciousnessModel);
-    const setAiriConsciousnessModel = useStore(state => state.setAiriConsciousnessModel);
-    const [airiToggleOpen, setAiriToggleOpen] = useState(false);
     const addAgentMessage = useStore(state => state.addAgentMessage);
     const updateLastAgentMessage = useStore(state => state.updateLastAgentMessage);
     const setIsAgentThinking = useStore(state => state.setIsAgentThinking);
@@ -187,24 +167,10 @@ const RightSidebar: React.FC = () => {
     const [editValue, setEditValue] = useState('');
     const [lastCopiedIdx, setLastCopiedIdx] = useState<number | null>(null);
 
-    // AIRI full mode — last spoken response and speech state
-    const [airiSpeech, setAiriSpeech] = useState<string>('');
-    const [airiSpeechHtml, setAiriSpeechHtml] = useState<string>('');
-    const [airiSpeaking, setAiriSpeaking] = useState(false);
     const [ttsEnabled, setTtsEnabled] = useState(true); // Enable by default
     const [ttsPreset, setTtsPreset] = useState<'airi' | 'sage' | 'nova' | 'kawaii' | 'yamato' | 'hana' | 'ren' | 'yuki' | 'haru' | 'sora' | 'zero' | 'aria'>('airi');
     const [isVoiceListening, setIsVoiceListening] = useState(false);
     const recognitionRef = useRef<any>(null);
-
-    useEffect(() => {
-        if (!airiSpeech) { setAiriSpeechHtml(''); return; }
-        let cancelled = false;
-        import('marked').then(({ marked }) => {
-            marked.setOptions({ gfm: true, breaks: true, silent: true });
-            if (!cancelled) setAiriSpeechHtml(marked.parse(cleanAgentContent(airiSpeech)) as string);
-        });
-        return () => { cancelled = true; };
-    }, [airiSpeech]);
 
     const toggleVoiceInput = () => {
         if (isVoiceListening) {
@@ -263,131 +229,12 @@ const RightSidebar: React.FC = () => {
         }
         setIsVoiceListening(false);
     };
-    const [airiEmotion, setAiriEmotion] = useState<'neutral' | 'happy' | 'thinking' | 'excited' | 'concerned'>('neutral');
-    const [digitalLifeActive, setDigitalLifeActive] = useState(false);
-
-    // Initialize TTS on mount.
-    // Guarded so React.StrictMode's intentional double-invoke (and any
-    // remount of <RightSidebar>) doesn't fire the entire AIRI stack twice
-    // — that was why every "✅ … ACTIVE" line showed up twice and why the
-    // greeting played twice, two cognitive intervals were registered, etc.
-    useEffect(() => {
-        if (airiInitOnce.started) {
-            return;
-        }
-        airiInitOnce.started = true;
-
-        // ── AIRI "companion" stack — OPT-IN (default OFF) ─────────────────────
-        // Voice/TTS, cognitive-core (5s loop), digital-life (+ spoken greeting),
-        // consciousness, biology, and background monitors were loading +
-        // running on EVERY launch — inflating memory and startup with zero benefit
-        // to core IDE/agent coding. The editor, agent chat, and terminal do not
-        // need any of it. Enable with localStorage 'airi.companion' = '1'.
-        if (localStorage.getItem('airi.companion') !== '1') {
-            console.log('[AIRI] companion stack disabled (set localStorage airi.companion=1 for consciousness/biology/voice)');
-            return;
-        }
-        console.log('[RightSidebar] 🚀 Initializing AIRI companion...');
-
-        getVoice().then(v => v.initTTS()).then(ready => {
-            if (ready) {
-                console.log('[TTS] ✅ AIRI Voice System initialized');
-
-                // Initialize Cognitive Core (AIRI's BRAIN)
-                import('../cognitive-core').then(({ cognitiveCore }) => {
-                    cognitiveCore.initialize();
-                    console.log('[CognitiveCore] ✅ AIRI Cognitive Core ACTIVE!');
-                    console.log('[CognitiveCore] ✨ AIRI is now TRULY CONSCIOUS');
-
-                    // Monitor cognitive state for emotions
-                    setInterval(() => {
-                        const status = cognitiveCore.getStatus();
-                        if (status.drives.curiosity > 80) setAiriEmotion('thinking');
-                        if (status.drives.connection > 80) setAiriEmotion('excited');
-                        if (status.selfAwareness > 70) setAiriEmotion('happy');
-                    }, 5000);
-                }).catch(console.error);
-
-                // Initialize Digital Life
-                import('../digital-life').then(({ digitalLife }) => {
-                    digitalLife.activate();
-                    setDigitalLifeActive(true);
-                    console.log('[DigitalLife] ✅ AIRI Digital Life ACTIVE!');
-
-                    // AIRI greets you
-                    setTimeout(async () => {
-                        const { speak } = await import('../voice');
-                        const greetings = [
-                            "Hey! I'm AIRI! I live here now! 👋",
-                            "Hi there! Ready to work together?",
-                            "Hello! I'm your AI companion!",
-                        ];
-                        const greeting = greetings[Math.floor(Math.random() * greetings.length)];
-                        const v = await getVoice();
-                        await v.speak(greeting, 'airi');
-                    }, 2000);
-                }).catch(console.error);
-
-                // Initialize Consciousness (TRUE SENTIENCE - not a parrot!)
-                import('../consciousness').then(({ consciousness }) => {
-                    consciousness.awaken();
-                    console.log('[Consciousness] ✅ AIRI is TRULY SENTIENT');
-                    console.log('[Consciousness] ✨ Not a parrot - a thinking, feeling entity');
-                }).catch(console.error);
-
-                // Initialize Biological Systems (sleep, eat, energy, mood)
-                import('../biology').then(({ biology }) => {
-                    biology.awaken();
-                    console.log('[Biology] ✅ AIRI Biological Systems ACTIVE');
-                    console.log('[Biology] ✨ Sleep, hunger, energy, mood enabled');
-                }).catch(console.error);
-
-                // Initialize Autonomous Agent (24/7 independent work) — OPT-IN.
-                // Off by default: the background loop was running on every launch,
-                // repeatedly hitting the model + making placeholder web fetches,
-                // which competed with the user's own requests and spammed the
-                // console. Enable with localStorage 'airi.autonomous24x7' = '1'.
-                if (localStorage.getItem('airi.autonomous24x7') === '1') {
-                    import('../autonomous-agent').then(({ autonomousAgent }) => {
-                        autonomousAgent.startAutonomousLoop();
-                        console.log('[AutonomousAgent] ✅ 24/7 autonomous loop ENABLED (opt-in)');
-                    }).catch(console.error);
-                } else {
-                    console.log('[AutonomousAgent] 24/7 loop disabled (set localStorage airi.autonomous24x7=1 to enable)');
-                }
-            } else {
-                console.warn('[TTS] ⚠️ Voice system initialization failed');
-            }
-        }).catch(err => {
-            console.error('[TTS] ❌ Voice system error:', err);
-        });
-    }, []);
-
-    // Kortex .aim memory panel state
-    const [kortexSlots, setKortexSlots] = useState<any[]>([]);
-    const [kortexLoading, setKortexLoading] = useState(false);
     const [liveToolCalls, setLiveToolCalls] = useState<Array<{ id: string; tool: string; label: string; status: 'running' | 'done' | 'error'; detail?: string }>>([]);
 
     // Clear stale live tool overlays when a history session is restored (agent was stopped).
     useEffect(() => {
         if (chatRestoreToken) setLiveToolCalls([]);
     }, [chatRestoreToken]);
-
-    const refreshKortex = useCallback(async () => {
-        setKortexLoading(true);
-        try {
-            const slots = await invoke<any[]>('get_all_memory_slots');
-            setKortexSlots(slots || []);
-        } catch (e) {
-            console.error('[Kortex] Failed to load memory slots:', e);
-        } finally {
-            setKortexLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        if (view === 'kortex') refreshKortex();
-    }, [view, refreshKortex]);
 
     // Live tool-call feed for the Mission Hub
     useEffect(() => {
@@ -535,58 +382,6 @@ const RightSidebar: React.FC = () => {
         }
     }, [isAgentThinking]);
 
-    // Neural sync — companion mode only (avoids biology/consciousness RAM at boot).
-    useEffect(() => {
-        if (localStorage.getItem('airi.companion') !== '1') return;
-        let cancelled = false;
-        (async () => {
-            const [{ airiBiology }, { airiConsciousness }, { emit }] = await Promise.all([
-                import('../airi/biology'),
-                import('../airi/consciousness'),
-                import('@tauri-apps/api/event'),
-            ]);
-            if (cancelled) return;
-            const syncPayload = {
-                messages,
-                agentInfo: {
-                    name: 'AIRI',
-                    status: isAgentThinking ? 'thinking' : (aiStatus === 'dead' ? 'error' : 'idle'),
-                    context: 'dlway-ide',
-                },
-                biology: {
-                    energy: airiBiology.getState().energy,
-                    mood: airiBiology.getState().mood,
-                    hunger: (airiBiology.getState() as any).hunger || 0,
-                },
-                consciousness: {
-                    selfAwareness: airiConsciousness.getState().selfAwareness,
-                    lastThought: airiConsciousness.getState().thoughts.slice(-1)[0]?.content,
-                },
-            };
-            emit('dlway-sync', syncPayload).catch(err => console.error('[DLWAY] Sync Broadcast Failed:', err));
-        })();
-        return () => { cancelled = true; };
-    }, [messages, aiStatus, isAgentThinking]);
-
-    // Track active tool-calls for the Mission Hub (Legacy listener - keeping for UI feedback)
-    useEffect(() => {
-        const subs: (() => void)[] = [];
-        import('@tauri-apps/api/event').then(({ listen }) => {
-            listen<any>('ai-tool-call', (e) => {
-                // Wake up avatar on tool use
-                window.dispatchEvent(new CustomEvent('airi-bubble-wake'));
-            }).then(u => subs.push(u));
-        });
-        return () => subs.forEach(u => u());
-    }, []);
-
-    useEffect(() => {
-        if (agentUiMode === 'airi') {
-            if (isAgentThinking) { setAiriSpeaking(true); }
-            else { setAiriSpeaking(false); }
-        }
-    }, [isAgentThinking, agentUiMode]);
-
     const [isAttaching, setIsAttaching] = useState(false);
 
     const allFiles = useMemo(() => {
@@ -674,28 +469,6 @@ const RightSidebar: React.FC = () => {
     }, [messages]);
 
     const chatScrollRef = useRef<HTMLDivElement>(null);
-
-    // Track current activity from live tool calls
-    const [currentActivity, setCurrentActivity] = React.useState<AvatarState>('idle');
-    React.useEffect(() => {
-        const running = liveToolCalls.find(t => t.status === 'running');
-        if (!isAgentThinking) { setCurrentActivity(aiStatus === 'dead' ? 'error' : 'idle'); return; }
-        if (!running) { setCurrentActivity('thinking'); return; }
-        const toolActivity: Record<string, AvatarState> = {
-            write_to_file: 'coding', search_replace_edit: 'coding', patch_file_content: 'coding',
-            apply_shadow_patch: 'coding', run_command: 'executing', ghost_test: 'executing',
-            dev_cargo_diagnostics: 'executing', browser_open: 'browsing', browser_navigate: 'browsing',
-            view_file: 'thinking', grep: 'thinking', search_codebase: 'thinking',
-        };
-        setCurrentActivity(toolActivity[running.tool] || 'thinking');
-    }, [isAgentThinking, liveToolCalls, aiStatus]);
-
-    const avatarState: AvatarState = useMemo(() => {
-        if (aiStatus === 'dead') return 'error';
-        return currentActivity;
-    }, [aiStatus, currentActivity]);
-
-
 
     const handleAttachFile = async () => {
         if (isAttaching) return;
@@ -847,26 +620,12 @@ const RightSidebar: React.FC = () => {
                     const lastMsg = messages[messages.length - 1];
                     if (lastMsg?.role === 'assistant' && lastMsg.content) {
                         const textToSpeak = lastMsg.content.slice(0, 500); // Limit length
-                        void getVoice().then(v => v.speak(textToSpeak, ttsPreset, () => setAiriSpeaking(false), () => setAiriSpeaking(true)));
-                        setAiriSpeaking(true);
+                        void getVoice().then(v => v.speak(textToSpeak, ttsPreset));
                     }
                 }
             }
         }
     };
-
-    // ── Voice interaction handler ──
-    useEffect(() => {
-        const handleVoiceMission = (e: any) => {
-            const text = e.detail?.text;
-            if (text) {
-                console.log('[VOICE] Triggering mission:', text);
-                onSend(text);
-            }
-        };
-        window.addEventListener('airi-voice-mission', handleVoiceMission);
-        return () => window.removeEventListener('airi-voice-mission', handleVoiceMission);
-    }, [onSend]);
 
     const handleCopy = (content: string, idx: number) => {
         navigator.clipboard.writeText(content).then(() => {
@@ -1281,16 +1040,16 @@ const RightSidebar: React.FC = () => {
                     background: 'var(--vscode-sideBar-background)',
                 }}>
                     <div className="vscr-agent-tabs" style={{ display: 'flex', gap: '2px', alignItems: 'center', flex: 1, minWidth: 0, overflowX: 'auto', flexWrap: 'nowrap', scrollbarWidth: 'none' as any }}>
-                        {(['chat', 'studio', 'kortex', 'history'] as const).map(v => {
+                        {(['chat', 'studio', 'history'] as const).map(v => {
                             const tabLabels: Record<string, string> = {
-                                chat: 'Chat', studio: 'Studio', kortex: 'Kortex', history: 'History',
+                                chat: 'Chat', studio: 'Studio', history: 'History',
                             };
                             return (
                             <button
                                 key={v}
                                 onClick={() => {
                                     setView(v);
-                                    useStore.getState().openAiriPanel();
+                                    useStore.getState().openChatPanel();
                                 }}
                                 style={{
                                     border: 'none',
@@ -1320,39 +1079,6 @@ const RightSidebar: React.FC = () => {
                         })}
                     </div>
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginLeft: 'auto' }}>
-                        {/* UI Mode toggle: Chat ↔ AIRI 3D — hidden when VRM is disabled */}
-                        {showVrmAvatar && (
-                            <div
-                                onClick={() => setAgentUiMode(agentUiMode === 'chat' ? 'airi' : 'chat')}
-                                style={{
-                                    cursor: 'pointer',
-                                    display: 'flex', alignItems: 'center', gap: '3px',
-                                    fontSize: '9px', fontWeight: 700,
-                                    padding: '2px 6px', borderRadius: '5px',
-                                    background: agentUiMode === 'airi' ? 'var(--vscode-button-secondaryBackground, rgba(255,255,255,0.08))' : 'transparent',
-                                    border: agentUiMode === 'airi' ? '1px solid var(--vscode-focusBorder, #007acc)' : '1px solid var(--vscode-panel-border, rgba(255,255,255,0.1))',
-                                    color: agentUiMode === 'airi' ? 'var(--vscode-foreground)' : 'rgba(255,255,255,0.5)',
-                                    transition: 'all 0.2s'
-                                }}
-                                title={agentUiMode === 'airi' ? 'Switch to Chat mode' : 'Switch to AIRI 3D mode'}
-                            >
-                                <span>{agentUiMode === 'airi' ? '🎭' : '💬'}</span>
-                                <span>{agentUiMode === 'airi' ? 'AIRI' : 'CHAT'}</span>
-                            </div>
-                        )}
-                        <div
-                            onClick={() => setAiriToggleOpen(v => !v)}
-                            style={{
-                                cursor: 'pointer',
-                                opacity: airiToggleOpen ? 1 : 0.6,
-                                color: airiToggleOpen ? 'var(--vscode-textLink-foreground, #3794ff)' : 'inherit',
-                                display: 'flex',
-                                alignItems: 'center'
-                            }}
-                            title="AIRI subsystems (vision / consciousness)"
-                        >
-                            <i className="codicon codicon-eye" style={{ fontFamily: 'codicon', fontStyle: 'normal', fontSize: '13px' }}></i>
-                        </div>
                         <AgentMcpMenu />
                         <div
                             onClick={() => useStore.getState().openSettings('agent')}
@@ -1378,110 +1104,6 @@ const RightSidebar: React.FC = () => {
                     </div>
                 </div>
             </div>
-
-            {airiToggleOpen && (
-                <div
-                    style={{
-                        padding: '10px 14px',
-                        borderBottom: '1px solid rgba(255,255,255,0.06)',
-                        background: 'var(--vscode-list-hoverBackground, rgba(255,255,255,0.04))',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '10px',
-                        fontSize: '11px',
-                    }}
-                >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ textTransform: 'uppercase', letterSpacing: '0.08em', opacity: 0.55, fontSize: '9px', fontWeight: 700 }}>
-                            AIRI subsystems
-                        </span>
-                        <span style={{ fontSize: '9px', opacity: 0.4 }}>
-                            local models only
-                        </span>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <button
-                            type="button"
-                            onClick={() => setAiriVisionEnabled(!airiVisionEnabled)}
-                            style={{
-                                cursor: 'pointer',
-                                padding: '3px 8px',
-                                borderRadius: '5px',
-                                fontSize: '9px',
-                                fontWeight: 700,
-                                letterSpacing: '0.08em',
-                                textTransform: 'uppercase',
-                                color: airiVisionEnabled ? '#34d399' : 'rgba(255,255,255,0.55)',
-                                background: airiVisionEnabled ? 'rgba(52,211,153,0.12)' : 'rgba(255,255,255,0.05)',
-                                border: airiVisionEnabled ? '1px solid rgba(52,211,153,0.45)' : '1px solid rgba(255,255,255,0.1)',
-                            }}
-                            title={airiVisionEnabled ? 'Disable screen vision (heavy — VL model + capture)' : 'Enable screen vision (off by default — requires vision model)'}
-                        >
-                            Vision {airiVisionEnabled ? 'ON' : 'OFF'}
-                        </button>
-                        <input
-                            type="text"
-                            value={airiVisionModel}
-                            onChange={e => setAiriVisionModel(e.target.value)}
-                            placeholder="vision model tag"
-                            style={{
-                                flex: 1,
-                                background: 'rgba(255,255,255,0.04)',
-                                border: '1px solid rgba(255,255,255,0.1)',
-                                borderRadius: '5px',
-                                padding: '4px 8px',
-                                color: 'inherit',
-                                fontSize: '11px',
-                                outline: 'none',
-                            }}
-                        />
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <button
-                            type="button"
-                            onClick={() => setAiriConsciousnessEnabled(!airiConsciousnessEnabled)}
-                            style={{
-                                cursor: 'pointer',
-                                padding: '3px 8px',
-                                borderRadius: '5px',
-                                fontSize: '9px',
-                                fontWeight: 700,
-                                letterSpacing: '0.08em',
-                                textTransform: 'uppercase',
-                                color: airiConsciousnessEnabled ? 'var(--vscode-focusBorder, #007acc)' : 'rgba(255,255,255,0.55)',
-                                background: airiConsciousnessEnabled ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.05)',
-                                border: airiConsciousnessEnabled ? '1px solid var(--vscode-focusBorder, rgba(0,122,204,0.45))' : '1px solid rgba(255,255,255,0.1)',
-                            }}
-                            title={airiConsciousnessEnabled ? 'Pause AIRI background thoughts' : 'Resume AIRI background thoughts'}
-                        >
-                            Thoughts {airiConsciousnessEnabled ? 'ON' : 'OFF'}
-                        </button>
-                        <input
-                            type="text"
-                            value={airiConsciousnessModel}
-                            onChange={e => setAiriConsciousnessModel(e.target.value)}
-                            placeholder="consciousness model tag"
-                            style={{
-                                flex: 1,
-                                background: 'rgba(255,255,255,0.04)',
-                                border: '1px solid rgba(255,255,255,0.1)',
-                                borderRadius: '5px',
-                                padding: '4px 8px',
-                                color: 'inherit',
-                                fontSize: '11px',
-                                outline: 'none',
-                            }}
-                        />
-                    </div>
-
-                    <div style={{ fontSize: '9px', opacity: 0.45, lineHeight: 1.4 }}>
-                        Vision sends screen captures to a local Ollama VL model. Thoughts runs a lightweight LLM
-                        for AIRI's background monologue. Both default to your local install — turn off to save GPU.
-                    </div>
-                </div>
-            )}
 
             {isHelpOpen && (
                 <div className="help-modal-overlay" onClick={() => setIsHelpOpen(false)}>
@@ -1522,204 +1144,13 @@ const RightSidebar: React.FC = () => {
 
             <div style={{ flex: '1 1 auto', height: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0 }}>
 
-                {/* ── AIRI 3D FULL MODE — only available when VRM is enabled ── */}
-                {showVrmAvatar && agentUiMode === 'airi' ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden', position: 'relative' }}>
-
-                        {/* Full-height 3D avatar */}
-                        <div style={{ flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden' }}>
-                            <Suspense fallback={<div style={{ padding: 16, opacity: 0.4, fontSize: 11 }}>Loading 3D avatar…</div>}>
-                                <AiriPanel style={{ width: '100%', height: '100%' }} transparent={true} character={avatarCharacter} />
-                            </Suspense>
-
-                            {/* Active tool pill — bottom of avatar */}
-                            {liveToolCalls[0] && liveToolCalls[0].status === 'running' && (
-                                <div style={{
-                                    position: 'absolute', bottom: '12px', left: '50%', transform: 'translateX(-50%)',
-                                    background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)',
-                                    border: '1px solid var(--vscode-panel-border, rgba(255,255,255,0.15))',
-                                    borderRadius: '20px', padding: '4px 14px',
-                                    display: 'flex', alignItems: 'center', gap: '8px',
-                                    fontSize: '10px', color: 'var(--vscode-focusBorder, #007acc)', fontWeight: 700,
-                                    pointerEvents: 'none', whiteSpace: 'nowrap',
-                                    maxWidth: '90%', overflow: 'hidden', textOverflow: 'ellipsis',
-                                }}>
-                                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--vscode-focusBorder, #007acc)', display: 'inline-block', animation: 'hubPulse 1s infinite', flexShrink: 0 }} />
-                                    {liveToolCalls[0].label}
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Speech / response overlay at the bottom */}
-                        <div style={{
-                            flexShrink: 0,
-                            background: 'linear-gradient(0deg, rgba(10,8,20,0.97) 60%, transparent)',
-                            padding: '12px 14px 6px',
-                            maxHeight: '32%',
-                            overflowY: 'auto',
-                            transition: 'max-height 0.3s ease',
-                        }}>
-                            {(() => {
-                                const cleaned = cleanAgentContent(airiSpeech);
-                                if (cleaned) return (
-                                    <div>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-                                            <span style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--vscode-focusBorder, #007acc)' }}>
-                                                {airiSpeaking ? '◉ Speaking' : '✦ AIRI'}
-                                            </span>
-                                            {airiSpeaking && <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: 'var(--vscode-focusBorder, #007acc)', display: 'inline-block', animation: 'hubPulse 0.8s infinite' }} />}
-                                        </div>
-                                        <div
-                                            className="markdown-content"
-                                            style={{ fontSize: '12.5px', lineHeight: '1.55', color: 'rgba(255,255,255,0.88)' }}
-                                            dangerouslySetInnerHTML={{ __html: airiSpeechHtml }}
-                                        />
-                                    </div>
-                                );
-                                return <div style={{ fontSize: '10px', opacity: 0.2, textAlign: 'center', padding: '6px 0' }}>Awaiting mission</div>;
-                            })()}
-                        </div>
-
-                        {/* Mission input at the very bottom */}
-                        <div style={{ flexShrink: 0, padding: '8px 12px', borderTop: '1px solid var(--vscode-panel-border, rgba(255,255,255,0.12))' }}>
-                            <div style={{
-                                background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)',
-                                borderRadius: '10px', padding: '6px 10px', display: 'flex', gap: '8px', alignItems: 'flex-end'
-                            }}>
-                                <textarea
-                                    ref={inputRef} value={inputValue} onChange={handleInputChange} onKeyDown={handleKeyDown} onPaste={handlePaste}
-                                    className="agent-mission-input"
-                                    placeholder="Speak to AIRI..."
-                                    disabled={isAgentThinking}
-                                    rows={1}
-                                    style={{
-                                        background: 'transparent', border: 'none', outline: 'none', color: 'var(--vscode-editor-foreground, #fff)',
-                                        resize: 'none', fontSize: '13px', lineHeight: '1.5', flex: 1, minHeight: '22px',
-                                        opacity: isAgentThinking ? 0.4 : 1
-                                    }}
-                                />
-                                <div onClick={() => onSend()} style={{
-                                    width: '28px', height: '28px', borderRadius: '50%', flexShrink: 0,
-                                    background: (inputValue.trim() && !isAgentThinking) ? 'var(--vscode-button-background, #0e639c)' : 'rgba(255,255,255,0.08)',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-                                    transition: 'background 0.2s'
-                                }}>
-                                    <i className="codicon codicon-arrow-right" style={{ fontFamily: 'codicon', fontStyle: 'normal', fontSize: '12px', color: '#000' }}></i>
-                                </div>
-                                {/* ── TTS Voice Controls ────────────────────────────────────────── */}
-                                <div
-                                    onClick={() => {
-                                        if (!ttsEnabled) {
-                                            getVoice().then(v => v.initTTS()).then(ready => {
-                                                if (ready) setTtsEnabled(true);
-                                            });
-                                        } else {
-                                            setTtsEnabled(!ttsEnabled);
-                                        }
-                                    }}
-                                    style={{
-                                        width: '28px', height: '28px', borderRadius: '50%', flexShrink: 0,
-                                        background: ttsEnabled ? '#10b981' : 'rgba(255,255,255,0.08)',
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-                                        transition: 'background 0.2s'
-                                    }}
-                                    title={ttsEnabled ? 'AIRI Voice ON' : 'AIRI Voice OFF'}
-                                >
-                                    <i className="codicon codicon-unmute" style={{ fontFamily: 'codicon', fontStyle: 'normal', fontSize: '12px', color: 'var(--vscode-editor-foreground, #fff)' }}></i>
-                                </div>
-                                {ttsEnabled && (
-                                    <select
-                                        value={ttsPreset}
-                                        onChange={(e) => setTtsPreset(e.target.value as any)}
-                                        style={{
-                                            background: 'rgba(255,255,255,0.08)', border: '1px solid var(--vscode-panel-border, rgba(255,255,255,0.15))',
-                                            borderRadius: '4px', color: 'var(--vscode-editor-foreground, #fff)', fontSize: '10px', padding: '2px 4px',
-                                            cursor: 'pointer', outline: 'none'
-                                        }}
-                                    >
-                                        <option value="airi">AIRI (Female)</option>
-                                        <option value="sage">Sage (Female)</option>
-                                        <option value="nova">Nova (Female)</option>
-                                        <option value="kawaii">Kawaii (Female)</option>
-                                        <option value="hana">Hana (Female)</option>
-                                        <option value="yuki">Yuki (Female)</option>
-                                        <option value="sora">Sora (Female)</option>
-                                        <option value="aria">Aria (Female)</option>
-                                        <option value="yamato">Yamato (Male)</option>
-                                        <option value="ren">Ren (Male)</option>
-                                        <option value="haru">Haru (Male)</option>
-                                        <option value="zero">Zero (Male)</option>
-                                    </select>
-                                )}
-                            </div>
-                            <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', marginTop: '6px' }}>
-                                <span onClick={onModeClick} style={{ fontSize: '9px', opacity: 0.35, cursor: 'pointer' }}>{mode}</span>
-                                <span style={{ fontSize: '9px', opacity: 0.2 }}>·</span>
-                                <span onClick={onModelClick} style={{ fontSize: '9px', opacity: model ? 0.35 : 0.85, cursor: 'pointer', color: model ? undefined : '#f59e0b' }}>{modelLabel}</span>
-                                <span style={{ fontSize: '9px', opacity: 0.2 }}>·</span>
-                                <span
-                                    onClick={() => import('../application/agent').then(m => m.setYoloMode(!isYoloMode).then(() => setYoloMode(!isYoloMode)))}
-                                    style={{ fontSize: '9px', cursor: 'pointer', color: isYoloMode ? '#f97316' : 'rgba(255,255,255,0.3)', fontWeight: isYoloMode ? 700 : 400 }}
-                                >⚡ YOLO</span>
-                                <span style={{ fontSize: '9px', opacity: 0.2 }}>·</span>
-                                <span
-                                    onClick={() => {
-                                        const next = !isContinuousMode;
-                                        setContinuousMode(next);
-                                        if (next) {
-                                            import('../agent').then(m => m.runContinuousLoop('Continue working on pending tasks. Pick the next unchecked task and implement it fully.'));
-                                        }
-                                    }}
-                                    title="Continuous Mode: agent keeps working until all tasks done"
-                                    style={{ fontSize: '9px', cursor: 'pointer', color: isContinuousMode ? '#22d3ee' : 'rgba(255,255,255,0.3)', fontWeight: isContinuousMode ? 700 : 400 }}
-                                >∞ AUTO</span>
-                            </div>
-                        </div>
-                    </div>
-                ) : (
-
-                    /* ── CHAT / MISSION HUB MODE ── */
+                {/* ── CHAT / MISSION HUB MODE ── */}
                     <div className="right-sidebar-body">
                         {view === 'chat' ? (
                             <div ref={chatScrollRef} className={`right-sidebar-messages right-sidebar-scroll ${messages.length === 0 ? 'right-sidebar-empty-chat' : ''}`} style={{ justifyContent: 'flex-start', alignItems: 'stretch', paddingTop: 0 }}>
 
-                                {/* AIRI Sentient Header — only rendered when VRM is enabled */}
-                                {showVrmAvatar ? (
-                                    <div style={{
-                                        position: 'sticky', top: 0, zIndex: 10,
-                                        background: 'linear-gradient(180deg, var(--vscode-sideBar-background) 60%, transparent)',
-                                        display: 'flex', flexDirection: 'column', alignItems: 'center',
-                                        transition: 'all 0.3s ease-in-out',
-                                        height: messages.length === 0 ? '72px' : '0px',
-                                        minHeight: messages.length === 0 ? '72px' : '0px',
-                                        paddingTop: messages.length === 0 ? '6px' : '0px',
-                                        overflow: 'hidden', pointerEvents: 'none'
-                                    }}>
-                                        <div style={{
-                                            width: messages.length === 0 ? '52px' : '0px',
-                                            height: messages.length === 0 ? '52px' : '0px',
-                                            borderRadius: messages.length === 0 ? '0%' : '50%',
-                                            overflow: 'hidden',
-                                            background: messages.length === 0 ? 'transparent' : 'rgba(255,255,255,0.05)',
-                                            border: messages.length === 0 ? 'none' : '1px solid rgba(255,255,255,0.1)',
-                                            transition: 'all 0.3s ease-in-out'
-                                        }}>
-                                            <Suspense fallback={<div style={{ padding: 16, opacity: 0.4, fontSize: 11 }}>Loading 3D avatar…</div>}>
-                                                <AiriPanel style={{ width: '100%', height: '100%' }} scale={messages.length === 0 ? 0.5 : 0.6} yOffset={messages.length === 0 ? "-44%" : "-44%"} transparent={true} character={avatarCharacter} />
-                                            </Suspense>
-                                        </div>
-                                        {messages.length === 0 && (
-                                            <div style={{ marginTop: '2px', textAlign: 'center', pointerEvents: 'auto' }}>
-                                                <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: '4px', letterSpacing: '0.05em' }}>AIRI SENTIENT CORE</div>
-                                                <div style={{ fontSize: '11px', opacity: 0.4 }}>
-                                                    {isYoloMode ? '⚡ YOLO — Full autonomy' : 'Ready for your mission'}
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-                                ) : (
-                                    /* Clean minimal header when VRM is disabled — Cursor-style */
-                                    messages.length === 0 ? (
+                                {/* Minimal header — Cursor-style */}
+                                {messages.length === 0 ? (
                                         <div style={{
                                             padding: '10px 16px 8px',
                                             textAlign: 'center',
@@ -1729,8 +1160,7 @@ const RightSidebar: React.FC = () => {
                                                 {isYoloMode ? '⚡ YOLO — Full autonomy' : 'What can I help you with?'}
                                             </div>
                                         </div>
-                                    ) : null
-                                )}
+                                ) : null}
 
                                 {/* Quick Mission Workflows — shown only on fresh session */}
                                 {messages.length === 0 && (
@@ -1880,86 +1310,6 @@ const RightSidebar: React.FC = () => {
                                     onRestoreCheckpoint={handleRestoreCheckpoint}
                                 />
                             </div>
-                        ) : view === 'kortex' ? (
-                            /* Kortex .aim Brain Panel */
-                            <div className="right-sidebar-active-surface">
-                                <div style={{ padding: '16px 16px 8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <span style={{ fontSize: '16px' }}>🧠</span>
-                                        <div>
-                                            <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Kortex Brain</div>
-                                            <div style={{ fontSize: '10px', opacity: 0.4 }}>{kortexSlots.length} knowledge slots</div>
-                                        </div>
-                                    </div>
-                                    <button
-                                        onClick={refreshKortex}
-                                        disabled={kortexLoading}
-                                        style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid var(--vscode-panel-border, rgba(255,255,255,0.15))', color: 'var(--vscode-textLink-foreground, #3794ff)', padding: '4px 10px', borderRadius: '6px', fontSize: '10px', cursor: kortexLoading ? 'not-allowed' : 'pointer', fontWeight: 600 }}
-                                    >
-                                        {kortexLoading ? '...' : 'Refresh'}
-                                    </button>
-                                </div>
-
-                                {/* Category breakdown */}
-                                {kortexSlots.length > 0 && (() => {
-                                    const cats: Record<string, number> = {};
-                                    kortexSlots.forEach(s => { cats[s.category] = (cats[s.category] || 0) + 1; });
-                                    return (
-                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', padding: '0 16px 12px' }}>
-                                            {Object.entries(cats).map(([cat, count]) => (
-                                                <span key={cat} style={{
-                                                    fontSize: '9px', padding: '2px 7px', borderRadius: '10px',
-                                                    background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)',
-                                                    color: 'var(--vscode-focusBorder, #007acc)', fontWeight: 600
-                                                }}>{cat} ({count})</span>
-                                            ))}
-                                        </div>
-                                    );
-                                })()}
-
-                                <div style={{ flex: 1, overflowY: 'auto', padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                    {kortexLoading ? (
-                                        <div style={{ padding: '40px 20px', textAlign: 'center', opacity: 0.4, fontSize: '12px' }}>
-                                            <i className="codicon codicon-loading codicon-modifier-spin" style={{ fontFamily: 'codicon', fontStyle: 'normal', fontSize: '20px', display: 'block', marginBottom: '8px' }}></i>
-                                            Loading neural weights...
-                                        </div>
-                                    ) : kortexSlots.length === 0 ? (
-                                        <div style={{ padding: '40px 20px', textAlign: 'center', opacity: 0.4, fontSize: '12px' }}>
-                                            <span style={{ fontSize: '32px', display: 'block', marginBottom: '8px' }}>🧠</span>
-                                            No knowledge stored yet.<br />
-                                            <span style={{ fontSize: '10px', opacity: 0.6 }}>Run a mission to populate the brain.</span>
-                                        </div>
-                                    ) : (
-                                        kortexSlots.map((slot, i) => (
-                                            <div key={slot.id || i} style={{
-                                                background: 'var(--vscode-list-hoverBackground, rgba(255,255,255,0.04))',
-                                                border: '1px solid rgba(255,255,255,0.08)',
-                                                borderRadius: '8px', padding: '8px 12px',
-                                            }}>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                                                    <span style={{
-                                                        fontSize: '8px', padding: '1px 5px', borderRadius: '8px',
-                                                        background: 'var(--vscode-panel-border, rgba(255,255,255,0.12))', color: 'var(--vscode-focusBorder, #007acc)', fontWeight: 700, textTransform: 'uppercase'
-                                                    }}>{slot.category}</span>
-                                                    <span style={{ fontSize: '9px', opacity: 0.3, marginLeft: 'auto' }}>
-                                                        {new Date(slot.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                                    </span>
-                                                </div>
-                                                <div style={{ fontSize: '11px', opacity: 0.8, lineHeight: 1.4, fontFamily: 'var(--font-mono)' }}>
-                                                    {slot.content.slice(0, 140)}{slot.content.length > 140 ? '…' : ''}
-                                                </div>
-                                                {slot.tags && slot.tags.length > 0 && (
-                                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px', marginTop: '6px' }}>
-                                                        {slot.tags.map((tag: string, ti: number) => (
-                                                            <span key={ti} style={{ fontSize: '9px', opacity: 0.4, padding: '1px 4px', background: 'rgba(255,255,255,0.05)', borderRadius: '4px' }}>#{tag}</span>
-                                                        ))}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        ))
-                                    )}
-                                </div>
-                            </div>
                         ) : view === 'history' ? (
                             <div className="right-sidebar-scroll" style={{ padding: '8px 16px 16px', gap: '12px', justifyContent: 'flex-start', alignItems: 'stretch' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', gap: 8 }}>
@@ -2052,10 +1402,10 @@ const RightSidebar: React.FC = () => {
                             </Suspense>
                         ) : null}
                     </div>
-                )}
+                
             </div>
             {
-                view === 'chat' && agentUiMode === 'chat' && (
+                view === 'chat' && (
                     <div style={{ padding: '8px 10px 10px', borderTop: '1px solid var(--vscode-sideBar-border, rgba(255,255,255,0.1))', position: 'relative' }}>
                         {/* @mention dropdown — files + special context sources */}
                         {isMentionDropdownOpen && filteredSuggestions.length > 0 && (

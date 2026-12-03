@@ -191,8 +191,8 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>(({ onSend, readAloud,
     const placeholder = specMode
         ? 'Describe a feature — it goes to Studio → Specs'
         : resolved.autonomy === 'read-only'
-            ? `Ask AIRI anything · ${resolved.label} mode won’t change files`
-            : 'Ask AIRI · @ for context, / for commands';
+            ? `Ask DLWAY AI anything · ${resolved.label} mode won’t change files`
+            : 'Ask DLWAY AI · @ for context, / for commands';
     const flags = [planFirst && 'PLAN', yolo && 'YOLO', continuous && 'LOOP'].filter(Boolean) as string[];
 
     let groupShown = '';
@@ -226,7 +226,7 @@ const Composer = forwardRef<ComposerHandle, ComposerProps>(({ onSend, readAloud,
                     rows={1}
                     value={text}
                     placeholder={placeholder}
-                    aria-label="Message AIRI"
+                    aria-label="Message DLWAY AI"
                     onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart ?? e.target.value.length); }}
                     onSelect={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
                     onKeyDown={onKeyDown}

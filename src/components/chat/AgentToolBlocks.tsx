@@ -67,7 +67,7 @@ const ToolBlockCard: React.FC<{ block: AgentToolBlock }> = ({ block }) => {
     const statusDot = (
         <span style={{
             width: 6, height: 6, borderRadius: '50%', flexShrink: 0,
-            background: isRunning ? '#3794ff' : isError ? '#f48771' : 'rgba(255,255,255,0.3)',
+            background: isRunning ? 'var(--brand-primary)' : isError ? '#f48771' : 'rgba(255,255,255,0.3)',
             animation: isRunning ? 'hubPulse 1s infinite' : undefined,
         }} />
     );

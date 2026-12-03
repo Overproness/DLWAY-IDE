@@ -19,7 +19,7 @@ pub async fn get_settings(state: State<'_, EditorState>) -> Result<Settings, Str
         }
     }
     Ok(Settings {
-        theme: "vscodium-dark".to_string(),
+        theme: "dlway-dark".to_string(),
         font_size: 14,
     })
 }

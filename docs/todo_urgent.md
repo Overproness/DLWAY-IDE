@@ -2,7 +2,7 @@
 
 Written 2026-12-01. **Until sections 1 and 2 are done, do not give anyone an installer and do not make this repository public.**
 
-DLWAY IDE is under the DLWAY two-licence model ([LICENSE.md](../LICENSE.md)), but that cannot cover `kortex` or `claurst`.
+The DLWAY desktop app is under the DLWAY two-licence model ([LICENSE.md](../LICENSE.md)), but that cannot cover `kortex` or `claurst`.
 
 ## 1. Remove the three kortex pieces
 

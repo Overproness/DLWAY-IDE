@@ -127,7 +127,7 @@ cmder
 # Stray zero-byte placeholder files
 /tauri
 /vite
-/dlway-ide@0.1.0
+/dlway@0.1.0
 
 # ── Heavy AIRI media / model artifacts (not needed to build the IDE) ──
 airi/docs/
@@ -191,3 +191,19 @@ src/assets/vscodium-rust.png
 !/THIRD_PARTY_NOTICES.md
 !/docs/licensing.md
 !/docs/todo_urgent.md
+
+# Large Studio runtime assets, made by `npm run studio:assets`
+src/public/duckdb/
+src/public/pdfjs/
+src/public/runtime-assets/
+
+# The broad rules above (config/, assets/, examples/, *.md) must not hide the plan or the vendored
+# web Studio: a fresh clone does not build without these files.
+!docs/mvs/
+!docs/mvs/**
+!src/studio/
+!src/studio/**
+!src/public/examples/
+!src/public/examples/**
+!src/public/samples/
+!src/public/samples/**

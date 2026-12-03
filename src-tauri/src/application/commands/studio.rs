@@ -1,0 +1,355 @@
+//! Commands the Studio modules call: project files (`fsx_*`), secrets (`secret_*`) and network access
+//! (`egress_*`). The logic is in `domain/studio`; see docs/mvs/03-native-seams.md.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+
+use serde::{Deserialize, Serialize};
+use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request, Response};
+use tauri::State;
+
+use crate::domain::studio::egress::{Head, Request as EgressRequest};
+use crate::domain::studio::fsx::{Entry, Stat};
+use crate::domain::studio::StudioHost;
+
+// ── Files ───────────────────────────────────────────────────────────────────
+
+/// Adds a folder the IDE opened (or the person picked) to the folders the Studio may read and write.
+#[tauri::command]
+pub fn fsx_allow(host: State<'_, StudioHost>, root: String) -> Result<(), String> {
+    host.fsx.allow(&root)
+}
+
+/// Adds one file the person picked in an Open or Save dialog.
+#[tauri::command]
+pub fn fsx_allow_file(host: State<'_, StudioHost>, path: String) -> Result<(), String> {
+    host.fsx.allow_file(&path)
+}
+
+#[tauri::command]
+pub fn fsx_stat(host: State<'_, StudioHost>, path: String) -> Result<Stat, String> {
+    host.fsx.stat(&path)
+}
+
+#[tauri::command]
+pub fn fsx_list(host: State<'_, StudioHost>, path: String) -> Result<Vec<Entry>, String> {
+    host.fsx.list(&path)
+}
+
+/// The bytes go back raw, not as a JSON array.
+#[tauri::command]
+pub fn fsx_read(host: State<'_, StudioHost>, path: String, offset: Option<u64>, length: Option<u64>) -> Result<Response, String> {
+    host.fsx.read(&path, offset.unwrap_or(0), length).map(Response::new)
+}
+
+#[tauri::command]
+pub fn fsx_mkdir(host: State<'_, StudioHost>, path: String) -> Result<(), String> {
+    host.fsx.mkdir(&path)
+}
+
+#[tauri::command]
+pub fn fsx_remove(host: State<'_, StudioHost>, path: String, recursive: Option<bool>) -> Result<(), String> {
+    host.fsx.remove(&path, recursive.unwrap_or(false))
+}
+
+#[tauri::command]
+pub fn fsx_write_open(host: State<'_, StudioHost>, path: String, keep_existing: Option<bool>) -> Result<u64, String> {
+    host.fsx.write_open(&path, keep_existing.unwrap_or(false))
+}
+
+/// The body is the bytes; headers carry `x-session` and, optionally, `x-position`.
+#[tauri::command]
+pub fn fsx_write(host: State<'_, StudioHost>, request: Request<'_>) -> Result<(), String> {
+    let header = |name: &str| request.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_string);
+    let session: u64 = header("x-session").and_then(|v| v.parse().ok()).ok_or_else(|| "InvalidStateError|The write has no session.".to_string())?;
+    let position: Option<u64> = header("x-position").and_then(|v| v.parse().ok());
+    match request.body() {
+        InvokeBody::Raw(bytes) => host.fsx.write(session, position, bytes),
+        InvokeBody::Json(_) => Err("TypeError|A write must send raw bytes.".to_string()),
+    }
+}
+
+#[tauri::command]
+pub fn fsx_write_truncate(host: State<'_, StudioHost>, session: u64, size: u64) -> Result<(), String> {
+    host.fsx.write_truncate(session, size)
+}
+
+#[tauri::command]
+pub fn fsx_write_close(host: State<'_, StudioHost>, session: u64) -> Result<(), String> {
+    host.fsx.write_close(session)
+}
+
+#[tauri::command]
+pub fn fsx_write_abort(host: State<'_, StudioHost>, session: u64) -> Result<(), String> {
+    host.fsx.write_abort(session)
+}
+
+#[tauri::command]
+pub fn fsx_disk_free(host: State<'_, StudioHost>, path: String) -> Result<u64, String> {
+    host.fsx.disk_free(&path)
+}
+
+// ── Secrets ─────────────────────────────────────────────────────────────────
+
+#[tauri::command]
+pub fn secret_set(host: State<'_, StudioHost>, name: String, value: String) -> Result<(), String> {
+    host.secrets.set(&name, &value)
+}
+
+#[tauri::command]
+pub fn secret_has(host: State<'_, StudioHost>, name: String) -> Result<bool, String> {
+    host.secrets.has(&name)
+}
+
+#[tauri::command]
+pub fn secret_delete(host: State<'_, StudioHost>, name: String) -> Result<(), String> {
+    host.secrets.delete(&name)
+}
+
+// ── Network ─────────────────────────────────────────────────────────────────
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FetchArgs {
+    pub method: Option<String>,
+    pub url: String,
+    #[serde(default)]
+    pub headers: Vec<(String, String)>,
+    /// The body as text; `body_base64` for bytes.
+    pub body: Option<String>,
+    pub body_base64: Option<String>,
+    #[serde(default)]
+    pub secret_headers: Vec<(String, String)>,
+    #[serde(default)]
+    pub local: bool,
+    #[serde(default)]
+    pub public_web: bool,
+    pub max_bytes: Option<u64>,
+    pub timeout_secs: Option<u64>,
+}
+
+impl FetchArgs {
+    fn into_request(self) -> Result<EgressRequest, String> {
+        use base64::Engine;
+        let body = match (self.body, self.body_base64) {
+            (Some(text), _) => Some(text.into_bytes()),
+            (None, Some(b64)) => Some(base64::engine::general_purpose::STANDARD.decode(b64).map_err(|_| "The request body is not valid base64.".to_string())?),
+            (None, None) => None,
+        };
+        Ok(EgressRequest {
+            method: self.method.unwrap_or_else(|| "GET".to_string()),
+            url: self.url,
+            headers: self.headers,
+            body,
+            secret_headers: self.secret_headers,
+            local: self.local,
+            public_web: self.public_web,
+            max_bytes: self.max_bytes,
+            timeout_secs: self.timeout_secs,
+        })
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HeadOut {
+    pub status: u16,
+    pub status_text: String,
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+}
+
+impl From<&Head> for HeadOut {
+    fn from(head: &Head) -> Self {
+        HeadOut { status: head.status, status_text: head.status_text.clone(), url: head.url.clone(), headers: head.headers.clone() }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FetchResult {
+    #[serde(flatten)]
+    pub head: HeadOut,
+    /// The body, base64.
+    pub body_base64: String,
+}
+
+/// A whole answer (JSON, text) in memory. Secrets named in `secretHeaders` are added here, never in the page.
+#[tauri::command]
+pub async fn egress_fetch(host: State<'_, StudioHost>, args: FetchArgs) -> Result<FetchResult, String> {
+    use base64::Engine;
+    let request = args.into_request()?;
+    let (head, body) = host.egress.fetch_all(&request).await?;
+    Ok(FetchResult { head: HeadOut::from(&head), body_base64: base64::engine::general_purpose::STANDARD.encode(body) })
+}
+
+/// A streamed answer: the head as a JSON message, each chunk of the body as a raw message, then `{"done":true}`.
+#[tauri::command]
+pub async fn egress_stream(host: State<'_, StudioHost>, args: FetchArgs, channel: Channel<InvokeResponseBody>) -> Result<(), String> {
+    let request = args.into_request()?;
+    host.egress
+        .fetch(
+            &request,
+            |head| {
+                let _ = channel.send(InvokeResponseBody::Json(serde_json::to_string(&HeadOut::from(head)).unwrap_or_default()));
+            },
+            |chunk| channel.send(InvokeResponseBody::Raw(chunk.to_vec())).is_ok(),
+        )
+        .await?;
+    let _ = channel.send(InvokeResponseBody::Json("{\"done\":true}".to_string()));
+    Ok(())
+}
+
+/// Adds a host the person configured (for example their AI provider's address) to the ones requests may reach.
+#[tauri::command]
+pub fn egress_allow_host(host: State<'_, StudioHost>, name: String) {
+    host.egress.allow_host(&name);
+}
+
+fn downloads() -> &'static Mutex<HashMap<String, Arc<AtomicBool>>> {
+    static DOWNLOADS: OnceLock<Mutex<HashMap<String, Arc<AtomicBool>>>> = OnceLock::new();
+    DOWNLOADS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadResult {
+    pub sha256: String,
+    pub size: u64,
+}
+
+/// Downloads to a file inside an allowed folder. Progress is sent as `{"done":n,"total":n|null}` on the channel.
+#[tauri::command]
+pub async fn egress_download(
+    host: State<'_, StudioHost>,
+    id: String,
+    args: FetchArgs,
+    dest: String,
+    resume: Option<bool>,
+    progress: Channel<InvokeResponseBody>,
+) -> Result<DownloadResult, String> {
+    let request = args.into_request()?;
+    let dest = host.fsx.resolve(&dest)?;
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("The download folder could not be made: {e}"))?;
+    }
+    let cancel = Arc::new(AtomicBool::new(false));
+    downloads().lock().unwrap().insert(id.clone(), cancel.clone());
+    let result = host
+        .egress
+        .download(
+            &request,
+            &dest,
+            resume.unwrap_or(false),
+            |done, total| {
+                let total = total.map(|t| t.to_string()).unwrap_or_else(|| "null".to_string());
+                let _ = progress.send(InvokeResponseBody::Json(format!("{{\"done\":{done},\"total\":{total}}}")));
+            },
+            &cancel,
+        )
+        .await;
+    downloads().lock().unwrap().remove(&id);
+    result.map(|d| DownloadResult { sha256: d.sha256, size: d.size })
+}
+
+#[tauri::command]
+pub fn egress_cancel(id: String) {
+    if let Some(flag) = downloads().lock().unwrap().get(&id) {
+        flag.store(true, Ordering::Relaxed);
+    }
+}
+
+// ── Databases ───────────────────────────────────────────────────────────────
+
+#[cfg(feature = "module-db-optimizer")]
+use crate::domain::studio::db::{DbConfig, QueryResult, TestResult};
+
+#[cfg(feature = "module-db-optimizer")]
+#[tauri::command]
+pub async fn db_test(host: State<'_, StudioHost>, id: String, config: DbConfig) -> Result<TestResult, String> {
+    host.databases.test(&id, &config).await
+}
+
+/// One read query (SELECT, WITH, VALUES, TABLE) in a read-only transaction, with a row cap and a time limit.
+#[cfg(feature = "module-db-optimizer")]
+#[tauri::command]
+pub async fn db_query(host: State<'_, StudioHost>, id: String, config: DbConfig, sql: String, limit: Option<u32>, offset: Option<u32>, timeout_ms: Option<u64>) -> Result<QueryResult, String> {
+    host.databases.query(&id, &config, &sql, limit.unwrap_or(1000), offset.unwrap_or(0), timeout_ms.unwrap_or(30_000)).await
+}
+
+#[cfg(feature = "module-db-optimizer")]
+#[tauri::command]
+pub fn db_forget(host: State<'_, StudioHost>, id: String) {
+    host.databases.forget(&id);
+}
+
+#[cfg(not(feature = "module-db-optimizer"))]
+const DATABASES_OFF: &str = "This build of DLWAY does not include database connections.";
+
+#[cfg(not(feature = "module-db-optimizer"))]
+#[tauri::command]
+pub async fn db_test(_id: String, _config: serde_json::Value) -> Result<serde_json::Value, String> {
+    Err(DATABASES_OFF.to_string())
+}
+
+#[cfg(not(feature = "module-db-optimizer"))]
+#[tauri::command]
+pub async fn db_query(_id: String, _config: serde_json::Value, _sql: String, _limit: Option<u32>, _offset: Option<u32>, _timeout_ms: Option<u64>) -> Result<serde_json::Value, String> {
+    Err(DATABASES_OFF.to_string())
+}
+
+#[cfg(not(feature = "module-db-optimizer"))]
+#[tauri::command]
+pub fn db_forget(_id: String) {}
+
+// ── Query engine ────────────────────────────────────────────────────────────
+
+async fn on_a_worker<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn engine_open(host: State<'_, StudioHost>) -> Result<u64, String> {
+    let engine = host.engine.clone();
+    on_a_worker(move || engine.open_session()).await
+}
+
+/// The result goes back as raw Arrow IPC bytes.
+#[tauri::command]
+pub async fn engine_query(host: State<'_, StudioHost>, session: u64, sql: String) -> Result<Response, String> {
+    let engine = host.engine.clone();
+    on_a_worker(move || engine.query(session, &sql)).await.map(Response::new)
+}
+
+#[tauri::command]
+pub fn engine_close(host: State<'_, StudioHost>, session: u64) {
+    host.engine.close_session(session)
+}
+
+/// Registers a name and returns the file the Studio writes its content to (with the `fsx_write_*` commands).
+#[tauri::command]
+pub async fn engine_register(host: State<'_, StudioHost>, name: String) -> Result<String, String> {
+    let engine = host.engine.clone();
+    on_a_worker(move || engine.register(&name).map(|path| path.to_string_lossy().into_owned())).await
+}
+
+/// Registers a copy of a file, which must be one the Studio may read.
+#[tauri::command]
+pub async fn engine_copy_in(host: State<'_, StudioHost>, name: String, source: String) -> Result<(), String> {
+    let source = host.fsx.resolve(&source)?;
+    let engine = host.engine.clone();
+    on_a_worker(move || engine.copy_in(&name, &source)).await
+}
+
+#[tauri::command]
+pub async fn engine_drop(host: State<'_, StudioHost>, name: String) -> Result<(), String> {
+    let engine = host.engine.clone();
+    on_a_worker(move || engine.drop_file(&name)).await
+}
+
+#[tauri::command]
+pub async fn engine_read(host: State<'_, StudioHost>, name: String) -> Result<Response, String> {
+    let engine = host.engine.clone();
+    on_a_worker(move || engine.read_file(&name)).await.map(Response::new)
+}

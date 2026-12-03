@@ -319,7 +319,7 @@ pub async fn enterprise_export_sarif(
         "runs": [{
             "tool": {
                 "driver": {
-                    "name": "DLWAY IDE",
+                    "name": "DLWAY",
                     "informationUri": "https://github.com/Overproness/DLWAY-IDE",
                     "version": env!("CARGO_PKG_VERSION"),
                 }

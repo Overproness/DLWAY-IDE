@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import defaults from '../../../assets/themes/vscode-color-defaults.json';
 import darkPlus from '../../../assets/themes/dark-plus.json';
 import lightModern from '../../../assets/themes/light-modern.json';
+import dlwayDark from '../../../assets/themes/dlway-dark.json';
+import dlwayLight from '../../../assets/themes/dlway-light.json';
 import {
     formatHexColor,
     parseHexColor,
@@ -105,5 +107,31 @@ describe('buildMonacoTheme', () => {
     it('uses the light base for light themes', () => {
         const colors = resolveWorkbenchColors(lightModern.colors, 'light', registry);
         expect(buildMonacoTheme('light', lightModern.tokenColors as any, colors, lightModern.colors).base).toBe('vs');
+    });
+});
+
+describe('DLWAY themes', () => {
+    // The website's palette (dlway.org, its Studio's "DLWAY Dark" / "DLWAY Light"); see scripts/build-dlway-themes.mjs.
+    it('paints the dark workbench in the site’s near-black with the iris primary', () => {
+        const c = resolveWorkbenchColors(dlwayDark.colors, 'dark', registry);
+        expect(c['editor.background']).toBe('#0b0b0f');
+        expect(c['button.background']).toBe('#886cf9');
+        expect(c['activityBar.activeBorder']).toBe('#886cf9');
+        // Its own gradient keys reach the workbench as --vscode-dlway-primary / --vscode-dlway-accent.
+        expect(c['dlway.primary']).toBe('#886cf9');
+        expect(c['dlway.accent']).toBe('#e272f3');
+    });
+
+    it('colors code like the site’s editor', () => {
+        const dark = buildMonacoTheme('dark', dlwayDark.tokenColors as any, resolveWorkbenchColors(dlwayDark.colors, 'dark', registry), dlwayDark.colors);
+        const rule = (token: string) => dark.rules.find((r) => r.token === token);
+        expect(rule('keyword')?.foreground).toBe('a897fc');
+        expect(rule('string')?.foreground).toBe('7dd3ae');
+        expect(rule('number')?.foreground).toBe('f2be63');
+        expect(rule('comment')).toMatchObject({ foreground: '6e6e7c', fontStyle: 'italic' });
+
+        const light = buildMonacoTheme('light', dlwayLight.tokenColors as any, resolveWorkbenchColors(dlwayLight.colors, 'light', registry), dlwayLight.colors);
+        expect(light.base).toBe('vs');
+        expect(light.rules.find((r) => r.token === 'keyword')?.foreground).toBe('5a37e6');
     });
 });

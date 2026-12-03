@@ -53,6 +53,8 @@ export interface EditorSlice {
     getFlattenedFiles: () => FileEntry[];
     openSettings: (tab?: 'user' | 'workspace' | 'agent') => void;
     openMcpStore: (view?: 'store' | 'manage') => void;
+    openStudio: (view: import('../studio/desktop/bridge').StudioViewName, title: string) => void;
+    openPython: () => void;
     welcomeForceVisible: boolean;
     showWelcomeTab: () => void;
     setWelcomeForceVisible: (visible: boolean) => void;
@@ -308,6 +310,20 @@ export const createEditorSlice: StateCreator<AppState, [], [], EditorSlice> = (s
         const id = 'mcp-store-tab';
         const newTab: EditorTab = { id, filename: 'MCP Store', path: 'vscode://mcp-store', content: '', isModified: false, language: '', type: 'mcp-store' };
         set((state) => ({ tabs: [...state.tabs, newTab], activeTabId: id }));
+    },
+
+    openStudio: (view, title) => {
+        const id = `studio-${view}`;
+        if (get().tabs.some((t) => t.id === id)) { set({ activeTabId: id }); return; }
+        const tab: EditorTab = { id, filename: title, path: `dlway://studio/${view}`, content: '', isModified: false, language: '', type: 'studio', studioView: view };
+        set((state) => ({ tabs: [...state.tabs, tab], activeTabId: id }));
+    },
+
+    openPython: () => {
+        const id = 'python-tab';
+        if (get().tabs.some((t) => t.id === id)) { set({ activeTabId: id }); return; }
+        const tab: EditorTab = { id, filename: 'Python', path: 'dlway://python', content: '', isModified: false, language: '', type: 'python' };
+        set((state) => ({ tabs: [...state.tabs, tab], activeTabId: id }));
     },
 
     showWelcomeTab: () => {

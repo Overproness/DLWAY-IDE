@@ -1,4 +1,4 @@
-//! DLWAY IDE shell resolver — our own Git Bash / PortableGit bundle (not Hermes subprocess).
+//! DLWAY shell resolver — our own Git Bash / PortableGit bundle (not Hermes subprocess).
 //!
 //! Bundle layout (same as Git for Windows portable):
 //!   `{DLWAY_HOME}/git/bin/bash.exe` + `usr/bin/` on PATH for grep, sed, ssh, etc.
@@ -364,7 +364,7 @@ pub fn ide_shell_status() -> Result<Value, String> {
         "bundledSource": bundled.as_ref().map(|p| p.to_string_lossy().to_string()),
         "ripgrepBundledSource": rg_bundle.as_ref().map(|p| p.to_string_lossy().to_string()),
         "pathExtensions": git_bash_path_extensions().iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>(),
-        "installHint": "PortableGit + ripgrep ship with the IDE installer and auto-copy to %LOCALAPPDATA%\\DLWAY\\ on first launch."
+        "installHint": "PortableGit + ripgrep ship with the DLWAY installer and auto-copy to %LOCALAPPDATA%\\DLWAY\\ on first launch."
     }))
 }
 

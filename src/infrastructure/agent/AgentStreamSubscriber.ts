@@ -132,11 +132,6 @@ export async function attachAgentStreamSubscriber(): Promise<void> {
         }).catch(err => console.error('save_ai_session failed:', err));
     });
 
-    window.addEventListener('airi:ai-content-delta' as any, (event: CustomEvent) => {
-        const { appendLastAgentMessage } = useStore.getState();
-        if (event.detail?.delta) appendLastAgentMessage(event.detail.delta);
-    });
-
     listen<any>('ai-tool-call', (event) => {
         const { addAgentStep } = useStore.getState();
         const toolName = event.payload.name || 'tool_call';

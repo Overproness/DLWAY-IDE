@@ -159,7 +159,7 @@ const OllamaFirstLaunchWizard: React.FC = () => {
       const models = await invoke<string[]>('list_provider_models', { provider: 'ollama' });
       setLocalModels(models);
       if (!isInstalled(selected, models)) {
-        setPullError('Pull finished but model not listed yet — try again or pick an installed model.');
+        setPullError('The download finished, but Ollama does not list the model yet. Try again, or pick a model you already have.');
         setStep('pick');
         return;
       }
@@ -185,27 +185,27 @@ const OllamaFirstLaunchWizard: React.FC = () => {
     <div className="ollama-wizard-overlay" role="dialog" aria-modal="true" aria-labelledby="ollama-wizard-title">
       <div className="ollama-wizard-card">
         <header className="ollama-wizard-header">
-          <span className="ollama-wizard-badge">Open source · Local-first</span>
-          <h2 id="ollama-wizard-title">Ollama-ready in minutes</h2>
+          <span className="ollama-wizard-badge">Local-first</span>
+          <h2 id="ollama-wizard-title">Run models on your own machine</h2>
           <p className="ollama-wizard-sub">
-            DLWAY is built for <strong>local open models</strong> — full agent, tools, and checkpoints on your
-            hardware. Optional cloud tiers when you need scale.
+            DLWAY works with open models that run on your computer through Ollama, with the full agent and all
+            its tools. You can add a cloud model later with your own API key.
           </p>
         </header>
 
         {step === 'intro' && (
           <div className="ollama-wizard-body">
             <ul className="ollama-wizard-list">
-              <li>Native agent loop wired to Ollama (not a bolt-on extension)</li>
-              <li>Search the model library and pull with one click</li>
-              <li>Diff review before you trust local-model edits</li>
+              <li>The agent talks to Ollama directly, with no extension to install</li>
+              <li>Search Ollama&apos;s model library and download a model in one click</li>
+              <li>After a local model edits your files, DLWAY opens the changes for you to review</li>
             </ul>
             <div className="ollama-wizard-actions">
               <button type="button" className="ollama-wizard-primary" onClick={() => void detectOllama()}>
-                Set up local Ollama
+                Set up Ollama
               </button>
               <button type="button" className="ollama-wizard-ghost" onClick={dismiss}>
-                Skip — I&apos;ll use cloud / BYOK
+                Skip, I&apos;ll use a cloud model
               </button>
             </div>
           </div>
@@ -214,7 +214,7 @@ const OllamaFirstLaunchWizard: React.FC = () => {
         {step === 'detect' && (
           <div className="ollama-wizard-body ollama-wizard-center">
             <div className="ollama-wizard-spinner" aria-hidden />
-            <p>{busy ? 'Detecting Ollama on localhost:11434…' : 'Checking…'}</p>
+            <p>{busy ? 'Looking for Ollama on localhost:11434…' : 'Checking…'}</p>
           </div>
         )}
 
@@ -222,16 +222,16 @@ const OllamaFirstLaunchWizard: React.FC = () => {
           <div className="ollama-wizard-body">
             {ollamaUp === false && (
               <div className="ollama-wizard-warn">
-                Ollama not detected.{' '}
+                Ollama is not running.{' '}
                 <a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">
                   Install Ollama
                 </a>{' '}
-                and click Re-detect, or skip to use cloud models.
+                and click Check again, or skip and use a cloud model.
               </div>
             )}
 
             <div className="ollama-wizard-row">
-              <label className="ollama-wizard-label">Your RAM tier</label>
+              <label className="ollama-wizard-label">Your computer&apos;s memory</label>
               <div className="ollama-wizard-chips">
                 {OLLAMA_RAM_TIERS.map((t) => (
                   <button
@@ -273,7 +273,7 @@ const OllamaFirstLaunchWizard: React.FC = () => {
                   >
                     <span className="ollama-wizard-model-name">{m.name}</span>
                     <span className="ollama-wizard-model-meta">
-                      ~{m.ram_gb} GB · {installed ? '✓ installed' : 'pull required'}
+                      ~{m.ram_gb} GB · {installed ? '✓ installed' : 'not downloaded yet'}
                     </span>
                     <span className="ollama-wizard-model-desc">{m.desc}</span>
                   </button>
@@ -291,16 +291,16 @@ const OllamaFirstLaunchWizard: React.FC = () => {
                 onClick={() => void onPullAndContinue()}
               >
                 {pulling || isPullingModel
-                  ? 'Pulling model…'
+                  ? 'Downloading model…'
                   : isInstalled(selected, localModels)
                     ? 'Use this model'
-                    : `Pull ${selected} & start`}
+                    : `Download ${selected} and start`}
               </button>
               <button type="button" className="ollama-wizard-ghost" onClick={() => void detectOllama()}>
-                Re-detect Ollama
+                Check again
               </button>
               <button type="button" className="ollama-wizard-ghost" onClick={dismiss}>
-                Skip wizard
+                Skip
               </button>
             </div>
           </div>
@@ -308,8 +308,8 @@ const OllamaFirstLaunchWizard: React.FC = () => {
 
         {step === 'done' && (
           <div className="ollama-wizard-body ollama-wizard-center">
-            <p className="ollama-wizard-success">✓ Local model ready — press <kbd>{getKeybindingLabel('agent.action.focusChat') ?? 'Ctrl+Alt+I'}</kbd> to open the agent.</p>
-            <p className="ollama-wizard-sub">Diff review is on for local models. Review changes before shipping.</p>
+            <p className="ollama-wizard-success">✓ Your local model is ready. Press <kbd>{getKeybindingLabel('agent.action.focusChat') ?? 'Ctrl+Alt+I'}</kbd> to open the chat.</p>
+            <p className="ollama-wizard-sub">After a local model edits your files, DLWAY opens the changes for you to review.</p>
           </div>
         )}
       </div>

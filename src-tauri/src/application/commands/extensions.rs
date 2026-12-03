@@ -162,7 +162,7 @@ pub async fn uninstall_extension(
                         let deprecated_path = path.with_extension(format!("deprecated-{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()));
                         if let Err(re) = std::fs::rename(&path, &deprecated_path) {
                             println!("Rename fallback failed for {}: {}", folder_name, re);
-                            return Err(format!("Failed to uninstall extension: Folder is locked and cannot be removed or renamed. Please close any background processes or restart the IDE. Error: {}", e));
+                            return Err(format!("Failed to uninstall extension: Folder is locked and cannot be removed or renamed. Please close any background processes or restart DLWAY. Error: {}", e));
                         } else {
                             println!("Successfully renamed {} to {} to hide it.", folder_name, deprecated_path.display());
                         }

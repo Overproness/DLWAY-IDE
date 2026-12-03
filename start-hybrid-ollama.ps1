@@ -55,7 +55,7 @@ Write-Host "  Cloud GPU:     AMD MI300X (ROCm)" -ForegroundColor Gray
 Write-Host "  SSH Tunnel:    localhost:11434 → cloud:11434" -ForegroundColor Gray
 Write-Host "  AIM Proxy:     localhost:1536 (.aim context)" -ForegroundColor Gray
 Write-Host ""
-Write-Host "  DLWAY IDE will use:" -ForegroundColor Yellow
+Write-Host "  DLWAY will use:" -ForegroundColor Yellow
 Write-Host "  Ollama URL: http://localhost:1536" -ForegroundColor White
 Write-Host ""
 Write-Host "  This gives you:" -ForegroundColor Green

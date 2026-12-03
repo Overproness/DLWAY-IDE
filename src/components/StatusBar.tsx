@@ -4,6 +4,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { formatMemoryTooltip, type ProcessStatsDto } from '../domain/performance/ProcessMemorySnapshot';
 import { STATS_POLL_MS, ACCOUNT_POLL_MS, LEAN_IDLE_TARGET_MB } from '../memory_budget';
 import { currentStatsPollMs } from '../application/performance/memoryGovernor';
+import { usePythonStore } from '../application/python/pythonStore';
+import { openPythonView } from '../application/python/runFile';
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -102,8 +104,8 @@ const StatusBar: React.FC = () => {
     const refreshAvailableModels = useStore(state => state.refreshAvailableModels);
     const ollamaStatus = useStore(state => state.ollamaStatus);
     const toggleRightSidebar = useStore(state => state.toggleRightSidebar);
-    const openAiriPanel = useStore(state => state.openAiriPanel);
-    const isAiriPanelOpen = useStore(state => state.isAiriPanelOpen);
+    const openChatPanel = useStore(state => state.openChatPanel);
+    const isChatPanelOpen = useStore(state => state.isChatPanelOpen);
     const diagnosticsMap = useStore(state => state.diagnosticsMap);
     const gitBranch = useStore(state => state.gitBranch);
     const activeTabId = useStore(state => state.activeTabId);
@@ -178,6 +180,8 @@ const StatusBar: React.FC = () => {
     // ── Git branch ───────────────────────────────────────────────────────────
     const setGitBranch = useStore(state => state.setGitBranch);
     const activeRoot = useStore(state => state.activeRoot);
+    const pythonEnv = usePythonStore(state => state.current);
+    useEffect(() => { void usePythonStore.getState().bind(activeRoot || null); }, [activeRoot]);
 
     useEffect(() => {
         if (!activeRoot) { setGitBranch(''); return; }
@@ -364,7 +368,7 @@ const StatusBar: React.FC = () => {
                 {/* Workspace name */}
                 <StatusItem onClick={() => setActiveSidebarView('explorer-view')} title="Open Explorer">
                     <i className="codicon codicon-layout-sidebar-left" style={{ fontFamily: 'codicon', fontStyle: 'normal', fontSize: '12px' }} />
-                    <span>{useStore.getState().activeRootName || 'DLWAY IDE'}</span>
+                    <span>{useStore.getState().activeRootName || 'DLWAY'}</span>
                 </StatusItem>
 
                 {/* Git branch */}
@@ -382,9 +386,9 @@ const StatusBar: React.FC = () => {
 
                 {/* Agent chat — Cursor-style quick access */}
                 <StatusItem
-                    onClick={() => (isAiriPanelOpen ? toggleRightSidebar() : openAiriPanel?.())}
+                    onClick={() => (isChatPanelOpen ? toggleRightSidebar() : openChatPanel?.())}
                     title="Agent chat (Ctrl+Alt+B)"
-                    accent={isAiriPanelOpen}
+                    accent={isChatPanelOpen}
                 >
                     <i className="codicon codicon-comment-discussion" style={{ fontFamily: 'codicon', fontStyle: 'normal', fontSize: '12px' }} />
                     <span style={{ fontSize: '11px' }}>Chat</span>
@@ -405,11 +409,25 @@ const StatusBar: React.FC = () => {
                 {/* LSP language server */}
                 {activeRoot && (
                     <StatusItem
-                        title={lspDownloading ? 'Downloading IDE language server…' : lspRunning ? `IDE language server: ${lspServerId}` : 'Language server starting…'}
+                        title={lspDownloading ? 'Downloading language server…' : lspRunning ? `Language server: ${lspServerId}` : 'Language server starting…'}
                         accent={lspRunning}
                     >
                         <i className={`codicon codicon-symbol-method${lspDownloading ? ' codicon-sync animate-spin' : ''}`} style={{ fontFamily: 'codicon', fontStyle: 'normal', fontSize: '12px' }} />
                         <span style={{ fontSize: '11px' }}>{lspDownloading ? 'LSP…' : lspRunning ? (lspServerId || 'LSP') : 'LSP'}</span>
+                    </StatusItem>
+                )}
+
+                {/* Python: the environment this project uses; click to manage it */}
+                {activeRoot && (
+                    <StatusItem
+                        onClick={openPythonView}
+                        title={pythonEnv ? `Python ${pythonEnv.version} in ${pythonEnv.name}
+${pythonEnv.python}
+Click to manage Python` : 'No Python is set up for this project. Click to set it up.'}
+                        danger={!pythonEnv}
+                    >
+                        <i className="codicon codicon-symbol-misc" style={{ fontFamily: 'codicon', fontStyle: 'normal', fontSize: '12px' }} />
+                        <span style={{ fontSize: '11px' }}>{pythonEnv ? `${pythonEnv.version} (${pythonEnv.name})` : 'Set up Python'}</span>
                     </StatusItem>
                 )}
 
@@ -549,7 +567,7 @@ const StatusBar: React.FC = () => {
                                     </button>
                                 </div>
                                 <div style={{ fontSize: '10px', opacity: 0.45, marginTop: 8, lineHeight: 1.4 }}>
-                                    Semantic search index. AIM brain (`.aim/`) is separate — Settings → Kortex / AIM.
+                                    Semantic search index.
                                 </div>
                             </div>
                         )}

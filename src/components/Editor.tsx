@@ -646,10 +646,10 @@ const Editor: React.FC<EditorProps> = React.memo(({ tabId: forcedTabId }) => {
                 disposeInlineCompletions: () => { if (inlineTimer) clearTimeout(inlineTimer); },
             });
 
-            // ── Fix with AIRI action (right-click or Ctrl+.) ───────────────
+            // ── Fix with AI action (right-click or Ctrl+.) ───────────────
             const fixAction = editor.addAction({
-                id: 'airi-fix-with-ai',
-                label: '✦ Fix with AIRI',
+                id: 'dlway-fix-with-ai',
+                label: '✦ Fix with AI',
                 contextMenuGroupId: 'navigation',
                 contextMenuOrder: 0.5,
                 run: async (ed) => {
@@ -664,7 +664,7 @@ const Editor: React.FC<EditorProps> = React.memo(({ tabId: forcedTabId }) => {
                     const code = model.getValue();
                     const store = (window as any).useStore?.getState?.();
                     if (!store) return;
-                    store.addAgentMessage('user', `[Fix with AIRI]\n${errMsg}`);
+                    store.addAgentMessage('user', `[Fix with AI]\n${errMsg}`);
                     store.addAgentMessage('assistant', '');
                     store.setIsAgentThinking(true);
                     store.setActivePanelTab?.('TERMINAL');
@@ -685,7 +685,7 @@ const Editor: React.FC<EditorProps> = React.memo(({ tabId: forcedTabId }) => {
                 editor.addAction({
                     id,
                     label,
-                    contextMenuGroupId: 'airi-slash',
+                    contextMenuGroupId: 'dlway-slash',
                     contextMenuOrder: order,
                     run: (ed) => {
                         const selection = ed.getSelection();
@@ -706,10 +706,10 @@ const Editor: React.FC<EditorProps> = React.memo(({ tabId: forcedTabId }) => {
                         });
                     },
                 });
-            agentSlashAction('airi.explain', '✦ /explain — Explain this code', '/explain the following code in detail', 1);
-            agentSlashAction('airi.refactor', '✦ /refactor — Refactor this code', '/refactor the following code for clarity and performance', 2);
-            agentSlashAction('airi.test', '✦ /test — Generate tests', '/test generate comprehensive unit tests for the following code', 3);
-            agentSlashAction('airi.document', '✦ /document — Add documentation', '/document add inline documentation to the following code', 4);
+            agentSlashAction('dlway.explain', '✦ /explain — Explain this code', '/explain the following code in detail', 1);
+            agentSlashAction('dlway.refactor', '✦ /refactor — Refactor this code', '/refactor the following code for clarity and performance', 2);
+            agentSlashAction('dlway.test', '✦ /test — Generate tests', '/test generate comprehensive unit tests for the following code', 3);
+            agentSlashAction('dlway.document', '✦ /document — Add documentation', '/document add inline documentation to the following code', 4);
 
             // ── Code Lens ────────────────────────────────────────────────
             const codeLensDisposable = monaco.languages.registerCodeLensProvider(lang, {
@@ -770,10 +770,10 @@ const Editor: React.FC<EditorProps> = React.memo(({ tabId: forcedTabId }) => {
                     
                     const actions = markers.slice(0, 5).map((m: any) => ({
                         title: m.message.slice(0, 100),
-                        id: 'airi-fix-' + m.startLineNumber,
+                        id: 'dlway-fix-' + m.startLineNumber,
                         edit: null,
                         command: {
-                            id: 'airi-fix-command',
+                            id: 'dlway-fix-command',
                             title: '✦ Fix with AI',
                             arguments: [{ resource: model.uri, marker: m }],
                         },

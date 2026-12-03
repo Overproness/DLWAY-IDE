@@ -52,7 +52,9 @@
     pointer-events: none;
 }
 
-.settings-search-input {
+/* Scoped under the wrapper so it outranks the global input[type="text"] padding (styles.css),
+   which otherwise put the placeholder under the search icon. */
+.settings-search-wrapper .settings-search-input {
     width: 100%;
     box-sizing: border-box;
     padding: 6px 10px 6px 30px;

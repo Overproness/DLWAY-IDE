@@ -18,7 +18,7 @@ export const STARTERS: Starter[] = [
         prompt: "Run the project's build, type and lint checks, fix every error they report, and re-run them until they pass. Summarize what you changed.",
     },
     {
-        id: 'verify', kind: 'prompt', icon: 'check-all', label: 'Build and verify', hint: 'Build + tests until green',
+        id: 'verify', kind: 'prompt', icon: 'check-all', label: 'Build and verify', hint: 'Build and run the tests until they pass',
         prompt: 'Build the project and run its test suite. If anything fails, fix it and repeat until the build and tests pass. Summarize what you changed.',
     },
     {

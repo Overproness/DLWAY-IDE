@@ -26,7 +26,7 @@ const BottomPanel: React.FC = () => {
     const terminalGroups = useStore(state => state.terminalGroups);
     const activeTerminalGroupId = useStore(state => state.activeTerminalGroupId);
     const addTerminalGroup = useStore(state => state.addTerminalGroup);
-    const addAiriActivityTerminal = useStore(state => state.addAiriActivityTerminal);
+    const addAgentActivityTerminal = useStore(state => state.addAgentActivityTerminal);
     const splitTerminal = useStore(state => state.splitTerminal);
     const closeTerminalGroup = useStore(state => state.closeTerminalGroup);
 
@@ -34,7 +34,7 @@ const BottomPanel: React.FC = () => {
     const [selectedShell, setSelectedShell] = useState<string>('');
     const [shellDropdownOpen, setShellDropdownOpen] = useState(false);
     const shellDropdownRef = useRef<HTMLDivElement>(null);
-    const [outputLogs, setOutputLogs] = useState<string[]>(['[info] DLWAY IDE initialized', '[info] Tauri backend connected']);
+    const [outputLogs, setOutputLogs] = useState<string[]>(['[info] DLWAY initialized', '[info] Tauri backend connected']);
     const outputEndRef = useRef<HTMLDivElement>(null);
     const [backgroundJobs, setBackgroundJobs] = useState<any[]>([]);
 
@@ -282,7 +282,7 @@ const BottomPanel: React.FC = () => {
                             <div className="toolbar-icon" onClick={() => addTerminalGroup(selectedShell || undefined)} title="New Terminal (Ctrl+`)">
                                 <i className="codicon codicon-add" />
                             </div>
-                            <div className="toolbar-icon" onClick={addAiriActivityTerminal} title="Open AIRI Activity Terminal">
+                            <div className="toolbar-icon" onClick={addAgentActivityTerminal} title="Open Agent Activity Terminal">
                                 <i className="codicon codicon-radio-tower" />
                             </div>
                             <div className="toolbar-icon" onClick={() => activeGroup && splitTerminal(activeGroup.id, activeGroup.activeInstanceId, 'horizontal')} title="Split Right (Ctrl+Shift+5)">
@@ -297,7 +297,7 @@ const BottomPanel: React.FC = () => {
                                     const next = getActiveTerminalThemeMode() === 'native' ? 'vscode' : 'native';
                                     void setActiveTerminalThemeMode(next);
                                 }}
-                                title="Toggle terminal theme (IDE / native)"
+                                title="Toggle terminal theme (DLWAY / native)"
                             >
                                 <i className="codicon codicon-color-mode" />
                             </div>

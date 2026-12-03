@@ -1,0 +1,139 @@
+import { cartesianFrameSnippet, bandPaddingFromBarSize } from "../shared/cartesian";
+import { applySortOrder } from "../shared/dataOps";
+import { TEXT_BRIGHT, TEXT_DIM, BORDER, categoryColorsSnippet, crossFilterEmitSnippet } from "../shared/theme";
+import type { ChartDataRow } from "../types";
+import type { BarChartConfig } from "./types";
+
+export function buildBarCode(data: ChartDataRow[], cfg: BarChartConfig): string {
+  const key = cfg.measureKeys[0];
+  if (!key) return `// Bar chart needs at least one measure`;
+
+  data = applySortOrder(data, key, cfg.sortOrder, cfg.customSortValues);
+
+  const op = (cfg.opacity ?? 90) / 100;
+  const showLabels = cfg.showLabels ?? false;
+  const secondaryKey = cfg.showSecondaryLabel ? cfg.measureKeys[1] : undefined;
+  const showTooltip = cfg.showTooltip ?? true;
+  const labelFontSize = Math.max(8, (cfg.fontSize ?? 10) - 1);
+
+  const vals = data.map((d) => +d[key] || 0);
+  const vMin = Math.min(0, ...vals);
+  const vMax = Math.max(...vals, 0) || 1;
+  const pad = (vMax - vMin) * 0.12 || 1;
+  const valueDomain: [number, number] = [vMin, vMax + pad];
+
+  const frame = cartesianFrameSnippet(data, [key], cfg.palette, {
+    orientation: "horizontal",
+    catScaleType: "band",
+    bandPadding: bandPaddingFromBarSize(cfg.barSize),
+    valueDomain,
+    showTooltip,
+    title: cfg.title,
+    fontSize: cfg.fontSize,
+    xAxisTitle: cfg.xAxisTitle,
+    yAxisTitle: cfg.yAxisTitle,
+    titleColor: cfg.titleColor,
+    axisLabelColor: cfg.axisLabelColor,
+    referenceMarks: cfg.referenceMarks,
+    annotations: cfg.annotations,
+    zoomEnabled: cfg.zoomEnabled,
+    yAxisMin: cfg.yAxisMin,
+    yAxisMax: cfg.yAxisMax,
+    displayUnit: cfg.displayUnit,
+    numberFormat: cfg.numberFormat,
+    axisLabelMode: cfg.axisLabelMode,
+  });
+
+  return `
+${frame}
+${categoryColorsSnippet(cfg.categoryColors)}
+${crossFilterEmitSnippet(cfg.rawGroupByField, cfg.widgetId, cfg.urlAction)}
+
+const key = ${JSON.stringify(key)};
+const secondaryKey = ${JSON.stringify(secondaryKey ?? null)};
+const barsData = data.map(d => ({ name: d.name, v: +d[key] || 0, v2: secondaryKey ? (+d[secondaryKey] || 0) : null }));
+// A frame that is still collapsed when the chart is first drawn has a band narrower than nothing; a bar cannot be that tall.
+const bh = Math.max(0, catScale.bandwidth());
+const zeroX = valScale(0);
+
+const bars = seriesG.selectAll(".bar")
+  .data(barsData)
+  .join("rect")
+  .attr("class", "bar interactive-mark")
+  .attr("y", d => catScale(d.name))
+  .attr("height", bh)
+  .attr("x", d => Math.min(valScale(d.v), zeroX))
+  .attr("width", d => Math.max(1, Math.abs(valScale(d.v) - zeroX)))
+  .attr("rx", 3)
+  // One colour for every bar, unless the person asked for a different one each (or chose one for a bar).
+  .attr("fill", (d, i) => categoryColor(d.name, ${cfg.varyColors ? "COLORS[i % COLORS.length]" : "COLORS[0]"}))
+  .attr("opacity", ${op});
+
+${showTooltip ? `
+bars
+  .on("mouseover", function(event, d) {
+    d3.select(this).attr("opacity", 1).attr("stroke", "${TEXT_BRIGHT}").attr("stroke-width", 1);
+    bars.filter(function() { return this !== event.currentTarget; }).attr("opacity", 0.25);
+    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${d.name}</div><span style="color:${TEXT_DIM}">${key}</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(d.v)}</span>\`, event);
+  })
+  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mouseout", function() {
+    bars.attr("opacity", ${op}).attr("stroke", "none");
+    hideTip();
+  });` : ""}
+
+let selectedName = null;
+bars.on("click", function(event, d) {
+  event.stopPropagation();
+  selectedName = selectedName === d.name ? null : d.name;
+  bars.attr("stroke", dd => dd.name === selectedName ? "${TEXT_BRIGHT}" : "none")
+    .attr("stroke-width", dd => dd.name === selectedName ? 2 : 0);
+  __dlwayEmit("cross-filter", d.name);
+});
+bars.on("contextmenu", function(event, d) {
+  event.preventDefault();
+  event.stopPropagation();
+  __dlwayEmit("drillthrough", d.name);
+});
+svg_.on("click.deselect", () => { selectedName = null; bars.attr("stroke", "none"); });
+
+${showLabels ? `
+seriesG.selectAll(".bar-label").data(barsData).join("text")
+  .attr("class", "bar-label")
+  .attr("x", d => Math.max(valScale(d.v), zeroX) + 6)
+  .attr("y", d => catScale(d.name) + bh / 2 + 3)
+  .style("font-size", "${labelFontSize}px").style("fill", "${TEXT_DIM}")
+  .text(d => d.v2 !== null ? \`\${fmt(d.v)} (\${fmt(d.v2)})\` : fmt(d.v));` : ""}
+
+let focusIdx = -1;
+d3.select(window).on("keydown.bar", function(event) {
+  if (!["ArrowUp", "ArrowDown", "Escape"].includes(event.key)) return;
+  event.preventDefault();
+  if (event.key === "Escape") { focusIdx = -1; hideTip(); bars.attr("opacity", ${op}); return; }
+  focusIdx = event.key === "ArrowDown" ? Math.min(focusIdx + 1, barsData.length - 1) : Math.max(focusIdx - 1, 0);
+  if (focusIdx < 0) focusIdx = 0;
+  const d = barsData[focusIdx];
+  bars.attr("opacity", dd => dd.name === d.name ? 1 : 0.25);
+  const cx = Math.max(valScale(d.v), zeroX) + marginLeft;
+  const cy = catScale(d.name) + bh / 2 + marginTop;
+  tip.html(\`<div style="font-weight:600;color:${TEXT_BRIGHT}">\${d.name}</div>${key}: \${fmt(d.v)}\`)
+    .style("opacity", 1).style("left", (cx + 14) + "px").style("top", (cy - 20) + "px");
+});
+
+window.addEventListener("message", function(e) {
+  if (e.data === "export-svg") {
+    const s = new XMLSerializer().serializeToString(svg);
+    const blob = new Blob([s], { type: "image/svg+xml" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = "bar-chart.svg"; a.click();
+    URL.revokeObjectURL(url);
+  }
+  if (e.data === "export-csv") {
+    const rows = data.map(d => \`\${d.name},\${d[key] ?? ''}\`);
+    navigator.clipboard.writeText(["name," + key, ...rows].join("\\n")).catch(() => {});
+  }
+});
+
+svg_.attr("role", "img").attr("aria-label", \`Bar chart of ${key} across \${data.length} categories\`);
+`.trim();
+}

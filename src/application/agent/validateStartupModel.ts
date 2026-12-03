@@ -46,7 +46,7 @@ export async function validateStartupModel(): Promise<void> {
             && !CLOUD_PROVIDERS.has(providerPrefix)
             && !isHighwayApiModel(modelTag)
         ) {
-            const { resolveOllamaModelTag } = await import('../../airi/shared-ollama');
+            const { resolveOllamaModelTag } = await import('../../infrastructure/agent/ollamaModelTags');
             const resolved = await resolveOllamaModelTag(modelTag);
             if (resolved && resolved !== modelTag) {
                 console.warn(`[validateStartupModel] "${modelTag}" → "${resolved}"`);

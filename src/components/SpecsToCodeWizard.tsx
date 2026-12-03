@@ -221,8 +221,8 @@ const SpecsGenerator: React.FC = () => {
                             style={{
                                 flex: 1,
                                 padding: '10px',
-                                background: preferredProvider === p ? 'rgba(0, 122, 204, 0.2)' : 'rgba(255,255,255,0.03)',
-                                border: `1px solid ${preferredProvider === p ? '#007acc' : 'var(--vscode-panel-border)'}`,
+                                background: preferredProvider === p ? 'color-mix(in srgb, var(--brand-primary) 20%, transparent)' : 'rgba(255,255,255,0.03)',
+                                border: `1px solid ${preferredProvider === p ? 'var(--brand-primary)' : 'var(--vscode-panel-border)'}`,
                                 borderRadius: '8px',
                                 color: preferredProvider === p ? '#fff' : 'rgba(255,255,255,0.6)',
                                 fontSize: '12px',
@@ -440,7 +440,7 @@ const ProjectStatusView: React.FC<{ projectId: number }> = ({ projectId }) => {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                     {task.status === 'Done' ? <CheckCircle size={14} color="#10b981" /> :
                                         task.status === 'Failed' ? <AlertCircle size={14} color="#f87171" /> :
-                                            task.status === 'Processing' ? <div className="spinner" style={{ width: 14, height: 14, border: '2px solid rgba(255,255,255,0.2)', borderTop: '2px solid #007acc', borderRadius: '50%', animation: 'spin 1s linear infinite' }} /> :
+                                            task.status === 'Processing' ? <div className="spinner" style={{ width: 14, height: 14, border: '2px solid rgba(255,255,255,0.2)', borderTop: '2px solid var(--brand-primary)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} /> :
                                                 <Clock size={14} style={{ opacity: 0.5 }} />}
                                     <div style={{ display: 'flex', flexDirection: 'column' }}>
                                         <span style={{ fontSize: '13px', fontWeight: 500 }}>{task.work_type}</span>
@@ -506,7 +506,7 @@ const ProjectStatusView: React.FC<{ projectId: number }> = ({ projectId }) => {
                                     {(task.current_log || task.logs) && (
                                         <div style={{
                                             padding: '10px 16px',
-                                            background: task.status === 'Processing' ? 'rgba(0, 122, 204, 0.05)' : 'rgba(255,255,255,0.01)',
+                                            background: task.status === 'Processing' ? 'color-mix(in srgb, var(--brand-primary) 5%, transparent)' : 'rgba(255,255,255,0.01)',
                                             display: 'flex',
                                             alignItems: 'start',
                                             gap: '12px',
@@ -520,7 +520,7 @@ const ProjectStatusView: React.FC<{ projectId: number }> = ({ projectId }) => {
                                                 <div style={{
                                                     position: 'absolute',
                                                     inset: 0,
-                                                    background: task.status === 'Done' ? '#10b981' : task.status === 'Failed' ? '#f87171' : '#007acc',
+                                                    background: task.status === 'Done' ? '#10b981' : task.status === 'Failed' ? '#f87171' : 'var(--brand-primary)',
                                                     borderRadius: '50%',
                                                     opacity: 0.8
                                                 }} />
@@ -528,7 +528,7 @@ const ProjectStatusView: React.FC<{ projectId: number }> = ({ projectId }) => {
                                                     <div style={{
                                                         position: 'absolute',
                                                         inset: 0,
-                                                        background: '#007acc',
+                                                        background: 'var(--brand-primary)',
                                                         borderRadius: '50%',
                                                         animation: 'ping-small 1.5s cubic-bezier(0, 0, 0.2, 1) infinite'
                                                     }} />
@@ -659,7 +659,7 @@ const GeneratedProjectView: React.FC<{ projectId: number }> = ({ projectId }) =>
             <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
                 {loading ? (
                     <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.2)' }}>
-                        <div className="spinner" style={{ width: 40, height: 40, border: '4px solid rgba(255,255,255,0.1)', borderTop: '4px solid #007acc', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+                        <div className="spinner" style={{ width: 40, height: 40, border: '4px solid rgba(255,255,255,0.1)', borderTop: '4px solid var(--brand-primary)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
                     </div>
                 ) : (
                     <ArchitectureVisualizer files={projectData} tasks={tasks} />
