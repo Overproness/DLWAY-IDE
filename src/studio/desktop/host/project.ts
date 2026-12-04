@@ -4,6 +4,7 @@
 import { directoryHandleFor, fsx, joinPath } from '../platform/fs';
 import { createProjectId, ensureProject, setActiveProjectId } from '@/lib/project-store';
 import { publishWorkspace } from '@/lib/workspace-store';
+import { projectRecords } from '../platform/records';
 
 const FOLDERS_KEY = 'dlway.desktop.folders';
 
@@ -44,10 +45,39 @@ export function rememberProjectFolder(projectId: string, path: string): void {
     localStorage.setItem(FOLDERS_KEY, JSON.stringify(folders));
 }
 
+/** The project's records are only kept in the folder inside the app (a plain browser has no Rust side). */
+const inTheApp = () => typeof window !== 'undefined' && window.parent !== window && !!window.parent.__dlwayTauri;
+
+/** The folder whose records were last brought in line, so switching back and forth does not repeat the work. */
+let recordsLoadedFor: string | null = null;
+
+/**
+ * Before the Studio reads a project: brings its records in line with what the folder holds (.dlway/project.db).
+ * Returns true when the app's working copy changed, so anything already read from it must be read again.
+ */
+export async function loadProjectRecords(root: string): Promise<boolean> {
+    const key = normalise(root).toLowerCase();
+    if (!inTheApp() || recordsLoadedFor === key) return false;
+    try {
+        await fsx.allow(root);
+        const records = await projectRecords();
+        const { projectId, changed } = await records.prepare(root);
+        // A copied or moved folder keeps its project.
+        if (projectId) rememberProjectFolder(projectId, root);
+        recordsLoadedFor = key;
+        return changed;
+    } catch (error) {
+        console.warn("The project's records could not be read from its folder:", error);
+        return false;
+    }
+}
+
 /** Open (or create) the Studio project for a folder; null closes the project. */
 export function bindProject(root: string | null): void {
     currentRoot = root;
     if (!root) {
+        recordsLoadedFor = null;
+        if (inTheApp()) void projectRecords().then((records) => records.detach());
         setActiveProjectId(null);
         publishWorkspace({ projectId: null, projectName: 'No project', projectOpened: false, hasDiskAccess: false });
         return;
@@ -60,7 +90,24 @@ export function bindProject(root: string | null): void {
     ensureProject(id, name);
     setActiveProjectId(id);
     publishWorkspace({ projectId: id, projectName: name, projectOpened: true, hasDiskAccess: false });
-    void prepareFolder(root, id, name);
+    if (inTheApp()) void prepareFolder(root, id, name).then(() => projectRecords()).then((records) => records.attach(root, id, name));
+    else void prepareFolder(root, id, name);
+}
+
+/** Data, records and this computer's choices stay out of Git; exported bundles (.dlway/bundles) do not. */
+const IGNORED = ['store/', 'cache/', 'project.db', 'project.db*', 'records.lock', 'studio-desktop.json'];
+
+async function keepOutOfGit(dlway: string): Promise<void> {
+    const file = joinPath(dlway, '.gitignore');
+    const existing = (await fsx.statOrNull(file)) ? new TextDecoder().decode(await fsx.read(file)) : '';
+    const have = new Set(existing.split(/\r?\n/).map((line) => line.trim()));
+    const missing = IGNORED.filter((line) => !have.has(line));
+    if (missing.length === 0) return;
+    const header = existing ? existing.replace(/\n*$/, '\n') : '# DLWAY keeps dataset copies, records and caches here.\n';
+    const handle = await (await directoryHandleFor(dlway)).getFileHandle('.gitignore', { create: true });
+    const writable = await handle.createWritable();
+    await writable.write(`${header}${missing.join('\n')}\n`);
+    await writable.close();
 }
 
 /** Let the Studio use the folder, and keep what it stores there out of git. */
@@ -69,12 +116,7 @@ async function prepareFolder(root: string, projectId: string, name: string): Pro
         await fsx.allow(root);
         const dlway = joinPath(root, '.dlway');
         await fsx.mkdir(dlway);
-        if (!(await fsx.statOrNull(joinPath(dlway, '.gitignore')))) {
-            const handle = await (await directoryHandleFor(dlway)).getFileHandle('.gitignore', { create: true });
-            const writable = await handle.createWritable();
-            await writable.write('# DLWAY keeps dataset copies and caches here; they can be rebuilt.\nstore/\ncache/\n');
-            await writable.close();
-        }
+        await keepOutOfGit(dlway);
         // The folder may have been switched again while this ran.
         if (currentRoot === root) publishWorkspace({ projectId, projectName: name, projectOpened: true, hasDiskAccess: true });
     } catch (error) {

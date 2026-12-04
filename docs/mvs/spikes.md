@@ -119,3 +119,15 @@ download).
 
 **Found on the way:** the Python view listed no conda environment when Anaconda is neither on PATH nor in a standard
 folder. Discovery now also reads `~/.conda/environments.txt` (`domain/pyenv/discover.rs`).
+
+## File drag and drop, and records in the folder (3 December 2026)
+
+**Drag and drop** (packaged build, real files from disk through DevTools drag events): Data Hub imports one file,
+several, a zip (unpacked) and a folder with a subfolder; the chat box attaches a file. The Explorer and the editor area
+do nothing (not built). Two faults fixed: dropping a folder from a protected place (AppData and the like) showed the
+browser engine's "can't open this folder because it contains system files" dialog (the Studio no longer asks the engine
+for native handles), and an unclaimed drop is now refused so it can never replace the app.
+
+**Records in the folder** (packaged build): the project's `.dlway/project.db` (414 KB: 11 datasets, 12 versions, 32
+assets) is listed again with an empty browser profile and from a copied folder, with rows previewing from the folder's
+files; switching folders shows each folder's own data. No secret was found in the file.

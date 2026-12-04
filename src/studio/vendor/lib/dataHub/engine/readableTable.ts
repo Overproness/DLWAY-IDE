@@ -6,13 +6,15 @@ import type { DatasetAsset } from "../model/types";
 import { getBlobByHash } from "../storage/opfs";
 
 /** Migrated assets contain the imported table payload, rather than raw file
- * bytes. Keep their headers and rows readable by every table consumer. */
+ * bytes. Keep their headers and rows readable by every table consumer. A migrated
+ * asset with a row index is the exception: a large CSV/TSV keeps its raw bytes. */
 export async function resolveAssetFile(projectId: string, asset: DatasetAsset): Promise<{ file: Blob; formatId: string } | null> {
   const ref = asset.parquet ?? asset.parsedTable ?? asset.blob;
   if (!ref) return null;
   const file = await getBlobByHash(projectId, ref.hash);
   if (!file) return null;
-  if (!asset.parquet && (asset.parsedTable || ref.hash.startsWith("legacy-"))) return { file, formatId: "parsed-table" };
+  const savedRows = asset.parsedTable || (ref.hash.startsWith("legacy-") && !asset.rowIndex);
+  if (!asset.parquet && savedRows) return { file, formatId: "parsed-table" };
   return { file, formatId: asset.parquet ? "parquet" : asset.formatId };
 }
 

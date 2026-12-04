@@ -5,7 +5,9 @@ import { registerDatabaseRoutes } from './api/database';
 import { registerKaggleRoutes } from './api/kaggle';
 import { hostIde } from './bridge';
 import { installDownloadCapture } from './platform/downloads';
+import { guardFileDrop } from '../../infrastructure/dnd/guardFileDrop';
 import { installFileAccess } from './platform/fs';
+import { watchDatabaseWrites } from './platform/records';
 import { installPythonWorker } from './platform/python/pyodideWorker';
 
 // Tauri gives the frame a bridge of its own, with read-only properties, and Rust sends channel messages and
@@ -19,6 +21,8 @@ document.documentElement.classList.remove('light', 'dark');
 document.documentElement.classList.add(kind);
 
 installFileAccess();
+watchDatabaseWrites();
+guardFileDrop();
 installDownloadCapture();
 installPythonWorker();
 installApiRouter();

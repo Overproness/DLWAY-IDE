@@ -33,6 +33,17 @@ nothing else copied. The user asked for this on 3 December.
   `research:pages:<doc>`…) and also secrets (`huggingface.token`, object store connection keys in
   `lib/objectStore/connections.ts`). **Secrets must never be written into a project folder.**
 
+## Status: steps 1 to 5 and 7 done (3 December 2026)
+
+Built as decision D-14 (docs/mvs/decisions.md), with one change from the design below: instead of mirroring each
+IndexedDB operation, the frame rereads the changed stores' rows for the project and writes those whose hash differs
+(simpler, and nothing to get wrong with cursors or key ranges). Verified in a packaged build: an empty browser profile,
+a copied folder and a folder switch.
+
+**Left:** step 6 (training checkpoints and the per-project localStorage keys); the two-window lock checked by hand (it
+is unit tested only); timing a project with 10,000 rows; pipelines, research and agent records checked in the app (the
+unit tests cover their scoping).
+
 ## SQLite or separate files (the user's question, 3 December)
 
 **How VS Code does it** (checked on this machine): hand-written configuration is **separate JSON files inside the

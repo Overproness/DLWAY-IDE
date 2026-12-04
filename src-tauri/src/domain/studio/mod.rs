@@ -7,6 +7,7 @@ pub mod db;
 pub mod egress;
 pub mod engine;
 pub mod fsx;
+pub mod records;
 pub mod secrets;
 
 use std::path::PathBuf;
@@ -23,6 +24,7 @@ pub struct StudioHost {
     pub secrets: Arc<secrets::Secrets>,
     pub egress: egress::Egress,
     pub engine: Arc<engine::Engine>,
+    pub records: Arc<records::Records>,
     #[cfg(feature = "module-db-optimizer")]
     pub databases: db::Databases,
 }
@@ -37,6 +39,7 @@ impl StudioHost {
             egress: egress::Egress::new(secrets.clone()),
             #[cfg(feature = "module-db-optimizer")]
             databases: db::Databases::new(secrets.clone()),
+            records: Arc::default(),
             secrets,
         }
     }

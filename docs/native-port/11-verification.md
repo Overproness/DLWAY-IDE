@@ -13,8 +13,10 @@ stated reason), and to work in the real app: in `tauri dev` **and in a packaged 
   - The native implementation's test (Rust `#[test]`, or pytest for Python steps) reads the same fixtures and compares.
 - **Tolerances:** exact for integers and strings; 1e-9 relative for deterministic floating point; stated per test for
   fitted or randomised results (compare metrics, not weights).
-- **The engine** already has a parity script, the 23 SQL type checks. It lives in the scratchpad (`parity.mjs`): move
-  it to `scripts/parity/engine.mjs`.
+- **The engine** was checked once with 23 SQL type queries (3 December). The script `parity.mjs` is still in the
+  scratchpad; its native half (a small Rust program that ran a JSON list of queries through `engine.rs` and wrote each
+  result as Arrow) was removed with the scratch crate on 4 December. First step of this plan: recreate it inside the
+  repository (an ignored test or example in `src-tauri`) and move the script to `scripts/parity/engine.mjs`.
   - Known differences: `INTERVAL` columns, and seeded samples above about 120,000 rows (docs/mvs/decisions.md D-11).
 
 ## 2. Benchmarks: faster, by how much

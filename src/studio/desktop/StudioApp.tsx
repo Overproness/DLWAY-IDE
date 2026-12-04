@@ -1,6 +1,6 @@
 // The Studio frame: the web Studio's module views, mounted as the web shell mounts them (a view is
 // created when first opened and then stays mounted, hidden), with the desktop's project binding.
-import React, { Component, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ThemeProvider, useTheme } from '@/hooks/use-theme';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/sonner';
@@ -8,7 +8,7 @@ import { JobToasts } from '@/components/studio/jobs/JobToasts';
 import { useFolderWatch } from '@/components/studio/useFolderWatch';
 import { useJobLeaveGuard } from '@/components/studio/useJobLeaveGuard';
 import { AiFeatureGate } from '@/components/studio/ai/AiFeatureGate';
-import { getActiveProject, getActiveProjectId, initProjectStore, subscribeProject, upsertAsset, type StudioProject } from '@/lib/project-store';
+import { flushPendingProjectWrites, getActiveProject, getActiveProjectId, initProjectStore, subscribeProject, upsertAsset, type StudioProject } from '@/lib/project-store';
 import { legacyDataRegistryFromProject } from '@/lib/dataHub/model/legacyDataRegistry';
 import { mergeDataRegistry } from '@/lib/dataHub/model/mergeDataRegistry';
 import { storeBlob } from '@/lib/dataHub/storage';
@@ -16,7 +16,7 @@ import { useAccountStore } from '@/lib/account-store';
 import type { DataHubCell, DataRegistry, DataSource, ParsedDataset } from '@/lib/dataHub/types';
 import { STUDIO_VIEW_TITLES, hostIde, isStudioViewName, type StudioViewName, type ThemeKind } from './bridge';
 import { startStudioServices } from './host/services';
-import { bindProject } from './host/project';
+import { bindProject, loadProjectRecords } from './host/project';
 import { installEditorRole } from './host/editorRole';
 import { installKeyForwarding } from './host/keys';
 import { applyIdeColours } from './host/theme';
@@ -86,6 +86,7 @@ function ThemeSync({ kind, version }: { kind: ThemeKind; version: number }) {
 
 function Shell({ view, workspaceRoot, navigate }: { view: StudioViewName; workspaceRoot: string | null; navigate: (v: StudioViewName) => void }) {
     const [ready, setReady] = useState(false);
+    const firstRoot = useRef(workspaceRoot);
     const [projectId, setProjectId] = useState<string | null>(null);
     const [visited, setVisited] = useState<Set<StudioViewName>>(() => new Set([view]));
     const [dataRegistry, setDataRegistry] = useState<DataRegistry>({ sources: [], activeId: null });
@@ -93,7 +94,11 @@ function Shell({ view, workspaceRoot, navigate }: { view: StudioViewName; worksp
 
     useEffect(() => {
         signInLocalUser();
-        void initProjectStore().finally(() => setReady(true));
+        // The folder's records first: the project store reads the database once, at start.
+        void (async () => {
+            if (firstRoot.current) await loadProjectRecords(firstRoot.current);
+            await initProjectStore();
+        })().finally(() => setReady(true));
     }, []);
 
     useEffect(() => {
@@ -107,7 +112,20 @@ function Shell({ view, workspaceRoot, navigate }: { view: StudioViewName; worksp
     }, [ready]);
 
     useEffect(() => {
-        if (ready) bindProject(workspaceRoot);
+        if (!ready) return;
+        let stale = false;
+        void (async () => {
+            if (workspaceRoot && (await loadProjectRecords(workspaceRoot))) {
+                // The folder brought records the page has already read past: start again with them.
+                await flushPendingProjectWrites().catch(() => {});
+                window.location.reload();
+                return;
+            }
+            if (!stale) bindProject(workspaceRoot);
+        })();
+        return () => {
+            stale = true;
+        };
     }, [ready, workspaceRoot]);
 
     useEffect(() => {

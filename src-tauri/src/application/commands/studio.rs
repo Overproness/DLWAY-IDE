@@ -11,6 +11,7 @@ use tauri::State;
 
 use crate::domain::studio::egress::{Head, Request as EgressRequest};
 use crate::domain::studio::fsx::{Entry, Stat};
+use crate::domain::studio::records::{Opened, Row, RowKey};
 use crate::domain::studio::StudioHost;
 
 // ── Files ───────────────────────────────────────────────────────────────────
@@ -352,4 +353,53 @@ pub async fn engine_drop(host: State<'_, StudioHost>, name: String) -> Result<()
 pub async fn engine_read(host: State<'_, StudioHost>, name: String) -> Result<Response, String> {
     let engine = host.engine.clone();
     on_a_worker(move || engine.read_file(&name)).await.map(Response::new)
+}
+
+// ── Project records (<project>/.dlway/project.db) ───────────────────────────
+
+/// `root` must be a folder the Studio may use; the records live inside it.
+fn records_root(host: &StudioHost, root: &str) -> Result<std::path::PathBuf, String> {
+    host.fsx.resolve(root)
+}
+
+#[tauri::command]
+pub async fn records_open(host: State<'_, StudioHost>, root: String) -> Result<Opened, String> {
+    let root = records_root(&host, &root)?;
+    let records = host.records.clone();
+    on_a_worker(move || records.open(&root)).await
+}
+
+#[tauri::command]
+pub async fn records_index(host: State<'_, StudioHost>, root: String) -> Result<Vec<Row>, String> {
+    let root = records_root(&host, &root)?;
+    let records = host.records.clone();
+    on_a_worker(move || records.index(&root)).await
+}
+
+#[tauri::command]
+pub async fn records_read(host: State<'_, StudioHost>, root: String, after: Option<RowKey>, limit: u32) -> Result<Vec<Row>, String> {
+    let root = records_root(&host, &root)?;
+    let records = host.records.clone();
+    on_a_worker(move || records.read(&root, after, limit)).await
+}
+
+#[tauri::command]
+pub async fn records_apply(
+    host: State<'_, StudioHost>,
+    root: String,
+    project_id: String,
+    project_name: String,
+    base: u64,
+    upserts: Vec<Row>,
+    deletes: Vec<RowKey>,
+) -> Result<u64, String> {
+    let root = records_root(&host, &root)?;
+    let records = host.records.clone();
+    on_a_worker(move || records.apply(&root, &project_id, &project_name, base, &upserts, &deletes)).await
+}
+
+#[tauri::command]
+pub fn records_release(host: State<'_, StudioHost>, root: String) -> Result<(), String> {
+    host.records.release(&records_root(&host, &root)?);
+    Ok(())
 }

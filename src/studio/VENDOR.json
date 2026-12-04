@@ -1,7 +1,7 @@
 {
  "web": {
   "commit": "2da7e7f7a7e0b40fde7e5833cf07849d42fd5906",
-  "dirty": false
+  "dirty": true
  },
  "files": {
   "app/api/studio/ai/agent/turn/route.ts": "6b033031243dfc8087cefa3e33152d05e551a3b6b012a3143636edb5acfda4c9",
@@ -841,7 +841,7 @@
   "lib/dataHub/engine/index.ts": "9002df62ac700eb0358536561c35496111d872ec97c3630700e78e1afad3fff8",
   "lib/dataHub/engine/plan.ts": "ac7a1c39dd62f65984744e6146d84b9b6f8d116eacc312a8050d26722676370d",
   "lib/dataHub/engine/profile.ts": "4af65d6ad3fcd0afbbfbbe86d18cc8d2ee50e27544efe0cb31cef99f9ad8a4b9",
-  "lib/dataHub/engine/readableTable.ts": "5900d5fcca2c6c145a14dde942aca5487e29af29b9bcc7b38531078b14772456",
+  "lib/dataHub/engine/readableTable.ts": "72a08384366fb3d6492662acfd0cfd956cdd9f79a24916e18194af217817182e",
   "lib/dataHub/engine/registerRemote.ts": "8043932c9469648e6bf9b2fba186fe05e8ad9ac9597a5839eba2bdd67ce87771",
   "lib/dataHub/engine/scopedFiles.ts": "ef03e4041bd6eb131af7a0918526abf6cea5e1c3fe7d7bebad9aec33d86945cb",
   "lib/dataHub/engine/sql.ts": "4fe08e5a279d8a2449a2b0e9bcdb6af1881125c03d8c0a88701a322a92ad48e0",
