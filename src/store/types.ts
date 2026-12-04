@@ -8,7 +8,7 @@ export interface EditorTab {
     content: string;
     isModified: boolean;
     language: string;
-    type?: 'file' | 'settings' | 'mcp-store' | 'canvas' | 'studio' | 'python' | 'viewer';
+    type?: 'file' | 'settings' | 'mcp-store' | 'canvas' | 'studio' | 'python' | 'viewer' | 'notebook';
     /** A file that is not text, shown by a viewer (docs/native-port/15 item 1). */
     viewer?: { kind: 'image' | 'pdf' | 'table' | 'model' | 'media' | 'binary' | 'text'; size: number; mime: string | null };
     /** The DLWAY Studio module a 'studio' tab shows. */

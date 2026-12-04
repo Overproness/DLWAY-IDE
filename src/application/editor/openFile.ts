@@ -3,7 +3,7 @@ import { probeFile } from '../../infrastructure/editor/viewerRepository';
 import { useStore } from '../../store';
 import type { EditorTab } from '../../store/types';
 
-function detectLanguage(filename: string): string {
+export function detectLanguage(filename: string): string {
     const ext = filename.split('.').pop()?.toLowerCase() ?? '';
     const map: Record<string, string> = {
         rs: 'rust', ts: 'typescript', tsx: 'typescript', js: 'javascript',
@@ -67,7 +67,9 @@ async function openFileInternal(path: string, withPreview: boolean): Promise<voi
     const content = await fileRepository.read(path);
     const filename = path.replace(/\\/g, '/').split('/').pop() ?? path;
     const id = `tab-${Date.now()}-${Math.random()}`;
-    const tab: EditorTab = { id, filename, path, content, isModified: false, language: detectLanguage(filename) };
+    // A notebook opens in the notebook editor (docs/native-port/15 item 5); its text stays in `content` for Save.
+    const notebook = /\.ipynb$/i.test(filename);
+    const tab: EditorTab = { id, filename, path, content, isModified: false, language: notebook ? 'json' : detectLanguage(filename), ...(notebook ? { type: 'notebook' as const } : {}) };
     useStore.setState((state) => {
         const history = state.tabHistory.slice(0, state.tabHistoryIndex + 1);
         history.push(id);

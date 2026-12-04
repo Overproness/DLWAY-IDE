@@ -712,7 +712,7 @@ export type RefreshBucketAdapterConfigInput = z.infer<typeof refreshBucketAdapte
 
 export const refreshDriveAdapterConfigSchema = z.object({
   projectId: z.string().min(1),
-  provider: z.enum(["google", "microsoft"]),
+  provider: z.enum(["google", "microsoft", "dropbox"]),
   /** The signed-in account this browser holds (Data Hub → Google Drive or OneDrive). Only its id is kept here, never a token. */
   accountId: z.string().trim().min(1, "Choose an account."),
   accountLabel: z.string().max(200).optional(),

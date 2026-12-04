@@ -12,6 +12,8 @@ import {
   topologicalSort,
   getDescendantIds,
   inputNodeIdsInOrder,
+  overlapsNode,
+  spotAfter,
 } from "./graph/graphUtils";
 import { getTransform } from "./registry";
 
@@ -107,7 +109,10 @@ function emptyGraph(): PreprocessingGraph {
 /** Simple cascading auto-placement for newly added nodes — the user can freely drag afterward. */
 function nextNodePosition(existing: PrepFlowNode[]): { x: number; y: number } {
   const count = existing.length;
-  return { x: 80 + (count % 5) * 220, y: 80 + Math.floor(count / 5) * 140 };
+  const spot = { x: 80 + (count % 5) * 290, y: 80 + Math.floor(count / 5) * 190 };
+  // Steps sit where their inputs put them, so the grid's next place may be taken.
+  while (overlapsNode(existing, spot)) spot.y += 190;
+  return spot;
 }
 
 export const usePrepFlowStore = create<PrepFlowState>()((set, get) => ({
@@ -461,10 +466,25 @@ export const usePrepFlowStore = create<PrepFlowState>()((set, get) => ({
       )
         nodeResults[id] = result;
     }
+    // A step given another input is moved when it would be drawn on another card, or to the left of what it now reads from.
+    let moved: { x: number; y: number } | undefined;
+    if (rewired) {
+      const others = nodes.filter((n) => n.id !== nodeId);
+      const rightmost = others
+        .filter((n) => inputs.nodeIds.includes(n.id))
+        .sort((a, b) => b.position.x - a.position.x)[0];
+      if (
+        rightmost &&
+        (node.position.x < rightmost.position.x + 242 ||
+          overlapsNode(others, node.position))
+      )
+        moved = spotAfter(others, rightmost.position);
+    }
     const configuredNodes = nodes.map((n) =>
       n.id === nodeId
         ? {
             ...n,
+            position: moved ?? n.position,
             data: {
               ...n.data,
               params: structuredClone(params),
@@ -512,7 +532,7 @@ export const usePrepFlowStore = create<PrepFlowState>()((set, get) => ({
       id,
       type: "step",
       position: upstream
-        ? { x: upstream.position.x + 290, y: upstream.position.y }
+        ? spotAfter(graph.nodes, upstream.position)
         : nextNodePosition(graph.nodes),
       data: {
         kind: "step",

@@ -41,6 +41,7 @@
     }
   },
   "bundle": {
+    "createUpdaterArtifacts": true,
     "active": true,
     "publisher": "DLWAY",
     "homepage": "https://dlway.org",
@@ -91,10 +92,10 @@
       }
     },
     "updater": {
-      "active": false,
-      "pubkey": "YOUR_PUBLIC_KEY_HERE",
+      "active": true,
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENGQzM0NzAzRUY5QjU2NjkKUldScFZwdnZBMGZEejV3UDU1bERxT1IzK2NwZ2VVYTlsYWJaT0N1bXE3TndIcFUvVm5waHRUaDAK",
       "endpoints": [
-        "https://your-updater-server.com/update"
+        "https://github.com/Overproness/DLWAY-IDE/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

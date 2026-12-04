@@ -56,6 +56,7 @@ import {
 } from "../../../lib/ml/preprocessing/graph/graphUtils";
 import { isSourceNode } from "../../../lib/ml/preprocessing/graph/types";
 import { getTransform } from "../../../lib/ml/preprocessing/registry";
+import { presentationFor } from "../../../lib/ml/preprocessing/nodePresentation";
 import { serializeGraph } from "../../../lib/ml/preprocessing/graph/graphSerialization";
 import { dataFrameToSchema } from "../../../lib/ml/preprocessing/graph/schemaAtNode";
 import { flattenGraphToPipeline } from "../../../lib/ml/preprocessing/graph/flatten";
@@ -620,11 +621,14 @@ export function PrepFlowPanel({
       return;
     }
 
+    // The name the canvas shows for the step (StepNode), not the transform's technical one.
+    const stepName = (transformId: string) => {
+      const transform = getTransform(transformId);
+      return transform ? presentationFor(transform).name : transformId;
+    };
     const nameOf = (node: (typeof graph.nodes)[number]) =>
       node.data.kind === "step"
-        ? (node.data.label ??
-          getTransform(node.data.transformId)?.name ??
-          node.data.transformId)
+        ? (node.data.label ?? stepName(node.data.transformId))
         : node.data.kind === "source"
           ? node.data.datasetName
           : "Result";

@@ -499,6 +499,8 @@ function Workspace({ onGenerateCode, sharedDataset, runtimeTarget = "browser", r
         datasetVersionNumber: dataset?.versionNumber ?? null,
         capsule,
       });
+      // The shape check asked for when the check before training opened may still hold TensorFlow.js, and the runner refuses a run while it does.
+      if (runtimeTarget === "browser" || b.head) await shapeCheck.cancel();
       const started = await start(generated.code, generated.filename, runDataset, { ...(startModel ? { startModel } : null), context });
       if (started && groupId && dataset?.datasetId && dataset.versionId) {
         // The rest of the group, one after another, each with its own seed; they are copies of this run's design and settings.

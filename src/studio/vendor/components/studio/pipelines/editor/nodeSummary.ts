@@ -293,7 +293,8 @@ export function summarizeNode(data: OperationNodeData, connectedPorts: string[] 
     }
     case "data.refreshDrive": {
       const file = String((config as { fileName?: string }).fileName ?? "").trim();
-      const drive = (config as { provider?: string }).provider === "microsoft" ? "OneDrive" : "Google Drive";
+      const provider = (config as { provider?: string }).provider;
+      const drive = provider === "microsoft" ? "OneDrive" : provider === "dropbox" ? "Dropbox" : "Google Drive";
       return [file ? `${drive}: ${file}` : "no file yet", config.whenUnchanged === "pass" ? "hands on the last copy when unchanged" : "skips what follows when unchanged", outputLine()];
     }
     case "data.refreshDatabase": {

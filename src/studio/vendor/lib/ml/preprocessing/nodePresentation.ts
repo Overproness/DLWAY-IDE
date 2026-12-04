@@ -379,9 +379,14 @@ export function fieldGuide(
     else
       help = `Specify ${field.label.toLowerCase()} for this step. Changes are kept in your draft until you apply the settings.`;
   }
+  // A new step does not apply until a choice outside "More options" is made (configurationIssues), so that default is a suggestion there, not what happens when it is left alone.
+  const mustChoose = field.type === "select" && !field.advanced;
+  const shownDefault = field.options?.find((o) => o.value === field.default)?.label ?? String(field.default);
   const defaults =
     field.default !== undefined && typeof field.default !== "object"
-      ? ` When left unchanged: ${String(field.default)}.`
+      ? mustChoose
+        ? ` Usual choice: ${shownDefault}.`
+        : ` When left unchanged: ${shownDefault}.`
       : "";
   const inputColumn =
     field.type === "string" &&

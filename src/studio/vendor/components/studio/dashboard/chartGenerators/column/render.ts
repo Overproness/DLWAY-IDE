@@ -50,6 +50,8 @@ ${categoryColorsSnippet(cfg.categoryColors)}
 ${crossFilterEmitSnippet(cfg.rawGroupByField, cfg.widgetId, cfg.urlAction)}
 
 const key = ${JSON.stringify(key)};
+// What the value is called on screen: the key of "Number of rows" is internal.
+const keyLabel = ${JSON.stringify(cfg.measureLabels?.[key] ?? key)};
 const secondaryKey = ${JSON.stringify(secondaryKey ?? null)};
 const barsData = data.map(d => ({ name: d.name, v: +d[key] || 0, v2: secondaryKey ? (+d[secondaryKey] || 0) : null }));
 const bw = catScale.bandwidth();
@@ -73,7 +75,7 @@ bars
   .on("mouseover", function(event, d) {
     d3.select(this).attr("opacity", 1).attr("stroke", "${TEXT_BRIGHT}").attr("stroke-width", 1);
     bars.filter(function() { return this !== event.currentTarget; }).attr("opacity", 0.25);
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${d.name}</div><span style="color:${TEXT_DIM}">${key}</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(d.v)}</span>\`, event);
+    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${d.name}</div><span style="color:${TEXT_DIM}">\${keyLabel}</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(d.v)}</span>\`, event);
   })
   .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
   .on("mouseout", function() {
@@ -118,7 +120,7 @@ d3.select(window).on("keydown.column", function(event) {
   bars.attr("opacity", dd => dd.name === d.name ? 1 : 0.25);
   const cx = catScale(d.name) + bw / 2 + marginLeft;
   const cy = Math.min(valScale(d.v), zeroY) + marginTop;
-  tip.html(\`<div style="font-weight:600;color:${TEXT_BRIGHT}">\${d.name}</div>${key}: \${fmt(d.v)}\`)
+  tip.html(\`<div style="font-weight:600;color:${TEXT_BRIGHT}">\${d.name}</div>\${keyLabel}: \${fmt(d.v)}\`)
     .style("opacity", 1).style("left", (cx + 14) + "px").style("top", (cy - 20) + "px");
 });
 
@@ -137,6 +139,6 @@ window.addEventListener("message", function(e) {
   }
 });
 
-svg_.attr("role", "img").attr("aria-label", \`Column chart of ${key} across \${data.length} categories\`);
+svg_.attr("role", "img").attr("aria-label", \`Column chart of \${keyLabel} across \${data.length} categories\`);
 `.trim();
 }

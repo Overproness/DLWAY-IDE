@@ -1,13 +1,15 @@
-// Google Drive and OneDrive as Data Hub sources. The browser talks to Google and Microsoft directly: no DLWAY server route ever carries a file or a token. What both providers share
-// lives here; each provider's own calls are in google/ and microsoft/ and are loaded only when the person uses them (provider.ts).
+// Google Drive, OneDrive and Dropbox as Data Hub sources. The browser talks to Google, Microsoft and Dropbox directly: no DLWAY server route ever carries a file or a token. What the
+// providers share lives here; each provider's own calls are in google/, microsoft/ and dropbox/ and are loaded only when the person uses them (provider.ts).
 
 import type { DriveProviderId } from "@/lib/dataHub/model/types";
 import { redactText } from "@/lib/objectStore/redact";
 
 export type { DriveProviderId };
 
-export const PROVIDER_NAME: Record<DriveProviderId, string> = { google: "Google Drive", microsoft: "OneDrive" };
-export const PROVIDER_COMPANY: Record<DriveProviderId, string> = { google: "Google", microsoft: "Microsoft" };
+export const PROVIDER_NAME: Record<DriveProviderId, string> = { google: "Google Drive", microsoft: "OneDrive", dropbox: "Dropbox" };
+export const PROVIDER_COMPANY: Record<DriveProviderId, string> = { google: "Google", microsoft: "Microsoft", dropbox: "Dropbox" };
+/** The two letters on a drive's badge and in the command palette. */
+export const PROVIDER_GLYPH: Record<DriveProviderId, string> = { google: "GD", microsoft: "OD", dropbox: "DX" };
 
 export type DriveErrorKind =
   /** No usable sign-in (never signed in here, expired, or revoked): signing in again fixes it. */
@@ -104,7 +106,7 @@ export interface ReadPlanOptions {
   exportAs?: string;
 }
 
-/** What the import job, the pull and the pipeline step need from a drive. Another drive (Dropbox, Box) implements this and nothing else changes. */
+/** What the import job, the pull and the pipeline step need from a drive. Another drive (Box, say) implements this and nothing else changes. */
 export interface DriveProvider {
   id: DriveProviderId;
   /** Throws DriveError("auth" | "consent") with `reauth` when this browser holds no usable sign-in. Never opens a window. */
@@ -117,7 +119,7 @@ export interface DriveProvider {
 
 /** One account this browser has signed in to. The tokens are kept apart (accounts.ts). */
 export interface DriveAccount {
-  /** "google:<id>" or "microsoft:<id>": the same person signing in again gets the same id, so datasets stay linked to them. */
+  /** "google:<id>", "microsoft:<id>" or "dropbox:<id>": the same person signing in again gets the same id, so datasets stay linked to them. */
   id: string;
   provider: DriveProviderId;
   /** Usually the email address. */

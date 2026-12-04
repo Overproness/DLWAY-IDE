@@ -26,6 +26,8 @@
     "core:event:allow-listen",
     "core:event:allow-emit",
     "notification:allow-is-permission-granted",
-    "notification:default"
+    "notification:default",
+    "updater:default",
+    "process:allow-restart"
   ]
 }

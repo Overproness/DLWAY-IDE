@@ -48,7 +48,8 @@ function list(names: string[]): string {
 }
 
 export function Suggestions({ dataset, cursor, nodes, disabled, onAddInput, onAddOutputs, onAddOutput, onShowNode }: SuggestionsProps) {
-  const [open, setOpen] = useState(true);
+  // The person's own fold or unfold; until they choose, see `open` below.
+  const [chosen, setChosen] = useState<boolean | null>(null);
   // Rows put aside, for the source they were about; another source starts with a full ledger.
   const source = dataset?.name ?? cursor?.name ?? "";
   const [dismissed, setDismissed] = useState<{ source: string; ids: string[] }>({ source: "", ids: [] });
@@ -139,10 +140,12 @@ export function Suggestions({ dataset, cursor, nodes, disabled, onAddInput, onAd
   const shown = rows.filter((row) => !hidden.includes(row.id));
   if (shown.length === 0) return null;
   const dismiss = (id: string) => setDismissed({ source, ids: [...hidden, id] });
+  // Open while the canvas is empty or a row asks for something. A note alone folds to its title once there are layers, so that it does not cover them.
+  const open = chosen ?? (nodes.length === 0 || shown.some((row) => row.action));
 
   return (
-    <Floating className="pointer-events-auto w-[min(460px,calc(100%-3rem))]">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-2 text-left">
+    <Floating className={cn("pointer-events-auto", open ? "w-[min(460px,calc(100%-3rem))]" : "w-fit max-w-[340px]")}>
+      <button type="button" aria-expanded={open} onClick={() => setChosen(!open)} className="flex w-full items-center gap-2 px-3 py-2 text-left">
         <MicroLabel className="min-w-0 truncate">Suggested from {source}</MicroLabel>
         <span className="font-mono text-[10px] text-muted-foreground/70">{shown.length}</span>
         <span className="flex-1" />

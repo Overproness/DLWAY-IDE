@@ -10,6 +10,7 @@ import { showToast } from '../ToastManager';
 import Markdown from './Markdown';
 import WorkLog from './WorkLog';
 import { Icon, IconButton } from './primitives';
+import { confirmed } from '../../infrastructure/tauri/confirm';
 
 const EMPTY_BLOCKS: AgentToolBlock[] = [];
 
@@ -41,7 +42,7 @@ const PromptBlock: React.FC<{
 
     const rewind = async () => {
         const summary = (msg.checkpointDescription || msg.content || '').slice(0, 80);
-        const ok = window.confirm(`Rewind the workspace to just before this prompt?\n\n"${summary}"\n\nFile changes made after it are discarded and the conversation is cut here.`);
+        const ok = await confirmed(`Rewind the workspace to just before this prompt?\n\n"${summary}"\n\nFile changes made after it are discarded and the conversation is cut here.`);
         if (!ok) return;
         const res = await useStore.getState().restoreToMessageCheckpoint(msg.timestamp!);
         if (!res.ok) showToast(`Rewind failed: ${res.message}`, 'error');

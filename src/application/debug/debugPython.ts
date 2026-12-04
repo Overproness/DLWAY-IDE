@@ -7,6 +7,7 @@ import { saveActiveFile } from '../editor/saveFile';
 import { usePythonStore } from '../python/pythonStore';
 import { openPythonView } from '../python/runFile';
 import { expectConfigurationOnInitialized } from './bootstrapDebugRuntime';
+import { confirmed } from '../../infrastructure/tauri/confirm';
 
 export async function debugActivePythonFile(): Promise<void> {
     const store = useStore.getState();
@@ -36,7 +37,7 @@ export async function debugActivePythonFile(): Promise<void> {
             const ask = managed
                 ? `debugpy is not installed in ${python.name || python.python}. Install it now (about 5 MB)?`
                 : `debugpy is not installed in ${python.python}. This environment is not one DLWAY made: install debugpy into it (about 5 MB)?`;
-            if (window.confirm(ask)) {
+            if (await confirmed(ask)) {
                 if (!(await usePythonStore.getState().install(['debugpy']))) return;
                 expectConfigurationOnInitialized();
                 await invoke('debug_start_python', { root, program: tab.path, args: [], cwd: root });

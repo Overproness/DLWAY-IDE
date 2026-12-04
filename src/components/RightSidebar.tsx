@@ -14,6 +14,7 @@ import { BackgroundAgentsTray } from './rightSidebar/BackgroundAgentsTray';
 import { SidebarPane } from './rightSidebar/SidebarPane';
 import OllamaProgressBar from './OllamaProgressBar';
 import { cleanAgentContent, getToolLabel } from '../domain/agent/cleanAgentContent';
+import { confirmed } from '../infrastructure/tauri/confirm';
 
 
 let voiceModule: typeof import('../voice') | null = null;
@@ -630,7 +631,7 @@ const RightSidebar: React.FC = () => {
 
     const handleRestoreCheckpoint = useCallback(async (msg: AgentMessage) => {
         const summary = (msg.checkpointDescription || msg.content || '').slice(0, 80);
-        const ok = window.confirm(
+        const ok = await confirmed(
             `Restore workspace to before this message?\n\n"${summary}"\n\nAll changes since then will be discarded and the chat will be truncated to this turn.`
         );
         if (!ok) return;
@@ -1545,7 +1546,7 @@ const RightSidebar: React.FC = () => {
                                                 <i
                                                     className="codicon codicon-trash"
                                                     onClick={async () => {
-                                                        if (confirm('Delete this account session?')) {
+                                                        if (await confirmed('Delete this account session?')) {
                                                             await deleteWebuiSession(activeWebuiSessionId);
                                                         }
                                                     }}

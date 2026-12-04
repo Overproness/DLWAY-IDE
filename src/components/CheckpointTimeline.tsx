@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { invoke } from '../tauri_bridge';
+import { confirmed } from '../infrastructure/tauri/confirm';
 
 interface Checkpoint {
     id: string;
@@ -62,7 +63,7 @@ const CheckpointTimeline: React.FC<{ embedded?: boolean }> = ({ embedded = false
     };
 
     const restore = async (cp: Checkpoint) => {
-        if (!window.confirm(`Restore the workspace to this checkpoint?\n\n"${cp.description || cp.name}"\n\nUncommitted changes since then will be discarded.`)) return;
+        if (!await confirmed(`Restore the workspace to this checkpoint?\n\n"${cp.description || cp.name}"\n\nUncommitted changes since then will be discarded.`)) return;
         setBusy(cp.id);
         try {
             await invoke('git_rollback_checkpoint', { checkpointId: cp.id });

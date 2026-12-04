@@ -70,7 +70,7 @@ export function KernelRunCard({ ft, onStart, rowCount, memory }: { ft: FineTuneC
         <p className="flex items-start gap-2.5 rounded-[10px] border border-dashed border-border px-4 py-4 text-[12.5px] leading-relaxed text-muted-foreground">
           <Server aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            No kernel is attached. Open the <strong className="font-medium text-foreground">Where Python runs</strong> menu at the top of the Studio (it says Browser Python) and choose <strong className="font-medium text-foreground">Add compute…</strong> to attach a Jupyter or Kaggle server. On Kaggle: start a notebook with a GPU and Internet on, then copy its Jupyter Server URL. This card can then start the run there.
+            No kernel is attached. Open the <strong className="font-medium text-foreground">Where Python runs</strong> menu at the top of the Studio (it says Your own compute) and choose <strong className="font-medium text-foreground">Kaggle</strong> or <strong className="font-medium text-foreground">Jupyter server</strong> to attach one. On Kaggle: start a notebook with a GPU and Internet on, then copy its Jupyter Server URL. This card can then start the run there.
           </span>
         </p>
       ) : (

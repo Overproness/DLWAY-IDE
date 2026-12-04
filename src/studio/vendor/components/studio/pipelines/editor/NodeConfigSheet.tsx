@@ -142,7 +142,7 @@ const SHEET_DESCRIPTION: Record<string, string> = {
   "data.refreshKaggle": "Downloads a Kaggle dataset when it has a newer version and publishes it.",
   "data.refreshHuggingFace": "Downloads a public Hugging Face dataset file when it has a newer commit and publishes it.",
   "data.refreshBucket": "Downloads a file from a cloud bucket when it changed (its ETag) and publishes it.",
-  "data.refreshDrive": "Downloads a file from Google Drive or OneDrive when it changed and publishes it.",
+  "data.refreshDrive": "Downloads a file from Google Drive, OneDrive or Dropbox when it changed and publishes it.",
   "data.refreshDatabase": "Reads a table of a saved database connection and publishes it when its rows changed.",
   "data.writeDatabase": "Writes the connected rows into a table of a saved database connection, once the connection allows pipeline writes.",
   "deploy.buildPackage": "Packages a trained model into a browser demo and a model file.",

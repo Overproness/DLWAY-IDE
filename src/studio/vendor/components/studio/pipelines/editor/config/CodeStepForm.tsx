@@ -267,7 +267,7 @@ function Libraries({
       {!js && !remoteAttached && <OfflinePython packages={specs} lock={config.pythonLock} applyPythonLock={applyPythonLock} />}
       {!js && remoteAttached && (
         <p className="rounded-md border border-border/70 p-2 text-[11px] text-muted-foreground">
-          The attached Jupyter kernel installs missing entries with <code>pip</code>. Switch back to browser Python to manage the offline Pyodide copy stored on this device.
+          The attached Jupyter kernel installs missing entries with <code>pip</code>. Switch back to your own compute to manage the offline Pyodide copy stored on this device.
         </p>
       )}
       <p className="text-[10px] leading-snug text-muted-foreground">

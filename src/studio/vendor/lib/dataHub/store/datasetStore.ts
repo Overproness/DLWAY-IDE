@@ -444,6 +444,8 @@ export const useDatasetStore = create<DatasetStoreState>((set, get) => ({
       recipeRef: initial?.recipeRef,
       columnFormats: initial?.columnFormats,
       label: initial?.label,
+      // Where the content came from, and what it was prepared for (PrepFlow's chosen target): the same as addVersion keeps.
+      ...(initial?.carryOver ?? {}),
       status: "ready",
     };
 

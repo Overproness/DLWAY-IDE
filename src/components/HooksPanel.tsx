@@ -6,6 +6,7 @@ import {
     workspaceSaveHook,
     type KiroHookFile,
 } from '../infrastructure/workspace/workspaceProject';
+import { confirmed } from '../infrastructure/tauri/confirm';
 
 interface HookDef {
     id: string;
@@ -191,7 +192,7 @@ const HooksPanel: React.FC = () => {
     };
 
     const deleteHook = async (id: string) => {
-        if (!confirm('Delete this hook?')) return;
+        if (!await confirmed('Delete this hook?')) return;
         const target = hooks.find(h => h.id === id);
         if (target?.filePath && activeRoot) {
             try {

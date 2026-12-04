@@ -6,6 +6,11 @@
 # The tag must match the version in package.json and src-tauri/Cargo.toml.
 # "Run workflow" on the Actions tab builds the installer without releasing it.
 #
+# Updates: the installer is signed, and the release also gets its .sig file and latest.json, which installed copies
+# read ("Help: Check for Updates"). They see a release once it is published, not while it is a draft or a pre-release.
+# Needs the secrets TAURI_SIGNING_PRIVATE_KEY (the text of the private key file) and, if the key has a password,
+# TAURI_SIGNING_PRIVATE_KEY_PASSWORD. The public half is in src-tauri/tauri.conf.json.
+#
 # The Studio's runtime files (DuckDB, pdf.js, offline copies of chart libraries, TensorFlow.js and ONNX Runtime for
 # the deployment preview) are made by the web repository's install and copied by `scripts/studio-assets.mjs`, so the
 # web repository is checked out next to this one. It needs the secret WEB_REPO_TOKEN (read access to it).
@@ -60,6 +65,21 @@ jobs:
             throw "Tag $env:GITHUB_REF_NAME, package.json $package and Cargo.toml $cargo must agree."
           }
 
+      # Fail now rather than after an hour of building.
+      - name: Check the updater settings
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
+            throw "The repository secret TAURI_SIGNING_PRIVATE_KEY is not set."
+          }
+          $expected = "https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/latest.json"
+          $endpoints = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).plugins.updater.endpoints
+          if ($endpoints -notcontains $expected) {
+            throw "Installed copies would not find this release: plugins.updater.endpoints in tauri.conf.json must contain $expected"
+          }
+
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
@@ -108,10 +128,17 @@ jobs:
           ) | Where-Object { -not (Test-Path $_) }
           if ($missing) { throw "Missing from the installer: $($missing -join ', ')" }
 
+      # With "createUpdaterArtifacts" in tauri.conf.json this also signs the installer (<installer>.sig).
       - name: Build the installer
         run: npx tauri build --bundles nsis
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+
+      - name: Write latest.json for the updater
+        if: github.ref_type == 'tag'
+        run: node scripts/updater-manifest.mjs ${{ github.repository }} ${{ github.ref_name }}
 
       # GPL-3.0: claurst's complete source is published next to the installer that contains it.
       - name: Package claurst's complete source
@@ -125,6 +152,8 @@ jobs:
           name: dlway-windows
           path: |
             DLWAY-IDE/src-tauri/target/release/bundle/nsis/*.exe
+            DLWAY-IDE/src-tauri/target/release/bundle/nsis/*.sig
+            DLWAY-IDE/src-tauri/target/release/bundle/latest.json
             DLWAY-IDE/src-tauri/target/release/bundle/claurst-complete-source-*.tar.gz
           if-no-files-found: error
 
@@ -137,4 +166,5 @@ jobs:
         run: |
           $installer = (Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe).FullName
           $source = (Get-ChildItem src-tauri/target/release/bundle/claurst-complete-source-*.tar.gz).FullName
-          gh release create $env:GITHUB_REF_NAME $installer $source --draft --verify-tag --generate-notes --title "DLWAY $($env:GITHUB_REF_NAME.TrimStart('v'))"
+          $manifest = (Get-Item src-tauri/target/release/bundle/latest.json).FullName
+          gh release create $env:GITHUB_REF_NAME $installer "$installer.sig" $manifest $source --draft --verify-tag --generate-notes --title "DLWAY $($env:GITHUB_REF_NAME.TrimStart('v'))"

@@ -5,6 +5,7 @@ import { usePythonStore } from '../../../application/python/pythonStore';
 import { pickPythonInterpreter, pickRequirementsFile } from '../../../application/python/pickers';
 import type { PyEnvironment } from '../../../infrastructure/pyenv/api';
 import { NewEnvironmentForm, buttonStyle } from './NewEnvironmentForm';
+import { confirmed } from '../../../infrastructure/tauri/confirm';
 
 const Section: React.FC<{ title: string; actions?: React.ReactNode; children: React.ReactNode }> = ({ title, actions, children }) => (
     <section style={{ marginBottom: 22 }}>
@@ -66,8 +67,8 @@ const Environments: React.FC<{ onNew: () => void }> = ({ onNew }) => {
                                         {env.managed && (
                                             <button
                                                 type="button"
-                                                onClick={() => {
-                                                    if (window.confirm(`Delete ${env.name}? Its packages are removed. Your code is not touched.`)) void remove(env);
+                                                onClick={async () => {
+                                                    if (await confirmed(`Delete ${env.name}? Its packages are removed. Your code is not touched.`)) void remove(env);
                                                 }}
                                                 style={buttonStyle(false)}
                                                 aria-label={`Delete ${env.name}`}

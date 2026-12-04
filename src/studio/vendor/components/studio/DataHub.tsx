@@ -18,6 +18,7 @@ import { ERDCanvas } from "@/components/studio/datahub/erd/ERDCanvas";
 import { ProfileView, type ProfileTab } from "@/components/studio/datahub/ProfileView";
 import type { SplitMode } from "@/lib/dataHub/transform/rowSplit";
 import { AddDataWizard, type AddDataSource } from "@/components/studio/datahub/AddDataWizard";
+import { DRIVE_SOURCE_ID } from "@/components/studio/datahub/driveSourceIds";
 import { DataHubCommandPalette } from "@/components/studio/datahub/DataHubCommandPalette";
 import { ConnectionsScreen } from "@/components/studio/datahub/database/ConnectionsScreen";
 import type { WriteLogRow } from "@/components/studio/datahub/database/WritePolicyDialog";
@@ -3341,7 +3342,7 @@ export const DataHubView = memo(function DataHubView({
         onSaveQueryAsDataset={saveQueryAsDataset}
         onLoadWrites={loadConnectionWrites}
         onAddCloudBucket={() => openAddData("cloud")}
-        onAddCloudDrive={(provider) => openAddData(provider === "google" ? "googledrive" : "onedrive")}
+        onAddCloudDrive={(provider) => openAddData(DRIVE_SOURCE_ID[provider])}
         onSelectConnection={(connection) => {
           setSelectedConnectionId(connection.id);
           setDatabaseSchema(connection.schemaCache ?? null);
@@ -3793,7 +3794,7 @@ export const DataHubView = memo(function DataHubView({
             onImportKaggle={() => openAddData("kaggle")}
             onImportUrl={() => openAddData("url")}
             onImportCloud={() => openAddData("cloud")}
-            onImportDrive={(provider) => openAddData(provider === "google" ? "googledrive" : "onedrive")}
+            onImportDrive={(provider) => openAddData(DRIVE_SOURCE_ID[provider])}
             onOpenConnections={openDatabasePanel}
             onOpenJobs={() => setJobsOpen(true)}
             onOpenModel={() => setErdCanvasOpen(true)}
@@ -3909,7 +3910,7 @@ export const DataHubView = memo(function DataHubView({
           onImportFromUrl={() => openAddData("url")}
           onImportFromKaggle={() => openAddData("kaggle")}
           onImportFromCloud={() => openAddData("cloud")}
-          onImportFromDrive={(provider) => openAddData(provider === "google" ? "googledrive" : "onedrive")}
+          onImportFromDrive={(provider) => openAddData(DRIVE_SOURCE_ID[provider])}
           onOpenConnections={openDatabasePanel}
           onOpenJobs={() => setJobsOpen(true)}
           onOpenModel={() => setErdCanvasOpen(true)}

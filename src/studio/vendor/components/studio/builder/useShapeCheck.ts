@@ -20,6 +20,8 @@ export interface ShapeCheck {
   result: VerifyResult | null;
   running: boolean;
   check: () => void;
+  /** Stops a check under way and resolves once it has given TensorFlow.js back: a training run is refused while the check holds it. */
+  cancel: () => Promise<void>;
 }
 
 export function useShapeCheck(graph: ModelGraph, dataset: SharedDataset | null, runner: TfjsBuildRunner = workerRunner): ShapeCheck {
@@ -35,6 +37,7 @@ export function useShapeCheck(graph: ModelGraph, dataset: SharedDataset | null, 
     latest.current = { graph, dataset, signature };
   }, [graph, dataset, signature]);
   const controller = useRef<AbortController | null>(null);
+  const settled = useRef<Promise<void> | null>(null);
 
   useEffect(() => () => controller.current?.abort(), []);
 
@@ -45,7 +48,7 @@ export function useShapeCheck(graph: ModelGraph, dataset: SharedDataset | null, 
     controller.current = abort;
     setRunning(true);
     const names = layerNames(asked.nodes);
-    void verifyWithTfjs({ graph: asked, dataset: data, run: runner, signal: abort.signal, names: (id) => names.get(id) ?? id })
+    settled.current = verifyWithTfjs({ graph: asked, dataset: data, run: runner, signal: abort.signal, names: (id) => names.get(id) ?? id })
       .then((result) => {
         if (abort.signal.aborted) return;
         recordMismatch(result);
@@ -57,5 +60,11 @@ export function useShapeCheck(graph: ModelGraph, dataset: SharedDataset | null, 
       });
   }, [runner]);
 
-  return { result: answer && answer.signature === signature ? answer.result : null, running, check };
+  const cancel = useCallback(async () => {
+    controller.current?.abort();
+    // A check that failed is no reason to hold a run back.
+    await settled.current?.catch(() => undefined);
+  }, []);
+
+  return { result: answer && answer.signature === signature ? answer.result : null, running, check, cancel };
 }

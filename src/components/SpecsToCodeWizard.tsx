@@ -195,7 +195,7 @@ const SpecsGenerator: React.FC = () => {
                     <label style={{ fontSize: '12px', fontWeight: 600, opacity: 0.7 }}>ASSEMBLY PROVIDER</label>
                     <button
                         onClick={async () => {
-                            if (confirm("Clear all project history?")) {
+                            if (await confirmed("Clear all project history?")) {
                                 await invoke("cmd_specs_clear_history");
                                 window.location.reload();
                             }
@@ -354,7 +354,7 @@ const ProjectStatusView: React.FC<{ projectId: number }> = ({ projectId }) => {
     const doneCount = tasks.filter(t => t.status === 'Done').length;
 
     const handleDelete = async () => {
-        if (confirm("Are you sure you want to delete this project and all its tasks?")) {
+        if (await confirmed("Are you sure you want to delete this project and all its tasks?")) {
             await invoke("cmd_specs_delete_project", { id: projectId });
             setSpecsWizardStep('generator');
         }
@@ -629,6 +629,7 @@ const ProjectStatusView: React.FC<{ projectId: number }> = ({ projectId }) => {
 };
 
 import { ArchitectureVisualizer } from './ArchitectureVisualizer';
+import { confirmed } from '../infrastructure/tauri/confirm';
 
 const GeneratedProjectView: React.FC<{ projectId: number }> = ({ projectId }) => {
     const [projectData, setProjectData] = useState<any[]>([]);

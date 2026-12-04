@@ -21,7 +21,7 @@ import { scheduleDeferredInit, DEFERRED_INIT_MS } from './memory_budget';
 const CommandPalette = lazy(() => import('./components/CommandPalette'));
 const MultiFileReview = lazy(() => import('./components/agent/MultiFileReview'));
 const OllamaFirstLaunchWizard = lazy(() => import('./components/onboarding/OllamaFirstLaunchWizard'));
-const AgentSetupWizard = lazy(() => import('./components/onboarding/AgentSetupWizard'));
+const FirstRunSetup = lazy(() => import('./components/onboarding/FirstRunSetup'));
 const TrajectoryPanel = lazy(() => import('./components/agent/TrajectoryPanel'));
 const QuickOpen = lazy(() => import('./components/QuickOpen'));
 const ColorThemePicker = lazy(() => import('./components/ColorThemePicker'));
@@ -76,6 +76,8 @@ const App: React.FC = () => {
         scheduleDeferredInit(() => {
             import('./application/debug/bootstrapDebugRuntime').then(m => m.bootstrapDebugRuntime());
             import('./application/python/lspFollowsEnvironment').then(m => m.lspFollowsPythonEnvironment());
+            // Unsaved text is kept while unsaved, and offered back after a crash (docs/native-port/15 item 6).
+            import('./application/editor/hotExit').then(m => { m.installHotExit(); void m.offerRecovery(); });
             import('./application/workspace/multiRootWorkspace').then(m => m.initWorkspaceFoldersFromStorage());
         }, 2_000);
 
@@ -191,8 +193,8 @@ const App: React.FC = () => {
             <TrustDialog />
             <Suspense fallback={null}>
                 <ToolPermissionDialog />
+                <FirstRunSetup />
                 <OllamaFirstLaunchWizard />
-                <AgentSetupWizard />
                 <MultiFileReview />
                 <TrajectoryPanel />
             </Suspense>

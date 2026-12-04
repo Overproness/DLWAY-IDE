@@ -1,4 +1,4 @@
-// The Google and Microsoft accounts this browser has signed in to for reading drives, and (for Google) the token each holds. Kept in this browser only — IndexedDB's `kv` store when the
+// The Google, Microsoft and Dropbox accounts this browser has signed in to for reading drives, and (for Google and Dropbox) the token each holds. Kept in this browser only — IndexedDB's `kv` store when the
 // person says "remember", memory otherwise — and never in a job's input (jobs are saved), a pipeline, a bundle, an export, a log line, analytics, or DLWAY's server. Microsoft's tokens are
 // kept by MSAL, its own library (microsoft/msal.ts); here there is only the record of the account.
 //
@@ -17,6 +17,10 @@ export interface DriveToken {
   /** Milliseconds since 1970. */
   expiresAt: number;
   scopes: string[];
+  /** Dropbox: lets a new access token be asked for without a window. It is sent to Dropbox's token address and nowhere else. */
+  refreshToken?: string;
+  /** Dropbox, remembered on this device: DLWAY forgets the refresh token when this time passes (every use pushes it on). */
+  refreshUntil?: number;
 }
 
 const sessionAccounts = new Map<string, DriveAccount>();

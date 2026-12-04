@@ -104,6 +104,31 @@ function registerCoreCommands() {
         { id: 'dlway.python.setup', label: 'DLWAY: Set up Python for this project', run: () => { usePythonStore.getState().requestPython(); openPythonView(); } },
         { id: 'dlway.python.runFile', label: 'Python: Run Python File', run: () => void runActivePythonFile() },
         {
+            id: 'dlway.help.checkForUpdates',
+            label: 'Help: Check for Updates...',
+            run: () => void import('./application/updater/checkForUpdates').then((m) => m.checkForUpdates()),
+        },
+        {
+            id: 'dlway.project.new',
+            label: 'File: New Project…',
+            run: () => void import('./application/workspace/newProject').then((m) => m.openNewProjectDialog()),
+        },
+        {
+            id: 'dlway.setup.firstRun',
+            label: 'DLWAY: Run First-Time Setup',
+            run: () => void import('./application/onboarding/firstRun').then((m) => m.openFirstRun()),
+        },
+        {
+            id: 'dlway.help.openLogs',
+            label: 'Help: Open Logs Folder',
+            run: () => void import('./infrastructure/editor/diagnosticsRepository').then((m) => m.logsOpen()).catch((e) => showToast(String(e), 'error')),
+        },
+        {
+            id: 'dlway.help.reportIssue',
+            label: 'Help: Report Issue',
+            run: () => void import('./application/editor/reportIssue').then((m) => m.reportIssue()),
+        },
+        {
             id: 'dlway.python.runSelection',
             label: 'Python: Run Selection/Line in Python Terminal',
             run: () => {

@@ -189,10 +189,18 @@ pub fn run() {
     ide_shell::add_own_git_to_path();
     let filter = EnvFilter::from_default_env().add_directive(tracing::Level::INFO.into());
 
+    // Logs also go to <DLWAY home>/logs (docs/native-port/15 item 6), and a panic is written there before the app ends.
+    let daily = crate::domain::services::diagnostics::DailyLog::new(&crate::domain::studio::dlway_home());
     tracing_subscriber::registry()
         .with(filter)
         .with(fmt::layer())
+        .with(fmt::layer().with_ansi(false).with_writer(daily))
         .init();
+    let previous_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        tracing::error!(target: "panic", "{info}");
+        previous_hook(info);
+    }));
 
     infrastructure::legacy_identifier::migrate();
 
@@ -214,6 +222,8 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_fs::init())
+        // "Help: Check for Updates". Where it looks and which signature it accepts: tauri.conf.json, plugins.updater.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             app.manage(EditorState::new(app.handle()));
             app.manage(std::sync::Arc::new(jobs::JobManager::new()));
@@ -419,6 +429,18 @@ pub fn run() {
             crate::application::commands::viewer::file_head,
             crate::application::commands::viewer::table_page,
             crate::application::commands::viewer::model_summary,
+            // ═══ Logs, Report Issue, unsaved files (docs/native-port/15 item 6) ═══
+            crate::application::commands::diagnostics::log_write,
+            crate::application::commands::diagnostics::logs_tail,
+            crate::application::commands::diagnostics::logs_folder,
+            crate::application::commands::diagnostics::logs_open,
+            crate::application::commands::diagnostics::backup_write,
+            crate::application::commands::diagnostics::backup_remove,
+            crate::application::commands::diagnostics::backup_list,
+            crate::application::commands::diagnostics::backup_clear,
+            // ═══ New Project (docs/native-port/15 item 7) ═══
+            crate::application::commands::new_project::project_create,
+            crate::application::commands::new_project::project_default_parent,
             // ═══ Studio: project files, secrets, network ═══
             studio_commands::fsx_allow,
             studio_commands::fsx_allow_file,
@@ -516,6 +538,7 @@ pub fn run() {
             ide_shell::ide_shell_status,
             ide_shell::ide_git_bash_path,
             ide_shell::ide_ensure_portable_git,
+            ide_shell::ide_git_info,
             ide_shell::ide_ensure_ripgrep,
             hermes_skills::hermes_integration_status,
             hermes_skills::hermes_skills_list,

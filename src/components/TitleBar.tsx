@@ -108,6 +108,7 @@ const menus: Menu[] = [
         label: 'File',
         items: [
             { label: 'New Text File', shortcut: 'Ctrl+N' },
+            { label: 'New Project...' },
             { label: 'New Window', shortcut: 'Ctrl+Shift+N' },
             { label: 'New Agents Window' },
             { separator: true, label: '' },
@@ -215,6 +216,10 @@ const menus: Menu[] = [
             { label: 'Command Palette...', shortcut: 'Ctrl+Shift+P' },
             { label: 'Show All Commands' },
             { separator: true, label: '' },
+            { label: 'Report Issue' },
+            { label: 'Open Logs Folder' },
+            { separator: true, label: '' },
+            { label: 'Check for Updates...' },
             { label: 'About' },
         ],
     },
@@ -230,6 +235,9 @@ function executeMenuAction(item: string) {
 
     switch (item) {
         // ── File ──────────────────────────────────────────────────────────
+        case 'New Project...':
+            exec?.('dlway.project.new');
+            break;
         case 'New Text File':
         case 'New File':
             exec?.('explorer.newFile');
@@ -484,6 +492,15 @@ function executeMenuAction(item: string) {
         // ── Help ──────────────────────────────────────────────────────────
         case 'Welcome':
             exec?.('workbench.action.showWelcome');
+            break;
+        case 'Report Issue':
+            exec?.('dlway.help.reportIssue');
+            break;
+        case 'Open Logs Folder':
+            exec?.('dlway.help.openLogs');
+            break;
+        case 'Check for Updates...':
+            exec?.('dlway.help.checkForUpdates');
             break;
         case 'About':
             alert(`DLWAY ${APP_VERSION}\nDeep Learning, Your Way.\n\n${AI_ENGINEER_TAGLINE}\n\ndlway.org`);

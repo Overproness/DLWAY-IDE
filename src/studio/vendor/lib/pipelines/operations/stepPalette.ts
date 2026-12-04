@@ -216,7 +216,7 @@ export const STEP_PALETTE: PaletteStep[] = [
   {
     operationId: "data.refreshDrive",
     label: "Refresh from cloud drive",
-    detail: "Follow a file in Google Drive or OneDrive: download it only when it changed",
+    detail: "Follow a file in Google Drive, OneDrive or Dropbox: download it only when it changed",
     icon: "download",
     defaultConfig: (projectId): RefreshDriveAdapterConfig => ({ projectId, provider: "google", accountId: "", fileId: "", fileName: "" }),
   },

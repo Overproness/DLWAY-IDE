@@ -23,10 +23,16 @@ export function microsoftClientId(): string | null {
   return (process.env.NEXT_PUBLIC_MS_CLIENT_ID ?? "").trim() || null;
 }
 
+/** Dropbox's "app key": the public name of the app. There is an "app secret" too, which this code never uses and which must never be put in a NEXT_PUBLIC_ variable. */
+export function dropboxAppKey(): string | null {
+  return (process.env.NEXT_PUBLIC_DROPBOX_APP_KEY ?? "").trim() || null;
+}
+
 /** The addresses a provider needs to reach; a company's network policy has to allow all of them. */
 export const REQUIRED_ORIGINS: Record<DriveProviderId, string[]> = {
   google: ["https://www.googleapis.com", "https://accounts.google.com", "https://apis.google.com"],
   microsoft: ["https://login.microsoftonline.com", "https://graph.microsoft.com"],
+  dropbox: ["https://www.dropbox.com", "https://api.dropboxapi.com", "https://content.dropboxapi.com"],
 };
 
 export type Availability = { ok: true } | { ok: false; reason: string };
@@ -38,7 +44,7 @@ export interface AvailabilityContext {
 }
 
 export function driveAvailability(provider: DriveProviderId, context: AvailabilityContext = {}): Availability {
-  const configured = context.configured ?? (provider === "google" ? googleConfig() !== null : microsoftClientId() !== null);
+  const configured = context.configured ?? (provider === "google" ? googleConfig() !== null : provider === "microsoft" ? microsoftClientId() !== null : dropboxAppKey() !== null);
   if (!configured) return { ok: false, reason: `${PROVIDER_NAME[provider]} is not set up on this copy of DLWAY (its app registration has not been added to the site's settings).` };
   const online = context.online ?? (typeof navigator === "undefined" || navigator.onLine !== false);
   if (!online) return { ok: false, reason: `You're offline. ${PROVIDER_NAME[provider]} needs a connection.` };

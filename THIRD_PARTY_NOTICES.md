@@ -46,7 +46,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | Space Grotesk | SIL Open Font License 1.1 | https://github.com/floriankarsten/space-grotesk |
 | JetBrains Mono | SIL Open Font License 1.1 | https://github.com/JetBrains/JetBrainsMono |
 
-## npm packages (623)
+## npm packages (625)
 
 | Package | Version | Licence |
 | --- | --- | --- |
@@ -201,6 +201,8 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | @tanstack/virtual-core | 3.19.16 | MIT |
 | @tauri-apps/api | 2.10.1 | Apache-2.0 OR MIT |
 | @tauri-apps/plugin-dialog | 2.6.0 | MIT OR Apache-2.0 |
+| @tauri-apps/plugin-process | 2.3.1 | MIT OR Apache-2.0 |
+| @tauri-apps/plugin-updater | 2.10.1 | MIT OR Apache-2.0 |
 | @tensorflow/tfjs | 4.22.0 | Apache-2.0 |
 | @tensorflow/tfjs-backend-cpu | 4.22.0 | Apache-2.0 |
 | @tensorflow/tfjs-backend-webgl | 4.22.0 | Apache-2.0 |
@@ -674,7 +676,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | zustand | 5.0.11 | MIT |
 | zwitch | 2.0.4 | MIT |
 
-## Rust crates (975)
+## Rust crates (977)
 
 | Package | Version | Licence |
 | --- | --- | --- |
@@ -1426,6 +1428,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | tokio-rustls | 0.26.4 | MIT OR Apache-2.0 |
 | tokio-stream | 0.1.18 | MIT |
 | tokio-tungstenite | 0.20.1 | MIT |
+| tokio-tungstenite | 0.24.0 | MIT |
 | tokio-util | 0.7.18 | MIT |
 | toml | 0.8.23 | MIT OR Apache-2.0 |
 | toml | 0.9.11+spec-1.1.0 | MIT OR Apache-2.0 |
@@ -1459,6 +1462,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | tree-sitter-typescript | 0.23.0 | MIT |
 | try-lock | 0.2.5 | MIT |
 | tungstenite | 0.20.1 | MIT OR Apache-2.0 |
+| tungstenite | 0.24.0 | MIT OR Apache-2.0 |
 | twox-hash | 2.1.2 | MIT |
 | typeid | 1.0.3 | MIT OR Apache-2.0 |
 | typenum | 1.19.0 | MIT OR Apache-2.0 |

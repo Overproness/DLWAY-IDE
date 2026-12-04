@@ -4638,7 +4638,7 @@ button, input, textarea, select,
     max-height: min(90vh, 720px);
     overflow: auto;
     border-radius: 16px;
-    border: 1px solid var(--vscode-widget-border, rgba(255, 255, 255, 0.1));
+    border: 1px solid var(--vscode-widget-border, color-mix(in srgb, var(--vscode-foreground) 10%, transparent));
     /* The website's full-screen takeovers glow from the top edge (.hub-glow). */
     background:
         radial-gradient(520px 240px at 50% -120px, color-mix(in srgb, var(--brand-primary) 22%, transparent), transparent 70%),
@@ -4681,7 +4681,7 @@ button, input, textarea, select,
 .ollama-wizard-sub {
     font-size: 13px;
     line-height: 1.55;
-    color: rgba(255, 255, 255, 0.62);
+    color: color-mix(in srgb, var(--vscode-foreground) 62%, transparent);
     margin: 0;
 }
 
@@ -4694,7 +4694,7 @@ button, input, textarea, select,
     padding-left: 1.1rem;
     font-size: 13px;
     line-height: 1.7;
-    color: rgba(255, 255, 255, 0.78);
+    color: color-mix(in srgb, var(--vscode-foreground) 78%, transparent);
 }
 
 .ollama-wizard-actions {
@@ -4731,9 +4731,9 @@ button, input, textarea, select,
 .ollama-wizard-ghost {
     padding: 10px 14px;
     border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
     background: transparent;
-    color: rgba(255, 255, 255, 0.75);
+    color: color-mix(in srgb, var(--vscode-foreground) 75%, transparent);
     font-size: 12px;
     cursor: pointer;
 }
@@ -4781,7 +4781,7 @@ button, input, textarea, select,
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: rgba(255, 255, 255, 0.45);
+    color: color-mix(in srgb, var(--vscode-foreground) 45%, transparent);
     margin-bottom: 6px;
 }
 
@@ -4794,9 +4794,9 @@ button, input, textarea, select,
 .ollama-wizard-chip {
     padding: 6px 12px;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.04);
-    color: rgba(255, 255, 255, 0.7);
+    border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+    background: color-mix(in srgb, var(--vscode-foreground) 4%, transparent);
+    color: color-mix(in srgb, var(--vscode-foreground) 70%, transparent);
     font-size: 11px;
     cursor: pointer;
 }
@@ -4811,9 +4811,9 @@ button, input, textarea, select,
     width: 100%;
     padding: 8px 12px;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(0, 0, 0, 0.35);
-    color: #fff;
+    border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+    background: var(--vscode-input-background, rgba(0, 0, 0, 0.35));
+    color: var(--vscode-input-foreground, var(--vscode-foreground));
     font-size: 13px;
 }
 
@@ -4830,8 +4830,8 @@ button, input, textarea, select,
     text-align: left;
     padding: 10px 12px;
     border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid color-mix(in srgb, var(--vscode-foreground) 8%, transparent);
+    background: color-mix(in srgb, var(--vscode-foreground) 3%, transparent);
     cursor: pointer;
 }
 
@@ -4854,14 +4854,14 @@ button, input, textarea, select,
 .ollama-wizard-model-meta {
     display: block;
     font-size: 10px;
-    color: rgba(255, 255, 255, 0.45);
+    color: color-mix(in srgb, var(--vscode-foreground) 45%, transparent);
     margin-top: 2px;
 }
 
 .ollama-wizard-model-desc {
     display: block;
     font-size: 11px;
-    color: rgba(255, 255, 255, 0.55);
+    color: color-mix(in srgb, var(--vscode-foreground) 55%, transparent);
     margin-top: 4px;
     line-height: 1.4;
 }
@@ -4877,6 +4877,35 @@ button, input, textarea, select,
     font-weight: 600;
     color: var(--vscode-testing-iconPassed, #49d3a1);
 }
+/* First-run setup (src/components/onboarding/FirstRunSetup.tsx): the step list under the title. */
+.first-run-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.first-run-step {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+    background: transparent;
+    color: color-mix(in srgb, var(--vscode-foreground) 60%, transparent);
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.first-run-step.is-done {
+    color: var(--vscode-foreground);
+}
+
+.first-run-step.is-current {
+    border-color: color-mix(in srgb, var(--brand-primary) 60%, transparent);
+    background: var(--brand-soft);
+    color: var(--vscode-foreground);
+    font-weight: 600;
+}
+
 /* ── Branded loading splash (src/components/LoadingSplash.tsx) ──────────────
    Matches brand/Artwork/Desktop splash. Sits below the title bar so the
    window can still be dragged or closed while something big loads. */

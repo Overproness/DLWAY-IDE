@@ -46,7 +46,7 @@ export interface DataHubCommandPaletteProps {
   onImportFromUrl: () => void;
   onImportFromKaggle: () => void;
   onImportFromCloud: () => void;
-  onImportFromDrive: (provider: "google" | "microsoft") => void;
+  onImportFromDrive: (provider: "google" | "microsoft" | "dropbox") => void;
   onOpenConnections: () => void;
   onOpenJobs: () => void;
   onOpenModel: () => void;
@@ -218,6 +218,7 @@ export function DataHubCommandPalette(props: DataHubCommandPaletteProps) {
       { id: "action:cloud", group: "actions", label: "Import from a cloud bucket", icon: <Glyph>☁</Glyph>, keywords: "s3 gcs azure r2 minio wasabi backblaze object storage", run: props.onImportFromCloud },
       { id: "action:gdrive", group: "actions", label: "Import from Google Drive", icon: <Glyph>GD</Glyph>, keywords: "google sheets docs drive spreadsheet", run: () => props.onImportFromDrive("google") },
       { id: "action:onedrive", group: "actions", label: "Import from OneDrive", icon: <Glyph>OD</Glyph>, keywords: "microsoft office 365 sharepoint excel onedrive", run: () => props.onImportFromDrive("microsoft") },
+      { id: "action:dropbox", group: "actions", label: "Import from Dropbox", icon: <Glyph>DX</Glyph>, keywords: "dropbox files folders", run: () => props.onImportFromDrive("dropbox") },
       { id: "action:record", group: "actions", label: "Record from a sensor…", icon: <Glyph accent>●</Glyph>, hint: "USB, Bluetooth, MQTT or simulator", keywords: "arduino esp32 serial usb iot sensor stream device record live bluetooth ble mqtt broker websocket binary", run: () => useRecorder.getState().openSetup() },
       { id: "action:imagelab", group: "actions", label: "Open Image Lab", icon: <Glyph>◩</Glyph>, hint: "edges, thresholds, camera", keywords: "opencv canny sobel edge detection camera webcam threshold blur", run: () => useLabs.getState().openImage() },
       { id: "screen:library", group: "screens", label: "Dataset library", icon: <Glyph>☰</Glyph>, hint: "home", run: props.onGoHome },

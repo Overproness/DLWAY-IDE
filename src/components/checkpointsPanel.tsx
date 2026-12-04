@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { listCheckpoints, rollbackToCheckpoint, deleteCheckpoint, type Checkpoint, getCheckpointDiff } from '../infrastructure/gitCheckpoints';
+import { confirmed } from '../infrastructure/tauri/confirm';
 
 const CheckpointsPanel: React.FC = () => {
     const [checkpoints, setCheckpoints] = useState<Checkpoint[]>([]);
@@ -25,7 +26,7 @@ const CheckpointsPanel: React.FC = () => {
     }, []);
 
     const handleRollback = async (checkpointId: string) => {
-        if (!confirm(`Rollback to checkpoint "${checkpointId}"? This will create a new commit reverting all changes.`)) {
+        if (!await confirmed(`Rollback to checkpoint "${checkpointId}"? This will create a new commit reverting all changes.`)) {
             return;
         }
 
@@ -42,7 +43,7 @@ const CheckpointsPanel: React.FC = () => {
     };
 
     const handleDelete = async (checkpointId: string) => {
-        if (!confirm(`Delete checkpoint "${checkpointId}"? This only removes the checkpoint tag, not the commit.`)) {
+        if (!await confirmed(`Delete checkpoint "${checkpointId}"? This only removes the checkpoint tag, not the commit.`)) {
             return;
         }
 

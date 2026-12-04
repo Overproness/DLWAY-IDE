@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { useAccountStore } from "@/lib/account-store";
 import { applyFileChanges, getWorkspace } from "@/lib/workspace-store";
+import { OWN_COMPUTE_LABEL } from "./computeOptions";
 import {
   connectionLabel,
   jupyterEndpoint,
@@ -568,7 +569,7 @@ export const useRemoteRuntimeStore = create<RemoteRuntimeState>((set, get) => ({
 
 export function remoteRuntimeSummary() {
   const state = useRemoteRuntimeStore.getState();
-  if (!state.config) return { attached: false as const, label: "Browser Python" };
+  if (!state.config) return { attached: false as const, label: OWN_COMPUTE_LABEL };
   return {
     attached: true as const,
     label: connectionLabel(state.config),

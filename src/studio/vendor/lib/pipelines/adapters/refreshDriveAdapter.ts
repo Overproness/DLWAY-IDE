@@ -1,10 +1,11 @@
-// Refreshes a table from a file in Google Drive or OneDrive and publishes it as the next version of a dataset — a source that follows the file. Each run looks at the file's revision; when
+// Refreshes a table from a file in Google Drive, OneDrive or Dropbox and publishes it as the next version of a dataset — a source that follows the file. Each run looks at the file's revision; when
 // that is the revision the last SUCCESSFUL run delivered, nothing is downloaded and the step ends without an output (or hands on what it delivered then). Otherwise it reads the file and
 // publishes it when its content differs from what was delivered.
 //
 // The step names the account by its id, never a token: the sign-in is kept in this browser, is read when the step runs, and is sent to the drive and nowhere else. An exported or shared
 // pipeline carries no account. Honest limits: one table file (a Google Sheet comes as an Excel workbook or CSV) up to 100 MB; it runs in the browser, so nothing is refreshed while Studio is
-// closed; a Google sign-in lasts about an hour and a Microsoft one 24, after which a run stops until the person signs in again (nothing signs in by itself).
+// closed; a Google sign-in lasts about an hour and a Microsoft one 24, after which a run stops until the person signs in again (nothing signs in by itself); a Dropbox one renews itself with its
+// refresh token until it is 30 days unused.
 
 import { hashBlob } from "@/lib/dataHub/storage/hash";
 import { deliverFile, deliverUnchanged } from "../data/deliverFile";
@@ -15,7 +16,7 @@ import { MAX_FETCH_BYTES } from "./fetchUrlAdapter";
 
 export interface RefreshDriveAdapterConfig {
   projectId: string;
-  provider: "google" | "microsoft";
+  provider: "google" | "microsoft" | "dropbox";
   /** The signed-in account this browser holds. Never a token. */
   accountId: string;
   /** Shown on the step (the account itself may be on another device). */

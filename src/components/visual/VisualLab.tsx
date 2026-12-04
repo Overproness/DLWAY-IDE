@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../../store';
 import NeuralSummaryView from './NeuralSummaryView';
+import { confirmed } from '../../infrastructure/tauri/confirm';
 
 // --- Custom Nodes ---
 
@@ -699,8 +700,8 @@ const VisualLabInner: React.FC<{ isInline?: boolean; editorOverlay?: boolean }> 
                         <span style={{ fontSize: '12px' }}>{isSplitView ? "Merge" : "Split"}</span>
                     </button>
                     <button
-                        onClick={() => {
-                            if (confirm('Clear entire canvas?')) {
+                        onClick={async () => {
+                            if (await confirmed('Clear entire canvas?')) {
                                 setNodes([]);
                                 setEdges([]);
                             }

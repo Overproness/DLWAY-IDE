@@ -27,7 +27,7 @@ export function importName(item: Pick<DriveItem, "name" | "mimeType">, exportAs?
 /** Why an item can't be imported, or null. */
 export function blockedReason(item: Pick<DriveItem, "mimeType" | "canDownload" | "folder">): string | null {
   if (item.folder) return "Folders are taken as the files inside them.";
-  if (item.canDownload === false) return "The owner of this file turned off downloading for viewers.";
+  if (item.canDownload === false) return "The owner of this file turned off downloading for viewers, or it is an online-only document (a Paper doc, for example).";
   return unsupportedReason(item.mimeType);
 }
 

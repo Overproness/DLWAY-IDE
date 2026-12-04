@@ -79,7 +79,7 @@ export interface BucketRef {
   importedAt: number;
 }
 
-export type DriveProviderId = "google" | "microsoft";
+export type DriveProviderId = "google" | "microsoft" | "dropbox";
 
 /** One file of a cloud drive as it was when a dataset was made from it. Never holds a token, a download address or a resource key. */
 export interface DriveItemRef {
@@ -91,7 +91,7 @@ export interface DriveItemRef {
   path: string;
   mimeType?: string;
   size: number;
-  /** What identifies the content that was read: Google's head revision (a binary file) or modified time (a Google-native one), OneDrive's cTag. */
+  /** What identifies the content that was read: Google's head revision (a binary file) or modified time (a Google-native one), OneDrive's cTag, Dropbox's rev. */
   revision: string | null;
   checksum?: { kind: "sha256" | "md5" | "quickXor" | "sha1"; value: string };
   modifiedTime: string | null;
@@ -103,7 +103,7 @@ export interface DriveItemRef {
   hash?: ContentHash;
 }
 
-/** Where a Google Drive or OneDrive dataset came from. See DatasetVersion.driveRef. */
+/** Where a Google Drive, OneDrive or Dropbox dataset came from. See DatasetVersion.driveRef. */
 export interface DriveRef {
   provider: DriveProviderId;
   /** The account record this browser holds (lib/cloudDrive/accounts.ts). Empty on a dataset that came in from a bundle. */

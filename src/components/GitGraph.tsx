@@ -3,6 +3,7 @@ import { invoke } from '../tauri_bridge';
 import { useStore } from '../store';
 import yggdrasilImg from '../assets/yggdrasil.png';
 import cherryBlossomImg from '../assets/cherry_blossom.png';
+import { confirmed } from '../infrastructure/tauri/confirm';
 
 interface GitCommit {
     hash: string;
@@ -637,7 +638,7 @@ const GitGraph: React.FC = () => {
                     <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
                         <button
                             onClick={async () => {
-                                if (confirm("Revert this commit?")) {
+                                if (await confirmed("Revert this commit?")) {
                                     try {
                                         await invoke('git_revert', { hash: selectedNode.id });
                                         fetchHistory();

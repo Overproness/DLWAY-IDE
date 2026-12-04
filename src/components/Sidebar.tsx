@@ -5,6 +5,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { List } from 'react-window';
 import ErrorBoundary from './ErrorBoundary';
 import ProjectSpecsSidebar from './ProjectSpecsSidebar';
+import { confirmed } from '../infrastructure/tauri/confirm';
 
 const SearchView = lazy(() => import('./SearchView'));
 const ExtensionsView = lazy(() => import('./ExtensionsView'));
@@ -547,7 +548,7 @@ const Sidebar: React.FC = () => {
                 id: 'cm-delete', fn: async () => {
                     const ctx = (window as any).__explorerContext;
                     if (!ctx) return;
-                    const confirmDelete = window.confirm(`Delete '${ctx.name}'?`);
+                    const confirmDelete = await confirmed(`Delete '${ctx.name}'?`);
                     if (!confirmDelete) return;
                     try {
                         await invoke('delete_path', { path: ctx.path });

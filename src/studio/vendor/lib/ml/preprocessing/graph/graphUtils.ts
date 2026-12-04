@@ -36,6 +36,28 @@ export function topologicalSort(
   return order;
 }
 
+// A card is 242 px wide and up to about 170 px tall.
+const CARD_CLEARANCE = { x: 260, y: 180 };
+
+/** Whether a card at `position` would sit on one of `nodes`. */
+export function overlapsNode(nodes: PrepFlowNode[], position: { x: number; y: number }): boolean {
+  return nodes.some(
+    (n) =>
+      Math.abs(n.position.x - position.x) < CARD_CLEARANCE.x &&
+      Math.abs(n.position.y - position.y) < CARD_CLEARANCE.y,
+  );
+}
+
+/** Where a step reading from a node at `from` goes: to its right, and below whatever already sits there, so one card is never drawn on top of another. */
+export function spotAfter(
+  nodes: PrepFlowNode[],
+  from: { x: number; y: number },
+): { x: number; y: number } {
+  const spot = { x: from.x + 290, y: from.y };
+  while (overlapsNode(nodes, spot)) spot.y += CARD_CLEARANCE.y + 10;
+  return spot;
+}
+
 /** All nodes reachable forward from `nodeId` (exclusive), via BFS — used to mark downstream
  *  nodes not_configured/stale when an upstream edge is removed or a node's params change. */
 export function getDescendantIds(edges: Edge[], nodeId: string): string[] {

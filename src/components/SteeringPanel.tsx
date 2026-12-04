@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useStore } from '../store';
 import type * as MonacoType from 'monaco-editor';
+import { confirmed } from '../infrastructure/tauri/confirm';
 
 interface SteeringFile {
     name: string;
@@ -132,7 +133,7 @@ const SteeringPanel: React.FC = () => {
     };
 
     const deleteFile = async (f: SteeringFile) => {
-        if (!confirm(`Delete steering file "${f.name}"?`)) return;
+        if (!await confirmed(`Delete steering file "${f.name}"?`)) return;
         await invoke('delete_path', { path: f.path }).catch(() => null);
         if (selected?.path === f.path) setSelected(null);
         await load();

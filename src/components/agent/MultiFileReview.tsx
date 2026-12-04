@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { useStore } from '../../store';
 import { invoke } from '../../tauri_bridge';
+import { confirmed } from '../../infrastructure/tauri/confirm';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  MultiFileReview — Cursor / Antigravity-style review carousel that pops
@@ -118,7 +119,7 @@ const MultiFileReview: React.FC = () => {
 
     const onRevertAll = useCallback(async () => {
         if (!lastCheckpoint) return;
-        const ok = window.confirm(
+        const ok = await confirmed(
             `Roll back all ${edits.length} files to the checkpoint?\n\nThis cannot be undone.`,
         );
         if (!ok) return;

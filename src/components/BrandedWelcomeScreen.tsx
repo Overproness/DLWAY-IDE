@@ -12,6 +12,7 @@ const PILLARS = AI_ENGINEER_PILLARS;
 const PILLAR_ICONS = ['shield', 'beaker', 'sparkle'] as const;
 
 const START_ACTIONS = [
+    { label: 'New Project…', desc: 'Iris, digits, data science or empty, ready to run', icon: 'new-folder', cmd: 'dlway.project.new' },
     { label: 'New File…', desc: 'Start an empty file', icon: 'new-file', cmd: 'explorer.newFile' },
     { label: 'Open Folder…', desc: 'Open a project from your computer', icon: 'folder-opened', cmd: 'explorer.openFolder' },
     { label: 'PyTorch ML Studio', desc: 'Train and compare models on your GPU', icon: 'beaker', cmd: 'pytorch.mlStudio' },

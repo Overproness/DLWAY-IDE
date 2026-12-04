@@ -1,13 +1,15 @@
 "use client";
 
 // Settings of "Refresh from cloud drive": which signed-in account (kept in this browser; the step keeps only its id) and which file. The file is chosen from those already imported, from
-// Google's picker, or by browsing OneDrive, so nobody types an id.
+// Google's picker, or by browsing OneDrive or Dropbox, so nobody types an id.
 
 import { useEffect, useId, useMemo, useState } from "react";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { hubSelectClass } from "@/components/studio/datahub/ui/hub";
 import { DriveSignInAgain } from "@/components/studio/datahub/DriveSignInAgain";
+import { listChildrenPage as listDropboxPage } from "@/lib/cloudDrive/dropbox/api";
+import { dropboxToken } from "@/lib/cloudDrive/dropbox/auth";
 import { googleToken } from "@/lib/cloudDrive/google/auth";
 import { choiceFor, exportChoices, GOOGLE_SHEET } from "@/lib/cloudDrive/google/exportFormats";
 import { openGooglePicker, prepareGooglePicker } from "@/lib/cloudDrive/google/picker";
@@ -97,9 +99,13 @@ export function RefreshDriveForm({ config, update }: { config: RefreshDriveAdapt
   const folder = path[path.length - 1] ?? null;
   const listingKey = `${config.accountId}|${folder?.id ?? "root"}`;
   useEffect(() => {
-    if (!browsing || provider !== "microsoft" || !config.accountId) return;
+    if (!browsing || provider === "google" || !config.accountId) return;
     let cancelled = false;
-    listChildrenPage(folder, { accountId: config.accountId, token: () => microsoftToken(config.accountId, !!folder?.shared) })
+    const page =
+      provider === "dropbox"
+        ? listDropboxPage(folder, { accountId: config.accountId, token: (force) => dropboxToken(config.accountId, { force }) })
+        : listChildrenPage(folder, { accountId: config.accountId, token: () => microsoftToken(config.accountId, !!folder?.shared) });
+    page
       .then((page) => !cancelled && setListing({ key: listingKey, items: page.items }))
       .catch((error) => !cancelled && fail(error));
     return () => {
@@ -113,7 +119,7 @@ export function RefreshDriveForm({ config, update }: { config: RefreshDriveAdapt
   return (
     <>
       <p className="text-xs text-muted-foreground">
-        Follows one file in Google Drive or OneDrive. Each run looks at the file&rsquo;s revision; when it changed since the last successful run, the file is downloaded and published as the next version of a dataset. When it did not, nothing is downloaded.
+        Follows one file in Google Drive, OneDrive or Dropbox. Each run looks at the file&rsquo;s revision; when it changed since the last successful run, the file is downloaded and published as the next version of a dataset. When it did not, nothing is downloaded.
       </p>
 
       <div className="space-y-1">
@@ -128,6 +134,7 @@ export function RefreshDriveForm({ config, update }: { config: RefreshDriveAdapt
         >
           <option value="google">Google Drive</option>
           <option value="microsoft">OneDrive</option>
+          <option value="dropbox">Dropbox</option>
         </select>
       </div>
 
@@ -184,14 +191,14 @@ export function RefreshDriveForm({ config, update }: { config: RefreshDriveAdapt
             </button>
           ) : (
             <button type="button" className={BUTTON} onClick={() => setBrowsing((open) => !open)}>
-              {browsing ? "Close browser" : "Browse OneDrive…"}
+              {browsing ? "Close browser" : `Browse ${PROVIDER_NAME[provider]}…`}
             </button>
           )}
-          {browsing && provider === "microsoft" && (
+          {browsing && provider !== "google" && (
             <div className="space-y-1 rounded-md border border-border p-2">
               <div className="flex flex-wrap gap-1 font-mono text-[10px] text-muted-foreground">
                 <button type="button" className="hover:text-foreground" onClick={() => setPath([])}>
-                  My files
+                  {provider === "dropbox" ? "Dropbox" : "My files"}
                 </button>
                 {path.map((p, i) => (
                   <button key={p.id} type="button" className="hover:text-foreground" onClick={() => setPath(path.slice(0, i + 1))}>
@@ -236,7 +243,7 @@ export function RefreshDriveForm({ config, update }: { config: RefreshDriveAdapt
       )}
 
       <p className="text-[10px] leading-snug text-muted-foreground">
-        One table file up to 100 MB. It runs in your browser with the sign-in kept here, so nothing is refreshed while Studio is closed. A Google sign-in lasts about an hour and a Microsoft one 24 hours; after that a run stops until you sign in again.
+        One table file up to 100 MB. It runs in your browser with the sign-in kept here, so nothing is refreshed while Studio is closed. A Google sign-in lasts about an hour and a Microsoft one 24 hours, after which a run stops until you sign in again; a Dropbox one renews itself and is forgotten after 30 days without use.
       </p>
 
       <div className="space-y-2">

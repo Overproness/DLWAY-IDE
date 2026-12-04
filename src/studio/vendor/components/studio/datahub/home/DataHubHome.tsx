@@ -98,7 +98,7 @@ export interface DataHubHomeProps {
   onImportUrl: () => void;
   onImportCloud: () => void;
   /** Opens the wizard on Google Drive or OneDrive. */
-  onImportDrive: (provider: "google" | "microsoft") => void;
+  onImportDrive: (provider: "google" | "microsoft" | "dropbox") => void;
   onOpenConnections: () => void;
   onOpenJobs: () => void;
   onOpenModel: () => void;
@@ -1122,7 +1122,7 @@ function FirstRun({
         <HubButton variant="ghost" size="lg" onClick={onImportCloud} title="Amazon S3 or any S3-compatible bucket: your browser reads it directly">
           Cloud bucket
         </HubButton>
-        {(["google", "microsoft"] as const).map((provider) => {
+        {(["google", "microsoft", "dropbox"] as const).map((provider) => {
           const availability = driveAvailability(provider);
           return (
             <HubButton key={provider} variant="ghost" size="lg" disabled={!availability.ok} onClick={() => onImportDrive(provider)} title={availability.ok ? `Choose files from your ${PROVIDER_NAME[provider]}: your browser reads them directly` : availability.reason}>

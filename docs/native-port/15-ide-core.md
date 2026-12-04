@@ -33,6 +33,32 @@ It does not depend on the native-port plans and touches mostly `src/components/`
   when the environment is not DLWAY's), the DAP order fixed for it (breakpoints and `configurationDone` after
   `initialized`), breakpoints sent per file. Seen in the real window: F5 stopped at a breakpoint in a function, stack
   `add:3`, `<module>:5`, variables `a=40 b=2 total=42`; Continue ran to the end.
+- **5:** the IDE's own notebook editor instead of JupyterLab (nothing to install): `domain/notebook/nbformat.ts` (read,
+  write, outputs; 4 tests), `application/notebook/{kernelSession,notebookKernels}.ts` (a kernel per open notebook on
+  DLWAY's local Jupyter server, plan 06), `components/notebook/NotebookEditor.tsx` (code cells in Monaco, Shift+Enter
+  and Ctrl+Enter, Markdown cells, Run All, Interrupt, Restart, Clear Outputs, move and delete cells, Save). Seen in the
+  real window: a notebook ran (print and a result, a matplotlib figure as PNG, a traceback) and was saved as nbformat
+  4.5 with its outputs. Not yet: ipywidgets/comms, cell drag and drop, JupyterLab as an alternative.
+- **6:** `domain/services/diagnostics.rs`: one log file a day in `<DLWAY home>/logs` (14 kept) from Rust's `tracing`,
+  panics and the window's errors; "Help: Open Logs Folder"; "Help: Report Issue" (version, system and the log's last
+  lines shown in a tab before a prefilled GitHub issue page opens). Unsaved text of file and notebook tabs is kept in
+  `<DLWAY home>/backups` until saved or closed (`application/editor/hotExit.ts`). Seen in the real window: the log file
+  is written; a modified notebook got a backup; after the app was killed, the next start asked and brought the text
+  back. Found on the way: the dialog plugin replaces `window.confirm` with a version that returns a promise, which is
+  always true, so 18 questions in the IDE ("Delete 'x'?", discard changes, roll back a checkpoint...) went ahead
+  whatever the answer. All now await `infrastructure/tauri/confirm.ts`.
+- **7:** `domain/workspace/new_project.rs` (templates empty, Python data science, Iris with its data, digits with a
+  PyTorch script; 1 test), `NewProjectDialog.tsx` from File → New Project…, the Welcome page and the palette: name,
+  parent folder, template, `git init`, and a DLWAY environment made in the project when asked. The new folder is
+  trusted (DLWAY made it). Seen in the real window: the Iris project with Git, its notebook open.
+- **8:** `components/onboarding/FirstRunSetup.tsx` replaces the two old wizards: look (DLWAY Dark/Light or any theme,
+  VS Code or Cursor keys), AI (a local Ollama model, a cloud key into the system keychain, or no AI), Python (what was
+  found, or that DLWAY can download it per project), Git (which one, or that DLWAY is fetching its own copy), then New
+  Project / Open Folder. Every step can be skipped; "DLWAY: Run First-Time Setup" opens it again. The Ollama model
+  window opens from the AI step only.
+- **9:** the updater was set up before this plan ran (plugin started, public key and release address in
+  `tauri.conf.json`, `latest.json` and signatures from `release.yml`, "Help: Check for Updates"). Left: the check
+  against a published test release, which needs the owner's push and signing secret.
 
 Also from plan 05: the package search box, exporting an environment, and making the old ML Studio use the project's
 environment (or retiring it, decision N-6 of this folder).

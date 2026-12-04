@@ -11,6 +11,7 @@ import type { KbIndex, PageMeta } from '../../../domain/modules/knowledgeBase';
 import ModulePanelShell, { PanelEmptyState, PanelErrorBanner, PanelSpinner } from '../ModulePanelShell';
 import PageEditor from './PageEditor';
 import PagePreview from './PagePreview';
+import { confirmed } from '../../../infrastructure/tauri/confirm';
 
 const KnowledgeBasePanel: React.FC = () => {
     const activeModulePanel = useStore((s) => s.activeModulePanel);
@@ -53,7 +54,7 @@ const KnowledgeBasePanel: React.FC = () => {
     const openPage = useCallback(
         async (path: string) => {
             if (!activeRoot) return;
-            if (dirty && !window.confirm('Discard unsaved changes?')) return;
+            if (dirty && !await confirmed('Discard unsaved changes?')) return;
             try {
                 const page = await knowledgeBaseRepository.readPage(activeRoot, path);
                 setCurrentPath(path);
@@ -122,7 +123,7 @@ const KnowledgeBasePanel: React.FC = () => {
                 return;
             }
             if (!activeRoot) return;
-            if (!window.confirm(`"${title}" doesn't exist yet. Create it?`)) return;
+            if (!await confirmed(`"${title}" doesn't exist yet. Create it?`)) return;
             try {
                 const result = await knowledgeBaseRepository.createPage(activeRoot, '', title, `# ${title}\n\n`);
                 await refresh();

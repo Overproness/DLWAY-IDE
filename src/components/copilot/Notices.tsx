@@ -7,6 +7,7 @@ import { approvePendingPlan, rejectPendingPlan, startWebuiLogin, toggleWebuiWind
 import { basename, formatDuration } from '../../domain/chat/chatFormat';
 import { showToast } from '../ToastManager';
 import { Icon, IconButton } from './primitives';
+import { confirmed } from '../../infrastructure/tauri/confirm';
 
 const PlanNotice: React.FC = () => {
     const plan = useChatRuntime((s) => s.pendingPlan);
@@ -75,7 +76,7 @@ const TurnSummaryNotice: React.FC = () => {
         st.setLastAgentCheckpoint(null);
     };
     const undo = async () => {
-        if (!window.confirm('Undo every file change from the last agent turn?')) return;
+        if (!await confirmed('Undo every file change from the last agent turn?')) return;
         setBusy(true);
         const res = await useStore.getState().rollbackLastAgentCheckpoint();
         setBusy(false);

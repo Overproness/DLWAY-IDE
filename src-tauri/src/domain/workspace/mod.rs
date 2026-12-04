@@ -5,6 +5,7 @@ pub mod attachment_gist;
 pub mod attachment_manager;
 pub mod ide_shell;
 pub mod kairos;
+pub mod new_project;
 pub mod specs_db;
 pub mod stop_hooks;
 pub mod test_runner_service;

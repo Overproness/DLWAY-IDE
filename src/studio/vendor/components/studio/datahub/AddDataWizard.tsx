@@ -8,8 +8,8 @@
 // What's real:
 //  - Sources: My computer (files or a folder), From URL (a browser fetch — CORS-friendly hosts
 //    only), Kaggle, Hugging Face (browser-direct: download Parquet or query it in place), Google
-//    Drive and OneDrive (browser-direct sign-in, pick files, download; wizard/GoogleDriveSource.tsx
-//    and OneDriveSource.tsx), Cloud bucket (browser-direct: Amazon S3 and S3-compatible stores, Google Cloud Storage with an HMAC
+//    Drive, OneDrive and Dropbox (browser-direct sign-in, pick files, download; wizard/GoogleDriveSource.tsx,
+//    OneDriveSource.tsx and DropboxSource.tsx), Cloud bucket (browser-direct: Amazon S3 and S3-compatible stores, Google Cloud Storage with an HMAC
 //    key; Azure Blob is not built yet), Paste table, and Database (hands off to Connections).
 //  - Duplicate detection: each file is content-hashed before upload and checked against this
 //    project's blob index — "Link it" creates a dataset over the existing blob (no bytes copied),
@@ -47,6 +47,8 @@ import { HuggingFaceSource } from "./wizard/HuggingFaceSource";
 import { CloudBucketSource } from "./wizard/CloudBucketSource";
 import { GoogleDriveSource } from "./wizard/GoogleDriveSource";
 import { OneDriveSource } from "./wizard/OneDriveSource";
+import { DropboxSource } from "./wizard/DropboxSource";
+import { DRIVE_SOURCE_ID } from "./driveSourceIds";
 import { driveAvailability } from "@/lib/cloudDrive/config";
 import { parseDriveLink } from "@/lib/cloudDrive/links";
 import { downloadDriveForReview, wantsDriveParseStep } from "@/lib/cloudDrive/reviewDownload";
@@ -74,7 +76,7 @@ import { ImportPaceControls, ImportProgressLine } from "./ui/ImportProgress";
 import { getDownloadLimit } from "@/lib/net/importPace";
 import { readBody } from "@/lib/net/readBody";
 
-export type AddDataSource = "computer" | "url" | "kaggle" | "huggingface" | "cloud" | "googledrive" | "onedrive" | "paste" | "generate" | "web" | "connector" | "samples" | "stream";
+export type AddDataSource = "computer" | "url" | "kaggle" | "huggingface" | "cloud" | "googledrive" | "onedrive" | "dropbox" | "paste" | "generate" | "web" | "connector" | "samples" | "stream";
 type WizardStep = 1 | 2 | 3 | 4;
 type UploadRowStatus = "checking" | "duplicate" | "needs-password" | "pending-options" | "uploading" | "done" | "linked" | "error" | "cancelled";
 
@@ -159,6 +161,7 @@ const SOURCES: { id: AddDataSource | "database" | "huggingface" | "cloud"; label
   { id: "cloud", label: "Cloud bucket", glyph: "☁", description: "Amazon S3, R2, MinIO, Backblaze, Wasabi, Google Cloud Storage; your browser reads it directly. Azure Blob is not supported yet" },
   { id: "googledrive", label: "Google Drive", glyph: "GD", description: "choose files in Google's picker, or paste a share link; Sheets and Docs come in as Excel and Word" },
   { id: "onedrive", label: "OneDrive", glyph: "OD", description: "browse your files or paste a share link; personal, work and school accounts" },
+  { id: "dropbox", label: "Dropbox", glyph: "DX", description: "browse your files and folders; your browser reads them straight from Dropbox" },
   { id: "database", label: "Database", glyph: "⛁", description: "Postgres, Snowflake, BigQuery… tables become datasets" },
   { id: "paste", label: "Paste table", glyph: "⎘", description: "CSV or TSV text copied from anywhere" },
   { id: "generate", label: "Make a table", glyph: "✦", description: "a blank table with chosen columns, or random data with a seed" },
@@ -166,9 +169,9 @@ const SOURCES: { id: AddDataSource | "database" | "huggingface" | "cloud"; label
   { id: "connector", label: "Custom connector", glyph: "⌬", description: "a source described in a small JSON file, for an API DLWAY does not ship with" },
 ];
 
-const SOURCE_LABEL: Record<AddDataSource, string> = { computer: "My computer", url: "From URL", kaggle: "Kaggle", huggingface: "Hugging Face", cloud: "Cloud bucket", googledrive: "Google Drive", onedrive: "OneDrive", paste: "Paste table", generate: "Make a table", web: "Web page by example", connector: "Custom connector", samples: "Sample datasets", stream: "Live stream / device" };
+const SOURCE_LABEL: Record<AddDataSource, string> = { computer: "My computer", url: "From URL", kaggle: "Kaggle", huggingface: "Hugging Face", cloud: "Cloud bucket", googledrive: "Google Drive", onedrive: "OneDrive", dropbox: "Dropbox", paste: "Paste table", generate: "Make a table", web: "Web page by example", connector: "Custom connector", samples: "Sample datasets", stream: "Live stream / device" };
 
-const DRIVE_SOURCES: Partial<Record<AddDataSource, DriveProviderId>> = { googledrive: "google", onedrive: "microsoft" };
+const DRIVE_SOURCES: Partial<Record<AddDataSource, DriveProviderId>> = { googledrive: "google", onedrive: "microsoft", dropbox: "dropbox" };
 
 /** Why a source can't be chosen here, if it can't: a drive that isn't set up, offline, or blocked by policy. */
 function sourceDisabled(entry: (typeof SOURCES)[number]): string | undefined {
@@ -709,7 +712,7 @@ export function AddDataWizard({ onClose: dismiss, addFile, addFolderDataset, add
     if (id === "kaggle") setKagglePanelOpen(true);
     if (id === "huggingface") setHfPanelOpen(true);
     if (id === "cloud") setCloudPanelOpen(true);
-    if (id === "googledrive" || id === "onedrive") setDrivePanelOpen(true);
+    if (id === "googledrive" || id === "onedrive" || id === "dropbox") setDrivePanelOpen(true);
     setStep(2);
   };
 
@@ -982,6 +985,8 @@ export function AddDataWizard({ onClose: dismiss, addFile, addFolderDataset, add
                     <SourcePills source={source} onChoose={chooseSource} />
                     {source === "googledrive" ? (
                       <GoogleDriveSource key={driveLink ?? "google"} initialLink={driveLink ?? undefined} onAccountChange={setDriveAccount} onImport={importFromDrive} />
+                    ) : source === "dropbox" ? (
+                      <DropboxSource onAccountChange={setDriveAccount} onImport={importFromDrive} />
                     ) : (
                       <OneDriveSource key={driveLink ?? "microsoft"} initialLink={driveLink ?? undefined} onAccountChange={setDriveAccount} onImport={importFromDrive} />
                     )}
@@ -1127,7 +1132,7 @@ export function AddDataWizard({ onClose: dismiss, addFile, addFolderDataset, add
                               size="sm"
                               onClick={() => {
                                 setDriveLink(urlInput.trim());
-                                void chooseSource(driveUrl.provider === "google" ? "googledrive" : "onedrive");
+                                void chooseSource(DRIVE_SOURCE_ID[driveUrl.provider]);
                               }}
                             >
                               Open in {PROVIDER_NAME[driveUrl.provider]} →

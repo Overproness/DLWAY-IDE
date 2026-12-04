@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '../../tauri_bridge';
 import { useStore } from '../../store';
 import {
@@ -8,6 +8,7 @@ import {
   filterPresets,
 } from '../../lib/ollamaPresets';
 import { getKeybindingLabel } from '../../application/keybindings/keybindingService';
+import { OLLAMA_SETUP_CLOSED_EVENT, OLLAMA_SETUP_EVENT } from '../../application/onboarding/firstRun';
 
 type Step = 'intro' | 'detect' | 'pick' | 'pull' | 'done';
 type RamTier = (typeof OLLAMA_RAM_TIERS)[number]['id'];
@@ -51,14 +52,21 @@ const OllamaFirstLaunchWizard: React.FC = () => {
 
   const maxRam = OLLAMA_RAM_TIERS.find((t) => t.id === ramTier)?.maxGb ?? 16;
 
+  // Opened from the first-run setup's AI step ("Download a model…"), no longer on its own at start
+  // (docs/native-port/15 item 8). The setup re-checks Ollama when this one closes.
   useEffect(() => {
-    try {
-      if (localStorage.getItem(OLLAMA_WIZARD_KEY) === '1') return;
-    } catch {
-      return;
-    }
-    setOpen(true);
+    const show = () => {
+      setStep('intro');
+      setOpen(true);
+    };
+    window.addEventListener(OLLAMA_SETUP_EVENT, show);
+    return () => window.removeEventListener(OLLAMA_SETUP_EVENT, show);
   }, []);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) window.dispatchEvent(new Event(OLLAMA_SETUP_CLOSED_EVENT));
+    wasOpen.current = open;
+  }, [open]);
 
   const loadCatalog = useCallback(async (q: string) => {
     try {

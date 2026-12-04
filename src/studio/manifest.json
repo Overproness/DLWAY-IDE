@@ -61,7 +61,9 @@
   ],
   "alsoCopy": [
     "app/globals.css",
-    "lib/dataHub/parse/ocr/tesseract-umd.d.ts"
+    "lib/dataHub/parse/ocr/tesseract-umd.d.ts",
+    "lib/content/docs.ts",
+    "lib/content/tutorials.ts"
   ],
   "public": [
     "tfjs-worker.js",

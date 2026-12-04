@@ -78,6 +78,8 @@
     "@tanstack/react-virtual": "^3.14.31",
     "@tauri-apps/api": "~2.10.0",
     "@tauri-apps/plugin-dialog": "^2.6.0",
+    "@tauri-apps/plugin-process": "~2.3",
+    "@tauri-apps/plugin-updater": "~2.10",
     "@tensorflow/tfjs": "^4.22.0",
     "@tmcw/togeojson": "^7.1.4",
     "@types/diff": "^7.0.2",

@@ -27,13 +27,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { OWN_COMPUTE_LABEL, REMOTE_COMPUTE_OPTIONS } from "@/lib/runtime/computeOptions";
 import { connectionLabel } from "@/lib/runtime/jupyter/connection";
-import type { RemoteTransport } from "@/lib/runtime/jupyter/types";
+import type { RemoteRuntimeProvider, RemoteTransport } from "@/lib/runtime/jupyter/types";
 import { useRemoteRuntimeStore } from "@/lib/runtime/remoteRuntimeStore";
 
 interface RemoteRuntimeDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The provider whose steps to show first, when the person picked one from the "Run Python on" menu. */
+  provider?: RemoteRuntimeProvider;
 }
 
 type TransportChoice = "auto" | RemoteTransport;
@@ -44,10 +47,42 @@ function statusCopy(status: ReturnType<typeof useRemoteRuntimeStore.getState>["s
   if (status === "connecting") return "Connecting";
   if (status === "reconnecting") return "Reconnecting";
   if (status === "error") return "Needs attention";
-  return "Local fallback";
+  return "Not connected";
 }
 
-export function RemoteRuntimeDialog({ open, onOpenChange }: RemoteRuntimeDialogProps) {
+/** How to get a URL from each provider, shown one at a time above the URL field. */
+const PROVIDER_GUIDES: Record<RemoteRuntimeProvider, { steps: string[]; note?: string; link?: { href: string; text: string }; urlLabel: string }> = {
+  kaggle: {
+    steps: [
+      "Start a Kaggle notebook session. Turn on a GPU and Internet in its settings if you need them.",
+      "Open Run → Kaggle Jupyter Server.",
+      "Copy the VS Code Compatible URL (not the Colab one) and paste it below.",
+    ],
+    note: "The URL expires when the Kaggle session ends. Disconnecting here does not stop the session or its quota use.",
+    link: { href: "https://www.kaggle.com/docs/notebooks", text: "Kaggle guide" },
+    urlLabel: "Kaggle Jupyter Server URL",
+  },
+  colab: {
+    steps: [
+      "Hosted Colab runtimes sign in with Google, so they have no URL you can paste here yet.",
+      "What works today: run a Jupyter server on your own machine as a Colab local runtime, allow this app's origin, and paste that server's URL below.",
+      "Or download a notebook from DLWAY (Model Builder's Code tab, or Fine-Tune's script panel) and upload it to Colab.",
+    ],
+    link: { href: "https://research.google.com/colaboratory/local-runtimes.html", text: "Colab local runtimes" },
+    urlLabel: "Local runtime URL",
+  },
+  jupyter: {
+    steps: [
+      "Any token-authenticated Jupyter Server or JupyterLab works: your own GPU machine, a lab or university server, or a cloud VM.",
+      "Copy the server URL with its token and paste it below.",
+    ],
+    note: "A server on this machine or your local network connects directly and must allow this app's origin.",
+    link: { href: "https://jupyter-server.readthedocs.io/en/latest/operators/public-server.html", text: "Setup guide" },
+    urlLabel: "Jupyter server URL",
+  },
+};
+
+export function RemoteRuntimeDialog({ open, onOpenChange, provider }: RemoteRuntimeDialogProps) {
   const config = useRemoteRuntimeStore((state) => state.config);
   const kernel = useRemoteRuntimeStore((state) => state.kernel);
   const status = useRemoteRuntimeStore((state) => state.status);
@@ -69,9 +104,18 @@ export function RemoteRuntimeDialog({ open, onOpenChange }: RemoteRuntimeDialogP
   const [remotePath, setRemotePath] = useState("");
   const [localPath, setLocalPath] = useState("");
   const [pulling, setPulling] = useState(false);
+  const [choice, setChoice] = useState<RemoteRuntimeProvider>(provider ?? "kaggle");
 
   useEffect(() => { void hydrate(); }, [hydrate]);
-  const label = useMemo(() => config ? connectionLabel(config) : "Browser Python", [config]);
+  // Each time the dialog opens from a provider in the menu, show that provider's steps.
+  const [openedFor, setOpenedFor] = useState(open ? provider : undefined);
+  const openKey = open ? provider : undefined;
+  if (openKey !== openedFor) {
+    setOpenedFor(openKey);
+    if (openKey) setChoice(openKey);
+  }
+  const label = useMemo(() => config ? connectionLabel(config) : OWN_COMPUTE_LABEL, [config]);
+  const guide = PROVIDER_GUIDES[choice];
   const busy = submitting || status === "connecting" || status === "reconnecting";
 
   const handleConnect = async () => {
@@ -83,7 +127,8 @@ export function RemoteRuntimeDialog({ open, onOpenChange }: RemoteRuntimeDialogP
         syncProject: syncEnabled,
       });
       setToken("");
-      toast.success("Remote Python kernel connected");
+      const attached = useRemoteRuntimeStore.getState().config;
+      toast.success(attached ? `Connected. Python now runs on ${connectionLabel(attached)}` : "Connected");
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : "Could not connect to Jupyter");
     } finally {
@@ -121,10 +166,10 @@ export function RemoteRuntimeDialog({ open, onOpenChange }: RemoteRuntimeDialogP
         <DialogHeader className="border-b border-studio-border px-4 py-4 text-left sm:px-6 sm:py-5">
           <DialogTitle className="flex items-center gap-2 text-base">
             <CloudCog className="h-4 w-4 text-primary" />
-            Compute runtime
+            Where Python runs
           </DialogTitle>
           <DialogDescription className="max-w-[62ch] text-xs leading-relaxed">
-            Run Python in a Jupyter kernel while the project, editor, and outputs stay in DLWAY. Without a connection, Python continues to use the browser runtime.
+            Whatever compute you have works. Python runs on your own compute (this device) until you connect Kaggle, Colab or any Jupyter server; the project, editor and outputs stay in DLWAY either way.
           </DialogDescription>
         </DialogHeader>
 
@@ -167,7 +212,7 @@ export function RemoteRuntimeDialog({ open, onOpenChange }: RemoteRuntimeDialogP
                 <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Restart kernel
               </Button>
               <Button variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground" onClick={disconnect}>
-                <Unplug className="mr-1.5 h-3.5 w-3.5" /> Use browser Python
+                <Unplug className="mr-1.5 h-3.5 w-3.5" /> Switch to your own compute
               </Button>
             </div>
 
@@ -197,8 +242,40 @@ export function RemoteRuntimeDialog({ open, onOpenChange }: RemoteRuntimeDialogP
           </div>
         ) : (
           <div className="space-y-5 p-4 sm:space-y-6 sm:p-6">
+            <div className="space-y-3">
+              <div role="radiogroup" aria-label="Where your compute is" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+                {REMOTE_COMPUTE_OPTIONS.map((option) => (
+                  <button
+                    key={option.provider}
+                    type="button"
+                    role="radio"
+                    aria-checked={choice === option.provider}
+                    onClick={() => setChoice(option.provider)}
+                    className={`h-8 rounded-md text-xs font-medium transition-colors ${
+                      choice === option.provider ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {option.name}
+                  </button>
+                ))}
+              </div>
+              <ol className="list-decimal space-y-1 pl-5 text-[11px] leading-relaxed text-muted-foreground">
+                {guide.steps.map((step) => <li key={step}>{step}</li>)}
+              </ol>
+              {(guide.note || guide.link) && (
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  {guide.note}{guide.note && guide.link ? " " : ""}
+                  {guide.link && (
+                    <a href={guide.link.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+                      {guide.link.text} <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </p>
+              )}
+            </div>
+
             <div className="space-y-2">
-              <Label htmlFor="jupyter-url" className="text-xs">Jupyter server URL</Label>
+              <Label htmlFor="jupyter-url" className="text-xs">{guide.urlLabel}</Label>
               <Input
                 id="jupyter-url"
                 value={url}
@@ -245,25 +322,8 @@ export function RemoteRuntimeDialog({ open, onOpenChange }: RemoteRuntimeDialogP
 
             <Button className="h-9 w-full text-xs" disabled={busy || !url.trim()} onClick={() => void handleConnect()}>
               {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
-              Connect kernel
+              Connect
             </Button>
-
-            <div className="divide-y divide-studio-border border-y border-studio-border">
-              <div className="grid gap-1 py-3 sm:grid-cols-[100px_1fr_auto] sm:items-center">
-                <span className="text-xs font-semibold">Kaggle</span>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">Start a notebook session, open Run → Kaggle Jupyter Server, then copy the VS Code Compatible URL.</p>
-                <a href="https://www.kaggle.com/docs/notebooks" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline">Guide <ExternalLink className="h-3 w-3" /></a>
-              </div>
-              <div className="grid gap-1 py-3 sm:grid-cols-[100px_1fr_auto] sm:items-center">
-                <span className="text-xs font-semibold">Jupyter</span>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">Use any token-authenticated Jupyter Server or JupyterLab URL. Local/private hosts connect directly and must allow this app&apos;s origin.</p>
-                <a href="https://jupyter-server.readthedocs.io/en/latest/operators/public-server.html" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline">Setup <ExternalLink className="h-3 w-3" /></a>
-              </div>
-              <div className="grid gap-1 py-3 sm:grid-cols-[100px_1fr] sm:items-center">
-                <span className="text-xs font-semibold">Colab</span>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">Hosted Colab uses Google OAuth/runtime-proxy credentials rather than a pasteable standard token. Use its official VS Code extension today; DLWAY Desktop is the safe integration target.</p>
-              </div>
-            </div>
 
             <p className="text-[10px] leading-relaxed text-muted-foreground">
               The secret is stored only for this browser tab. Relay mode sends it, code, and synced files through DLWAY&apos;s server in transit. A remote kernel can execute arbitrary code and read its filesystem. Only connect servers you trust.

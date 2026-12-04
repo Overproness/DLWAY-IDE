@@ -25,6 +25,8 @@ const McpStorePanel = lazy(() => import('./McpStorePanel'));
 const CanvasView = lazy(() => import('./canvas/CanvasView'));
 const PythonView = lazy(() => import('./dlway/python/PythonView'));
 const FileViewer = lazy(() => import('./viewers/FileViewer'));
+const NotebookEditor = lazy(() => import('./notebook/NotebookEditor'));
+const NewProjectDialog = lazy(() => import('./NewProjectDialog'));
 const VisualLab = lazy(() => import('./visual/VisualLab'));
 const SpecsToCodeWizard = lazy(() => import('./SpecsToCodeWizard'));
 const ActiveModulePanelHost = lazy(() => import('./modules/ActiveModulePanelHost'));
@@ -163,6 +165,7 @@ const Workbench: React.FC = () => {
     return (
         <div id="workbench" style={{ display: 'flex', flex: 1, height: '100%', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
             <WorkspaceTrustBanner />
+            <Suspense fallback={null}><NewProjectDialog /></Suspense>
             {!isZenMode && <ActivityBar />}
             {!isZenMode && isSidebarOpen && <div style={{ width: sidebarWidth, flexShrink: 0, display: 'flex' }}><Sidebar /></div>}
 
@@ -199,6 +202,8 @@ const Workbench: React.FC = () => {
                                                 <ErrorBoundary><Suspense fallback={<PanelFallback />}><PythonView /></Suspense></ErrorBoundary>
                                             ) : tabs.find(t => t.id === activeTabId)?.type === 'canvas' ? (
                                                 <Suspense fallback={<PanelFallback />}><CanvasView path={tabs.find(t => t.id === activeTabId)?.path || ''} /></Suspense>
+                                            ) : tabs.find(t => t.id === activeTabId)?.type === 'notebook' ? (
+                                                <ErrorBoundary><Suspense fallback={<PanelFallback />}><NotebookEditor key={activeTabId} tab={tabs.find(t => t.id === activeTabId)!} /></Suspense></ErrorBoundary>
                                             ) : tabs.find(t => t.id === activeTabId)?.type === 'viewer' ? (
                                                 <ErrorBoundary><Suspense fallback={<PanelFallback />}><FileViewer key={activeTabId} tab={tabs.find(t => t.id === activeTabId)!} /></Suspense></ErrorBoundary>
                                             ) : (

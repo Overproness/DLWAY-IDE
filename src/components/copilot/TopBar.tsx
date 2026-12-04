@@ -7,6 +7,7 @@ import { CONTEXT_SOURCES } from '../../domain/chat/mentions';
 import { SLASH_COMMANDS } from '../../domain/chat/slashCommands';
 import { AGENT_BACKENDS, AGENT_BACKEND_LABELS } from '../../domain/agent/agentBackend';
 import { Flyout, Icon, IconButton, Switch, useFlyout } from './primitives';
+import { confirmed } from '../../infrastructure/tauri/confirm';
 
 /* ── Conversations ───────────────────────────────────────────────────────── */
 
@@ -141,7 +142,7 @@ const PanelMenu: React.FC<{ open: boolean; onClose: () => void; anchorRef: React
                 <MenuAction icon="type-hierarchy" label="Run timeline" onClick={act(() => st().openTrajectory())} />
                 <MenuAction icon="files" label="Review changed files" onClick={act(() => st().openMultiFileReview())} />
                 <MenuAction icon="discard" label="Revert open editors to last snapshot" disabled={!checkpoint} onClick={act(() => {
-                    if (window.confirm('Revert open editors to the snapshot taken before your last prompt?')) void st().revertToCheckpoint();
+                    void confirmed('Revert open editors to the snapshot taken before your last prompt?').then((ok) => { if (ok) void st().revertToCheckpoint(); });
                 })} />
                 <MenuAction icon="plug" label="MCP servers" onClick={act(() => st().openMcpStore('manage'))} />
                 <MenuAction icon="package" label="MCP store" onClick={act(() => st().openMcpStore('store'))} />

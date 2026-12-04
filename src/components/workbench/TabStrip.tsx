@@ -4,6 +4,7 @@ import { useStore } from '../../store';
 import { STUDIO_PAGE_TAB_ID } from '../../store/editorSlice';
 import type { EditorTab } from '../../store/types';
 import { studioModule } from '../../application/studio/studioViews';
+import { confirmed } from '../../infrastructure/tauri/confirm';
 
 function detectLanguageIcon(filename: string): { type: 'icon' | 'img'; value: string } {
     const ext = filename.split('.').pop()?.toLowerCase() ?? '';
@@ -60,16 +61,16 @@ const TabStrip: React.FC = () => {
                                 className="codicon codicon-close"
                                 style={{ fontFamily: 'codicon', fontStyle: 'normal' }}
                                 title={tab.isModified ? 'Close (unsaved changes)' : 'Close'}
-                                onClick={(e) => {
+                                onClick={async (e) => {
                                     e.stopPropagation();
                                     if (tab.isModified) {
-                                        const choice = window.confirm(
+                                        const choice = await confirmed(
                                             `'${tab.filename}' has unsaved changes.\n\nOK = Save and close\nCancel = Don't save`
                                         );
                                         if (choice) {
                                             useStore.getState().saveActiveFile().then(() => closeTab(tab.id));
                                         } else {
-                                            const discard = window.confirm(`Discard unsaved changes in '${tab.filename}'?`);
+                                            const discard = await confirmed(`Discard unsaved changes in '${tab.filename}'?`);
                                             if (discard) closeTab(tab.id);
                                         }
                                     } else {

@@ -3,6 +3,7 @@
 // "Sign in again" for a drive, wherever a sign-in has run out: a job that failed, a check for updates. The provider's code is loaded when the button appears, so the click can open the window.
 
 import { useEffect, useState } from "react";
+import { prepareDropboxSignIn, signInDropbox } from "@/lib/cloudDrive/dropbox/auth";
 import { prepareGoogleSignIn, signInGoogle } from "@/lib/cloudDrive/google/auth";
 import { prepareMicrosoftSignIn, signInMicrosoft } from "@/lib/cloudDrive/microsoft/msal";
 import type { DriveAccount, DriveReauth } from "@/lib/cloudDrive/types";
@@ -19,7 +20,7 @@ export function DriveSignInAgain({ reauth, onSignedIn, label = "Sign in again" }
 
   useEffect(() => {
     let cancelled = false;
-    (reauth.provider === "google" ? prepareGoogleSignIn() : prepareMicrosoftSignIn(remember))
+    (reauth.provider === "google" ? prepareGoogleSignIn() : reauth.provider === "dropbox" ? prepareDropboxSignIn() : prepareMicrosoftSignIn(remember))
       .then(() => !cancelled && setReady(true))
       .catch((e) => !cancelled && setProblem(e instanceof Error ? e.message : String(e)));
     return () => {
@@ -31,7 +32,12 @@ export function DriveSignInAgain({ reauth, onSignedIn, label = "Sign in again" }
     setBusy(true);
     setProblem(null);
     const options = { remember, loginHint: account?.label, expectAccountId: reauth.accountId || undefined };
-    (reauth.provider === "google" ? signInGoogle(options) : signInMicrosoft({ ...options, shared: reauth.shared }))
+    (reauth.provider === "google"
+      ? signInGoogle(options)
+      : reauth.provider === "dropbox"
+        ? signInDropbox({ remember, expectAccountId: options.expectAccountId })
+        : signInMicrosoft({ ...options, shared: reauth.shared })
+    )
       .then(onSignedIn)
       .catch((e) => setProblem(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(false));

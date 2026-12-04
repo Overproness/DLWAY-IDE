@@ -418,6 +418,28 @@ pub fn ide_ensure_ripgrep() -> Result<Value, String> {
     }))
 }
 
+/// Which Git the IDE uses, for the first-run setup (docs/native-port/15 item 8): the one on PATH (DLWAY's own copy
+/// sits at the end of PATH when the computer has none), its version, and whether it is DLWAY's copy.
+#[tauri::command]
+pub async fn ide_git_info() -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let Ok(git) = which::which("git") else {
+            return json!({ "found": false, "downloading": cfg!(windows) });
+        };
+        use crate::process_ext::CommandExtHidden;
+        let version = std::process::Command::new(&git)
+            .arg("--version")
+            .hidden()
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().trim_start_matches("git version ").to_string());
+        let own = git.starts_with(portable_git_root());
+        json!({ "found": true, "path": git.to_string_lossy(), "version": version, "own": own })
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub async fn ide_ensure_portable_git() -> Result<Value, String> {
     let installed = ensure_portable_git_installed().await?;
