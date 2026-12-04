@@ -32,11 +32,11 @@ jobs:
       run:
         working-directory: DLWAY-IDE
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           path: DLWAY-IDE
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           repository: Overproness/DLWAY
           token: ${{ secrets.WEB_REPO_TOKEN }}
