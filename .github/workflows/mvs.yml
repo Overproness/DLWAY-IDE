@@ -54,7 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
@@ -89,7 +89,7 @@ jobs:
           repository: Overproness/DLWAY
           token: ${{ secrets.WEB_REPO_TOKEN }}
           path: DLWAY
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - name: Install (also copies the Studio's runtime files from ../DLWAY)
