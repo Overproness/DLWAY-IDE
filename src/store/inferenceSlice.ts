@@ -5,6 +5,27 @@ import { normalizeOllamaUrl } from './utils';
 import { mergeLocalRegistryHints } from '../lib/localOllamaRegistry';
 import { applyLocalOllamaAgentDefaults } from '../lib/localOllamaAgentDefaults';
 
+/** Saves a provider key in the system keychain (Rust: domain/services/ai_keys.rs); an empty one removes it. */
+function saveKey(name: string, value: string): void {
+    void invoke('save_api_keys', { keys: { [name]: value } }).catch((error) => console.warn(`[settings] the ${name} key was not saved`, error));
+}
+
+/** Keys an older build kept in the page's storage move to the keychain, and the page's copies are deleted. */
+function moveLegacyKeys(): void {
+    if (typeof localStorage === 'undefined') return;
+    const legacy: Record<string, string> = { 'provider.litellm.apikey': 'litellm', 'provider.azure.apikey': 'azure', 'provider.bedrock.apikey': 'bedrock' };
+    const keys: Record<string, string> = {};
+    for (const [storageKey, name] of Object.entries(legacy)) {
+        const value = localStorage.getItem(storageKey);
+        if (value) keys[name] = value;
+    }
+    if (Object.keys(keys).length === 0) return;
+    void invoke('save_api_keys', { keys })
+        .then(() => Object.keys(legacy).forEach((storageKey) => localStorage.removeItem(storageKey)))
+        .catch((error) => console.warn('[settings] keys could not be moved to the system keychain', error));
+}
+moveLegacyKeys();
+
 export interface InferenceSlice {
     ollamaUrl: string;
     ollamaStatus: 'idle' | 'checking' | 'running' | 'error';
@@ -137,13 +158,14 @@ export const createInferenceSlice: StateCreator<AppState, [], [], InferenceSlice
     vllmUrl: localStorage.getItem('provider.vllm.url') || 'http://localhost:8000',
     lmStudioUrl: localStorage.getItem('provider.lmstudio.url') || 'http://localhost:1234',
     liteLLMUrl: localStorage.getItem('provider.litellm.url') || '',
-    liteLLMApiKey: localStorage.getItem('provider.litellm.apikey') || '',
+    // Keys live in the system keychain (docs/native-port/13 step 3); the page keeps what was typed this session only.
+    liteLLMApiKey: '',
     googleVertexProject: localStorage.getItem('provider.vertex.project') || '',
     googleVertexRegion: localStorage.getItem('provider.vertex.region') || 'us-west2',
     azureProject: localStorage.getItem('provider.azure.project') || '',
-    azureApiKey: localStorage.getItem('provider.azure.apikey') || '',
+    azureApiKey: '',
     azureApiVersion: localStorage.getItem('provider.azure.apiversion') || '2024-05-01-preview',
-    awsBedrockApiKey: localStorage.getItem('provider.bedrock.apikey') || '',
+    awsBedrockApiKey: '',
     awsBedrockRegion: localStorage.getItem('provider.bedrock.region') || 'us-east-1',
     awsBedrockEndpoint: localStorage.getItem('provider.bedrock.endpoint') || '',
 
@@ -385,13 +407,13 @@ export const createInferenceSlice: StateCreator<AppState, [], [], InferenceSlice
     setVllmUrl: (url) => { try { localStorage.setItem('provider.vllm.url', url); } catch { } set({ vllmUrl: url }); },
     setLmStudioUrl: (url) => { try { localStorage.setItem('provider.lmstudio.url', url); } catch { } set({ lmStudioUrl: url }); },
     setLiteLLMUrl: (url) => { try { localStorage.setItem('provider.litellm.url', url); } catch { } set({ liteLLMUrl: url }); },
-    setLiteLLMApiKey: (k) => { try { localStorage.setItem('provider.litellm.apikey', k); } catch { } set({ liteLLMApiKey: k }); },
+    setLiteLLMApiKey: (k) => { saveKey('litellm', k); set({ liteLLMApiKey: k }); },
     setGoogleVertexProject: (v) => { try { localStorage.setItem('provider.vertex.project', v); } catch { } set({ googleVertexProject: v }); },
     setGoogleVertexRegion: (v) => { try { localStorage.setItem('provider.vertex.region', v); } catch { } set({ googleVertexRegion: v }); },
     setAzureProject: (v) => { try { localStorage.setItem('provider.azure.project', v); } catch { } set({ azureProject: v }); },
-    setAzureApiKey: (k) => { try { localStorage.setItem('provider.azure.apikey', k); } catch { } set({ azureApiKey: k }); },
+    setAzureApiKey: (k) => { saveKey('azure', k); set({ azureApiKey: k }); },
     setAzureApiVersion: (v) => { try { localStorage.setItem('provider.azure.apiversion', v); } catch { } set({ azureApiVersion: v }); },
-    setAwsBedrockApiKey: (k) => { try { localStorage.setItem('provider.bedrock.apikey', k); } catch { } set({ awsBedrockApiKey: k }); },
+    setAwsBedrockApiKey: (k) => { saveKey('bedrock', k); set({ awsBedrockApiKey: k }); },
     setAwsBedrockRegion: (v) => { try { localStorage.setItem('provider.bedrock.region', v); } catch { } set({ awsBedrockRegion: v }); },
     setAwsBedrockEndpoint: (v) => { try { localStorage.setItem('provider.bedrock.endpoint', v); } catch { } set({ awsBedrockEndpoint: v }); },
 });

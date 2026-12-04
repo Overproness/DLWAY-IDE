@@ -7,6 +7,9 @@ import { coerceCell, coerceDecimal, decimalScaleOf, tableRows } from '@/lib/data
 import type { ArrowPage, ColumnVector, EngineHandle, EngineQueryResult } from '@/lib/dataHub/engine/types';
 import { diskOriginOf } from '../fs/handles';
 import { fsx } from '../fs/native';
+import { NATIVE_SESSION } from './session';
+
+export { NATIVE_SESSION, nativeSessionOf } from './session';
 
 /** Bytes written to the engine per call, for files that only exist in memory. */
 const SLICE = 8 * 1024 * 1024;
@@ -73,7 +76,7 @@ export async function createNativeEngine(): Promise<EngineHandle> {
     const session = await call<number>('engine_open');
     const run = async (sql: string): Promise<Table> => tableFromIPC(ownBytes(await call<ArrayBuffer>('engine_query', { session, sql })));
 
-    return {
+    const handle: EngineHandle = {
         async query(sql): Promise<EngineQueryResult> {
             const table = await run(sql);
             const columns = table.schema.fields.map((f) => ({ name: f.name, type: String(f.type) }));
@@ -90,6 +93,12 @@ export async function createNativeEngine(): Promise<EngineHandle> {
         },
         readFile: async (name) => ownBytes(await call<ArrayBuffer>('engine_read', { name })),
         dropFile: (name) => call('engine_drop', { name }),
-        close: () => call('engine_close', { session }),
+        // A handle closed while its query runs (a cancelled job) stops the query too (docs/native-port/03 step 8).
+        close: async () => {
+            await call('engine_cancel', { session }).catch(() => {});
+            return call('engine_close', { session });
+        },
     };
+    Object.defineProperty(handle, NATIVE_SESSION, { value: session });
+    return handle;
 }

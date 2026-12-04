@@ -1,4 +1,5 @@
 import { fileRepository } from '../../infrastructure/editor/TauriFileRepository';
+import { probeFile } from '../../infrastructure/editor/viewerRepository';
 import { useStore } from '../../store';
 import type { EditorTab } from '../../store/types';
 
@@ -46,6 +47,21 @@ async function openFileInternal(path: string, withPreview: boolean): Promise<voi
                 return;
             }
         } catch { /* fall through to raw JSON */ }
+    }
+
+    // A file that is not text (a picture, a PDF, a Parquet file, a model, a large CSV) opens in a viewer, never as
+    // text in the editor (docs/native-port/15 item 1).
+    const probe = await probeFile(path).catch(() => null);
+    if (probe && probe.kind !== 'text') {
+        const filename = path.replace(/\\/g, '/').split('/').pop() ?? path;
+        const id = `tab-${Date.now()}-${Math.random()}`;
+        const tab: EditorTab = { id, filename, path, content: '', isModified: false, language: 'plaintext', type: 'viewer', viewer: { kind: probe.kind, size: probe.size, mime: probe.mime } };
+        useStore.setState((state) => {
+            const history = state.tabHistory.slice(0, state.tabHistoryIndex + 1);
+            history.push(id);
+            return { tabs: [...state.tabs, tab], activeTabId: id, tabHistory: history, tabHistoryIndex: history.length - 1 };
+        });
+        return;
     }
 
     const content = await fileRepository.read(path);

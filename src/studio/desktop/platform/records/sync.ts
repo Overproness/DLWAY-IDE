@@ -5,6 +5,7 @@
 // the project; otherwise the working copy is the newer one and its changes are written to the folder. While open,
 // every change to the database is followed by a write of the rows that differ.
 import { decode, encode, hash, Unstorable } from './codec';
+import { describeNeutralized, neutralizeForeignRow, nothingNeutralized } from './foreign';
 import { PROJECT_STORES, affectedStores, keyOf, projectRows, type Row, type StoreReader } from './scope';
 
 export interface Opened {
@@ -35,9 +36,17 @@ export interface WorkingCopy extends StoreReader {
     replace(remove: Map<string, unknown[]>, put: Map<string, Row[]>): Promise<void>;
 }
 
+export interface FolderState {
+    /** The folder the working copy was last brought in line with. */
+    path: string;
+    generation: number;
+    /** Every folder of this project this computer wrote or loaded, with the generation it last saw there. */
+    folders?: Record<string, number>;
+}
+
 export interface StateStore {
-    get(projectId: string): { path: string; generation: number } | null;
-    set(projectId: string, state: { path: string; generation: number }): void;
+    get(projectId: string): FolderState | null;
+    set(projectId: string, state: FolderState): void;
 }
 
 export interface SyncEvents {
@@ -97,14 +106,23 @@ export class ProjectRecords {
         const local = (await projectRows(this.copy, projectId, ['projects'])).get('projects') ?? [];
         // An empty records file says nothing; replacing the working copy with it would lose the project.
         const folderWins = index.length > 0 && (!state || state.path !== samePath(root) || state.generation !== opened.generation || local.length === 0);
-        if (folderWins) await this.load(root, projectId);
+        // Someone else's when this computer never saw the folder at this generation: a copy received, or a folder
+        // another computer (or another DLWAY profile) wrote since. Its rows must not start work by themselves.
+        const seen = state?.folders?.[samePath(root)] ?? (state?.path === samePath(root) ? state.generation : undefined);
+        if (folderWins) await this.load(root, projectId, seen !== opened.generation);
         this.prepared.set(samePath(root), { generation: opened.generation, known, locked: opened.locked });
-        this.state.set(projectId, { path: samePath(root), generation: opened.generation });
+        this.remember(projectId, root, opened.generation);
         return { projectId, projectName: opened.projectName, changed: folderWins };
     }
 
-    private async load(root: string, projectId: string): Promise<void> {
+    private remember(projectId: string, root: string, generation: number): void {
+        const folders = { ...(this.state.get(projectId)?.folders ?? {}), [samePath(root)]: generation };
+        this.state.set(projectId, { path: samePath(root), generation, folders });
+    }
+
+    private async load(root: string, projectId: string, foreign: boolean): Promise<void> {
         const incoming = new Map<string, Row[]>();
+        const neutralized = nothingNeutralized();
         let after: { store: string; key: string } | null = null;
         for (;;) {
             const page: StoredRow[] = await this.backend.read(root, after, PAGE);
@@ -112,10 +130,14 @@ export class ProjectRecords {
             for (const row of page) {
                 if (!PROJECT_STORES.includes(row.store) || row.value === undefined) continue;
                 if (!incoming.has(row.store)) incoming.set(row.store, []);
-                incoming.get(row.store)!.push(decode(row.value) as Row);
+                const value = decode(row.value) as Row;
+                if (foreign) neutralizeForeignRow(row.store, value, neutralized);
+                incoming.get(row.store)!.push(value);
             }
             after = { store: page[page.length - 1].store, key: page[page.length - 1].key };
         }
+        const notice = describeNeutralized(neutralized);
+        if (notice) this.events.warn(notice);
         const present = new Set(this.copy.stores());
         for (const store of [...incoming.keys()]) if (!present.has(store)) incoming.delete(store);
         const remove = new Map<string, unknown[]>();
@@ -190,7 +212,7 @@ export class ProjectRecords {
             project.generation = generation;
             for (const [store, rows] of next) project.known.set(store, rows);
             this.prepared.set(samePath(project.root), { generation, known: project.known, locked: false });
-            this.state.set(project.projectId, { path: samePath(project.root), generation });
+            this.remember(project.projectId, project.root, generation);
         } catch (error) {
             for (const store of stores) this.dirty.add(store);
             const message = String(error);

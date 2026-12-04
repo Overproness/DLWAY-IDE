@@ -104,3 +104,68 @@ pub async fn analyze_file_symbols(
     }
     crate::symbols::analyze_to_json(&full)
 }
+
+
+/// Debugs a Python file with debugpy in the project's environment (docs/native-port/15 item 4). Rust starts the
+/// adapter and sends `initialize` and `launch`; the page sends the breakpoints and `configurationDone` when the
+/// adapter says `initialized` (application/debug/bootstrapDebugRuntime.ts). Fails with `debugpy|…` when debugpy is
+/// missing, so the page can offer to install it.
+#[tauri::command]
+pub async fn debug_start_python(
+    app: tauri::AppHandle,
+    state: State<'_, EditorState>,
+    root: String,
+    program: String,
+    args: Vec<String>,
+    cwd: Option<String>,
+) -> Result<(), String> {
+    use crate::domain::pyenv::{config, exec::py_command};
+    use std::path::PathBuf;
+    let project = PathBuf::from(&root);
+    crate::domain::workspace::trust::require(&project)?;
+    let env = config::selected_env(&project).ok_or("No Python is set up for this project yet. Choose or create an environment first.")?;
+    let home = crate::domain::studio::dlway_home();
+    let probe_env = env.clone();
+    let probe_home = home.clone();
+    let has_debugpy = tauri::async_runtime::spawn_blocking(move || {
+        use crate::process_ext::CommandExtHidden;
+        py_command(&probe_env, "python", &["-c", "import debugpy"], &probe_home).hidden().output().map(|o| o.status.success()).unwrap_or(false)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    if !has_debugpy {
+        return Err(format!("debugpy|debugpy is not installed in {}.", env.python.display()));
+    }
+    let workdir = cwd.map(PathBuf::from).filter(|c| c.is_dir()).unwrap_or_else(|| project.clone());
+    let mut command = py_command(&env, "python", &["-m", "debugpy.adapter"], &home);
+    command.current_dir(&workdir);
+    let mut dm = state.ext.debug.lock().await;
+    let init_rx = dm.start_command(command, app).map_err(|e| format!("debugpy could not start: {e}"))?;
+    let init = serde_json::json!({
+        "type": "request",
+        "command": "initialize",
+        "arguments": { "clientID": "dlway", "clientName": "DLWAY", "adapterID": "debugpy", "pathFormat": "path", "linesStartAt1": true, "columnsStartAt1": true, "supportsVariableType": true, "supportsRunInTerminalRequest": false },
+        "seq": 1_000_001
+    });
+    dm.send_message(init.to_string()).map_err(|e| e.to_string())?;
+    dm.wait_for_initialize(init_rx, std::time::Duration::from_secs(20)).map_err(|e| e.to_string())?;
+    let launch = serde_json::json!({
+        "type": "request",
+        "command": "launch",
+        "arguments": {
+            "type": "python",
+            "request": "launch",
+            "name": "Python: current file",
+            "program": program,
+            "args": args,
+            "cwd": workdir.display().to_string(),
+            "python": [env.python.display().to_string()],
+            "console": "internalConsole",
+            "redirectOutput": true,
+            "justMyCode": true,
+            "stopOnEntry": false
+        },
+        "seq": 1_000_002
+    });
+    dm.send_message(launch.to_string()).map_err(|e| e.to_string())
+}

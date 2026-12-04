@@ -67,7 +67,7 @@ export async function workspaceDispatchHooks(
     filePath: string,
     root?: string,
 ): Promise<HookDispatchResult[]> {
-    return invoke('workspace_dispatch_hooks', { event, file_path: filePath, root: root ?? null });
+    return invoke('workspace_dispatch_hooks', { event, filePath, root: root ?? null });
 }
 
 export async function workspaceListHooks(root?: string): Promise<KiroHookFile[]> {
@@ -83,7 +83,7 @@ export async function workspaceSaveHook(
 }
 
 export async function workspaceDeleteHook(filePath: string, root?: string): Promise<void> {
-    return invoke('workspace_delete_hook', { file_path: filePath, root: root ?? null });
+    return invoke('workspace_delete_hook', { filePath, root: root ?? null });
 }
 
 export async function workspaceListAgentRuns(root?: string): Promise<AgentRunRecord[]> {

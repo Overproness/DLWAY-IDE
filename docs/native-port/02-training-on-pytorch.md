@@ -76,6 +76,15 @@ Train ─▶ design lowers to the portable IR? ── yes ─▶ export into the
 **Done when:** Train on the MNIST template uses CUDA, the epochs show live, the run lands in Runs/Experiments, and the
 model deploys (plan 10's preview runs it). Check this in a packaged build too.
 
+**State 4 December.** Built: `overrides/lib/desktop/training/{engine,pytorch,RuntimeMenu}` and three build patches
+(`scripts/vite-studio.mjs`: ModelBuilder's menu and default, BuilderCanvas's Train). The engine is "PyTorch · <GPU>
+(CUDA)" by default when `portable_env_check` finds the runner's packages, else TF.js; a design that is not portable
+trains with TF.js after a notice naming the reason; a dataset read in pages trains with TF.js (03 step 7). Missing
+packages are said, with "Set up Python for PyTorch…" (nothing is installed). Checked in the real window (dev build):
+an iris MLP trained on the RTX 3050 through the Train button, 10 epochs live in the run console, the run imported into
+Runs (`native-pytorch`, with a model artifact). Not yet: the MNIST template, the benchmark (step 6), a packaged build,
+deploying the PyTorch-trained model from this path, repeats (one run per Train), resuming a run after the app closed.
+
 ## B. Every neural layer in the portable IR (after the date; web repository, decision N-4)
 
 For each missing layer, in this order:

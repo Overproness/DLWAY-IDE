@@ -4,7 +4,8 @@
 //
 // `lib/dataHub/storage/opfs.ts` calls this in place of `navigator.storage.getDirectory()` (patched in at
 // build time by scripts/vite-studio.mjs, which fails the build if the code it patches ever changes).
-import { TauriDirectoryHandle, joinPath } from '../../../platform/fs/handles';
+import { invoke } from '@tauri-apps/api/core';
+import { TauriDirectoryHandle, diskOriginOf, joinPath } from '../../../platform/fs/handles';
 import { fsx } from '../../../platform/fs/native';
 import { currentFolder } from '../../../host/project';
 
@@ -18,4 +19,25 @@ export async function blobsRoot(fallbackName: string): Promise<FileSystemDirecto
     }
     const root = await navigator.storage.getDirectory();
     return root.getDirectoryHandle(fallbackName, { create: true });
+}
+
+/**
+ * A file read from disk goes into the store by a copy Rust makes while hashing it (docs/native-port/03 steps 2 and
+ * 9): its bytes never stream through the page. `lib/dataHub/storage/opfs.ts` putBlob calls this first (a build
+ * patch); null means "not a file on disk": the web's own streaming write runs.
+ */
+export async function copyFromDisk(source: unknown, blobsDir: FileSystemDirectoryHandle, key: string): Promise<{ hash: string; size: number } | null> {
+    if (!(source instanceof Blob)) return null;
+    const origin = diskOriginOf(source);
+    if (!origin || origin.size !== source.size || !(blobsDir instanceof TauriDirectoryHandle)) return null;
+    try {
+        // Only while the file on disk is still what the page was handed.
+        const now = await fsx.stat(origin.path);
+        if (now.size !== origin.size || now.modifiedMs !== origin.modifiedMs) return null;
+        const [hash, size] = await invoke<[string, number]>('fsx_copy_hashed', { from: origin.path, to: joinPath(blobsDir.path, key) });
+        return { hash, size };
+    } catch (error) {
+        console.warn('[studio] the file could not be copied by Rust; the page copies it', error);
+        return null;
+    }
 }

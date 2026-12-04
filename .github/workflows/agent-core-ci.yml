@@ -2,9 +2,9 @@ name: Agent Core CI
 
 on:
   push:
-    branches: [windows, main, macos]
+    branches: [master, windows, main, macos]
   pull_request:
-    branches: [windows, main]
+    branches: [master, windows, main]
 
 jobs:
   rust-backend-tests:

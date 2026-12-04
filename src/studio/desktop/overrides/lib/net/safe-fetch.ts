@@ -4,6 +4,22 @@
 // (`allowPrivate`, true for AI providers: Ollama and LM Studio are the point).
 import { AIError } from '@/lib/ai/errors';
 import { egressAllowHost, egressFetch } from '../../../platform/egress';
+import { SECRET_TOKEN } from '../ai/credentials';
+
+/**
+ * Keys kept in the keychain reach this layer as a stand-in (`dlway-secret:<name>`, see ../ai/credentials.ts). Such
+ * headers are handed to Rust as secret headers, which it fills from the keychain; the page never sees the key.
+ */
+export function splitSecretHeaders(headers: Record<string, string> = {}): { headers: Record<string, string>; secretHeaders: Record<string, string> } {
+    const plain: Record<string, string> = {};
+    const secret: Record<string, string> = {};
+    for (const [name, value] of Object.entries(headers)) {
+        if (value.startsWith(SECRET_TOKEN)) secret[name] = `raw:${value.slice(SECRET_TOKEN.length)}`;
+        else if (/^bearer /i.test(value) && value.slice(7).startsWith(SECRET_TOKEN)) secret[name] = `bearer:${value.slice(7 + SECRET_TOKEN.length)}`;
+        else plain[name] = value;
+    }
+    return { headers: plain, secretHeaders: secret };
+}
 
 export async function safeFetch(
     raw: string,
@@ -15,7 +31,8 @@ export async function safeFetch(
     // A server elsewhere on the person's network is reached only because they configured its address.
     if (options.allowPrivate && !loopback && url.protocol === 'http:') await egressAllowHost(url.hostname);
     try {
-        const response = await egressFetch(raw, { method: options.method, headers: options.headers, body: options.body, publicWeb: true, local: !!options.allowPrivate, maxBytes: options.maxBytes, signal: options.signal, timeoutSecs: 120 });
+        const { headers, secretHeaders } = splitSecretHeaders(options.headers);
+        const response = await egressFetch(raw, { method: options.method, headers, secretHeaders, body: options.body, publicWeb: true, local: !!options.allowPrivate, maxBytes: options.maxBytes, signal: options.signal, timeoutSecs: 120 });
         // The web reads the whole answer before returning it; so does this.
         const bytes = await response.arrayBuffer();
         return new Response([204, 205, 304].includes(response.status) ? null : bytes, { status: response.status, headers: response.headers });

@@ -22,8 +22,16 @@ impl DebugManager {
     }
 
     pub fn start_session(&mut self, adapter_path: &str, app_handle: AppHandle) -> Result<mpsc::Receiver<()>, String> {
+        self.start_command(Command::new(adapter_path), app_handle)
+    }
+
+    /// Starts an adapter from a prepared command (for example `python -m debugpy.adapter` in an environment).
+    pub fn start_command(&mut self, mut command: Command, app_handle: AppHandle) -> Result<mpsc::Receiver<()>, String> {
         use crate::process_ext::CommandExtHidden;
-        let mut child = Command::new(adapter_path)
+        if let Some(mut old) = self.active_session.take() {
+            let _ = old.child.kill();
+        }
+        let mut child = command
             .hidden()
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

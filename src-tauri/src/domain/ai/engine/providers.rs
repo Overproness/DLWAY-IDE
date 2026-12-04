@@ -27,14 +27,17 @@ impl Sentient {
         }
     }
 
+    /// The key saved in Settings (system keychain), else the environment variable that used to hold it.
     pub(crate) fn get_key_for_provider(&self, provider: &str) -> String {
-        let env_name = match provider.to_lowercase().as_str() {
-            "anthropic" => "ANTHROPIC_API_KEY",
-            "google" | "gemini" => "GOOGLE_API_KEY",
-            "highwayapi" => "HIGHWAY_API_KEY",
-            _ => "OPENAI_API_KEY",
+        let lower = provider.to_lowercase();
+        let name = match lower.as_str() {
+            "anthropic" => "anthropic",
+            "google" | "gemini" => "google",
+            "highwayapi" => "highwayapi",
+            other if crate::domain::services::ai_keys::KNOWN_SECRETS.iter().any(|k| k.eq_ignore_ascii_case(other)) => other,
+            _ => "openai",
         };
-        std::env::var(env_name).unwrap_or_default()
+        crate::domain::services::ai_keys::provider_secret(self.brain_dir.parent(), name).unwrap_or_default()
     }
 
     pub(crate) async fn ollama_use_openai_compat_endpoint(
@@ -49,7 +52,7 @@ impl Sentient {
     }
 
     pub(crate) fn ollama_bearer_for_base(&self, _base: &str) -> String {
-        std::env::var("OLLAMA_API_KEY").unwrap_or_default()
+        crate::domain::services::ai_keys::provider_secret(self.brain_dir.parent(), "ollama").unwrap_or_default()
     }
 
     pub async fn check_ollama_status(&self) -> Result<bool> {

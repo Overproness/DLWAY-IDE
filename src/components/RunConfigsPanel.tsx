@@ -155,6 +155,18 @@ const RunConfigsPanel: React.FC = () => {
                     ))}
                 </Section>
 
+                <Section title="Python">
+                    {/* Built in, as VS Code's Python extension offers them (docs/native-port/15 items 2 and 4). */}
+                    {activeEditorPath && /\.py$/i.test(activeEditorPath) ? (
+                        <>
+                            <Row icon="play" label="Python: Run Current File" description={activeEditorPath.split(/[\\/]/).pop() || ''} running={false} onClick={() => (window as any).executeCommand?.('workbench.action.debug.run')} />
+                            <Row icon="debug-alt" label="Python: Debug Current File" description="debugpy in the project's environment" running={false} onClick={() => (window as any).executeCommand?.('workbench.action.debug.start')} />
+                        </>
+                    ) : (
+                        <Hint>Open a Python file to run or debug it here (Ctrl+F5 runs, F5 debugs).</Hint>
+                    )}
+                </Section>
+
                 <Section title="Launch configurations">
                     {launches.length === 0 && (
                         <Hint>

@@ -9,7 +9,17 @@ import type { StudioOpenMode } from '../../store/editorSlice';
 import { applyColorTheme, getCurrentColorThemeId, listColorThemes, type ColorThemeEntry } from '../../application/theme/themeService';
 import { type FeatureName, type ProviderName, defaultModelSelectionOfFeature } from '../../model_capabilities';
 
-export const PROVIDERS: { id: ProviderName; label: string; local?: boolean; fields: string[]; keyUrl?: string; hint?: string; baseUrlKey?: string; baseUrlPlaceholder?: string }[] = [
+export /** The name Rust keeps a provider's key under (Settings ids → api key names). */
+function backendKeyName(providerId: string): string {
+    return providerId === 'openAI' ? 'openai'
+        : providerId === 'openRouter' ? 'openrouter'
+        : providerId === 'xAI' ? 'xai'
+        : providerId === 'gemini' ? 'google'
+        : providerId === 'COMMUNITYAI' ? 'COMMUNITYAI'
+        : providerId.toLowerCase();
+}
+
+const PROVIDERS: { id: ProviderName; label: string; local?: boolean; fields: string[]; keyUrl?: string; hint?: string; baseUrlKey?: string; baseUrlPlaceholder?: string }[] = [
     { id: 'anthropic', label: 'Anthropic', fields: ['apiKey'], keyUrl: 'https://console.anthropic.com/settings/keys', hint: 'Claude 3.5/4 — best for complex agentic tasks', baseUrlKey: 'anthropic_base_url', baseUrlPlaceholder: 'https://api.anthropic.com (or reseller proxy)' },
     { id: 'openAI', label: 'OpenAI', fields: ['apiKey'], keyUrl: 'https://platform.openai.com/api-keys', hint: 'GPT-4o, o1, o3 — strong reasoning', baseUrlKey: 'openai_base_url', baseUrlPlaceholder: 'https://api.openai.com (or reseller proxy)' },
     { id: 'gemini', label: 'Google / Gemini', fields: ['apiKey'], keyUrl: 'https://aistudio.google.com/app/apikey', hint: 'Gemini 2.5 Pro — 1M context, free tier available. Use Base URL if you have a reseller proxy.', baseUrlKey: 'google_base_url', baseUrlPlaceholder: 'https://generativelanguage.googleapis.com (or reseller proxy base URL)' },
@@ -405,31 +415,40 @@ export function ProvidersPanel() {
             setKeys(prev => ({ ...prev, ...nextKeys }));
             setBaseUrls(prev => ({ ...prev, ...nextBaseUrls }));
         }).catch(() => {
-            // Fallback to localStorage if backend not available
+            // Keys are never read from the page's storage (they live in the system keychain): only the endpoints.
             try {
-                setKeys(JSON.parse(localStorage.getItem('void.providerKeys') || '{}'));
                 setEndpoints(JSON.parse(localStorage.getItem('void.providerEndpoints') || '{}'));
             } catch { }
         });
+        // An older build kept keys in the page's storage. They are moved into the keychain and removed here.
+        try {
+            const legacy = JSON.parse(localStorage.getItem('void.providerKeys') || 'null') as Record<string, string> | null;
+            if (legacy) {
+                const moved: Record<string, string> = {};
+                for (const [id, value] of Object.entries(legacy)) if (value) moved[backendKeyName(id)] = value;
+                invoke('save_api_keys', { keys: moved }).then(() => localStorage.removeItem('void.providerKeys')).catch(() => {});
+            }
+        } catch { localStorage.removeItem('void.providerKeys'); }
+        setEndpoints(prev => { try { return { ...JSON.parse(localStorage.getItem('void.providerEndpoints') || '{}'), ...prev }; } catch { return prev; } });
     }, []);
+
+    const keyTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
     const save = (providerId: string, field: 'apiKey' | 'endpoint' | 'baseUrl', value: string, baseUrlKey?: string) => {
         if (field === 'apiKey') {
             const next = { ...keys, [providerId]: value };
             setKeys(next);
-            // Map provider ID back to backend key name
-            const backendKey = providerId === 'openAI' ? 'openai' :
-                               providerId === 'openRouter' ? 'openrouter' :
-                               providerId === 'xAI' ? 'xai' :
-                               providerId === 'gemini' ? 'google' :
-                               providerId.toLowerCase();
-            invoke('save_api_key', { key: backendKey, value }).then(() => {
-                // Debounce: wait 800ms after last keystroke before refreshing
-                if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
-                refreshTimerRef.current = setTimeout(() => {
-                    refreshModels();
-                }, 800);
-            }).catch(() => {});
+            // Saved to the system keychain once typing stops (Rust: domain/services/ai_keys.rs).
+            const backendKey = backendKeyName(providerId);
+            clearTimeout(keyTimers.current[providerId]);
+            keyTimers.current[providerId] = setTimeout(() => {
+                invoke('save_api_key', { key: backendKey, value }).then(() => {
+                    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+                    refreshTimerRef.current = setTimeout(() => {
+                        refreshModels();
+                    }, 300);
+                }).catch(() => {});
+            }, 500);
         } else if (field === 'baseUrl' && baseUrlKey) {
             const next = { ...baseUrls, [providerId]: value };
             setBaseUrls(next);
@@ -486,6 +505,8 @@ export function ProvidersPanel() {
                         style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'monospace', fontSize: 12 }}
                         placeholder={`${p.label} API key...`}
                         value={keys[p.id] || ''}
+                        // A saved key shows as a mask: typing replaces it.
+                        onFocus={e => e.currentTarget.select()}
                         onChange={e => save(p.id, 'apiKey', e.target.value)}
                     />
                 </div>

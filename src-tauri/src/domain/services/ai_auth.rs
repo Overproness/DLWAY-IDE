@@ -36,19 +36,46 @@ pub async fn open_login_window(_app: tauri::AppHandle, provider: String) -> Resu
     Ok(json!({ "provider": provider, "opened": false }))
 }
 
-#[tauri::command]
-pub async fn get_api_keys() -> Result<Value, String> {
-    Ok(json!({}))
+fn config_dir(app: &tauri::AppHandle) -> std::path::PathBuf {
+    use tauri::Manager;
+    app.state::<crate::EditorState>().config_dir.clone()
 }
 
+/// What Settings shows: addresses and ids as they are, keys as a mask (keys live in the keychain; see ai_keys.rs).
 #[tauri::command]
-pub async fn save_api_keys(keys: Value) -> Result<Value, String> {
-    Ok(keys)
+pub async fn get_api_keys(app: tauri::AppHandle) -> Result<Value, String> {
+    let dir = config_dir(&app);
+    tauri::async_runtime::spawn_blocking(move || super::ai_keys::app_keys(&dir, |keys| {
+        keys.migrate();
+        Value::Object(keys.for_page())
+    }))
+    .await
+    .map_err(|e| e.to_string())
 }
 
+/// Saves several settings: keys to the keychain, the rest to api_keys.json. A masked value is left as it is.
 #[tauri::command]
-pub async fn save_api_key(provider: String, key: String) -> Result<Value, String> {
-    Ok(json!({ "provider": provider, "saved": !key.is_empty() }))
+pub async fn save_api_keys(app: tauri::AppHandle, keys: Value) -> Result<Value, String> {
+    let dir = config_dir(&app);
+    let values = keys.as_object().cloned().ok_or("Settings must be a list of names and values.")?;
+    let result = tauri::async_runtime::spawn_blocking(move || super::ai_keys::app_keys(&dir, |store| json!(store.save_all(&values)))).await.map_err(|e| e.to_string())?;
+    use tauri::Emitter;
+    let _ = app.emit("ai-keys-changed", ());
+    Ok(result)
+}
+
+/// Saves one setting (Settings → Models & API Keys sends `{ key, value }`).
+#[tauri::command]
+pub async fn save_api_key(app: tauri::AppHandle, key: String, value: String) -> Result<Value, String> {
+    let mut one = serde_json::Map::new();
+    one.insert(key, Value::String(value));
+    save_api_keys(app, Value::Object(one)).await
+}
+
+/// The same as `save_api_keys`, under the name the Account panel uses.
+#[tauri::command]
+pub async fn set_api_keys(app: tauri::AppHandle, keys: Value) -> Result<Value, String> {
+    save_api_keys(app, keys).await
 }
 
 #[tauri::command]

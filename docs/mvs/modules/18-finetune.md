@@ -1,5 +1,7 @@
 # 18 — Fine-Tune
 
+> **Audit, 4 December 2026.** Continuing a saved tabular model works; Hugging Face fine-tuning was not run. All items: [STATUS.md](../STATUS.md).
+
 | | |
 |---|---|
 | Web entry | `components/studio/FineTune.tsx` + `finetune/` (15 files, ~3,100 lines: `FineTuneScreen`, `SetupPanels`, `HeadPanels`, `KernelPanels`, `RunPanels`, `HubScript`, `useFineTune`, `useHeadTune`, `useKernelRun`); logic in `lib/fineTune/` (25 files: `head/`, `kernel/`, `hubSearch.ts`, `plan.ts`, …); generators `builder/hfFineTuneCodeGenerator.ts`, `tfFineTuneCodeGenerator.ts` |
@@ -44,9 +46,9 @@ Builds a runnable fine-tuning job from a model saved in the Studio or a Hugging 
 
 | Check | Result |
 |---|---|
-| Fine-tune a small Hugging Face text model on a CSV of labelled sentences on the GPU; progress shows; the run is listed | |
-| The generated script runs from the IDE terminal and gives the same result | |
-| Head tuning on a saved Iris model works in the app | |
+| Fine-tune a small Hugging Face text model on a CSV of labelled sentences on the GPU; progress shows; the run is listed | Not checked |
+| The generated script runs from the IDE terminal and gives the same result | Not checked |
+| Head tuning on a saved Iris model works in the app | Passed 3 Dec (a saved tabular model, continued) |
 
 ## 6. Risks
 

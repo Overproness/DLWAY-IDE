@@ -1,5 +1,7 @@
 # 13 — Model Builder (with Train, Evaluate and Runs)
 
+> **Audit, 4 December 2026.** In-app training and Train on GPU work. Not built: fixture tests, "Debug in IDE", code in `models/<design>/`. All items: [STATUS.md](../STATUS.md).
+
 | | |
 |---|---|
 | Web entry | `components/studio/ModelBuilder.tsx` + `builder/` (73 files, ~20,900 lines, including `shapes/`), `components/studio/ml/` (errors, explain, tune), `components/studio/portable/ExportPortableDialog.tsx`; logic in `lib/ml/`, `lib/portable/`, `lib/studio/trainingQueue.ts`, `lib/training/`; training in `public/tfjs-worker.js` via `hooks/use-tfjs.tsx` |
@@ -59,12 +61,12 @@ A React Flow canvas of layers (Dense, Conv2D, pooling, normalisation, dropout, r
 
 | Check | Result |
 |---|---|
-| Iris MLP template trains in the app to > 90% validation accuracy | |
-| The same design trains with "Train on GPU" on CUDA (`run.json` hardware says CUDA); the imported model's Evaluate numbers match the runner's metrics | |
-| Digits CNN trains on GPU; stop, then resume, works | |
-| Generated PyTorch code runs in the IDE terminal in the project's environment | |
-| An LSTM design shows "browser-only" with the reason and still trains in the app | |
-| With no NVIDIA GPU, "Train on GPU" explains CPU-only and can still run on CPU | |
+| Iris MLP template trains in the app to > 90% validation accuracy | Partly: a small model trained in the app (3 Dec); the accuracy target not checked |
+| The same design trains with "Train on GPU" on CUDA (`run.json` hardware says CUDA); the imported model's Evaluate numbers match the runner's metrics | Partly: CUDA run listed in Runs (3 Dec, made-up data); metrics not compared |
+| Digits CNN trains on GPU; stop, then resume, works | Not checked |
+| Generated PyTorch code runs in the IDE terminal in the project's environment | Not checked |
+| An LSTM design shows "browser-only" with the reason and still trains in the app | Not checked |
+| With no NVIDIA GPU, "Train on GPU" explains CPU-only and can still run on CPU | Not checked |
 
 ## 7. Risks
 

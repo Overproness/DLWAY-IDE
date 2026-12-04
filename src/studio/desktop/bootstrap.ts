@@ -29,3 +29,5 @@ installApiRouter();
 registerKaggleRoutes();
 registerDatabaseRoutes();
 registerAiRoutes();
+// The Studio's AI uses the IDE's AI set-up (docs/native-port/14 step 1); its keys stay in the system keychain (13 step 3).
+void import('./host/aiSettings').then(({ syncAiFromIde }) => syncAiFromIde());

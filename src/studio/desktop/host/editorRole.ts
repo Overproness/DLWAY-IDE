@@ -33,9 +33,17 @@ export function installEditorRole(): () => void {
             const detail = (event as CustomEvent<OpenViewRequest>).detail;
             if (!detail) return;
             if (isStudioViewName(detail.view)) hostIde()?.openView(detail.view);
-            else if (detail.view === 'settings') hostIde()?.openSettings();
+            // The web's AI settings are the IDE's here (docs/native-port/14 step 1).
+            else if (detail.view === 'settings') hostIde()?.openSettings(settingsItemFor(detail));
         }),
     ];
     answerPending();
     return () => cleanups.forEach((cleanup) => cleanup());
+}
+
+/** The IDE settings item for a request to open the web's settings: AI requests land on Models & API Keys. */
+export function settingsItemFor(request: OpenViewRequest): string | undefined {
+    const section = (request as { target?: { section?: string } }).target?.section;
+    if (request.tab === 'ai' || request.tab === 'research' || section === 'ai' || section === 'research') return 'models';
+    return undefined;
 }

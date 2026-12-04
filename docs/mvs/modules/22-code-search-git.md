@@ -1,5 +1,7 @@
 # 22 — Code editor, Search and Source Control
 
+> **Audit, 4 December 2026.** The IDE's editor, search and git are in use. The git and workspace overrides are not built. All items: [STATUS.md](../STATUS.md).
+
 | | |
 |---|---|
 | Web entry | `components/studio/CodeEditor.tsx` (2,890 lines) + `explorer/` (22 files), `search/`, `sourceControl/` (7 files), `lib/git-service.ts` (isomorphic-git in IndexedDB), `lib/workspace-store.ts`, `hooks/use-pyodide.tsx`, `hooks/use-tfjs.tsx`, `hooks/use-js-sandbox.tsx` |
@@ -43,6 +45,6 @@
 
 | Check | Result |
 |---|---|
-| A run's capsule shows the project's real git commit; dirty when there are uncommitted changes | |
-| Research "Open code" and Model Builder "Generate code" open files in the IDE editor | |
-| No module tries to load Pyodide or isomorphic-git (network log and memory check) | |
+| A run's capsule shows the project's real git commit; dirty when there are uncommitted changes | Not built |
+| Research "Open code" and Model Builder "Generate code" open files in the IDE editor | Not checked (writing and opening files is built) |
+| No module tries to load Pyodide or isomorphic-git (network log and memory check) | Not checked |

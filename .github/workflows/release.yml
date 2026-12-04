@@ -5,6 +5,10 @@
 #
 # The tag must match the version in package.json and src-tauri/Cargo.toml.
 # "Run workflow" on the Actions tab builds the installer without releasing it.
+#
+# The Studio's runtime files (DuckDB, pdf.js, offline copies of chart libraries, TensorFlow.js and ONNX Runtime for
+# the deployment preview) are made by the web repository's install and copied by `scripts/studio-assets.mjs`, so the
+# web repository is checked out next to this one. It needs the secret WEB_REPO_TOKEN (read access to it).
 name: Release
 
 on:
@@ -24,13 +28,27 @@ jobs:
     name: Windows installer
     runs-on: windows-latest
     timeout-minutes: 150
+    defaults:
+      run:
+        working-directory: DLWAY-IDE
     steps:
       - uses: actions/checkout@v6
+        with:
+          path: DLWAY-IDE
+
+      - uses: actions/checkout@v6
+        with:
+          repository: Overproness/DLWAY
+          token: ${{ secrets.WEB_REPO_TOKEN }}
+          path: DLWAY
 
       - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: |
+            DLWAY-IDE/package-lock.json
+            DLWAY/package-lock.json
 
       - name: Check the tag matches the app version
         if: github.ref_type == 'tag'
@@ -45,19 +63,30 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            src-tauri -> target
-            claurst/src-rust -> target
+            DLWAY-IDE/src-tauri -> target
+            DLWAY-IDE/claurst/src-rust -> target
 
+      # Its postinstall makes the Studio's runtime files in its public/ folder.
+      - name: Install the web repository
+        working-directory: DLWAY
+        run: npm ci
+
+      # DLWAY_RELEASE makes scripts/studio-assets.mjs (run by postinstall) fail when a runtime file is missing.
       - run: npm ci
+        env:
+          DLWAY_RELEASE: '1'
       - run: npm run typecheck
       - run: npm test
+      - name: The vendored Studio matches its record
+        run: npm run studio:check
 
       - name: Fetch and build the bundled tools
         run: npm run prebuild:sidecar
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
-      # The fetch step only warns when a download fails. Don't ship an installer with pieces missing.
+      # The fetch step only warns when a download fails. Don't ship an installer with pieces missing (the bundled tools
+      # and the Studio's runtime files).
       - name: Check the bundled tools are there
         shell: pwsh
         run: |
@@ -69,6 +98,13 @@ jobs:
             'src-tauri/binaries/lsp/rust-analyzer/rust-analyzer.exe'
             'src-tauri/binaries/lsp/typescript-language-server/typescript-language-server.cmd'
             'src-tauri/bundles/ripgrep/rg.exe'
+            'src/public/duckdb/duckdb-eh.wasm'
+            'src/public/duckdb/duckdb-browser-eh.worker.js'
+            'src/public/pdfjs'
+            'src/public/runtime-assets/own-copies.json'
+            'src/public/deploy-runtime/latest.json'
+            'src/public/deploy-runtime/vendor/tf-*.min.js'
+            'src/public/deploy-runtime/vendor/ort-*.wasm.min.js'
           ) | Where-Object { -not (Test-Path $_) }
           if ($missing) { throw "Missing from the installer: $($missing -join ', ')" }
 
@@ -88,8 +124,8 @@ jobs:
         with:
           name: dlway-windows
           path: |
-            src-tauri/target/release/bundle/nsis/*.exe
-            src-tauri/target/release/bundle/claurst-complete-source-*.tar.gz
+            DLWAY-IDE/src-tauri/target/release/bundle/nsis/*.exe
+            DLWAY-IDE/src-tauri/target/release/bundle/claurst-complete-source-*.tar.gz
           if-no-files-found: error
 
       # A draft is visible only to people with write access until you publish it.

@@ -1,5 +1,7 @@
 # 07 — What the FYP proposal promises, and where the plan stands
 
+> **Audit, 4 December 2026.** Native DuckDB is now built (D-11), so that row of §3 is settled. The five round-trip projects, the benchmark script, signing and the `dlway` command are not built, and web ⇄ desktop reopening does not work yet. All items: [STATUS.md](STATUS.md).
+
 Checked against the proposal document (v1.2, submitted 1 October 2026) and the proposal-defense deck, both in `FYP Docs/ProposalDefense/`. This page lists every Desktop-relevant promise, where the plan covers it, and the places where the proposal and the code disagree, so the documents and the product can be brought in line before the next evaluation.
 
 ## 1. Objectives (proposal §1.3)

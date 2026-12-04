@@ -38,11 +38,20 @@ impl LspClient {
     /// Start an LSP server process, perform `initialize` handshake, and
     /// spawn a background reader that stores `publishDiagnostics` notifications.
     pub fn start(&mut self, command: &str, args: &[String], app_handle: AppHandle) -> std::io::Result<()> {
+        self.start_with_env(command, args, &[], app_handle)
+    }
+
+    /// As `start`, with extra environment variables for the server process (pyright finds the project's Python
+    /// through `PATH`: docs/native-port/15 item 3).
+    pub fn start_with_env(&mut self, command: &str, args: &[String], env: &[(std::ffi::OsString, std::ffi::OsString)], app_handle: AppHandle) -> std::io::Result<()> {
         use crate::process_ext::CommandExtHidden;
 
         let mut cmd = Command::new(command);
         if !args.is_empty() {
             cmd.args(args);
+        }
+        for (key, value) in env {
+            cmd.env(key, value);
         }
         let mut child = cmd
             .hidden()

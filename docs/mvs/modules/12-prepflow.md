@@ -1,5 +1,7 @@
 # 12 — PrepFlow (visual data preparation and EDA)
 
+> **Audit, 4 December 2026.** One step was run and saved as a version in the app; the rest of the table was not run. All items: [STATUS.md](../STATUS.md).
+
 | | |
 |---|---|
 | Web entry | `components/studio/PrepFlowPanel/index.tsx` + `PrepFlowPanel/` (59 files, ~10,500 lines); transforms in `lib/ml/preprocessing/` (~31,000 lines, 90+ transforms); SQL compilation and recipes in `lib/dataHub/transform/` |
@@ -53,11 +55,11 @@ A node graph (Source → Steps → Output) over a dataset, with a large transfor
 
 | Check | Result |
 |---|---|
-| Iris: fill missing, one-hot encode, scale, split; saved as version 2 with lineage to version 1 | |
-| 1M-row CSV: a filter + group-by flow runs in DuckDB in under 10 s on the reference laptop | |
-| A recipe saved on one dataset re-applies to another with the same columns | |
-| A Python custom step runs in the project's `.venv` | |
-| Exported Python reproduces the saved version's row count and columns when run in the terminal | |
+| Iris: fill missing, one-hot encode, scale, split; saved as version 2 with lineage to version 1 | Partly: one step saved as a version (3 Dec); not this four-step flow |
+| 1M-row CSV: a filter + group-by flow runs in DuckDB in under 10 s on the reference laptop | Not checked |
+| A recipe saved on one dataset re-applies to another with the same columns | Not checked |
+| A Python custom step runs in the project's `.venv` | Not checked |
+| Exported Python reproduces the saved version's row count and columns when run in the terminal | Not checked |
 
 ## 7. Risks
 

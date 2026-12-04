@@ -1,5 +1,7 @@
 # 19 — Research (paper to running project)
 
+> **Audit, 4 December 2026.** Opens. Cannot go further: the Studio's AI provider cannot be set ([STATUS.md](../STATUS.md), fault 5). All items: [STATUS.md](../STATUS.md).
+
 | | |
 |---|---|
 | Web entry | `components/studio/Research.tsx` + `research/` (27 files, ~7,400 lines: `shell.tsx`, the stages `SourcesStage`, `ReviewStage`, `ConfigurationStage`, `GenerateStage`, `ResultsStage`, `EvidenceReader`, `BaselinesPanel`, …); logic in `lib/research/` (81 files, ~7,700 lines: `ingestion/`, `extraction/`, `generation/`, `execution/`, `baselines/`, `figures/`, `reconciliation/`); user guide `DLWAY/docs/research.md` |
@@ -47,9 +49,9 @@ One research session at a time, through five stages ([DLWAY/docs/research.md](..
 
 | Check | Result |
 |---|---|
-| A tabular MLP paper from the web's maintained acceptance fixtures goes from PDF to a smoke run on the desktop | |
-| A full run on the paper's dataset (bound from the Data Hub) completes on the GPU; Results and the Dashboard figure appear | |
-| With the provider off, the Sources and Review stages say what is needed and nothing crashes | |
+| A tabular MLP paper from the web's maintained acceptance fixtures goes from PDF to a smoke run on the desktop | Broken: no AI provider can be set |
+| A full run on the paper's dataset (bound from the Data Hub) completes on the GPU; Results and the Dashboard figure appear | Broken: no AI provider can be set |
+| With the provider off, the Sources and Review stages say what is needed and nothing crashes | Partly: opens (3 Dec); the setup button leads to settings without that option |
 
 ## 6. Risks
 

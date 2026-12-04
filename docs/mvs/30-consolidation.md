@@ -1,5 +1,7 @@
 # 30 — Consolidation: the IDE's existing ML pieces and the catalog
 
+> **Audit, 4 December 2026.** Nothing done: X-1 to X-5 are open. All items: [STATUS.md](STATUS.md).
+
 Once the Studio modules are in, several things the IDE built on its own overlap with them. This plan decides what each becomes, so people see one obvious tool per job. Estimate: **3 d**, sprint S10 (decisions are recorded in P0, G-8).
 
 ## 1. Decisions
@@ -28,7 +30,7 @@ Once the Studio modules are in, several things the IDE built on its own overlap 
 
 | Check | Result |
 |---|---|
-| One way to build a model (Studio Model Builder); the old builder is not offered | |
-| A `dlway://open` link from the web opens the project and the run | |
-| Python Training Studio runs with the project's environment | |
-| Catalog shows built-in Studio modules and optional add-ons separately | |
+| One way to build a model (Studio Model Builder); the old builder is not offered | Not done: the old builder is still in the catalog |
+| A `dlway://open` link from the web opens the project and the run | Not checked |
+| Python Training Studio runs with the project's environment | Not built: ML Studio finds Python by itself |
+| Catalog shows built-in Studio modules and optional add-ons separately | Not built |

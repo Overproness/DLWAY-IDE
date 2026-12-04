@@ -75,6 +75,7 @@ const App: React.FC = () => {
 
         scheduleDeferredInit(() => {
             import('./application/debug/bootstrapDebugRuntime').then(m => m.bootstrapDebugRuntime());
+            import('./application/python/lspFollowsEnvironment').then(m => m.lspFollowsPythonEnvironment());
             import('./application/workspace/multiRootWorkspace').then(m => m.initWorkspaceFoldersFromStorage());
         }, 2_000);
 

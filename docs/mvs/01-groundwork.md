@@ -1,5 +1,7 @@
 # 01 — Groundwork (P0)
 
+> **Audit, 4 December 2026.** G-1, G-5 and G-8 done; G-2, G-4 and G-6 partly; G-3 and G-7 not done. All items: [STATUS.md](STATUS.md).
+
 Goal: a clean, committed, CI-checked starting point with the licence blockers out of the way and nothing experimental on screen, before any Studio code arrives. Estimate: **8–10 developer-days**, both developers, sprint S1.
 
 ---
@@ -99,8 +101,8 @@ Measure on the reference laptop (the RTX 3050 machine the portable runner was te
 
 | Check | Result |
 |---|---|
-| `mvs` branch exists, CI runs on it and is green (or every skip has a reason) | |
-| kortex gone from `Cargo.toml` and the tree; claurst not bundled | |
-| G-5 deletions done (1 Dec); kortex Rust code gone with G-4 | |
-| Baseline numbers recorded | |
-| Decisions recorded | |
+| `mvs` branch exists, CI runs on it and is green (or every skip has a reason) | Not done (4 Dec): no `mvs` branch; the workflows do not trigger on `master` |
+| kortex gone from `Cargo.toml` and the tree; claurst not bundled | Partly (4 Dec): the third-party crates are gone; in-tree `kortex_gac/`, `kortex_kvcache/`, `commands/kortex.rs` still compile. claurst is kept by decision |
+| G-5 deletions done (1 Dec); kortex Rust code gone with G-4 | Partly (4 Dec): G-5 done; the in-tree Kortex code remains |
+| Baseline numbers recorded | Not done |
+| Decisions recorded | Done |

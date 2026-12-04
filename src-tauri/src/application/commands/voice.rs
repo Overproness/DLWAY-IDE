@@ -1,7 +1,6 @@
 use tauri::State;
 use crate::EditorState;
 use serde::{Deserialize, Serialize};
-use std::fs;
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct ElevenLabsVoice {
@@ -15,21 +14,11 @@ pub struct ElevenLabsVoice {
     pub accent: Option<String>,
 }
 
-#[derive(Deserialize, Default)]
-struct ApiKeys {
-    elevenlabs_api_key: Option<String>,
-}
 
 #[tauri::command]
 pub async fn elevenlabs_get_voices(state: State<'_, EditorState>) -> Result<Vec<ElevenLabsVoice>, String> {
-    let path = state.config_dir.join("api_keys.json");
-    let api_key: String = if path.exists() {
-        let content = fs::read_to_string(&path).map_err(|e| e.to_string())?;
-        let keys: ApiKeys = serde_json::from_str(&content).unwrap_or_default();
-        keys.elevenlabs_api_key.unwrap_or_default()
-    } else {
-        String::new()
-    };
+    // The key is in the system keychain (domain/services/ai_keys.rs).
+    let api_key: String = crate::domain::services::ai_keys::provider_secret(Some(&state.config_dir), "elevenlabs_api_key").unwrap_or_default();
 
     if api_key.is_empty() {
         return Err("ElevenLabs API key not configured".to_string());

@@ -33,6 +33,7 @@ import LspLanguagesPanel from './settings/LspLanguagesPanel';
 import ModuleInstallerPanel from './settings/ModuleInstallerPanel';
 import AneAccelerationPanel from './AneAccelerationPanel';
 import ModelSelectorPanel from './ModelSelectorPanel';
+import HardwarePanel from './settings/HardwarePanel';
 import {
     ChatPanel, ModelsPanel, ProvidersPanel,
     ApexSettingsPanel, PrivacyPanel, WorkflowPanel, EditorPanel, ThemePanel, LayoutPanel,
@@ -89,6 +90,7 @@ function renderPanel(
         case 'ag-hooks': return <AntigravityHooksPanel />;
         case 'lsp': return <LspLanguagesPanel />;
         case 'pytorch': return <PyTorchLaunchCard />;
+        case 'hardware': return <HardwarePanel />;
         default: return <div style={{ opacity: 0.6, padding: 16 }}>Unknown panel: {key}</div>;
     }
 }

@@ -262,6 +262,24 @@ const Editor: React.FC<EditorProps> = React.memo(({ tabId: forcedTabId }) => {
             }
         });
 
+        // Shift+Enter in a Python file: the selection, or the line, runs in a Python REPL (docs/native-port/15 item 2).
+        editor.addAction({
+            id: 'dlway.python.runSelection',
+            label: 'Python: Run Selection/Line in Python Terminal',
+            keybindings: [monaco.KeyMod.Shift | monaco.KeyCode.Enter],
+            precondition: 'editorLangId == python',
+            contextMenuGroupId: 'navigation',
+            contextMenuOrder: 1.6,
+            run: (ed) => {
+                const model = ed.getModel();
+                const selection = ed.getSelection();
+                if (!model || !selection) return;
+                const text = selection.isEmpty() ? model.getLineContent(selection.startLineNumber) : model.getValueInRange(selection);
+                void import('../application/python/runSelection').then((m) => m.runPythonSelection(text));
+                if (selection.isEmpty()) ed.setPosition({ lineNumber: Math.min(selection.startLineNumber + 1, model.getLineCount()), column: 1 });
+            },
+        });
+
         // Gutter click toggles breakpoint (VS Code parity)
         editor.onMouseDown((e) => {
             const t = monaco.editor.MouseTargetType;

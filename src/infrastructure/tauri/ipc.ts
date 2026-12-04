@@ -7,6 +7,7 @@
 // (Tauri's frame bridge cannot be replaced: its properties are read-only.)
 import * as core from '@tauri-apps/api/core';
 import * as events from '@tauri-apps/api/event';
+import { trustAware } from './untrusted';
 
 export interface TauriBridge {
     invoke: typeof core.invoke;
@@ -32,5 +33,8 @@ export function ipc(): Pick<TauriBridge, 'invoke' | 'Channel' | 'listen'> {
     } catch {
         // A frame of another origin cannot reach its parent.
     }
-    return { invoke: core.invoke, Channel: core.Channel, listen: events.listen };
+    return { invoke: ownInvoke, Channel: core.Channel, listen: events.listen };
 }
+
+/** This window's invoke; a refusal for want of trust comes back as a plain message (./untrusted.ts). */
+const ownInvoke = trustAware(core.invoke);

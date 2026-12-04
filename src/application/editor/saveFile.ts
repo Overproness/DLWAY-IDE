@@ -5,7 +5,7 @@ import { useStore } from '../../store';
 export async function saveActiveFile(): Promise<void> {
     const { tabs, activeTabId } = useStore.getState();
     const tab = tabs.find((t) => t.id === activeTabId);
-    if (!tab || tab.type === 'settings' || tab.type === 'studio' || tab.type === 'python') return;
+    if (!tab || tab.type === 'settings' || tab.type === 'studio' || tab.type === 'python' || tab.type === 'viewer') return;
 
     await fileRepository.write(tab.path, tab.content);
     useStore.setState((state) => ({

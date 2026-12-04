@@ -48,6 +48,18 @@ web Jupyter client ──HTTP/WS 127.0.0.1──▶ Rust (axum + tokio-tungsteni
   - With no environment, the Studio says what to do, using the same `requestPython()` bridge the worker path uses.
 - **The token** is random per app run, kept in memory, and never logged.
 
+## What the web client uses (step 1, read 4 December)
+
+All 15 web files go through `lib/runtime/remoteRuntimeStore.ts`. It calls: `GET /api/kernels` (reuse a running kernel),
+`POST /api/kernels {name}`, `POST /api/kernels/<id>/interrupt`, `POST /api/kernels/<id>/restart`; for "sync project" and
+"pull file" `PUT /api/contents/<path>` (`{type: directory}` or `{type: file, format: text, content}`), `DELETE
+/api/contents/<path>` and `GET /api/contents/<path>?content=1&format=text`; the token as `Authorization: token <t>` and
+`?token=`. On `/api/kernels/<id>/channels?session_id=…` it sends only `execute_request` (binary frames: part count, offset
+table, JSON) with `allow_stdin: false`, and reads `status` (busy then idle with its message as parent), `stream`,
+`error`, `display_data` and `execute_result` (text/plain, image/png). It never sends `kernel_info_request`. The desktop
+connects with `syncProject: false`: the kernel already runs in the project folder. Not logged against a real Jupyter:
+the Rust test drives the server the way the client does instead.
+
 ## Steps
 
 | # | Step | Done when |
@@ -56,6 +68,7 @@ web Jupyter client ──HTTP/WS 127.0.0.1──▶ Rust (axum + tokio-tungsteni
 | 2 | `domain/pyenv/jupyter.rs`: the server, one kernel process per kernel id, interrupt via the existing mechanism | Rust test drives it with a WebSocket client: run `1+1`, `print`, an error, an interrupt |
 | 3 | `kernel.py` Jupyter mode (rich display) | `matplotlib` figure arrives as image/png |
 | 4 | "This computer" connection in the Studio, auto-connected | Real window: the runtime picker shows it connected |
+| — | **State 4 December:** 1 to 4 done (`domain/pyenv/jupyter.rs` with 5 tests, `kernel.py` Jupyter mode, `jupyter_start`/`jupyter_stop`, `platform/python/localJupyter.ts`, label override `overrides/lib/runtime/jupyter/connection.ts`); real window: connected as "This computer", code ran with numpy and a matplotlib PNG; PrepFlow offers "Jupyter · Python". Step 5: PrepFlow's own generated pandas code ran through "This computer" and gave exactly the JavaScript steps' result (trim + median fill); Tune (Optuna) and Explain (SHAP) need packages not in the test environment (not installed into the person's own environment); Research's native run needs an AI model. Code in the person's own environment cannot `pip install` by itself (kernel.py refuses and says what is missing; DLWAY-managed environments are not guarded). | |
 | 5 | Check each consumer in the real window | PrepFlow target "Jupyter" runs a flow; Research "native" run starts; Tune runs Optuna; Explain shows SHAP (with `shap` present in the environment: do not install it into the person's own environment without asking) |
 
 ## Risks

@@ -8,5 +8,6 @@ pub mod kairos;
 pub mod specs_db;
 pub mod stop_hooks;
 pub mod test_runner_service;
+pub mod trust;
 pub mod visual_lab;
 pub mod workers;

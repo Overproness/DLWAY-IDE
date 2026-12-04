@@ -10,6 +10,9 @@ import { registerJobHandler, startScheduler } from '@/lib/jobs/runner';
 import { startJobNotifier } from '@/lib/jobs/notify';
 import { warmEngineInBackground } from '@/lib/dataHub/engine';
 import { watchForModelsToCompare } from '@/lib/ml/compareModelsAuto';
+import { onTrustChanged, trustStatus } from '../../../infrastructure/workspace/trust';
+import { currentFolder, onFolderChange } from './project';
+import { whileTrusted } from './trustGate';
 
 let stop: (() => void) | null = null;
 
@@ -43,7 +46,8 @@ export function startStudioServices(): () => void {
         return undefined;
     });
     cleanups.push(startScheduler());
-    later(async () => (await import('@/lib/pipelines/runtime/scheduler')).startPipelineScheduler());
+    // Schedules start a project's own work: only in a trusted folder (docs/native-port/13 step 2).
+    cleanups.push(whileTrusted(async () => (await import('@/lib/pipelines/runtime/scheduler')).startPipelineScheduler(), { currentFolder, onFolderChange, trustStatus, onTrustChanged }));
     later(async () => (await import('@/lib/pipelines/portability/folderMirror')).startPipelineMirror());
     later(async () => (await import('@/lib/pipelines/runtime/runNotify')).startRunNotifier());
     cleanups.push(startJobNotifier());

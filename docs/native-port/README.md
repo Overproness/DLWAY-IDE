@@ -68,24 +68,68 @@ it.
 
 ## Order
 
-Work goes in this order. Sizes are focused working time: **S** up to a day, **M** 2 to 4 days, **L** 1 to 2 weeks,
-**XL** more than 2 weeks. (The 15 December date does not limit this work: the user said on 3 December that the FYP
-submission is complete.)
+This is the list of everything left to build, in order. Plans 01 to 12 are the native port. Plans 13 to 16, added on
+4 December, are what the audit of the older plans found broken or never built
+([../mvs/STATUS.md](../mvs/STATUS.md)); they are not ports. Sizes are focused working time: **S** up to a day, **M** 2
+to 4 days, **L** 1 to 2 weeks, **XL** more than 2 weeks. (The 15 December date does not limit this work.)
 
-| # | Plan | Size | Depends on |
+### First, alone
+
+| # | Plan | Size | Why first |
 |---|---|---|---|
-| 01 | [Project records in the project folder](01-project-records-in-folder.md) | L | — |
-| 06 | [Local Python runtime ("This computer")](06-local-python-runtime.md) | M | — |
-| 12 | [Hardware acceleration setting](12-hardware-acceleration.md) | S, then grows with 02, 05, 08 | — |
-| 02 | [Training on PyTorch](02-training-on-pytorch.md) | XL | 06 for some parts |
-| 03 | [Data engine, files and data residency](03-data-engine-and-files.md) | XL | 01 |
-| 04 | [PrepFlow, Transform and formulas](04-prepflow-transform-formula.md) | XL | 03, 06 |
-| 05 | [Analytics libraries and the Dashboard](05-analytics-and-dashboard.md) | XL | 03 |
-| 07 | [Pipelines and jobs in Rust](07-pipelines-and-jobs.md) | L | 01 |
-| 08 | [Inference, AI, OCR and documents](08-inference-ai-documents.md) | L | — |
-| 10 | [Deployment](10-deployment.md) | M | 02 |
-| 09 | [A native UI (decided: no)](09-native-ui.md) | — | — |
-| 11 | [Verification and benchmarks](11-verification.md) | M, ongoing | — |
+| 13 | [Safety faults and release blockers](13-safety-and-release.md) | M | A project folder from someone else can run code; an installer would be missing files; CI does not run |
+| 14, step 1 | [The Studio's AI cannot be set up](14-studio-ai-and-settings.md) | S to M | Four modules' AI actions cannot work at all |
+| 11, section 1 | [Parity runner](11-verification.md) | S | Every port is checked against it; it was removed in the 4 December clean-up |
+
+### Then, in tracks that can run side by side
+
+One session per track. Within a track, go left to right.
+
+| Track | Plans in order | Mostly touches |
+|---|---|---|
+| A, training | 06 → 12 → 02 → 10 | `domain/pyenv/`, the Model Builder's overrides |
+| B, data | 03 → 04 → 05 (Dashboard part) | `domain/studio/`, the Data Hub and PrepFlow overrides |
+| C, analytics and inference | 05 (library ports), 02 (classical algorithms), 08 (steps 1 and 2) | new Rust modules |
+| D, IDE features | 15 | `src/components/`, `src/application/`, `commands/debug.rs`; not the Studio |
+| E, Studio integration | 14 (rest) → 16 | `src/studio/desktop/`, `src/application/studio/` |
+| Last | 07 | after B, and after 01 |
+
+**Clashes.** B and E both change project binding and records (`host/project.ts`, `platform/records/`): do 16 step 1
+after 03, or in the same session. A and 14 both add settings: build the hardware setting (12) inside 14 step 3.
+Track D's data viewer (15, item 1) uses the native engine that B changes (`domain/studio/engine.rs`). The classical algorithms in track C read their data through plan 03, so C starts with plan 05's library ports.
+Everything that registers commands edits `src-tauri/src/lib.rs`: keep those edits small, and run one Rust build at a
+time per build folder.
+
+**With a single session:** 13, 14 step 1, then 15 up to Python debugging (items 1 to 4: they are the gaps a person
+meets first), then 11, 06, 12, 02, 03, 08, 04, 05, 10, 07, then the rest of 14, 15 and 16.
+
+### Open work that has no number here
+
+Still in the older folder, to be done last: [Linux](../mvs/06-linux.md) (never run on a Linux desktop, no AppImage),
+[quality and release](../mvs/40-quality-and-release.md) (QA records, demo run from an installer, budgets, a `README.md`)
+and what the [proposal](../mvs/07-proposal-alignment.md) promises for the evaluation (five round-trip projects, training
+benchmark, signed installers, the `dlway` command).
+
+### All plans
+
+| # | Plan | Size | Depends on | State on 4 December |
+|---|---|---|---|---|
+| 01 | [Project records in the project folder](01-project-records-in-folder.md) | L | — | Steps 1–5 and 7 done; step 6 left; see 13 step 1 |
+| 02 | [Training on PyTorch](02-training-on-pytorch.md) | XL | 06 for some parts | Not started |
+| 03 | [Data engine, files and data residency](03-data-engine-and-files.md) | XL | 01 | Not started |
+| 04 | [PrepFlow, Transform and formulas](04-prepflow-transform-formula.md) | XL | 03, 06 | Not started |
+| 05 | [Analytics libraries and the Dashboard](05-analytics-and-dashboard.md) | XL | 03 | Not started |
+| 06 | [Local Python runtime ("This computer")](06-local-python-runtime.md) | M | — | Not started |
+| 07 | [Pipelines and jobs in Rust](07-pipelines-and-jobs.md) | L | 01 | Not started |
+| 08 | [Inference, AI, OCR and documents](08-inference-ai-documents.md) | L | 14 step 1 for the AI parts | Not started |
+| 09 | [A native UI (decided: no)](09-native-ui.md) | — | — | Closed |
+| 10 | [Deployment](10-deployment.md) | M | 02 | Not started |
+| 11 | [Verification and benchmarks](11-verification.md) | M, ongoing | — | Parity runner to recreate |
+| 12 | [Hardware acceleration setting](12-hardware-acceleration.md) | S, then grows with 02, 05, 08 | — | Not started |
+| 13 | [Safety faults and release blockers](13-safety-and-release.md) | M | — | Not started |
+| 14 | [The Studio's AI, settings and agent tools](14-studio-ai-and-settings.md) | M to L | 13 step 3 | Not started |
+| 15 | [IDE features never built](15-ide-core.md) | XL | — | Not started |
+| 16 | [Fitting the Studio into the IDE](16-studio-integration.md) | XL | 13 step 1 | Not started |
 
 ## Decisions (answered by the user, 3 December 2026)
 
@@ -101,7 +145,7 @@ submission is complete.)
 
 ## How to work on these plans
 
-- **One plan at a time, in the order above.** Tick the plan's steps in `PROGRESS.md` (project root) as they are done.
+- **One plan at a time in each track, in the order above.** Tick the plan's steps in `PROGRESS.md` (project root) as they are done.
 - **Several Claude sessions edit this tree.** Make targeted edits, re-read a file before editing it, and never revert
   changes you did not make. **Do not commit**; the user commits.
 - **Test in the real app, and in a packaged build.** `tauri dev` applies no security policy, and a fault seen only in

@@ -35,6 +35,8 @@ pub mod studio;
 pub mod system;
 pub mod terminal;
 pub mod test;
+pub mod trust;
+pub mod viewer;
 pub mod vector;
 pub mod visual;
 pub mod voice;

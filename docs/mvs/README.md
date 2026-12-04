@@ -6,6 +6,8 @@ The plan to turn the DLWAY desktop app into a minimum viable product: a proper P
 
 > **Fixed date: Tuesday 15 December 2026, Windows and Linux.** Start with [00-two-week-mvs.md](00-two-week-mvs.md): what must work on the day, the day-by-day split between the two of you, and what to cut if it slips. Decisions taken so far are in [decisions.md](decisions.md).
 
+> **What is actually built (audit of 4 December 2026): [STATUS.md](STATUS.md).** Read it before any plan: several things below were never built, and it lists five faults to fix first.
+
 ## Read in this order
 
 | File | What it holds |

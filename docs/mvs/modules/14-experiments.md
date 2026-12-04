@@ -1,5 +1,7 @@
 # 14 — Experiments
 
+> **Audit, 4 December 2026.** The list shows runs; comparing was not checked. "Reveal run folder" is not built. All items: [STATUS.md](../STATUS.md).
+
 | | |
 |---|---|
 | Web entry | `components/studio/experiments/ExperimentsView.tsx` (416 lines), `DiffPanel.tsx`, `OverlayChart.tsx`; logic in `lib/experiments/` (12 files: compare with statistical tests, groups, annotations, live tables, research links) and `lib/stats/` |
@@ -41,6 +43,6 @@ A table of runs across designs and datasets with their metrics, grouping and fil
 
 | Check | Result |
 |---|---|
-| A TF.js run and a GPU run of the same design appear side by side with comparable metrics | |
-| Curves overlay; configuration diff shows the device and optimiser differences | |
-| A run trained from the terminal with `train.py` is offered for import and then listed | |
+| A TF.js run and a GPU run of the same design appear side by side with comparable metrics | Not checked |
+| Curves overlay; configuration diff shows the device and optimiser differences | Not checked |
+| A run trained from the terminal with `train.py` is offered for import and then listed | Not checked |

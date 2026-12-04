@@ -36,8 +36,22 @@ const MIME: Record<string, string> = {
 
 const mimeFor = (name: string) => MIME[name.slice(name.lastIndexOf('.') + 1).toLowerCase()] ?? '';
 
-/** The most one `getFile()` reads. The web code reads whole files; beyond this a file belongs to Python or to DuckDB's range reads. */
+/** The most one `getFile()` reads into the page. The web code reads whole files; beyond this a file belongs to Python or to DuckDB's range reads. */
 const MAX_GET_FILE_BYTES = 512 * 1024 * 1024;
+/** Files above this are handed over as a Blob the browser fetches through the asset protocol and keeps itself (it
+ * can spill to disk), so their bytes never become page memory (docs/native-port/03 step 2). */
+const BLOB_FROM = 8 * 1024 * 1024;
+const MAX_BLOB_BYTES = 4 * 1024 * 1024 * 1024;
+
+async function assetBlob(path: string): Promise<Blob | null> {
+    try {
+        const { convertFileSrc } = await import('@tauri-apps/api/core');
+        const response = await fetch(convertFileSrc(path));
+        return response.ok ? await response.blob() : null;
+    } catch {
+        return null;
+    }
+}
 /** Bytes sent to Rust per call. */
 const WRITE_SLICE = 8 * 1024 * 1024;
 
@@ -50,7 +64,16 @@ function checkName(name: string): void {
 
 /** The disk file a File from getFile() was read from, so native code can open that file instead of being sent its bytes back. */
 const diskOrigins = new WeakMap<Blob, { path: string; size: number; modifiedMs: number }>();
-export const diskOriginOf = (blob: Blob) => diskOrigins.get(blob);
+/** The same, by name, size and time, for a File the page re-wrapped (a DataTransfer hands back new File objects). */
+const recentOrigins = new Map<string, { path: string; size: number; modifiedMs: number }>();
+const originKey = (name: string, size: number, modified: number) => `${name}\u0000${size}\u0000${modified}`;
+export const diskOriginOf = (blob: Blob) =>
+    diskOrigins.get(blob) ?? (blob instanceof File ? recentOrigins.get(originKey(blob.name, blob.size, blob.lastModified)) : undefined);
+function rememberOrigin(file: File, origin: { path: string; size: number; modifiedMs: number }): void {
+    diskOrigins.set(file, origin);
+    recentOrigins.set(originKey(file.name, file.size, file.lastModified), origin);
+    if (recentOrigins.size > 200) recentOrigins.delete(recentOrigins.keys().next().value as string);
+}
 
 abstract class TauriHandle {
     abstract readonly kind: 'file' | 'directory';
@@ -138,12 +161,13 @@ export class TauriFileHandle extends TauriHandle {
     async getFile(): Promise<File> {
         const stat = await fsx.stat(this.path);
         if (stat.kind !== 'file') throw new DOMException('That is a folder, not a file.', 'TypeMismatchError');
-        if (stat.size > MAX_GET_FILE_BYTES) {
+        const blob = stat.size > BLOB_FROM && stat.size <= MAX_BLOB_BYTES ? await assetBlob(this.path) : null;
+        if (!blob && stat.size > MAX_GET_FILE_BYTES) {
             throw new DOMException(`${this.name} is larger than ${MAX_GET_FILE_BYTES / 1024 / 1024} MB, which is too large to open in the browser engine. Open it with Python instead.`, 'NotReadableError');
         }
-        const bytes = stat.size === 0 ? new ArrayBuffer(0) : await fsx.read(this.path);
+        const bytes = blob && blob.size === stat.size ? blob : stat.size === 0 ? new ArrayBuffer(0) : await fsx.read(this.path);
         const file = new File([bytes], this.name, { lastModified: stat.modifiedMs, type: mimeFor(this.name) });
-        diskOrigins.set(file, { path: this.path, size: stat.size, modifiedMs: stat.modifiedMs });
+        rememberOrigin(file, { path: this.path, size: stat.size, modifiedMs: stat.modifiedMs });
         return file;
     }
 

@@ -1,5 +1,7 @@
 # 03 — Native seams (P2)
 
+> **Audit, 4 December 2026.** N-1, N-3, N-9, N-11 done; N-10 done another way (D-8). Not built: Hugging Face (N-5), the Jobs panel (N-12), trust gates (N-13), MySQL and SQLite. The AI relay cannot be configured (N-7). All items: [STATUS.md](STATUS.md).
+
 The desktop implementations behind the Studio's web-only seams: files, secrets, network, databases, AI, research fetching, Python environments, the Jupyter kernel and the GPU runner. Estimate: **31–34 developer-days**, mostly developer B, sprints S1–S5.
 
 **One principle keeps this small:** the desktop's API handlers are the web's route handlers ported to TypeScript (they run in the WebView, in `src/studio/desktop/api/`), and Rust does only what the WebView cannot: reach the network without CORS, keep secrets, talk to databases, manage processes and touch the disk. So most of a handler is copied logic from `DLWAY/app/api/studio/**/route.ts`, and the Rust side is a few general commands.
@@ -229,11 +231,11 @@ Starting the kernel, running pipelines, starting the runner and installing packa
 
 | Check | Result |
 |---|---|
-| Kaggle: save a key, search, download a dataset into the project, key not visible in WebView storage | |
-| Hugging Face: search datasets/models with and without a token; a gated dataset reads with a token | |
-| PostgreSQL, MySQL, SQLite: connect, browse, preview, read-only query; password only in the keychain | |
-| Studio AI action (e.g. Research extraction) answers through the IDE's Ollama and through a cloud provider | |
-| Python: environments listed; `.venv` created with the base set; Studio Python code runs in it via the local Jupyter Server | |
-| "Train on GPU" from the Model Builder starts a CUDA run and its curves update | |
-| pip, Jupyter, runner and downloads show in Jobs and can be cancelled | |
-| Rust unit tests for fsx, egress, secrets, pyenv, db pass in CI | |
+| Kaggle: save a key, search, download a dataset into the project, key not visible in WebView storage | Partly: key saved and search checked (2 Dec), key not in page storage; download not checked |
+| Hugging Face: search datasets/models with and without a token; a gated dataset reads with a token | Not built: a token cannot be saved |
+| PostgreSQL, MySQL, SQLite: connect, browse, preview, read-only query; password only in the keychain | Partly: PostgreSQL passed (2 Dec); MySQL and SQLite not built |
+| Studio AI action (e.g. Research extraction) answers through the IDE's Ollama and through a cloud provider | Broken: no screen sets the Studio's provider |
+| Python: environments listed; `.venv` created with the base set; Studio Python code runs in it via the local Jupyter Server | Passed 2–3 Dec (DLWAY's own kernel, not Jupyter) |
+| "Train on GPU" from the Model Builder starts a CUDA run and its curves update | Passed 3 Dec |
+| pip, Jupyter, runner and downloads show in Jobs and can be cancelled | Not built: no Studio jobs in the Jobs panel |
+| Rust unit tests for fsx, egress, secrets, pyenv, db pass in CI | Partly: pass locally (3 Dec); CI has not run |

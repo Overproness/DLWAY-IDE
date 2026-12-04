@@ -9,7 +9,7 @@ name: MVS (Windows and Linux)
 
 on:
   push:
-    branches: [main, windows, linux]
+    branches: [master, main, windows, linux]
   pull_request:
 
 jobs:
@@ -43,8 +43,8 @@ jobs:
         shell: bash
         run: mkdir -p ../dist && echo "<html></html>" > ../dist/index.html
 
-      - name: Unit tests (files, secrets, network, databases, Python)
-        run: cargo test --lib -- domain::studio domain::pyenv
+      - name: Unit tests (files, secrets, network, databases, Python, workspace trust, AI keys)
+        run: cargo test --lib -- domain::studio domain::pyenv domain::workspace::trust domain::services::ai_keys
 
       - name: Python manager against the internet (creates a real venv)
         run: cargo test --lib domain::pyenv -- --ignored --test-threads=1

@@ -1,5 +1,7 @@
 # 40 — Quality, demo and release (P5)
 
+> **Audit, 4 December 2026.** Q-5 done apart from the owner's steps; Q-6 and Q-7 partly; Q-1 to Q-4 and Q-8 not done. No installer has been built and the demo script has never been run from one. The release workflow would build an installer without the Studio's runtime files. All items: [STATUS.md](STATUS.md).
+
 How the MVS is tested, shown and shipped. Estimate: **10 d** plus the bug-fix buffer of the last sprint (S10).
 
 ## 1. Test layers
@@ -63,12 +65,12 @@ Rehearse twice before any presentation; keep a recorded video as a fallback.
 
 | Measure | Budget | Baseline (G-7) | MVS |
 |---|---|---|---|
-| IDE cold start to interactive | ≤ baseline + 10% | | |
-| First Studio tab interactive (warm / cold) | ≤ 2.5 s / 5 s | — | |
-| Idle memory, Data Hub open with Iris | ≤ baseline + 350 MB | | |
-| Data Hub: import 1M-row CSV | ≤ 15 s | — | |
-| 2 GB Parquet `count(*)` (if S-2 passed) | ≤ 5 s, memory ≤ +500 MB | — | |
-| Installer size | report the delta; target ≤ baseline + 150 MB | | |
+| IDE cold start to interactive | ≤ baseline + 10% | | Not measured |
+| First Studio tab interactive (warm / cold) | ≤ 2.5 s / 5 s | — | Data Hub 0.27 s (3 Dec, `tauri dev`); cold not measured |
+| Idle memory, Data Hub open with Iris | ≤ baseline + 350 MB | | Not measured |
+| Data Hub: import 1M-row CSV | ≤ 15 s | — | Not measured |
+| 2 GB Parquet `count(*)` (if S-2 passed) | ≤ 5 s, memory ≤ +500 MB | — | Not measured |
+| Installer size | report the delta; target ≤ baseline + 150 MB | | Not measured |
 
 ## 6. Release (Q-5 … Q-8)
 

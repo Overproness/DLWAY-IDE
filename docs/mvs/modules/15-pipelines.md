@@ -1,5 +1,7 @@
 # 15 — Pipelines (automated data engineering and ML jobs)
 
+> **Audit, 4 December 2026.** An export-to-folder pipeline ran. Not built: the Rust timer, the Jobs mirror, the GPU step. See [STATUS.md](../STATUS.md), fault 1: scheduled pipelines carried by a folder run without asking. All items: [STATUS.md](../STATUS.md).
+
 | | |
 |---|---|
 | Web entry | `components/studio/Pipelines.tsx` + `pipelines/` (81 files, ~13,300 lines: `editor/`, `library/`); logic in `lib/pipelines/` (177 files, ~27,200 lines: 52 step adapters in `adapters/`, `runtime/` with the scheduler, `triggers.ts`, `cron.ts`, `definitions/` with revisions, `templates/`) |
@@ -51,12 +53,12 @@ Repeatable ETL/ELT and ML jobs on a graph editor: read datasets and models, fit 
 
 | Check | Result |
 |---|---|
-| Template "clean → split → train → evaluate → gate" runs end to end on Iris | |
-| A Python Run Code step reads its input rows and returns new rows, in the project's `.venv` | |
-| A pipeline scheduled every 5 minutes runs three times with the window minimised | |
-| Importing a new version of the source dataset triggers the pipeline once | |
-| Cancelling a run stops its Python step | |
-| (Stretch) The train step on GPU produces a CUDA run visible in Experiments | |
+| Template "clean → split → train → evaluate → gate" runs end to end on Iris | Not checked (an export-to-folder template passed 3 Dec) |
+| A Python Run Code step reads its input rows and returns new rows, in the project's `.venv` | Not checked |
+| A pipeline scheduled every 5 minutes runs three times with the window minimised | Not checked; there is no Rust timer for a minimised window |
+| Importing a new version of the source dataset triggers the pipeline once | Not checked |
+| Cancelling a run stops its Python step | Not checked |
+| (Stretch) The train step on GPU produces a CUDA run visible in Experiments | Not built |
 
 ## 7. Risks
 

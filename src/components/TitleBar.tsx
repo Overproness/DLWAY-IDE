@@ -441,10 +441,10 @@ function executeMenuAction(item: string) {
 
         // ── Run ───────────────────────────────────────────────────────────
         case 'Start Debugging':
-            store.setActiveSidebarView('run-view');
+            (window as any).executeCommand?.('workbench.action.debug.start');
             break;
         case 'Run Without Debugging':
-            (window as any).spawnTerminal?.();
+            (window as any).executeCommand?.('workbench.action.debug.run');
             break;
         case 'Stop Debugging':
             // Signal stop via global if available

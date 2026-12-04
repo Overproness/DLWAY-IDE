@@ -87,10 +87,11 @@ impl LspRouter {
         let client = Arc::new(tokio::sync::Mutex::new(LspClient::with_diagnostics(
             self.diagnostics.clone(),
         )));
+        let env = python_server_env(server_id, workspace_root);
         client
             .lock()
             .await
-            .start(&launch.command, &launch.args, app.clone())
+            .start_with_env(&launch.command, &launch.args, &env, app.clone())
             .map_err(|e| e.to_string())?;
 
         tokio::time::sleep(std::time::Duration::from_millis(400)).await;
@@ -254,6 +255,15 @@ impl LspRouter {
             }
         }
         false
+    }
+
+    /// The Python language servers, to start again when the project's environment changes.
+    pub async fn stop_python_servers(&mut self) -> Vec<String> {
+        let ids: Vec<String> = self.clients.keys().filter(|id| is_python_server(id)).cloned().collect();
+        for id in &ids {
+            self.stop_server(id).await;
+        }
+        ids
     }
 
     pub async fn stop_all(&mut self) {
@@ -485,4 +495,26 @@ pub fn detect_workspace_lsp_json(root: &Path, config_dir: &Path) -> Value {
         .collect();
     let primary = candidates.first().cloned();
     json!({ "primary": primary, "candidates": candidates })
+}
+
+
+fn is_python_server(server_id: &str) -> bool {
+    let id = server_id.to_ascii_lowercase();
+    id.contains("pyright") || id.contains("pylsp") || id.contains("python") || id == "basedpyright"
+}
+
+/// For a Python language server in a trusted project with an environment: that environment first on `PATH` (and
+/// `VIRTUAL_ENV`), so the server resolves imports from the packages installed there. Nothing for other servers, or
+/// in an untrusted folder (the server would start the folder's own interpreter to ask for its paths).
+fn python_server_env(server_id: &str, workspace_root: &str) -> Vec<(std::ffi::OsString, std::ffi::OsString)> {
+    if !is_python_server(server_id) || workspace_root.is_empty() {
+        return Vec::new();
+    }
+    let root = std::path::Path::new(workspace_root);
+    if !crate::domain::workspace::trust::is_trusted(root) {
+        return Vec::new();
+    }
+    let Some(env) = crate::domain::pyenv::config::selected_env(root) else { return Vec::new() };
+    let inherited: Vec<(std::ffi::OsString, std::ffi::OsString)> = std::env::vars_os().collect();
+    crate::domain::pyenv::exec::command_env(&env, &inherited, &crate::domain::studio::dlway_home())
 }

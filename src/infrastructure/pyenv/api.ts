@@ -123,7 +123,36 @@ export const pyenv = {
     run: (jobId: string, root: string, args: string[], options: { cwd?: string; python?: string } = {}) =>
         invoke<number | null>('pyenv_run', { jobId, root, python: options.python ?? null, args, cwd: options.cwd ?? null }),
     cancel: (jobId: string) => invoke<void>('pyenv_cancel', { jobId }),
+    /** "This computer": a local Jupyter server for the project's Python (docs/native-port/06). */
+    jupyterStart: (root: string, python?: string) => invoke<JupyterInfo>('jupyter_start', { root, python: python ?? null }),
+    jupyterStop: () => invoke<void>('jupyter_stop'),
+    /** Settings → DLWAY Studio → Hardware acceleration (docs/native-port/12). */
+    accelGet: () => invoke<Acceleration>('accel_get'),
+    accelSet: (choice: Acceleration) => invoke<void>('accel_set', { choice }),
+    accelStatus: (root: string | null) => invoke<AccelStatus>('accel_status', { root }),
 };
+
+export type Acceleration = 'auto' | 'prefer-gpu' | 'cpu-only';
+
+export interface AccelStatus {
+    choice: Acceleration;
+    gpu: Gpu | null;
+    cpuThreads: number;
+    python: { python: string; torch: string | null; cudaBuild: string | null; cudaAvailable: boolean; mpsAvailable: boolean; deviceName: string | null } | null;
+    trainingDevice: 'cuda' | 'mps' | 'cpu';
+    training: string;
+    analytics: string;
+    inference: string;
+    advice: string | null;
+}
+
+export interface JupyterInfo {
+    url: string;
+    /** Random per start; never stored or logged by DLWAY. */
+    token: string;
+    python: string;
+    displayName: string;
+}
 
 // ── Kernels ─────────────────────────────────────────────────────────────────
 

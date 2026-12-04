@@ -5,6 +5,13 @@ import { parseDapPayload } from './dapPayload';
 import type { DebugStackFrame, DebugVariable } from '../../store/debugSlice';
 
 let attached = false;
+/** Set when an adapter that waits for the client's configuration was started (debugpy): on its `initialized`
+ * event the breakpoints and `configurationDone` are sent (the DAP order). */
+let configureOnInitialized = false;
+
+export function expectConfigurationOnInitialized(): void {
+    configureOnInitialized = true;
+}
 
 async function refreshStackAndScopes(threadId?: number): Promise<void> {
     const threads = useStore.getState().debugThreads;
@@ -32,6 +39,14 @@ export async function bootstrapDebugRuntime(): Promise<void> {
 
         if (type === 'event') {
             useStore.getState().addDebugOutput(`[DAP] ${eventName}`);
+
+            if (eventName === 'initialized' && configureOnInitialized) {
+                configureOnInitialized = false;
+                void pushBreakpointsToAdapter()
+                    .catch(() => {})
+                    .then(() => sendDapRequest('configurationDone', {}))
+                    .catch(() => {});
+            }
 
             if (eventName === 'stopped') {
                 void sendDapRequest('threads', {}).catch(() => {});
@@ -105,27 +120,16 @@ export async function bootstrapDebugRuntime(): Promise<void> {
 export async function pushBreakpointsToAdapter(): Promise<void> {
     const bps = useStore.getState().debugBreakpoints.filter((b) => b.enabled);
     if (bps.length === 0) return;
-
-    const breakpoints = bps.map((b) => ({
-        line: b.line,
-        condition: b.condition,
-    }));
-
-    const path = bps[0].path;
-    const uri = path.replace(/\\/g, '/').startsWith('/')
-        ? `file://${path.replace(/\\/g, '/')}`
-        : `file:///${path.replace(/\\/g, '/')}`;
-
-    await sendDapRequest('setBreakpoints', {
-        source: { path, name: path.split(/[\\/]/).pop() },
-        breakpoints,
-        sourceModified: false,
-    });
-    // Also send with source reference for adapters that need uri
-    await sendDapRequest('setBreakpoints', {
-        source: { path: uri },
-        breakpoints,
-    }).catch(() => {});
+    // One request per file: setBreakpoints replaces the breakpoints of the file it names.
+    const byFile = new Map<string, typeof bps>();
+    for (const bp of bps) byFile.set(bp.path, [...(byFile.get(bp.path) ?? []), bp]);
+    for (const [path, list] of byFile) {
+        await sendDapRequest('setBreakpoints', {
+            source: { path, name: path.split(/[\\/]/).pop() },
+            breakpoints: list.map((b) => ({ line: b.line, ...(b.condition ? { condition: b.condition } : {}) })),
+            sourceModified: false,
+        });
+    }
 }
 
 export async function debugContinue(): Promise<void> {

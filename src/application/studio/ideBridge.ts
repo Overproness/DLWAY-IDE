@@ -2,6 +2,7 @@
 // the IDE tells the frame when the workspace or theme changes.
 import { invoke } from '../../tauri_bridge';
 import { Channel, invoke as tauriInvoke } from '@tauri-apps/api/core';
+import { trustAware } from '../../infrastructure/workspace/trust';
 import { listen } from '@tauri-apps/api/event';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { useStore } from '../../store';
@@ -10,6 +11,7 @@ import type { IdeBridge, StudioFrameApi, ThemeKind, StudioViewName } from '../..
 import { openStudioModule } from './studioViews';
 import { usePythonStore } from '../python/pythonStore';
 import { openPythonView } from '../python/runFile';
+import { currentAiChoice, watchAiChoice } from './aiChoice';
 
 const isAbsolute = (path: string) => /^([a-zA-Z]:[\\/]|\/|\\\\)/.test(path);
 
@@ -52,7 +54,14 @@ export const ideBridge: IdeBridge = {
         for (const relative of deletions) await invoke('delete_path', { path: workspacePath(root, relative) });
         await useStore.getState().refreshFileTree();
     },
-    openSettings: () => useStore.getState().openSettings(),
+    openSettings: (item) => {
+        if (item) {
+            try { localStorage.setItem('settings.item', item); } catch { /* storage unavailable */ }
+            window.dispatchEvent(new CustomEvent('settings:open-item', { detail: { item } }));
+        }
+        useStore.getState().openSettings();
+    },
+    aiChoice: currentAiChoice,
     openView: openStudioModule,
     forwardKey: (init) => {
         document.body.dispatchEvent(new KeyboardEvent('keydown', init));
@@ -89,9 +98,12 @@ export function syncStudioFrame(frame: () => StudioFrameApi | undefined): () => 
         }
     });
     window.addEventListener('theme:changed', onTheme);
+    // The Studio's AI actions use the IDE's AI set-up (docs/native-port/14 step 1).
+    const stopAi = watchAiChoice(() => frame()?.aiChanged?.());
     return () => {
         unsubscribe();
         stopPython();
+        stopAi();
         window.removeEventListener('theme:changed', onTheme);
     };
 }
@@ -99,7 +111,8 @@ export function syncStudioFrame(frame: () => StudioFrameApi | undefined): () => 
 // The Studio frame calls Tauri through these (Rust sends channel messages and events to this window only;
 // see src/infrastructure/tauri/ipc.ts).
 window.__dlwayTauri = {
-    invoke: tauriInvoke,
+    // A refusal for want of trust shows the IDE's trust banner and comes back as a plain message.
+    invoke: trustAware(tauriInvoke),
     Channel,
     listen,
     dialog: { open: open as never, save: save as never },

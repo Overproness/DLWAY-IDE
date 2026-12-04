@@ -7,3 +7,4 @@ pub mod lsp_catalog;
 pub mod lsp_manager;
 pub mod lsp_router;
 pub mod lsp_store;
+pub mod viewer;

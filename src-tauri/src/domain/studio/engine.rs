@@ -37,7 +37,47 @@ pub struct Engine {
     extensions: Option<PathBuf>,
     database: Mutex<Option<Arc<Database>>>,
     sessions: Mutex<HashMap<u64, Arc<Mutex<Connection>>>>,
+    /// How to stop what a connection is running, without waiting for its lock.
+    interrupts: Mutex<HashMap<u64, Arc<duckdb::InterruptHandle>>>,
     next: AtomicU64,
+}
+
+/// A column to profile: its name, and whether the page treats it as a number (by its Arrow type).
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct ProfileColumn {
+    pub name: String,
+    pub numeric: bool,
+}
+
+/// A DuckDB value as a number, as the page's `Number(value)` reads it; None for NULL and what is not a number.
+fn number(value: &duckdb::types::Value) -> Option<f64> {
+    use duckdb::types::Value as V;
+    Some(match value {
+        V::Boolean(b) => f64::from(u8::from(*b)),
+        V::TinyInt(n) => *n as f64,
+        V::SmallInt(n) => *n as f64,
+        V::Int(n) => *n as f64,
+        V::BigInt(n) => *n as f64,
+        V::HugeInt(n) => *n as f64,
+        V::UTinyInt(n) => *n as f64,
+        V::USmallInt(n) => *n as f64,
+        V::UInt(n) => *n as f64,
+        V::UBigInt(n) => *n as f64,
+        V::Float(f) => *f as f64,
+        V::Double(f) => *f,
+        V::Decimal(d) => d.to_string().parse().ok()?,
+        V::Text(t) => t.trim().parse().ok()?,
+        _ => return None,
+    })
+    .filter(|n| n.is_finite())
+}
+
+/// A number written into SQL as the page writes it (`${n}` in JavaScript): no exponent for the usual magnitudes.
+fn js_number(n: f64) -> String {
+    if n == 0.0 {
+        return "0".to_string();
+    }
+    format!("{n}")
 }
 
 struct Database {
@@ -52,7 +92,7 @@ struct Database {
 
 impl Engine {
     pub fn new(home: PathBuf, extensions: Option<PathBuf>) -> Self {
-        Engine { home, extensions, database: Mutex::new(None), sessions: Mutex::new(HashMap::new()), next: AtomicU64::new(1) }
+        Engine { home, extensions, database: Mutex::new(None), sessions: Mutex::new(HashMap::new()), interrupts: Mutex::new(HashMap::new()), next: AtomicU64::new(1) }
     }
 
     fn database(&self) -> Result<Arc<Database>, String> {
@@ -70,11 +110,13 @@ impl Engine {
         let database = self.database()?;
         let connection = lock(&database.root).try_clone().map_err(|e| e.to_string())?;
         let id = self.next.fetch_add(1, Ordering::Relaxed);
+        lock(&self.interrupts).insert(id, connection.interrupt_handle());
         lock(&self.sessions).insert(id, Arc::new(Mutex::new(connection)));
         Ok(id)
     }
 
     pub fn close_session(&self, id: u64) {
+        lock(&self.interrupts).remove(&id);
         lock(&self.sessions).remove(&id);
     }
 
@@ -96,6 +138,109 @@ impl Engine {
             run(&connection, &rewritten)
         };
         outcome.map_err(|error| database.hide_paths(&error, rewritten != sql))
+    }
+
+    /// The Data Hub's column profile in one call (docs/native-port/03 step 5): the same SQL as
+    /// `lib/dataHub/engine/profile.ts` (one aggregate for every column, then a histogram or the top values per
+    /// column), run here instead of one round trip per query. Returns raw numbers; the page builds its labels.
+    pub fn profile(&self, id: u64, table_sql: &str, columns: &[ProfileColumn]) -> Result<serde_json::Value, String> {
+        use serde_json::json;
+        let database = self.database()?;
+        let session = lock(&self.sessions).get(&id).cloned().ok_or("That connection to the data engine is closed.")?;
+        let _shared = database.sampling.read().unwrap_or_else(|p| p.into_inner());
+        let connection = lock(&session);
+        let table = database.rewrite(table_sql);
+        let ident = |name: &str| format!("\"{}\"", name.replace('"', "\"\""));
+        let fail = |e: duckdb::Error| database.hide_paths(&e.to_string(), true);
+        if columns.is_empty() {
+            return Ok(json!({ "total": 0, "columns": [] }));
+        }
+        let mut exprs = Vec::new();
+        for (i, column) in columns.iter().enumerate() {
+            let q = ident(&column.name);
+            let mut expr = format!("count({q}) AS \"n{i}\", count(DISTINCT {q}) AS \"d{i}\"");
+            if column.numeric {
+                expr.push_str(&format!(", min({q}) AS \"lo{i}\", max({q}) AS \"hi{i}\", avg({q}) AS \"mean{i}\", stddev_pop({q}) AS \"std{i}\", quantile_cont({q}, 0.5) AS \"median{i}\", skewness({q}) AS \"skew{i}\", kurtosis({q}) AS \"kurt{i}\""));
+            }
+            exprs.push(expr);
+        }
+        let sql = format!("SELECT count(*) AS \"total\", {} FROM {table}", exprs.join(", "));
+        let mut statement = connection.prepare(&sql).map_err(fail)?;
+        let row: Vec<duckdb::types::Value> = statement
+            .query_row([], |row| {
+                let width = row.as_ref().column_count();
+                (0..width).map(|i| row.get::<_, duckdb::types::Value>(i)).collect()
+            })
+            .map_err(fail)?;
+        drop(statement);
+        let total = number(&row[0]).unwrap_or(0.0);
+        let mut offset = 1usize;
+        let mut out = Vec::new();
+        for column in columns {
+            let non_null = number(&row[offset]).unwrap_or(0.0);
+            let distinct = number(&row[offset + 1]).unwrap_or(0.0);
+            let q = ident(&column.name);
+            let mut entry = json!({ "nonNull": non_null, "distinct": distinct });
+            if column.numeric {
+                let stats: Vec<Option<f64>> = row[offset + 2..offset + 9].iter().map(number).collect();
+                entry["stats"] = json!(stats);
+                offset += 9;
+                if non_null > 0.0 {
+                    let lo = stats[0].unwrap_or(0.0);
+                    let hi = stats[1].unwrap_or(0.0);
+                    if lo != hi {
+                        let width = (hi - lo) / 8.0;
+                        let buckets_sql = format!(
+                            "SELECT LEAST(7, CAST(FLOOR(({q} - {}) / {}) AS INTEGER)) AS bucket, count(*) AS n FROM {table} WHERE {q} IS NOT NULL GROUP BY bucket ORDER BY bucket",
+                            js_number(lo),
+                            js_number(width)
+                        );
+                        let mut buckets = [0f64; 8];
+                        let mut statement = connection.prepare(&buckets_sql).map_err(fail)?;
+                        let found = statement
+                            .query_map([], |r| Ok((r.get::<_, duckdb::types::Value>(0)?, r.get::<_, duckdb::types::Value>(1)?)))
+                            .map_err(fail)?;
+                        for item in found {
+                            let (bucket, n) = item.map_err(fail)?;
+                            let index = number(&bucket).unwrap_or(0.0).clamp(0.0, 7.0) as usize;
+                            buckets[index] += number(&n).unwrap_or(0.0);
+                        }
+                        entry["buckets"] = json!(buckets);
+                    }
+                }
+            } else {
+                offset += 2;
+                if non_null > 0.0 {
+                    // The web's query, with ties broken by the value: its own order among equal counts changes from run to run.
+                    let top_sql = format!("SELECT CAST({q} AS VARCHAR) AS v, count(*) AS n FROM {table} WHERE {q} IS NOT NULL GROUP BY v ORDER BY n DESC, v LIMIT 6");
+                    let mut statement = connection.prepare(&top_sql).map_err(fail)?;
+                    let found = statement.query_map([], |r| Ok((r.get::<_, Option<String>>(0)?, r.get::<_, duckdb::types::Value>(1)?))).map_err(fail)?;
+                    let mut top = Vec::new();
+                    for item in found {
+                        let (value, n) = item.map_err(fail)?;
+                        top.push(json!([value.unwrap_or_default(), number(&n).unwrap_or(0.0)]));
+                    }
+                    entry["top"] = json!(top);
+                }
+            }
+            out.push(entry);
+        }
+        Ok(json!({ "total": total, "columns": out }))
+    }
+
+    /// Stops the query running on a connection (docs/native-port/03 step 8). It fails with DuckDB's
+    /// "Interrupted" error, and the connection stays usable.
+    pub fn interrupt(&self, id: u64) {
+        if let Some(session) = lock(&self.sessions).get(&id).cloned() {
+            if let Ok(connection) = session.try_lock() {
+                // Not running: nothing to stop.
+                drop(connection);
+                return;
+            }
+            if let Some(handle) = lock(&self.interrupts).get(&id) {
+                handle.interrupt();
+            }
+        }
     }
 
     /// Reserves `name` and returns the file to write its content to.
@@ -480,6 +625,46 @@ mod tests {
             std::fs::write(&path, content).unwrap();
             path
         }
+    }
+
+    #[test]
+    fn profiles_every_column_in_one_call_with_the_pages_sql() {
+        let f = fixture("profile");
+        f.engine.copy_in("p.csv", &f.source("p.csv", "x,city,empty\n1,Lahore,\n2,Karachi,\n3,Lahore,\n,Quetta,\n10,Lahore,\n")).unwrap();
+        let columns = vec![
+            ProfileColumn { name: "x".into(), numeric: true },
+            ProfileColumn { name: "city".into(), numeric: false },
+            ProfileColumn { name: "empty".into(), numeric: false },
+        ];
+        let profile = f.engine.profile(f.session, "read_csv_auto('p.csv')", &columns).unwrap();
+        assert_eq!(profile["total"], 5.0);
+        let x = &profile["columns"][0];
+        assert_eq!((x["nonNull"].as_f64(), x["distinct"].as_f64()), (Some(4.0), Some(4.0)));
+        assert_eq!(x["stats"][0], 1.0);
+        assert_eq!(x["stats"][1], 10.0);
+        assert_eq!(x["stats"][2], 4.0);
+        // (10 - 1) / 8 = 1.125 per bucket: 1 and 2 in the first, 3 in the second, 10 in the last.
+        assert_eq!(x["buckets"], serde_json::json!([2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]));
+        let city = &profile["columns"][1];
+        assert_eq!(city["top"][0], serde_json::json!(["Lahore", 3.0]));
+        assert_eq!(profile["columns"][2]["nonNull"], 0.0);
+        assert!(profile["columns"][2].get("top").is_none());
+    }
+
+    #[test]
+    fn a_running_query_can_be_interrupted_and_the_connection_still_works() {
+        let f = fixture("interrupt");
+        let engine = std::sync::Arc::new(Engine::new(f.folder.join("engine-interrupt"), None));
+        let session = engine.open_session().unwrap();
+        let runner = engine.clone();
+        let started = std::time::Instant::now();
+        let handle = std::thread::spawn(move || runner.query(session, "SELECT count(*) FROM range(10000000000) a, range(1000) b WHERE a.range % 7 = b.range"));
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        engine.interrupt(session);
+        let result = handle.join().unwrap();
+        assert!(result.is_err(), "the query was stopped");
+        assert!(started.elapsed() < std::time::Duration::from_secs(20));
+        assert!(engine.query(session, "SELECT 1").is_ok());
     }
 
     #[test]

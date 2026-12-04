@@ -6,6 +6,8 @@
 pub mod db;
 pub mod egress;
 pub mod engine;
+#[cfg(test)]
+mod engine_parity;
 pub mod fsx;
 pub mod records;
 pub mod secrets;

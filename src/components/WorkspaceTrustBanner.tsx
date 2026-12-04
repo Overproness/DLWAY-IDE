@@ -1,32 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useStore } from '../store';
+import { useWorkspaceTrust } from '../application/workspace/trust';
 
-function trustKey(root: string): string {
-    return `workspace.trusted:${root}`;
-}
-
+// Restricted mode (docs/native-port/13 step 2): an untrusted folder's Python, scripts, kernels and pipeline
+// schedules do not run. Rust enforces it; "Trust Folder" asks in Rust's own dialog.
 const WorkspaceTrustBanner: React.FC = () => {
     const activeRoot = useStore(s => s.activeRoot);
-    const [dismissed, setDismissed] = useState(true);
+    const { trusted, refusals, request } = useWorkspaceTrust(activeRoot);
+    const [dismissed, setDismissed] = useState(false);
 
-    useEffect(() => {
-        if (!activeRoot) {
-            setDismissed(true);
-            return;
-        }
-        try {
-            const trusted = localStorage.getItem(trustKey(activeRoot)) === '1';
-            setDismissed(trusted);
-        } catch {
-            setDismissed(false);
-        }
-    }, [activeRoot]);
+    // A new folder, or a refusal of its code, brings the banner back.
+    useEffect(() => setDismissed(false), [activeRoot, refusals]);
 
-    if (!activeRoot || dismissed) return null;
+    if (!activeRoot || trusted !== false || dismissed) return null;
 
     const trust = () => {
-        try { localStorage.setItem(trustKey(activeRoot), '1'); } catch { }
-        setDismissed(true);
+        void request().catch(() => {});
     };
 
     const name = useStore.getState().activeRootName || activeRoot;
@@ -49,7 +38,7 @@ const WorkspaceTrustBanner: React.FC = () => {
         }}>
             <span>
                 <i className="codicon codicon-shield" style={{ fontFamily: 'codicon', fontStyle: 'normal', marginRight: 6 }} />
-                Restricted mode — <b>{name}</b> is not trusted. Tasks, extensions, and scripts may be limited until you trust this folder.
+                Restricted mode — <b>{name}</b> is not trusted. Its Python, scripts and pipeline schedules do not run until you trust this folder.
             </span>
             <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
                 <button type="button" onClick={trust} style={trustBtn}>Trust Folder</button>

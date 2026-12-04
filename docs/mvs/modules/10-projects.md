@@ -1,5 +1,7 @@
 # 10 — Projects
 
+> **Audit, 4 December 2026.** Not built: there is no Projects module. All items: [STATUS.md](../STATUS.md).
+
 | | |
 |---|---|
 | Web entry | `components/studio/Projects.tsx` (479 lines) + `projects/` (`StorageView`, `useStorage`, `ProjectDetailsPopover`); state in `lib/project-store.ts` (1,271 lines) |
@@ -43,10 +45,10 @@ Lists the person's projects (browser-only and folder-backed), creates one from a
 
 | Check | Result |
 |---|---|
-| A folder written by the Web Studio (disk-backed project) opens with all its assets in the side bar | |
-| "Make this folder a DLWAY project" on a plain folder creates `dlway.json` and `.dlway/project.json`; the Web Studio opens that folder | |
-| Rename shows in the title bar, side bar and the files | |
-| Clean-up removes only unreferenced blobs | |
+| A folder written by the Web Studio (disk-backed project) opens with all its assets in the side bar | Not built: the desktop does not read `.dlway/project.json` |
+| "Make this folder a DLWAY project" on a plain folder creates `dlway.json` and `.dlway/project.json`; the Web Studio opens that folder | Changed, partly: every folder becomes a project by itself; neither file is written, so the Web Studio cannot open it |
+| Rename shows in the title bar, side bar and the files | Not built |
+| Clean-up removes only unreferenced blobs | Not built |
 
 ## 6. Risks
 

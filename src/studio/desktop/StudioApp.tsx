@@ -105,6 +105,8 @@ function Shell({ view, workspaceRoot, navigate }: { view: StudioViewName; worksp
         if (!ready) return;
         const stopServices = startStudioServices();
         const stopEditorRole = installEditorRole();
+        // A notice about the folder's records said just before the page reloaded with them (platform/records).
+        void import('./platform/records').then(({ repeatRecordsNotice }) => setTimeout(repeatRecordsNotice, 500));
         return () => {
             stopServices();
             stopEditorRole();
@@ -125,6 +127,26 @@ function Shell({ view, workspaceRoot, navigate }: { view: StudioViewName; worksp
         })();
         return () => {
             stale = true;
+        };
+    }, [ready, workspaceRoot]);
+
+    // "This computer": the project's Python answers the Studio's Jupyter client (docs/native-port/06). Again when the
+    // Python environment changes or the folder becomes trusted.
+    useEffect(() => {
+        if (!ready) return;
+        const connect = () => void import('./platform/python/localJupyter').then(({ connectThisComputer }) => connectThisComputer(workspaceRoot));
+        connect();
+        window.addEventListener(PYTHON_CHANGED_EVENT, connect);
+        let stopTrust: (() => void) | undefined;
+        let stopped = false;
+        void import('../../infrastructure/workspace/trust')
+            .then(({ onTrustChanged }) => onTrustChanged(connect))
+            .then((stop) => (stopped ? stop() : (stopTrust = stop)))
+            .catch(() => {});
+        return () => {
+            stopped = true;
+            window.removeEventListener(PYTHON_CHANGED_EVENT, connect);
+            stopTrust?.();
         };
     }, [ready, workspaceRoot]);
 
@@ -347,6 +369,13 @@ export function StudioApp() {
             setWorkspaceRoot,
             setThemeKind: (kind) => setTheme((previous) => ({ kind, version: previous.version + 1 })),
             pythonChanged: () => window.dispatchEvent(new Event(PYTHON_CHANGED_EVENT)),
+            aiChanged: () => void import('./host/aiSettings').then(({ syncAiFromIde }) => syncAiFromIde()),
+            importFiles: async (paths) => {
+                setView('data');
+                setActive(true);
+                const { importPathsIntoDataHub } = await import('./platform/fs/importPaths');
+                await importPathsIntoDataHub(paths);
+            },
         };
         const onHash = () => setView(initialView());
         window.addEventListener('hashchange', onHash);

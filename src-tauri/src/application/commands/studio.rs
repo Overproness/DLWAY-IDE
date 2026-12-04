@@ -18,14 +18,26 @@ use crate::domain::studio::StudioHost;
 
 /// Adds a folder the IDE opened (or the person picked) to the folders the Studio may read and write.
 #[tauri::command]
-pub fn fsx_allow(host: State<'_, StudioHost>, root: String) -> Result<(), String> {
-    host.fsx.allow(&root)
+pub fn fsx_allow(app: tauri::AppHandle, host: State<'_, StudioHost>, root: String) -> Result<(), String> {
+    host.fsx.allow(&root)?;
+    // The page may also read the folder's files through the asset protocol, as a Blob the browser keeps rather than
+    // bytes copied into the page (docs/native-port/03 step 2). Nothing beyond what fsx already allows.
+    if let Ok(full) = host.fsx.resolve(&root) {
+        use tauri::Manager;
+        let _ = app.asset_protocol_scope().allow_directory(full, true);
+    }
+    Ok(())
 }
 
 /// Adds one file the person picked in an Open or Save dialog.
 #[tauri::command]
-pub fn fsx_allow_file(host: State<'_, StudioHost>, path: String) -> Result<(), String> {
-    host.fsx.allow_file(&path)
+pub fn fsx_allow_file(app: tauri::AppHandle, host: State<'_, StudioHost>, path: String) -> Result<(), String> {
+    host.fsx.allow_file(&path)?;
+    if let Ok(full) = host.fsx.resolve(&path) {
+        use tauri::Manager;
+        let _ = app.asset_protocol_scope().allow_file(full);
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -84,6 +96,20 @@ pub fn fsx_write_close(host: State<'_, StudioHost>, session: u64) -> Result<(), 
 #[tauri::command]
 pub fn fsx_write_abort(host: State<'_, StudioHost>, session: u64) -> Result<(), String> {
     host.fsx.write_abort(session)
+}
+
+/// The Data Hub's content hash of a file (docs/native-port/03 step 9).
+#[tauri::command]
+pub async fn fsx_hash(host: State<'_, StudioHost>, path: String) -> Result<(String, u64), String> {
+    let full = host.fsx.resolve(&path)?;
+    tauri::async_runtime::spawn_blocking(move || crate::domain::studio::fsx::hash_file(&full)).await.map_err(|e| e.to_string())?
+}
+
+/// Copies a file into the store, hashing it on the way (docs/native-port/03 steps 2 and 9).
+#[tauri::command]
+pub async fn fsx_copy_hashed(host: State<'_, StudioHost>, from: String, to: String) -> Result<(String, u64), String> {
+    let (source, target) = (host.fsx.resolve(&from)?, host.fsx.resolve(&to)?);
+    tauri::async_runtime::spawn_blocking(move || crate::domain::studio::fsx::copy_hashed_paths(&source, &target)).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -321,6 +347,19 @@ pub async fn engine_open(host: State<'_, StudioHost>) -> Result<u64, String> {
 pub async fn engine_query(host: State<'_, StudioHost>, session: u64, sql: String) -> Result<Response, String> {
     let engine = host.engine.clone();
     on_a_worker(move || engine.query(session, &sql)).await.map(Response::new)
+}
+
+/// The Data Hub's column profile in one call (docs/native-port/03 step 5).
+#[tauri::command]
+pub async fn engine_profile(host: State<'_, StudioHost>, session: u64, table_sql: String, columns: Vec<crate::domain::studio::engine::ProfileColumn>) -> Result<serde_json::Value, String> {
+    let engine = host.engine.clone();
+    on_a_worker(move || engine.profile(session, &table_sql, &columns)).await
+}
+
+/// Stops what a connection is running (docs/native-port/03 step 8).
+#[tauri::command]
+pub fn engine_cancel(host: State<'_, StudioHost>, session: u64) {
+    host.engine.interrupt(session)
 }
 
 #[tauri::command]

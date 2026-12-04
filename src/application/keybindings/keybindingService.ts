@@ -89,6 +89,8 @@ const COMMON_KEYBINDINGS: readonly KeybindingRule[] = [
     { key: 'mod+shift+h', command: 'workbench.action.replaceInFiles' },
     { key: 'mod+shift+g', command: 'workbench.view.scm' },
     { key: 'mod+shift+d', command: 'workbench.view.debug' },
+    { key: 'f5', command: 'workbench.action.debug.start', when: NOT_TERMINAL },
+    { key: 'mod+f5', command: 'workbench.action.debug.run', when: NOT_TERMINAL },
     { key: 'mod+shift+x', command: 'workbench.view.extensions' },
     { key: 'mod+shift+j', command: 'workbench.view.jsonVisualizer' },
     { key: 'mod+,', command: 'workbench.action.openSettings' },

@@ -225,6 +225,19 @@ impl Fsx {
         Ok(bytes)
     }
 
+    /// The Data Hub's content hash of a file (docs/native-port/03 step 9), the same the page computes
+    /// (`lib/dataHub/storage/hash.ts`): `sha256-<hex>` for a file under 8 MiB, else `mrkl-<hex>` of the SHA-256 of
+    /// the concatenated SHA-256 digests of its 8 MiB chunks. Read once, streaming.
+    pub fn hash(&self, raw: &str) -> Result<(String, u64), String> {
+        hash_file(&self.resolve(raw)?)
+    }
+
+    /// Copies a file into the store and hashes it in one pass, so an imported file never passes through the
+    /// page (docs/native-port/03 steps 2 and 9). The copy is written beside the target and renamed into place.
+    pub fn copy_hashed(&self, from: &str, to: &str) -> Result<(String, u64), String> {
+        copy_hashed_paths(&self.resolve(from)?, &self.resolve(to)?)
+    }
+
     pub fn mkdir(&self, raw: &str) -> Result<(), String> {
         let full = self.resolve(raw)?;
         if full.is_file() {
@@ -333,6 +346,81 @@ impl Fsx {
     }
 }
 
+/// The hash scheme of `lib/dataHub/storage/hash.ts`, over a reader; also writes what it reads to `copy`.
+pub const HASH_CHUNK: usize = 8 * 1024 * 1024;
+
+pub fn content_hash(mut input: impl Read, mut copy: Option<&mut File>) -> Result<(String, u64), String> {
+    use sha2::{Digest, Sha256};
+    let mut buffer = vec![0u8; 1 << 20];
+    let mut chunk = Sha256::new();
+    let mut in_chunk = 0usize;
+    let mut digests: Vec<u8> = Vec::new();
+    let mut full_chunks = 0usize;
+    let mut total = 0u64;
+    loop {
+        let read = input.read(&mut buffer).map_err(|e| io_err(e, "That file"))?;
+        if read == 0 {
+            break;
+        }
+        if let Some(out) = copy.as_deref_mut() {
+            out.write_all(&buffer[..read]).map_err(|e| io_err(e, "The copy"))?;
+        }
+        total += read as u64;
+        let mut offset = 0;
+        while offset < read {
+            let take = (HASH_CHUNK - in_chunk).min(read - offset);
+            chunk.update(&buffer[offset..offset + take]);
+            in_chunk += take;
+            offset += take;
+            if in_chunk == HASH_CHUNK {
+                digests.extend_from_slice(&std::mem::take(&mut chunk).finalize());
+                full_chunks += 1;
+                in_chunk = 0;
+            }
+        }
+    }
+    let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    if full_chunks == 0 {
+        return Ok((format!("sha256-{}", hex(&chunk.finalize())), total));
+    }
+    if in_chunk > 0 {
+        digests.extend_from_slice(&chunk.finalize());
+    }
+    Ok((format!("mrkl-{}", hex(&Sha256::digest(&digests))), total))
+}
+
+/// `Fsx::hash` on a path already checked.
+pub fn hash_file(full: &Path) -> Result<(String, u64), String> {
+    let file = File::open(full).map_err(|e| io_err(e, "That file"))?;
+    content_hash(file, None)
+}
+
+/// `Fsx::copy_hashed` on paths already checked.
+pub fn copy_hashed_paths(source: &Path, target: &Path) -> Result<(String, u64), String> {
+    if target.exists() {
+        return Err(err("InvalidModificationError", "Something is already there."));
+    }
+    let temp = temp_beside(target);
+    let input = File::open(source).map_err(|e| io_err(e, "That file"))?;
+    let mut output = File::create(&temp).map_err(|e| io_err(e, "The copy"))?;
+    let result = content_hash(input, Some(&mut output)).and_then(|done| {
+        output.sync_all().map_err(|e| io_err(e, "The copy"))?;
+        drop(output);
+        fs::rename(&temp, target).map_err(|e| io_err(e, "The copy"))?;
+        Ok(done)
+    });
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
+}
+
+fn temp_beside(target: &Path) -> PathBuf {
+    let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    target.with_file_name(format!("{TEMP_MARKER}{}-{name}", std::process::id()))
+}
+
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -351,6 +439,41 @@ mod tests {
         let fsx = Fsx::new(&[]);
         fsx.allow(&path(root)).unwrap();
         fsx
+    }
+
+    #[test]
+    fn hashes_like_the_page_does_and_copies_in_one_pass() {
+        use sha2::{Digest, Sha256};
+        let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+        let root = scratch("hash");
+        let fsx = fsx_for(&root);
+        // Under one chunk: the plain SHA-256.
+        fs::write(root.join("small.csv"), b"a,b\n1,2\n").unwrap();
+        let (small, size) = fsx.hash(&path(&root.join("small.csv"))).unwrap();
+        assert_eq!(small, format!("sha256-{}", hex(&Sha256::digest(b"a,b\n1,2\n"))));
+        assert_eq!(size, 8);
+        assert_eq!(fsx.hash(&path(&root.join("small.csv"))).unwrap().0, small);
+        fs::write(root.join("empty"), b"").unwrap();
+        assert_eq!(fsx.hash(&path(&root.join("empty"))).unwrap().0, format!("sha256-{}", hex(&Sha256::digest(b""))));
+        // Exactly one chunk, and a chunk and a bit: digests of the chunks, hashed.
+        let big: Vec<u8> = (0..HASH_CHUNK + 1000).map(|i| (i % 251) as u8).collect();
+        fs::write(root.join("one.bin"), &big[..HASH_CHUNK]).unwrap();
+        assert_eq!(fsx.hash(&path(&root.join("one.bin"))).unwrap().0, format!("mrkl-{}", hex(&Sha256::digest(Sha256::digest(&big[..HASH_CHUNK])))));
+        fs::write(root.join("more.bin"), &big).unwrap();
+        let mut both = Sha256::digest(&big[..HASH_CHUNK]).to_vec();
+        both.extend_from_slice(&Sha256::digest(&big[HASH_CHUNK..]));
+        let expected = format!("mrkl-{}", hex(&Sha256::digest(&both)));
+        assert_eq!(fsx.hash(&path(&root.join("more.bin"))).unwrap().0, expected);
+        // The copy has the same bytes and the same hash, and refuses to replace a file.
+        let target = root.join("store").join("key1");
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        let (copied, n) = fsx.copy_hashed(&path(&root.join("more.bin")), &path(&target)).unwrap();
+        assert_eq!((copied.as_str(), n), (expected.as_str(), big.len() as u64));
+        assert_eq!(fs::read(&target).unwrap(), big);
+        assert!(fsx.copy_hashed(&path(&root.join("small.csv")), &path(&target)).is_err());
+        let outside = scratch("hash-outside");
+        fs::write(outside.join("x"), b"x").unwrap();
+        assert!(fsx.copy_hashed(&path(&outside.join("x")), &path(&root.join("store").join("k2"))).is_err());
     }
 
     #[test]

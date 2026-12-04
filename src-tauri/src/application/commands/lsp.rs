@@ -213,6 +213,13 @@ pub async fn lsp_stop(state: State<'_, EditorState>) -> Result<(), String> {
     Ok(())
 }
 
+/// The project's Python environment changed: stop the Python language server; it starts again, with the new
+/// environment on its PATH, on the next Python file (docs/native-port/15 item 3).
+#[tauri::command]
+pub async fn lsp_restart_python(state: State<'_, EditorState>) -> Result<Vec<String>, String> {
+    Ok(state.editor.lsp_router.lock().await.stop_python_servers().await)
+}
+
 #[tauri::command]
 pub async fn lsp_initialized(_state: State<'_, EditorState>) -> Result<(), String> {
     Ok(())

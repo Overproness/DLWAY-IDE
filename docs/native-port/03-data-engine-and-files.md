@@ -52,6 +52,25 @@ memory.
 | 8 | **Cancel and limits.** `engine_cancel(session)` (DuckDB `interrupt`), wired to the Studio's stop buttons where the web has them; memory limit and spill folder already set | A runaway query stops within a second |
 | 9 | **Hashing and garbage collection in Rust:** `fsx_hash(path)` (streaming); the blob GC job (`lib/jobs/handlers/gc.ts`) lists unreferenced blobs from `project.db` (plan 01) | No page hashing on import |
 
+## State on 4 December (evening)
+
+- **Step 2 (part) and 9 (part):** `fsx_hash` and `fsx_copy_hashed` (`domain/studio/fsx.rs`; the page's own hash scheme:
+  `sha256-` under 8 MiB, else `mrkl-` of the chunk digests; a test checks both and the chunk edge). The Data Hub's
+  `putBlob` (build patch) stores a file read from disk by a Rust copy that hashes it: checked in the real window on a
+  10.9 MB CSV, the stored hash equals the page's `hashBlob`. Files over 8 MB are handed to the page as a Blob fetched
+  through the asset protocol (scope extended with each allowed folder), not as bytes in page memory; the engine copies
+  them by path. Not yet: an import command that writes the records without the page, the file picker and folder ingest
+  by path.
+- **Step 3:** the shim now hands the IDE window a view of the frame's buffer (no copy). Measured in the debug dev
+  build: 37–39 MB/s either way, so the copy was not the cost there (the dev build uses the postMessage IPC); the
+  release-build number is still to measure (step 1).
+- **Step 5:** `engine_profile` runs the web's profiling SQL in Rust in one call; `overrides/lib/dataHub/engine/profile.ts`
+  builds the same `ColumnProfile[]` (labels in TypeScript, so they match). Real window: identical to the web's result
+  on iris and a 400,000-row CSV except the order of top values with equal counts, which DuckDB returns in any order;
+  Rust now breaks such ties by value. Time: 151 → 123 ms (iris), 1,052 → 1,008 ms (400k rows): the queries dominate.
+- **Step 8:** `engine_cancel` (DuckDB interrupt, test: a long query stops, the connection still works); a native
+  handle closed while a query runs stops it.
+
 ## Benchmarks (plan 11 keeps them)
 
 - **Import:** a 2 GB CSV and a 500 MB xlsx. Time to "ready", plus peak memory of the page and of the app.

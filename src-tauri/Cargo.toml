@@ -58,7 +58,7 @@ tauri-plugin-dialog = "2"
 portable-pty = "0.8.1"
 tokio-util = { version = "0.7.10", features = ["codec"] }
 lsp-types = "0.94.1"
-axum = "0.7"
+axum = { version = "0.7", features = ["ws"] }
 tower-http = { version = "0.5", features = ["fs"] }
 serde_yaml = "0.9"
 toml = "0.8" # Cargo.lock/poetry.lock parsing (Dependency Scanner / SCA)

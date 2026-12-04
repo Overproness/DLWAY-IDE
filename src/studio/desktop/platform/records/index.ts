@@ -2,7 +2,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { toast } from 'sonner';
 import { openStudioDb, DB_NAME } from '@/lib/idb/schema';
-import { ProjectRecords, type RecordsBackend, type StateStore, type WorkingCopy } from './sync';
+import { ProjectRecords, type FolderState, type RecordsBackend, type StateStore, type WorkingCopy } from './sync';
 import type { Row } from './scope';
 
 const STATE_KEY = 'dlway.records.state';
@@ -20,7 +20,7 @@ const backend: RecordsBackend = {
 const state: StateStore = {
     get(projectId) {
         try {
-            return (JSON.parse(localStorage.getItem(STATE_KEY) ?? '{}') as Record<string, { path: string; generation: number }>)[projectId] ?? null;
+            return (JSON.parse(localStorage.getItem(STATE_KEY) ?? '{}') as Record<string, FolderState>)[projectId] ?? null;
         } catch {
             return null;
         }
@@ -67,14 +67,38 @@ async function workingCopy(): Promise<WorkingCopy> {
 let records: Promise<ProjectRecords> | null = null;
 let warned = '';
 
+/** A message said just before the page reloads with the folder's records is said again after the reload. */
+const NOTICE_KEY = 'dlway.records.notice';
+
+function say(message: string): void {
+    if (message === warned) return;
+    warned = message;
+    toast.warning(message, { duration: 15000 });
+    try {
+        sessionStorage.setItem(NOTICE_KEY, JSON.stringify({ message, at: Date.now() }));
+    } catch {
+        // No storage: the toast is all.
+    }
+}
+
+/** Shows a notice the page could not show before it reloaded (call once the Studio's toaster is on screen). */
+export function repeatRecordsNotice(): void {
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(NOTICE_KEY) ?? 'null') as { message: string; at: number } | null;
+        sessionStorage.removeItem(NOTICE_KEY);
+        if (saved && Date.now() - saved.at < 60_000) {
+            warned = saved.message;
+            toast.warning(saved.message, { duration: 15000 });
+        }
+    } catch {
+        // Nothing saved.
+    }
+}
+
 export function projectRecords(): Promise<ProjectRecords> {
     records ??= workingCopy().then(
         (copy) =>
-            new ProjectRecords(backend, copy, state, {
-                warn(message) {
-                    if (message !== warned) toast.warning((warned = message), { duration: 15000 });
-                },
-            }),
+            new ProjectRecords(backend, copy, state, { warn: say }),
     );
     return records;
 }

@@ -104,6 +104,38 @@ function registerCoreCommands() {
         { id: 'dlway.python.setup', label: 'DLWAY: Set up Python for this project', run: () => { usePythonStore.getState().requestPython(); openPythonView(); } },
         { id: 'dlway.python.runFile', label: 'Python: Run Python File', run: () => void runActivePythonFile() },
         {
+            id: 'dlway.python.runSelection',
+            label: 'Python: Run Selection/Line in Python Terminal',
+            run: () => {
+                const editor = (window as any).activeEditor;
+                const model = editor?.getModel?.();
+                const selection = editor?.getSelection?.();
+                if (!model || !selection) return;
+                const text = selection.isEmpty() ? model.getLineContent(selection.startLineNumber) : model.getValueInRange(selection);
+                void import('./application/python/runSelection').then((m) => m.runPythonSelection(text));
+            },
+        },
+        {
+            id: 'workbench.action.debug.start',
+            label: 'Run: Start Debugging',
+            run: () => {
+                const now = useStore.getState();
+                const tab = now.tabs.find((t) => t.id === now.activeTabId);
+                if (tab && /\.py$/i.test(tab.path)) void import('./application/debug/debugPython').then((m) => m.debugActivePythonFile());
+                else store.setActiveSidebarView('run-view');
+            },
+        },
+        {
+            id: 'workbench.action.debug.run',
+            label: 'Run: Run Without Debugging',
+            run: () => {
+                const now = useStore.getState();
+                const tab = now.tabs.find((t) => t.id === now.activeTabId);
+                if (tab && /\.py$/i.test(tab.path)) void runActivePythonFile();
+                else store.setActiveSidebarView('run-view');
+            },
+        },
+        {
             id: 'workbench.action.toggleSidebarVisibility',
             label: 'View: Toggle Side Bar Visibility',
             run: () => store.toggleSidebar(),

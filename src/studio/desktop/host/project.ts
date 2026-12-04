@@ -33,6 +33,14 @@ let currentRoot: string | null = null;
 /** The folder the Studio is bound to, or null when none is open. */
 export const currentFolder = () => currentRoot;
 
+const folderListeners = new Set<(root: string | null) => void>();
+
+/** Called after the Studio is bound to another folder (or to none). Returns a function that stops it. */
+export function onFolderChange(listener: (root: string | null) => void): () => void {
+    folderListeners.add(listener);
+    return () => folderListeners.delete(listener);
+}
+
 /** The folder a project id belongs to. */
 export function folderForProject(projectId: string): string | null {
     return Object.values(readFolders()).find((entry) => entry.id === projectId)?.path ?? null;
@@ -74,7 +82,9 @@ export async function loadProjectRecords(root: string): Promise<boolean> {
 
 /** Open (or create) the Studio project for a folder; null closes the project. */
 export function bindProject(root: string | null): void {
+    const changed = currentRoot !== root;
     currentRoot = root;
+    if (changed) for (const listener of [...folderListeners]) listener(root);
     if (!root) {
         recordsLoadedFor = null;
         if (inTheApp()) void projectRecords().then((records) => records.detach());

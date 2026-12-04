@@ -1,5 +1,7 @@
 # 05 — Managed Python and the library manager
 
+> **Audit, 4 December 2026.** Built as §11 describes. Also still missing: the old ML Studio and pyright do not use the project's environment, and no trust prompt comes before code from a folder is run. All items: [STATUS.md](STATUS.md).
+
 DLWAY manages Python the way IntelliJ IDEA manages JDKs: it **downloads the interpreter and tools into its own folder** and runs every Python command with that location **prepended to `PATH`** for that process only. The user never installs Python system-wide, never edits environment variables, and never needs administrator rights. On top of that sits a library manager (install, update, remove packages) with no terminal required.
 
 This replaces the discovery-only design in [03 N-9](03-native-seams.md#n-9-python-environments-5-d) and the UI in [04 C-1](04-ide-core.md#c-1-python-environment-picker-and-package-manager-4-d). It is backlog epic **E9** and matches the proposal: "managed local Python/Conda environment", "Detects & switches conda · venv · pyenv", "pip & conda installs — no terminal", and the risk mitigation "DLWAY installs its own Python + PyTorch (CUDA runtime bundled) — only a GPU driver needed, no admin rights".

@@ -1,5 +1,7 @@
 # 06 — Linux
 
+> **Audit, 4 December 2026.** Only the Rust modules and the NVIDIA window setting are done. No release job, AppImage or `.deb`, secrets fallback, Windows-only code audit, spike S-7 or QA. All items: [STATUS.md](STATUS.md).
+
 The MVS ships on **Windows and Linux** (decision D-6). Linux has not been built or run so far: `release.yml` only builds the Windows NSIS installer on `windows-latest`, and the bundled language servers in `src-tauri/binaries/lsp/` are Windows builds. This plan makes Linux a first-class target. Estimate: **3 d (Muntazar)** for the MVS, plus fixes found in QA.
 
 ## 1. Targets

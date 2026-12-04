@@ -1,5 +1,7 @@
 # 02 — Studio host (P1)
 
+> **Audit, 4 December 2026.** The host is built and all ten modules open. Missing: override contract tests, the upstream changes, the size budget, the project tree and Explorer menus, and reading or writing the web's project files. Item by item in [STATUS.md](STATUS.md). All items: [STATUS.md](STATUS.md).
+
 How the web Studio's code gets into the IDE and runs there. This is the foundation every module plan stands on. Estimate: **about 38 developer-days**, sprints S1–S4: developer A about 25 (sync tool, build, router, identity, host, binding, tests), developer B about 13 (spikes, file polyfill with N-1, theme, runtimes and CSP, size budget).
 
 Read [00-master-plan.md](00-master-plan.md) §3–4 first: the decision (vendor, override the seams) and the target layout are explained there.
@@ -361,10 +363,10 @@ Edge cases: the folder is read-only (show the reason, open the Studio read-only)
 
 | Check | Result |
 |---|---|
-| `npm run studio:sync` reproduces the vendor folder byte for byte; `studio:check` green in CI | |
-| Every module in the master plan §5 opens as a tab without an error boundary showing (with "not available yet" placeholders where a P2 seam is missing) | |
-| Opening a folder binds or offers to create the Studio project; the side bar shows its assets | |
-| A CSV imported through Data Hub lands in `<project>/.dlway/blobs/` and appears in the project tree after reopening the IDE | |
-| Theme switch Dark+ ⇄ Light+ updates open Studio tabs; no IDE surface changes when a Studio tab opens | |
-| No Studio code in the IDE's start-up chunk; cold start within 10% of baseline | |
-| `typecheck`, `studio:typecheck`, `test`, `studio:test` green | |
+| `npm run studio:sync` reproduces the vendor folder byte for byte; `studio:check` green in CI | Partly: `studio:check` passes locally (4 Dec); CI does not run on `master` |
+| Every module in the master plan §5 opens as a tab without an error boundary showing (with "not available yet" placeholders where a P2 seam is missing) | Passed 3 Dec for the ten modules; there is no Projects module |
+| Opening a folder binds or offers to create the Studio project; the side bar shows its assets | Partly: a folder binds by itself; there is no side bar tree (D-12) |
+| A CSV imported through Data Hub lands in `<project>/.dlway/blobs/` and appears in the project tree after reopening the IDE | Passed 3 Dec: stored in `.dlway/store/`, listed again after reopening |
+| Theme switch Dark+ ⇄ Light+ updates open Studio tabs; no IDE surface changes when a Studio tab opens | Not checked |
+| No Studio code in the IDE's start-up chunk; cold start within 10% of baseline | Not measured |
+| `typecheck`, `studio:typecheck`, `test`, `studio:test` green | Partly (4 Dec): `typecheck` and `test` pass; `studio:typecheck` has 3 errors in a web file; there is no `studio:test` |

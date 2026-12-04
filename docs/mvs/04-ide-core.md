@@ -1,5 +1,7 @@
 # 04 — IDE core: making it a proper Python/ML IDE (P4)
 
+> **Audit, 4 December 2026.** Only C-1 (environments and packages) is built; C-4 partly (one command-palette run). C-2, C-3, C-5, C-6, C-7, C-8, C-10, C-11 and C-13 are not built. The work is planned in [../native-port/15-ide-core.md](../native-port/15-ide-core.md). All items: [STATUS.md](STATUS.md).
+
 What the IDE itself needs, apart from the Studio modules, to be a credible daily tool for a data or ML practitioner. Estimate: **28–31 developer-days**, mostly developer B, sprints S3–S7.
 
 The IDE already has the general-purpose core (editor, terminal, LSP, search, git, extensions, palette, themes, debugging for Node/C++, AI agent; see [00-master-plan.md](00-master-plan.md) §2.1). The gaps are what a *Python and data* IDE cannot ship without.
@@ -148,13 +150,13 @@ With an environment selected, pyright resolves imports from it (no false "import
 
 | Check | Result |
 |---|---|
-| Select, create and change a Python environment; terminals and pyright follow | |
-| Install and remove a package from the Packages view | |
-| Open, edit, run (all cell kinds and outputs above), save a notebook; reopen it unchanged | |
-| Breakpoint, step, inspect a variable in a Python script with F5 | |
-| Run a Python file with the button; run a selection in the REPL | |
-| A 500 MB CSV and a Parquet file open in the data preview without freezing the IDE | |
-| New Project → Tabular classification creates a working project with `.venv` | |
-| First run completes with Ollama and with "skip AI" | |
-| "Check for Updates" finds a test release | |
-| Help tab shows the DLWAY docs offline | |
+| Select, create and change a Python environment; terminals and pyright follow | Partly: environments and terminals yes; pyright is not told the environment |
+| Install and remove a package from the Packages view | Not checked |
+| Open, edit, run (all cell kinds and outputs above), save a notebook; reopen it unchanged | Not built |
+| Breakpoint, step, inspect a variable in a Python script with F5 | Not built |
+| Run a Python file with the button; run a selection in the REPL | Partly: "Python: Run Python File" works from the palette; no button, no run selection |
+| A 500 MB CSV and a Parquet file open in the data preview without freezing the IDE | Not built |
+| New Project → Tabular classification creates a working project with `.venv` | Not built |
+| First run completes with Ollama and with "skip AI" | Not built: the old wizards remain |
+| "Check for Updates" finds a test release | Not built |
+| Help tab shows the DLWAY docs offline | Not built |

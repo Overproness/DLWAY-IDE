@@ -24,6 +24,7 @@ const SettingsPage = lazy(() => import('./SettingsPage'));
 const McpStorePanel = lazy(() => import('./McpStorePanel'));
 const CanvasView = lazy(() => import('./canvas/CanvasView'));
 const PythonView = lazy(() => import('./dlway/python/PythonView'));
+const FileViewer = lazy(() => import('./viewers/FileViewer'));
 const VisualLab = lazy(() => import('./visual/VisualLab'));
 const SpecsToCodeWizard = lazy(() => import('./SpecsToCodeWizard'));
 const ActiveModulePanelHost = lazy(() => import('./modules/ActiveModulePanelHost'));
@@ -198,6 +199,8 @@ const Workbench: React.FC = () => {
                                                 <ErrorBoundary><Suspense fallback={<PanelFallback />}><PythonView /></Suspense></ErrorBoundary>
                                             ) : tabs.find(t => t.id === activeTabId)?.type === 'canvas' ? (
                                                 <Suspense fallback={<PanelFallback />}><CanvasView path={tabs.find(t => t.id === activeTabId)?.path || ''} /></Suspense>
+                                            ) : tabs.find(t => t.id === activeTabId)?.type === 'viewer' ? (
+                                                <ErrorBoundary><Suspense fallback={<PanelFallback />}><FileViewer key={activeTabId} tab={tabs.find(t => t.id === activeTabId)!} /></Suspense></ErrorBoundary>
                                             ) : (
                                                 <div style={{ display: 'flex', flex: 1, width: '100%', height: '100%', minWidth: 0 }}>
                                                     {/* Primary editor */}

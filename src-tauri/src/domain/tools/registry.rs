@@ -3,7 +3,6 @@
 use anyhow::{anyhow, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::{Emitter, Manager};
@@ -142,12 +141,9 @@ impl AiTools {
     pub(crate) async fn load_keys_value(&self) -> Value {
         if let Some(handle) = self.app_handle.lock().await.clone() {
             if let Some(state) = handle.try_state::<crate::EditorState>() {
-                let path = state.config_dir.join("api_keys.json");
-                if let Ok(content) = fs::read_to_string(&path) {
-                    if let Ok(v) = serde_json::from_str(&content) {
-                        return v;
-                    }
-                }
+                // Keys are in the system keychain, the rest in api_keys.json (domain/services/ai_keys.rs).
+                let dir = state.config_dir.clone();
+                return crate::domain::services::ai_keys::app_keys(&dir, |keys| Value::Object(keys.everything()));
             }
         }
         json!({})

@@ -9,8 +9,8 @@ import {
 } from '../registry';
 
 describe('settings registry', () => {
-    it('has exactly 8 sections', () => {
-        expect(SETTINGS_SECTIONS).toHaveLength(8);
+    it('has exactly 9 sections', () => {
+        expect(SETTINGS_SECTIONS).toHaveLength(9);
     });
 
     it('every item belongs to a declared section', () => {

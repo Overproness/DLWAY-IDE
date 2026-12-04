@@ -4,10 +4,12 @@
 //!
 //! No `tauri::` imports here; the commands are in `application/commands/pyenv.rs`.
 
+pub mod accel;
 pub mod config;
 pub mod discover;
 pub mod exec;
 pub mod gpu;
+pub mod jupyter;
 pub mod kernel;
 pub mod ops;
 pub mod parse;

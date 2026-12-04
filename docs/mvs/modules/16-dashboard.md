@@ -1,5 +1,7 @@
 # 16 — Dashboard (BI and charts)
 
+> **Audit, 4 December 2026.** One chart was made in the app; the table was not run. All items: [STATUS.md](../STATUS.md).
+
 | | |
 |---|---|
 | Web entry | `components/studio/Dashboard.tsx` (3,490 lines) + `dashboard/` (265 files, ~28,900 lines, including ~40 chart generators in `chartGenerators/`, the Ask panel in `qa/`); `components/studio/chart-registry/`, `d3-templates/`; `lib/dashboard-store.ts`, `lib/model/` (semantic model, DAX-like measures), `lib/formula/` |
@@ -54,12 +56,12 @@ A Tableau/Power BI-style builder: fields list, Rows/Columns/Marks shelves, filte
 
 | Check | Result |
 |---|---|
-| With the network off, a page of bar, line, scatter, donut and KPI charts renders and cross-filters | |
-| A calculated field (ratio of two measures) works in a chart | |
-| Saved dashboards reopen after restarting the IDE; the files are in `.dlway/visualizations/` | |
-| A chart exports to PNG and SVG | |
-| A dashboard of a GPU run's loss curve updates while the run goes | |
-| Switching Dark+ ⇄ Light+ re-themes the charts | |
+| With the network off, a page of bar, line, scatter, donut and KPI charts renders and cross-filters | Not checked (one chart rendered, 3 Dec) |
+| A calculated field (ratio of two measures) works in a chart | Not checked |
+| Saved dashboards reopen after restarting the IDE; the files are in `.dlway/visualizations/` | Not checked |
+| A chart exports to PNG and SVG | Not checked |
+| A dashboard of a GPU run's loss curve updates while the run goes | Not checked |
+| Switching Dark+ ⇄ Light+ re-themes the charts | Not checked |
 
 ## 7. Risks
 

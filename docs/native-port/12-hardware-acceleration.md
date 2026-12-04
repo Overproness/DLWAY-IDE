@@ -38,6 +38,11 @@ project's Python can use it (`portable_env_check`), and what each part will use 
 | 3 | Training reads it (plan 02) | "CPU only" trains on cpu |
 | 4 | Inference and analytics read it as their GPU paths land | A test per part that the choice changes the device |
 
+**State 4 December:** steps 1 to 3 built. `domain/pyenv/accel.rs` (5 tests; `<DLWAY home>/hardware.json`),
+`accel_get|set|status`; Settings → DLWAY Studio → Hardware Acceleration (`components/settings/HardwarePanel.tsx`), seen in
+the real window with the RTX 3050 and a CPU build of PyTorch; `portable_run_start` trains on `cpu` when "CPU only" is
+chosen, whatever the page asks. The Model Builder's own device label comes with plan 02 A.
+
 ## Risks
 
 - **GPU results differ slightly from CPU** (floating point). Say so next to "Prefer GPU"; parity tests state

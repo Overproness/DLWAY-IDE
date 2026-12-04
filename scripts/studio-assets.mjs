@@ -12,9 +12,21 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const WEB = resolve(ROOT, process.env.DLWAY_WEB_DIR || '../DLWAY');
 const FROM = join(WEB, 'public');
 const TO = join(ROOT, 'src', 'public');
+// A release build (DLWAY_RELEASE=1, set by .github/workflows/release.yml) must not ship without these files:
+// what only warns in a developer's install fails there (docs/native-port/13 step 5).
+const STRICT = process.env.DLWAY_RELEASE === '1';
+const problems = [];
+const warn = (message) => {
+    console.warn(`[studio-assets] ${message}`);
+    problems.push(message);
+};
 
 if (!existsSync(FROM)) {
-    console.warn(`[studio-assets] no web repository at ${WEB}; the Studio's data engine and charts will not work until this runs`);
+    warn(`no web repository at ${WEB}; the Studio's data engine and charts will not work until this runs`);
+    if (STRICT) {
+        console.error('[studio-assets] a release build needs the web repository (and its npm install) next to this one');
+        process.exit(1);
+    }
     process.exit(0);
 }
 
@@ -74,13 +86,13 @@ for (const name of ['parquet', 'json', 'icu']) {
     const url = `https://extensions.duckdb.org/${DUCKDB_VERSION}/wasm_eh/${name}.duckdb_extension.wasm`;
     const response = await fetch(url).catch((error) => ({ ok: false, statusText: error.message }));
     if (!response.ok) {
-        console.warn(`[studio-assets] could not download ${url}: ${response.statusText}`);
+        warn(`could not download ${url}: ${response.statusText}`);
         continue;
     }
     writeFileSync(file, Buffer.from(await response.arrayBuffer()));
     console.log(`[studio-assets] downloaded DuckDB extension ${name}`);
 }
-if (missing.length) console.warn(`[studio-assets] missing (run npm install in the web repository): ${missing.join(', ')}`);
+if (missing.length) warn(`missing (run npm install in the web repository): ${missing.join(', ')}`);
 
 // TensorFlow.js and ONNX Runtime for the Deployment preview, which loads them from this app and never from a CDN
 // (the web does the same with its scripts/postinstall-tfjs.mjs). Each is copied only when it is the exact file the
@@ -105,7 +117,7 @@ const tfDist = pinnedDist('@tensorflow/tfjs', 'tf.min.js', pin('TFJS_INTEGRITY')
 if (tfDist) {
     cpSync(join(tfDist, 'tf.min.js'), join(vendorDir, `tf-${pin('TFJS_VERSION')}.min.js`));
     console.log(`[studio-assets] TensorFlow.js ${pin('TFJS_VERSION')} for the deployment preview`);
-} else console.warn('[studio-assets] the pinned TensorFlow.js is not installed: the Deployment preview will not run');
+} else warn('the pinned TensorFlow.js is not installed: the Deployment preview will not run');
 
 const ortDist = pinnedDist('onnxruntime-web', 'ort.wasm.min.js', pin('ORT_INTEGRITY'));
 if (ortDist) {
@@ -114,4 +126,9 @@ if (ortDist) {
     cpSync(join(ortDist, 'ort-wasm-simd-threaded.mjs'), join(vendorDir, `ort-${version}.engine.mjs`));
     cpSync(join(ortDist, 'ort-wasm-simd-threaded.wasm'), join(vendorDir, `ort-${version}.engine.wasm`));
     console.log(`[studio-assets] ONNX Runtime Web ${version} for the deployment preview`);
-} else console.warn('[studio-assets] the pinned ONNX Runtime is not installed: ONNX models will not preview');
+} else warn('the pinned ONNX Runtime is not installed: ONNX models will not preview');
+
+if (STRICT && problems.length) {
+    console.error(`[studio-assets] a release build cannot go without these:\n  ${problems.join('\n  ')}`);
+    process.exit(1);
+}

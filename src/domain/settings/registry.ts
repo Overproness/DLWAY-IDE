@@ -7,6 +7,7 @@ export type SettingsSectionId =
     | 'editor'
     | 'appearance'
     | 'ai-models'
+    | 'studio'
     | 'agent'
     | 'extensions'
     | 'privacy-account'
@@ -36,6 +37,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     { id: 'editor', label: 'Editor', icon: 'edit' },
     { id: 'appearance', label: 'Appearance', icon: 'symbol-color' },
     { id: 'ai-models', label: 'AI Models', icon: 'circuit-board' },
+    { id: 'studio', label: 'DLWAY Studio', icon: 'graph' },
     { id: 'agent', label: 'Agent', icon: 'comment-discussion' },
     { id: 'extensions', label: 'Additional Modules', icon: 'extensions' },
     { id: 'privacy-account', label: 'Privacy & Account', icon: 'account' },
@@ -44,6 +46,9 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
 ];
 
 export const SETTINGS_ITEMS: SettingsItem[] = [
+    // ── DLWAY Studio (docs/native-port/12 and 14 step 3) ────────────────
+    { id: 'hardware', label: 'Hardware Acceleration', section: 'studio', icon: 'chip', panel: 'hardware', keywords: ['gpu', 'cuda', 'cpu only', 'performance', 'training device', 'nvidia', 'acceleration'] },
+
     // ── Editor ──────────────────────────────────────────────────────────
     { id: 'editor', label: 'Editor', section: 'editor', icon: 'edit', panel: 'editor', keywords: ['font', 'tab size', 'autosave', 'monaco'] },
     { id: 'workspace', label: 'Workspace', section: 'editor', icon: 'folder', panel: 'workspace', keywords: ['project', 'folders', 'root'] },

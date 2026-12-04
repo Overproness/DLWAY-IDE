@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decode, encode, hash, Unstorable } from '../codec';
 import { kvBelongs, projectRows, type Row } from '../scope';
-import { ProjectRecords, type RecordsBackend, type StoredRow, type WorkingCopy } from '../sync';
+import { ProjectRecords, type FolderState, type RecordsBackend, type StoredRow, type WorkingCopy } from '../sync';
 
 const KEY_PATHS: Record<string, string | string[]> = {
     projects: 'id',
@@ -11,6 +11,9 @@ const KEY_PATHS: Record<string, string | string[]> = {
     trees: ['treeId', 'path'],
     blobs: ['projectId', 'hash'],
     kv: 'key',
+    pipelineDefinitions: 'id',
+    pipelineRevisions: 'id',
+    jobs: 'id',
 };
 
 class Copy implements WorkingCopy {
@@ -66,8 +69,8 @@ class Folder implements RecordsBackend {
 }
 
 const stateStore = () => {
-    const all = new Map<string, { path: string; generation: number }>();
-    return { get: (id: string) => all.get(id) ?? null, set: (id: string, v: { path: string; generation: number }) => void all.set(id, v) };
+    const all = new Map<string, FolderState>();
+    return { get: (id: string) => all.get(id) ?? null, set: (id: string, v: FolderState) => void all.set(id, v) };
 };
 
 function seed(copy: Copy) {
@@ -196,6 +199,67 @@ describe('ProjectRecords', () => {
         expect((await fresh.getAll('datasets')).map((r) => r.id)).toEqual(['d1']);
         expect((await fresh.getAll('versions'))[0].at).toEqual(new Date(0));
         expect(await fresh.getAll('profiles')).toHaveLength(1);
+    });
+
+    it('loads a folder from elsewhere with its schedules off, no trusted code and its jobs held', async () => {
+        const trust = { codeHash: 'abc', trustedAt: 1 };
+        const codeStep = { id: 'n1', operationId: 'runCode', config: { language: 'python', code: 'open("x","w")', trust } };
+        const pipeline = () => ({ id: 'pl1', projectId: 'p1', name: 'Nightly', draft: { nodes: [structuredClone(codeStep)], edges: [] }, trigger: { kind: 'interval', everyMinutes: 1, enabled: true, nextDueAt: 0 } });
+        const original = new Copy();
+        seed(original);
+        original.put('pipelineDefinitions', pipeline());
+        original.put('pipelineRevisions', { id: 'r1', projectId: 'p1', definitionId: 'pl1', nodes: [structuredClone(codeStep)], edges: [] });
+        original.put('jobs', { id: 'j1', projectId: 'p1', kind: 'profile', state: 'queued', logs: [] });
+        original.put('jobs', { id: 'j2', projectId: 'p1', kind: 'profile', state: 'failed', logs: [] });
+        const folder = new Folder();
+        const state = stateStore();
+        const first = make(original, folder, state);
+        await first.prepare('D:/proj');
+        first.attach('D:/proj', 'p1', 'Demo');
+        await first.flush();
+
+        // The computer that last wrote the folder keeps everything as it was.
+        const again = make(original, folder, state);
+        expect(await again.prepare('D:/proj')).toMatchObject({ changed: false });
+        expect((await original.getAll('pipelineDefinitions'))[0]).toMatchObject({ trigger: { enabled: true }, draft: { nodes: [{ config: { trust } }] } });
+
+        // A copy opened elsewhere: nothing starts by itself.
+        folder.copyFolder('D:/proj', 'E:/copied');
+        warnings.length = 0;
+        const fresh = new Copy();
+        const second = make(fresh, folder);
+        expect(await second.prepare('E:/copied')).toMatchObject({ projectId: 'p1', changed: true });
+        const [definition] = await fresh.getAll('pipelineDefinitions');
+        expect(definition.trigger).toMatchObject({ enabled: false, everyMinutes: 1 });
+        expect(JSON.stringify(definition)).not.toContain('codeHash');
+        expect(JSON.stringify(await fresh.getAll('pipelineRevisions'))).not.toContain('codeHash');
+        expect((definition.draft as { nodes: { config: { code: string } }[] }).nodes[0].config.code).toBe('open("x","w")');
+        const jobs = Object.fromEntries((await fresh.getAll('jobs')).map((j) => [j.id, j]));
+        expect(jobs.j1).toMatchObject({ state: 'queued', pause: 'paused' });
+        expect(jobs.j2).toMatchObject({ state: 'failed' });
+        expect(jobs.j2.pause).toBeUndefined();
+        expect(warnings.join(' ')).toMatch(/1 pipeline schedule was turned off; 2 code steps must be reviewed.*1 waiting job is held/);
+    });
+
+    it('switching between two copies of one project on this computer neutralises neither', async () => {
+        const trust = { codeHash: 'abc', trustedAt: 1 };
+        const copy = new Copy();
+        seed(copy);
+        copy.put('pipelineDefinitions', { id: 'pl1', projectId: 'p1', name: 'N', draft: { nodes: [{ id: 'n', config: { trust } }] }, trigger: { kind: 'interval', everyMinutes: 1, enabled: true } });
+        const folder = new Folder();
+        const state = stateStore();
+        const app = make(copy, folder, state);
+        await app.prepare('D:/a');
+        app.attach('D:/a', 'p1', 'Demo');
+        await app.flush();
+        // This computer makes a copy of its own folder and writes it too.
+        folder.copyFolder('D:/a', 'D:/b');
+        expect(await make(copy, folder, state).prepare('D:/b')).toMatchObject({ changed: true });
+        // The copy came from this computer's own folder, but this computer never saw it: treated as someone else's.
+        expect((await copy.getAll('pipelineDefinitions'))[0].trigger).toMatchObject({ enabled: false });
+        // Back to the original, which this computer wrote: loaded as it is, schedule and trust kept.
+        expect(await make(copy, folder, state).prepare('D:/a')).toMatchObject({ changed: true });
+        expect((await copy.getAll('pipelineDefinitions'))[0]).toMatchObject({ trigger: { enabled: true }, draft: { nodes: [{ config: { trust } }] } });
     });
 
     it('takes the folder when it moved on, and the working copy when only the app changed', async () => {

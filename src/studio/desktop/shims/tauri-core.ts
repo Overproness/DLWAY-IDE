@@ -7,12 +7,13 @@ import { ipc } from '../../../infrastructure/tauri/ipc';
 
 type Payload = Record<string, unknown> | number[] | ArrayBuffer | Uint8Array | undefined;
 
-/** Bytes made in the frame are copied into the IDE window's realm, where Tauri's checks for binary bodies look. */
+/** Bytes made in the frame are given to the IDE window as a view of its own realm, where Tauri's checks for binary
+ * bodies look. The view shares the frame's buffer: nothing is copied (docs/native-port/03 step 3). */
 function inParentRealm(args: Payload): Payload {
     if (args === undefined || args === null || typeof args !== 'object' || Array.isArray(args)) return args;
     const parent = window.parent as unknown as { Uint8Array: typeof Uint8Array };
     if (window.parent === window) return args;
-    if (ArrayBuffer.isView(args)) return new parent.Uint8Array(args.buffer.slice(args.byteOffset, args.byteOffset + args.byteLength) as ArrayBuffer);
+    if (ArrayBuffer.isView(args)) return new parent.Uint8Array(args.buffer as ArrayBuffer, args.byteOffset, args.byteLength);
     if (Object.prototype.toString.call(args) === '[object ArrayBuffer]') return new parent.Uint8Array(args as ArrayBuffer);
     return args;
 }

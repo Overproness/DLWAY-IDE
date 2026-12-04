@@ -18,6 +18,9 @@ stated reason), and to work in the real app: in `tauri dev` **and in a packaged 
   result as Arrow) was removed with the scratch crate on 4 December. First step of this plan: recreate it inside the
   repository (an ignored test or example in `src-tauri`) and move the script to `scripts/parity/engine.mjs`.
   - Known differences: `INTERVAL` columns, and seeded samples above about 120,000 rows (docs/mvs/decisions.md D-11).
+  - **Done 4 December:** `scripts/parity/engine.mjs` (+ `bench`), native half `src-tauri/src/domain/studio/engine_parity.rs`
+    (an ignored test run through cargo). 23 of 23 identical or known. The real-window helpers are in `scripts/real/`
+    (`lib.mjs`, `cdp.mjs`, test configuration, `run-packaged.ps1`, README) and the benchmarks in `scripts/bench/`.
 
 ## 2. Benchmarks: faster, by how much
 
@@ -57,6 +60,11 @@ Run every plan's acceptance in both.
 - **Data Hub rows are not `<tr>` elements.** Find them by text.
 - **Radix menus ignore synthetic clicks.** Use real mouse input (`Input.dispatchMouseEvent`).
 - **Other sessions edit the tree.** Re-read before editing; restart the test server after their edits if needed.
+
+**Never run.** The 4 December audit found most module and IDE acceptance checks never run through. They are the rows
+marked "Not checked" in the tables at the end of each plan in `docs/mvs/` and `docs/mvs/modules/`
+([../mvs/STATUS.md](../mvs/STATUS.md)). When one passes or fails, write the date and result in its row. Run a module's
+rows before porting it, so the port has a known starting point.
 
 ## 4. Linux
 

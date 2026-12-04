@@ -245,6 +245,16 @@ mod tests {
         assert_eq!(reply["missing"], serde_json::json!(["another_missing_zz", "dlway_surely_not_installed_zz"]));
     }
 
+    /// On Windows a pending read of the stdin pipe blocked every subprocess start (they duplicate the standard
+    /// handles), so `import numpy` hung; the kernel now reads a private copy of the pipe.
+    #[test]
+    fn code_that_starts_a_subprocess_does_not_hang() {
+        let Some(session) = Session::start() else { return };
+        session.send(serde_json::json!({"type": "run", "id": 1, "code": "import subprocess, sys\nprint(subprocess.run([sys.executable, '-c', 'print(5)'], capture_output=True, text=True).stdout.strip())"}));
+        let messages = session.until("done");
+        assert!(messages.iter().any(|m| m["type"] == "output" && m["text"] == "5"), "{messages:?}");
+    }
+
     #[test]
     fn an_interrupt_stops_running_code_and_the_kernel_keeps_working() {
         let Some(session) = Session::start() else { return };

@@ -1,5 +1,7 @@
 # DLWAY desktop app: MVS master plan
 
+> **Audit, 4 December 2026.** §2 describes the code as it was on 1 December. Of the phases in §6, P1 and P2 are mostly built, P3 is brought up but largely unchecked, and P0 (CI), P4 and P5 are mostly not done. All items: [STATUS.md](STATUS.md).
+
 Written 2026-12-01. Every number under "Where things stand" was checked against `DLWAY/` and `DLWAY-IDE/` on that date (file counts, import closures, command counts). Re-check before quoting them elsewhere.
 
 This file holds the strategy, the architecture, the order of work, the timeline and the risks. The detailed plans are in the other files of this folder (see [README.md](README.md)).

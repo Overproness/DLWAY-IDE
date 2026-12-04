@@ -15,15 +15,19 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::domain::pyenv::config::{self, selection_for, Selection};
 use crate::domain::pyenv::exec::{py_command, Env};
+use crate::domain::pyenv::jupyter::JupyterServer;
 use crate::domain::pyenv::kernel::{Event as KernelEvent, Kernels};
 use crate::domain::pyenv::ops::{self, CreateSpec, Ctx, Emit, PackageInfo, Status};
 use crate::domain::pyenv::parse::{Gpu, Package, PythonBuild};
 use crate::domain::pyenv::{discover, Environment};
 use crate::domain::studio::dlway_home;
+use crate::domain::workspace::trust;
 
 #[derive(Default)]
 pub struct PyenvState {
     pub kernels: Arc<Kernels>,
+    /// "This computer": the local Jupyter server for the project (docs/native-port/06).
+    pub jupyter: tokio::sync::Mutex<Option<JupyterServer>>,
 }
 
 fn jobs() -> &'static Mutex<HashMap<String, Arc<AtomicBool>>> {
@@ -80,13 +84,29 @@ fn root_path(root: &str) -> Result<PathBuf, String> {
     }
 }
 
-/// The environment to work in: the interpreter named, else the project's choice.
+/// The environment to work in: the interpreter named, else the project's choice. An interpreter inside an
+/// untrusted folder, or the choice an untrusted folder names, is refused (docs/native-port/13 step 2): asking an
+/// interpreter for its version already runs it.
 fn env_for(root: Option<&str>, python: Option<&str>) -> Result<Env, String> {
+    let folder = root.filter(|r| !r.is_empty()).map(Path::new);
     match python.filter(|p| !p.is_empty()) {
-        Some(python) => ops::env_for_python(Path::new(python)),
-        None => root
-            .and_then(|r| config::selected_env(Path::new(r)))
-            .ok_or_else(|| "No Python is set up for this project yet. Choose or create an environment first.".to_string()),
+        Some(python) => {
+            trust::require_interpreter(Path::new(python), folder)?;
+            ops::env_for_python(Path::new(python))
+        }
+        None => {
+            let folder = folder.filter(|f| config::read_selection(f).is_some()).ok_or_else(|| "No Python is set up for this project yet. Choose or create an environment first.".to_string())?;
+            trust::require(folder)?;
+            config::selected_env(folder).ok_or_else(|| "No Python is set up for this project yet. Choose or create an environment first.".to_string())
+        }
+    }
+}
+
+/// The gate for work that runs code for a folder (installs, runs, kernels): the folder must be trusted.
+fn require_trusted(root: Option<&str>) -> Result<(), String> {
+    match root.filter(|r| !r.is_empty()) {
+        Some(root) => trust::require(Path::new(root)),
+        None => Ok(()),
     }
 }
 
@@ -104,6 +124,8 @@ pub async fn pyenv_gpu() -> Result<Option<Gpu>, String> {
 
 #[tauri::command]
 pub async fn pyenv_env_list(root: Option<String>) -> Result<Vec<Environment>, String> {
+    // The environments inside an untrusted folder are not listed: listing one starts its interpreter.
+    let root = root.filter(|r| !r.is_empty() && trust::is_trusted(Path::new(r)));
     tauri::async_runtime::spawn_blocking(move || discover::discover(root.as_deref().map(Path::new), &dlway_home())).await.map_err(|e| e.to_string())
 }
 
@@ -112,6 +134,19 @@ pub async fn pyenv_env_list(root: Option<String>) -> Result<Vec<Environment>, St
 pub async fn pyenv_env_current(root: String) -> Result<Option<Environment>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let root = PathBuf::from(root);
+        if !trust::is_trusted(&root) {
+            // Shown, not started: the version is left empty until the folder is trusted.
+            return config::selected_env(&root).map(|env| Environment {
+                id: env.python.to_string_lossy().into_owned(),
+                kind: env.kind,
+                name: env.prefix.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                prefix: env.prefix.to_string_lossy().into_owned(),
+                python: env.python.to_string_lossy().into_owned(),
+                version: String::new(),
+                managed: false,
+                in_project: env.prefix.starts_with(&root),
+            });
+        }
         config::selected_env(&root).map(|env| {
             let found = discover::discover(Some(&root), &dlway_home());
             found.into_iter().find(|e| Path::new(&e.python) == env.python).unwrap_or(Environment {
@@ -146,6 +181,7 @@ pub async fn pyenv_python_install(app: AppHandle, job_id: String, version: Strin
 
 #[tauri::command]
 pub async fn pyenv_env_create(app: AppHandle, job_id: String, spec: CreateSpec) -> Result<Environment, String> {
+    trust::require(&spec.root)?;
     let (ctx, _guard) = job(&app, &job_id);
     ops::create_env(&ctx, &spec).await
 }
@@ -155,6 +191,7 @@ pub async fn pyenv_env_create(app: AppHandle, job_id: String, spec: CreateSpec) 
 pub async fn pyenv_env_select(root: String, python: String) -> Result<Environment, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let root = root_path(&root)?;
+        trust::require_interpreter(Path::new(&python), Some(&root))?;
         let env = ops::env_for_python(Path::new(&python))?;
         let version = discover::probe_version(&env.python);
         config::write_selection(&root, &selection_for(&root, env.kind, &env.prefix, &env.python, version.clone()))?;
@@ -207,6 +244,7 @@ pub async fn pyenv_outdated(app: AppHandle, job_id: String, root: Option<String>
 
 #[tauri::command]
 pub async fn pyenv_install(app: AppHandle, job_id: String, root: Option<String>, python: Option<String>, specs: Vec<String>, index_url: Option<String>) -> Result<(), String> {
+    require_trusted(root.as_deref())?;
     let env = env_for(root.as_deref(), python.as_deref())?;
     let (ctx, _guard) = job(&app, &job_id);
     ops::install_packages(&ctx, &env, &specs, index_url.as_deref()).await
@@ -214,6 +252,7 @@ pub async fn pyenv_install(app: AppHandle, job_id: String, root: Option<String>,
 
 #[tauri::command]
 pub async fn pyenv_uninstall(app: AppHandle, job_id: String, root: Option<String>, python: Option<String>, names: Vec<String>) -> Result<(), String> {
+    require_trusted(root.as_deref())?;
     let env = env_for(root.as_deref(), python.as_deref())?;
     let (ctx, _guard) = job(&app, &job_id);
     ops::uninstall_packages(&ctx, &env, &names).await
@@ -221,6 +260,7 @@ pub async fn pyenv_uninstall(app: AppHandle, job_id: String, root: Option<String
 
 #[tauri::command]
 pub async fn pyenv_install_requirements(app: AppHandle, job_id: String, root: Option<String>, python: Option<String>, file: String) -> Result<(), String> {
+    require_trusted(root.as_deref())?;
     let env = env_for(root.as_deref(), python.as_deref())?;
     let (ctx, _guard) = job(&app, &job_id);
     ops::install_requirements(&ctx, &env, Path::new(&file)).await
@@ -232,6 +272,7 @@ pub async fn pyenv_install_torch(app: AppHandle, job_id: String, root: Option<St
     if !matches!(mode.as_str(), "auto" | "cuda" | "cpu") {
         return Err("PyTorch must be auto, cuda or cpu.".to_string());
     }
+    require_trusted(root.as_deref())?;
     let env = env_for(root.as_deref(), python.as_deref())?;
     let (ctx, _guard) = job(&app, &job_id);
     ops::install_torch(&ctx, &env, &mode).await
@@ -249,6 +290,7 @@ pub async fn pyenv_package_info(name: String) -> Result<PackageInfo, String> {
 #[tauri::command]
 pub async fn pyenv_run(app: AppHandle, job_id: String, root: String, python: Option<String>, args: Vec<String>, cwd: Option<String>) -> Result<Option<i32>, String> {
     let project = root_path(&root)?;
+    trust::require(&project)?;
     let env = env_for(Some(&root), python.as_deref())?;
     let (ctx, _guard) = job(&app, &job_id);
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -264,6 +306,7 @@ pub async fn pyenv_run(app: AppHandle, job_id: String, root: String, python: Opt
 #[tauri::command]
 pub async fn kernel_start(state: State<'_, PyenvState>, root: String, python: Option<String>, kernel_id: String, events: Channel<InvokeResponseBody>) -> Result<(), String> {
     let project = root_path(&root)?;
+    trust::require(&project)?;
     let env = env_for(Some(&root), python.as_deref())?;
     let kernels = state.kernels.clone();
     let id = kernel_id.clone();
@@ -289,4 +332,93 @@ pub fn kernel_send(state: State<'_, PyenvState>, kernel_id: String, line: String
 #[tauri::command]
 pub fn kernel_stop(state: State<'_, PyenvState>, kernel_id: String) {
     state.kernels.stop(&kernel_id);
+}
+
+// ── "This computer" for the Studio's Jupyter client ─────────────────────────
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JupyterInfo {
+    /// `http://127.0.0.1:<port>`.
+    pub url: String,
+    /// Random per start; kept in memory only.
+    pub token: String,
+    pub python: String,
+    /// "Python 3.12.4 (.venv)", for the Studio to show.
+    pub display_name: String,
+}
+
+/// Starts (or returns the running) local Jupyter server for the project's Python: the Studio connects to it as
+/// "This computer" (docs/native-port/06). Fails when the folder is untrusted or has no Python set up.
+#[tauri::command]
+pub async fn jupyter_start(state: State<'_, PyenvState>, root: String, python: Option<String>) -> Result<JupyterInfo, String> {
+    let project = root_path(&root)?;
+    trust::require(&project)?;
+    let env = env_for(Some(&root), python.as_deref())?;
+    let mut slot = state.jupyter.lock().await;
+    if let Some(server) = slot.as_ref() {
+        if server.root == project && server.python == env.python {
+            return Ok(JupyterInfo { url: server.url(), token: server.token.clone(), python: env.python.display().to_string(), display_name: display_name(&env) });
+        }
+    }
+    if let Some(old) = slot.take() {
+        old.stop();
+    }
+    let name = display_name(&env);
+    let server = JupyterServer::start(&project, &env, &dlway_home(), &name).await?;
+    let info = JupyterInfo { url: server.url(), token: server.token.clone(), python: env.python.display().to_string(), display_name: name };
+    *slot = Some(server);
+    Ok(info)
+}
+
+/// Stops the local Jupyter server and its kernels (project closed or switched).
+#[tauri::command]
+pub async fn jupyter_stop(state: State<'_, PyenvState>) -> Result<(), String> {
+    if let Some(server) = state.jupyter.lock().await.take() {
+        server.stop();
+    }
+    Ok(())
+}
+
+fn display_name(env: &Env) -> String {
+    let version = discover::probe_version(&env.python).unwrap_or_default();
+    let name = env.prefix.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    match (version.is_empty(), name.is_empty()) {
+        (false, false) => format!("Python {version} ({name})"),
+        (false, true) => format!("Python {version}"),
+        _ => "Python".to_string(),
+    }
+}
+
+// ── Hardware acceleration (docs/native-port/12) ─────────────────────────────
+
+use crate::domain::pyenv::accel::{self, Acceleration, AccelStatus};
+
+#[tauri::command]
+pub fn accel_get() -> Acceleration {
+    accel::read_choice(&dlway_home())
+}
+
+#[tauri::command]
+pub fn accel_set(choice: Acceleration) -> Result<(), String> {
+    accel::write_choice(&dlway_home(), choice)
+}
+
+/// The choice, the GPU found, and what the project's PyTorch can use (only asked in a trusted folder).
+#[tauri::command]
+pub async fn accel_status(root: Option<String>) -> Result<AccelStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let gpu = crate::domain::pyenv::gpu::info();
+        let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+        let probe = root
+            .filter(|r| !r.is_empty() && trust::is_trusted(Path::new(r)))
+            .and_then(|r| config::selected_env(Path::new(&r)).map(|env| (r, env)))
+            .and_then(|(r, env)| {
+                let output = crate::infrastructure::process_ext::hidden_command(&env.python).args(["-c", accel::TORCH_PROBE]).current_dir(&r).output().ok()?;
+                accel::parse_probe(&String::from_utf8_lossy(&output.stdout))
+            });
+        accel::status(accel::read_choice(&dlway_home()), gpu, probe, threads)
+    })
+    .await
+    .map_err(|e| e.to_string())
 }

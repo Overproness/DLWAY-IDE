@@ -131,3 +131,26 @@ for native handles), and an unclaimed drop is now refused so it can never replac
 **Records in the folder** (packaged build): the project's `.dlway/project.db` (414 KB: 11 datasets, 12 versions, 32
 assets) is listed again with an empty browser profile and from a copied folder, with rows previewing from the folder's
 files; switching folders shows each folder's own data. No secret was found in the file.
+
+## Safety, AI keys, "This computer" (4 December 2026)
+
+Test instance (`scripts/real/README.md`): debug build with the test identifier, Vite on 5199, its own `DLWAY_HOME`,
+driven over CDP on 9333. Machine: Windows 11, RTX 3050 6 GB laptop, Python 3.11.9 (torch 2.7.1+cpu, numpy, matplotlib).
+
+| Check | Result |
+|---|---|
+| Untrusted folder with a Python selection: `kernel_start`, `pyenv_run`, `jupyter_start` | Refused with the trust message; the interpreter's version was not asked (`pyenv_env_current` gives the path with an empty version) |
+| Trust banner → Rust's dialog → Enter | Trusted; `workspace-trust-changed` event; banner gone; `trusted-folders.json` holds `d:/dlway-claude-proj-a` |
+| Foreign folder: own folder C, away to A and back | Trust mark kept |
+| Copy of C opened as D | Code step trust removed (draft and revision), schedule off when it was on; the notice shows after the Studio reloads with the copy's records |
+| Key saved from Settings (`save_api_key`) | In the keychain (`dlway.ai.anthropic`); `get_api_keys` gives `••••••••7890`; no page storage value contains it |
+| Studio AI connections from the IDE | `studio:ai:v2` got `ide-ollama` and `ide-anthropic`, the agent's model active |
+| Studio AI test route with the stored key | The request reached Anthropic (401 for the fake key): the key was added by Rust; without a key, a clear message; Ollama path reaches 127.0.0.1 (no server running here) |
+| "Set up a provider" | Opens Settings at Models & API Keys |
+| Hardware acceleration page | RTX 3050 6 GB, driver 610.91; project's PyTorch 2.7.1+cpu (CPU build); training CPU, with advice to install the CUDA build |
+| "This computer" | Studio's Jupyter client connected by itself ("This computer · Python 3.11.9 (Python)"); a run printed the project folder, numpy 2.4.4, a matplotlib figure as PNG and `42`; PrepFlow's runtime list shows "Jupyter · Python" |
+| Kernel with numpy on Windows | **Was hanging** (a thread reading the stdin pipe blocks every subprocess start on Windows); fixed in `kernel.py`, regression test `code_that_starts_a_subprocess_does_not_hang` |
+| Engine comparison runner (`node scripts/parity/engine.mjs`) | 23 of 23 identical or known (`INTERVAL`) |
+
+Rust: `cargo test --lib -- domain::pyenv domain::studio domain::workspace::trust domain::services::ai_keys` 90 passed, 6
+ignored (debug build, Windows). `npm test` 711 passed.

@@ -200,6 +200,9 @@ pub fn portable_events(path: String, run_id: String, offset: u64) -> Result<Even
 
 /// The Python to run the runner with: the one the person chose, the project's selected environment, `DLWAY_PYTHON`, a `.venv` in the project, then the one on the path.
 fn python_for(root: &Path, chosen: Option<&str>) -> Result<String, String> {
+    // Everything that asks for a Python here runs the project's own files (the runner, its requirements, a probe
+    // started in the folder), so the folder must be trusted (docs/native-port/13 step 2).
+    crate::domain::workspace::trust::require(root)?;
     if let Some(chosen) = chosen.filter(|c| !c.trim().is_empty()) {
         return Ok(chosen.to_string());
     }
@@ -338,6 +341,8 @@ pub async fn portable_run_start(app: AppHandle, path: String, design_id: Option<
     }
     let root = project_root(&path)?;
     let python = python_for(&root, python.as_deref())?;
+    // "CPU only" in Settings → Hardware acceleration wins over what the page asked for (docs/native-port/12).
+    let device = if crate::domain::pyenv::accel::read_choice(&crate::domain::studio::dlway_home()) == crate::domain::pyenv::accel::Acceleration::CpuOnly { "cpu".to_string() } else { device };
     // a start that names a run uses the one the web Studio prepared (and says why when it cannot be started); a start without a name makes a new one
     let existing = if resume { None } else { run_id.as_deref() };
     let prepared = if resume {

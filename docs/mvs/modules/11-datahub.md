@@ -1,5 +1,7 @@
 # 11 — Data Hub (with Connections)
 
+> **Audit, 4 December 2026.** The module runs. CSV import, drag and drop, PostgreSQL and Kaggle search were checked; most of the table was not. All items: [STATUS.md](../STATUS.md).
+
 | | |
 |---|---|
 | Web entry | `components/studio/DataHub.tsx` (3,937 lines) + `datahub/` (88 files, ~24,700 lines); logic in `lib/dataHub/` (300 files, ~40,600 lines), `lib/database/`, `lib/kaggle/`, `lib/huggingface/` |
@@ -75,15 +77,15 @@ The entry point for data: import (files, folders, URLs, paste, samples, Kaggle, 
 
 | Check | Result |
 |---|---|
-| Import each of CSV, TSV, JSON, JSONL, Parquet, XLSX; preview and profile them; restart the IDE; they are still there | |
-| Drag a CSV from Windows Explorer onto the Data Hub | |
-| A 2 GB Parquet file: `SELECT count(*)` and a filter work without memory growing past ~500 MB (or the clear message if S-2 failed) | |
-| Image folder with three class folders imports as a labelled dataset | |
-| SQL query result saved as a new dataset with lineage back to its source | |
-| Kaggle: search "titanic", download, import `train.csv` | |
-| Hugging Face: import a split of a public dataset; attach one live and query it | |
-| PostgreSQL and SQLite: connect, browse, preview, query into a dataset; MySQL the same | |
-| The active dataset appears in PrepFlow, Dashboard and Model Builder | |
+| Import each of CSV, TSV, JSON, JSONL, Parquet, XLSX; preview and profile them; restart the IDE; they are still there | Partly: CSV passed (3 Dec), kept after reopening; the other five formats not checked |
+| Drag a CSV from Windows Explorer onto the Data Hub | Passed 3 Dec with real files through DevTools drag events (not dragged by hand) |
+| A 2 GB Parquet file: `SELECT count(*)` and a filter work without memory growing past ~500 MB (or the clear message if S-2 failed) | Not checked; range reads are not built and one file opened in the page is limited to 512 MB |
+| Image folder with three class folders imports as a labelled dataset | Partly: a folder with a subfolder imported (3 Dec); as a labelled image set not checked |
+| SQL query result saved as a new dataset with lineage back to its source | Not checked |
+| Kaggle: search "titanic", download, import `train.csv` | Partly: search passed (2 Dec); download and import not checked |
+| Hugging Face: import a split of a public dataset; attach one live and query it | Not checked; a token cannot be saved |
+| PostgreSQL and SQLite: connect, browse, preview, query into a dataset; MySQL the same | Partly: PostgreSQL passed (2 Dec); SQLite and MySQL not built |
+| The active dataset appears in PrepFlow, Dashboard and Model Builder | Partly: PrepFlow and Dashboard used imported data (3 Dec) |
 
 ## 7. Risks
 

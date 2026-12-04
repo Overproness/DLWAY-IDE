@@ -1,5 +1,7 @@
 # 21 — Settings
 
+> **Audit, 4 December 2026.** Not built. All items: [STATUS.md](../STATUS.md).
+
 | | |
 |---|---|
 | Web entry | `components/studio/settings/SettingsView.tsx` + 36 files (~4,200 lines): account dialogs and sections, Copilot provider, local model, editor, keyboard shortcuts, packs, data saver, agent mode, compute/offline, privacy |
@@ -46,6 +48,6 @@ Settings are stored the IDE's way (user settings, workspace settings for per-pro
 
 | Check | Result |
 |---|---|
-| Changing the large-file threshold changes how the Data Hub imports a 300 MB file | |
-| Attaching a remote Jupyter server instead of the local one routes Studio Python there | |
-| Kaggle key entered in Settings works in the Data Hub without re-entering | |
+| Changing the large-file threshold changes how the Data Hub imports a 300 MB file | Not built |
+| Attaching a remote Jupyter server instead of the local one routes Studio Python there | Not built |
+| Kaggle key entered in Settings works in the Data Hub without re-entering | Not built (a key entered in the Data Hub works) |

@@ -1,0 +1,6 @@
+{
+  "identifier": "com.dlway.desktop.test",
+  "productName": "DLWAY Test",
+  "build": { "beforeBuildCommand": "" },
+  "plugins": { "deep-link": { "desktop": { "schemes": ["dlway-test"] } } }
+}

@@ -1,5 +1,7 @@
 # The two-week MVS: 2–15 December 2026
 
+> **Audit, 4 December 2026.** The 15 December date no longer limits the work (the FYP submission is complete). Of the IDE features listed in §3, managed Python, Run Python File (command palette only) and Git handling exist; the notebook tab and the New Project wizard do not. Installers were never built. All items: [STATUS.md](STATUS.md).
+
 **This is the plan to follow until Tuesday 15 December 2026.** The rest of this folder is the full roadmap; this file says which parts of it happen in the next two weeks, in what order, by whom, and what gets cut if time runs out. Written 2026-12-01.
 
 The full roadmap ([00-master-plan.md](00-master-plan.md) §6) is about 168 developer-days. Two people have about 20 working days before the date. So this plan keeps the architecture (vendor the web Studio, replace its seams) and cuts every module and IDE feature down to its **basic** form. That architecture is the reason the date is reachable at all: one host brings all ten modules at once, instead of ten ports.

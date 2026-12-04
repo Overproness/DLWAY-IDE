@@ -1,5 +1,7 @@
 # 17 — Deployment
 
+> **Audit, 4 December 2026.** Build, preview and a prediction work. Not built: "Run locally", the `deploy/<name>/` folder. All items: [STATUS.md](../STATUS.md).
+
 | | |
 |---|---|
 | Web entry | `components/studio/Deployment.tsx` + `deployment/` (33 files, ~5,600 lines); logic in `lib/deploy/` (128 files, ~17,800 lines: `targets/`, `bundle/`, `onnx/`, `publish/`, `hub/`, `runtime/`, `checks/`, `python/`, `import/`, `quantize.ts`) |
@@ -54,10 +56,10 @@ Turns a trained model into a web page that runs it on the visitor's device, with
 
 | Check | Result |
 |---|---|
-| Iris model → single HTML file saved in the project; opens in the system browser and predicts like the Studio | |
-| ONNX export passes the parity check; the FastAPI app answers `POST /predict` from the project's `.venv` | |
-| A model trained on the GPU deploys the same way | |
-| "Run locally" serves the web app; stopping it frees the port | |
+| Iris model → single HTML file saved in the project; opens in the system browser and predicts like the Studio | Partly: build, preview and prediction passed (3 Dec); saved file not opened in a browser |
+| ONNX export passes the parity check; the FastAPI app answers `POST /predict` from the project's `.venv` | Not checked |
+| A model trained on the GPU deploys the same way | Not checked |
+| "Run locally" serves the web app; stopping it frees the port | Not built |
 
 ## 7. Risks
 

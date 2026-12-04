@@ -81,6 +81,18 @@ const TabStrip: React.FC = () => {
                     </div>
                 );
             })}
+            {/* Run and debug the Python file on screen (docs/native-port/15 items 2 and 4), as VS Code's editor title does. */}
+            {(() => {
+                const active = tabs.find((t) => t.id === activeTabId);
+                if (!active || (active.type && active.type !== 'file') || !/\.py$/i.test(active.path)) return null;
+                const run = (id: string) => (window as any).executeCommand?.(id);
+                return (
+                    <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 2, paddingRight: 8, flexShrink: 0 }}>
+                        <i className="codicon codicon-play" role="button" aria-label="Run Python File" title="Run Python File (Ctrl+F5)" onClick={() => run('workbench.action.debug.run')} style={{ fontFamily: 'codicon', fontStyle: 'normal', cursor: 'pointer', padding: 4, color: 'var(--brand-primary, var(--vscode-foreground))' }} />
+                        <i className="codicon codicon-debug-alt" role="button" aria-label="Debug Python File" title="Debug Python File (F5)" onClick={() => run('workbench.action.debug.start')} style={{ fontFamily: 'codicon', fontStyle: 'normal', cursor: 'pointer', padding: 4 }} />
+                    </div>
+                );
+            })()}
         </div>
     );
 };

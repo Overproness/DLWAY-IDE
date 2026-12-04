@@ -2,6 +2,7 @@
 // from a bucket, Hugging Face or a public link goes to the web's WebAssembly engine, as on the website:
 // a handle that meets such a read moves over, taking the files it registered with it.
 import type { EngineHandle } from '@/lib/dataHub/engine/types';
+import { NATIVE_SESSION, nativeSessionOf } from './session';
 
 const REMOTE_SCAN = /(\bfrom|\bjoin|\bread_\w+|\bparquet_\w+)\s*\(?\s*\[?\s*'(s3|s3a|s3n|gcs|gs|r2|az|azure|abfss?|hf|https?):\/\//i;
 const REMOTE_SETTING = /\bset\s+(global\s+|session\s+|local\s+)?s3_/i;
@@ -22,7 +23,7 @@ export function withRemoteFallback(native: EngineHandle, web: () => Promise<Engi
         }));
     const engineFor = async (sql: string) => (current === native && readsOverNetwork(sql) ? move() : current);
 
-    return {
+    const handle: EngineHandle = {
         query: async (sql) => (await engineFor(sql)).query(sql),
         queryArrow: async (sql) => (await engineFor(sql)).queryArrow(sql),
         async registerFile(name, file) {
@@ -37,4 +38,7 @@ export function withRemoteFallback(native: EngineHandle, web: () => Promise<Engi
         },
         close: () => current.close(),
     };
+    // Work done in Rust in one call goes to the native engine only while it is the one in use.
+    Object.defineProperty(handle, NATIVE_SESSION, { value: () => (current === native ? nativeSessionOf(native) : null) });
+    return handle;
 }
