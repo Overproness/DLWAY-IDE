@@ -9,7 +9,7 @@ Once the Studio modules are in, several things the IDE built on its own overlap 
 | IDE piece today | Overlaps with | Decision for the MVS | After the MVS |
 |---|---|---|---|
 | `ml-training-ui` catalog module, "Visual Model Builder" (`src/components/modules/model-builder/`, `src/domain/modules/modelBuilder.ts`, `src/application/modules/modelBuilder/`, `src/infrastructure/modules/modelBuilder.ts`, `src-tauri/src/domain/modules/model_builder.rs`, its commands in `commands/modules_ml.rs`) | Studio Model Builder | **Retire.** Remove from the catalog; registry migration uninstalls it for people who had it | Delete the code |
-| `pytorch-studio` ("AI Model Training UI", ML Studio, `layoutMode: 'ml-studio'`, activity-bar flame icon) | Studio Model Builder + Train on GPU | **Keep as an advanced, code-first tool**, renamed "Python Training Studio"; move its entry from the activity bar into the DLWAY side bar under "More tools"; make it use the project's environment (N-9) | Merge its useful extras (LR finder, HPO, gradient check, benchmark) into the Model Builder's GPU runs |
+| `pytorch-studio` ("AI Model Training UI", ML Studio, `layoutMode: 'ml-studio'`, activity-bar flame icon) | Studio Model Builder + Train on GPU | ~~Keep as an advanced, code-first tool~~ **Removed 5 Dec 2026** (decision D-23, X-6) | — |
 | `portable-projects` panel | Projects tab, Model Builder Runs, the deep-link handler | **Keep the code path, hide the panel**: `dlway://open?project=&run=` links now open the folder and the Model Builder's Runs tab on that run; opening a web zip moves to the Welcome screen (C-6). The panel stays reachable by command for troubleshooting | Delete the panel |
 | `mlops-pipelines` (Kubeflow/TFX/native manifests) | Studio Pipelines | **Keep as an add-on**, renamed "Pipeline Export (Kubeflow / TFX)" | Export a Studio pipeline to KFP/TFX from the Pipelines view |
 | `mlflow-tracker` ("Experiment Tracker") | Studio Experiments | **Keep as an add-on**, renamed "MLflow / W&B Runs" | Import MLflow runs into Experiments |
@@ -25,12 +25,13 @@ Once the Studio modules are in, several things the IDE built on its own overlap 
 - [ ] **X-3** Deep links: `dlway://open` handler (`commands/portable.rs` `portable_take_link`, the frontend that consumes it) routes to project binding + Runs tab.
 - [x] **X-4** (4 Dec: out of the catalog (version 6), uninstalled by the registry migration (version 3, test `retired_modules_are_uninstalled_and_left_out_of_the_catalog`), out of `MODULE_PANELS`; files and Rust commands kept) Retire `ml-training-ui`: check no other module imports it (on 2026-12-01 only its own layers do), remove it from `MODULE_PANELS` (`src/components/modules/modulePanels.tsx`), remove its commands from `lib.rs`; keep the files until after the MVS demo, then delete.
 - [x] **X-5** (4 Dec) Update `PROJECT_GUIDE.md`, `RUN_GUIDE.md` and `catalog/MODULE_SOURCES.md` to describe the Studio modules and the add-ons.
+- [x] **X-6** (5 Dec, decision D-23) Remove the PyTorch ML Studio (`pytorch-studio`): catalog version 7, registry migration version 4, its UI, settings page, Rust module and commands, `scripts/ml/`; delete the retired Visual Model Builder's files with it (X-4's "then delete"). Model Serving, MLOps Pipelines, AutoML and Monitoring move to the Model Builder's runs.
 
 ## 3. Acceptance
 
 | Check | Result |
 |---|---|
-| One way to build a model (Studio Model Builder); the old builder is not offered | Not done: the old builder is still in the catalog |
+| One way to build a model (Studio Model Builder); the old builder is not offered | Done 5 Dec: both the Visual Model Builder and the PyTorch ML Studio are gone (D-23) |
 | A `dlway://open` link from the web opens the project and the run | Not checked |
-| Python Training Studio runs with the project's environment | Not built: ML Studio finds Python by itself |
+| Python Training Studio runs with the project's environment | Moot: removed (D-23); the Model Builder trains with the project's environment |
 | Catalog shows built-in Studio modules and optional add-ons separately | Not built |

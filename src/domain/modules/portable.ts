@@ -50,6 +50,8 @@ export interface PortableRun {
     updatedMs: number | null;
     canResume: boolean;
     note: string | null;
+    /** The run's ONNX model, from the project folder, when run.json names one and it is there. */
+    onnx: string | null;
 }
 
 export interface RememberedProject {

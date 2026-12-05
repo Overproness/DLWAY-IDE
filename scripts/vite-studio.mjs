@@ -373,6 +373,8 @@ export function studioDefines() {
         NEXT_PUBLIC_GOOGLE_DRIVE_APP_ID: undefined,
         NEXT_PUBLIC_MS_CLIENT_ID: undefined,
         NEXT_PUBLIC_DLWAY_OFFLINE_DEV: undefined,
+        // Web code that differs only in what a desktop can do (open a file on the computer: SQLite connections).
+        NEXT_PUBLIC_DLWAY_DESKTOP: '1',
         NEXT_PUBLIC_X: undefined,
     };
     return Object.fromEntries(

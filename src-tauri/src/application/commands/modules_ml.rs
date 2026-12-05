@@ -1,45 +1,23 @@
 //! Tauri commands for the Track E ai-ml modules: some wrap a native CLI or
-//! do plain file IO (Visual Model Builder, plan 24; DVC Integration, plan
-//! 25; Experiment Tracker, plan 26; Model Serving, plan 27; Feature Store,
+//! do plain file IO (DVC Integration, plan 25; Experiment Tracker, plan 26;
+//! Model Serving, plan 27; Feature Store,
 //! plan 28; AutoML, plan 30; MLOps Pipelines, plan 31); Model Monitoring
 //! (plan 29) is pure native Rust computation, no external tool at all.
 //! Shape inference/codegen, JobSpec-building, DAG validation/generation,
 //! and the pipeline step→sibling-module execution mapping all live in the
-//! frontend application layer; training/`dvc`/server-launch/`feast`
-//! invocations reuse ML Studio's existing commands (plan 02) and the
-//! shared module job runner (`module_job_*`) respectively — this file
-//! never spawns a long-lived process itself.
+//! frontend application layer; `dvc`/server-launch/`feast` invocations go
+//! through the shared module job runner (`module_job_*`), and training
+//! through the portable project runner — this file never spawns a
+//! long-lived process itself.
 
 use crate::domain::modules::automl::{self, AutoMlCapabilities, AutoMlConfig, AutoMlRun, LeaderboardEntry};
 use crate::domain::modules::dvc::{self, DvcLocalModel, DvcStatus};
 use crate::domain::modules::experiments::{self, ArtifactEntry, Experiment, MetricHistory, Run, TrackerBackend};
 use crate::domain::modules::feature_store::{self, FeastRegistry, FeastStatus};
-use crate::domain::modules::model_builder::{self, ModelGraph, ModelGraphSummary};
 use crate::domain::modules::monitoring::{self, Baseline, DriftReport, Monitor, Thresholds};
 use crate::domain::modules::pipelines::{self, Pipeline, PipelineRun, PipelinesCapabilities};
 use crate::domain::modules::serving::{self, LoadResult, ServeTestResult, ServingCapabilities, ServingSetup};
 use std::collections::HashMap;
-
-#[tauri::command]
-pub fn mlbuild_graph_get(root: String, name: String) -> Result<Option<ModelGraph>, String> {
-    model_builder::graph_get(&root, &name)
-}
-
-#[tauri::command]
-pub fn mlbuild_graph_save(root: String, name: String, graph: ModelGraph) -> Result<(), String> {
-    model_builder::graph_save(&root, &name, &graph)
-}
-
-#[tauri::command]
-pub fn mlbuild_write_code(root: String, name: String, code: String) -> Result<serde_json::Value, String> {
-    let path = model_builder::write_code(&root, &name, &code)?;
-    Ok(serde_json::json!({ "path": path }))
-}
-
-#[tauri::command]
-pub fn mlbuild_list(root: String) -> Result<Vec<ModelGraphSummary>, String> {
-    model_builder::list(&root)
-}
 
 #[tauri::command]
 pub fn dvc_detect(root: String) -> DvcStatus {

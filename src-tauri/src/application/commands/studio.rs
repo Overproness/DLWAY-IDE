@@ -313,8 +313,9 @@ pub async fn db_query(host: State<'_, StudioHost>, id: String, config: DbConfig,
 
 #[cfg(feature = "module-db-optimizer")]
 #[tauri::command]
-pub fn db_forget(host: State<'_, StudioHost>, id: String) {
+pub async fn db_forget(host: State<'_, StudioHost>, id: String) -> Result<(), String> {
     host.databases.forget(&id);
+    Ok(())
 }
 
 #[cfg(not(feature = "module-db-optimizer"))]

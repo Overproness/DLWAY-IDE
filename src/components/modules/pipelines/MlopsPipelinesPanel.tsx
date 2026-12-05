@@ -10,7 +10,9 @@ import { useStore } from '../../../store';
 import { pipelinesRepository } from '../../../infrastructure/modules/pipelines';
 import { monitoringRepository } from '../../../infrastructure/modules/monitoring';
 import { useModuleJob } from '../../../application/modules/useModuleJob';
-import { getMlRunMetrics, runMlHpo, trainMlModel } from '../../../application/ml/mlStudio';
+import { automlRepository } from '../../../infrastructure/modules/automl';
+import { portableRepository } from '../../../infrastructure/modules/portable';
+import { buildRunScriptJobSpec, generateScriptForEngine, resolveBudgetSeconds } from '../../../application/modules/automl/service';
 import { generateKfpPipeline, generateNativeManifest, generateTfxPipeline, PIPELINE_TEMPLATES, resolveStepExecution, validateDag } from '../../../application/modules/pipelines/service';
 import type { JobSpec } from '../../../domain/modules/jobs';
 import type { NodeState, Pipeline, PipelineRun, PipelineStep, PipelineStepKind, PipelinesCapabilities } from '../../../domain/modules/pipelines';
@@ -211,25 +213,33 @@ const MlopsPipelinesPanel: React.FC = () => {
             try {
                 if (execution.kind === 'job') {
                     ok = await runJobAndWait(execution.spec);
-                } else if (execution.kind === 'ml-studio-train') {
-                    const result = await trainMlModel(activeRoot);
-                    if (!result?.ok || !result.run_id) {
-                        ok = false;
-                    } else {
-                        let status = 'training';
-                        while (status === 'training') {
-                            await sleep(2000);
-                            const metrics = await getMlRunMetrics(activeRoot, result.run_id);
-                            status = metrics.status;
-                        }
-                        ok = status === 'done';
-                    }
+                } else if (execution.kind === 'model-builder-train') {
+                    // The design's PyTorch runner, as the Model Builder's Train starts it; the step ends when the process does.
+                    const started = await portableRepository.start({ path: activeRoot, designId: execution.designId, device: execution.device });
+                    const runId = started.run.runId;
+                    while ((await portableRepository.running()).some((key) => key.endsWith(`::${runId}`))) await sleep(2000);
+                    const info = (await portableRepository.runs(activeRoot)).find((r) => r.id === runId);
+                    ok = info?.state === 'finished' && info.status === 'completed';
+                    if (!ok) setError(info?.note ?? `Training run ${runId} ended ${info?.status ?? info?.state ?? 'without a run.json'}: see dlway/runs/${runId}/desktop.log.`);
                 } else if (execution.kind === 'monitoring-score') {
                     await monitoringRepository.scoreBatch(activeRoot, execution.monitorId, execution.dataPath, execution.labelsPath, execution.predsPath);
                     ok = true;
-                } else if (execution.kind === 'automl-native') {
-                    await runMlHpo(activeRoot, execution.mode, execution.trials);
-                    ok = true;
+                } else if (execution.kind === 'automl') {
+                    // The AutoML panel's own path: a run, its generated script through the job runner, then its leaderboard.
+                    const { config } = execution;
+                    const automlRun = await automlRepository.createRun(activeRoot, config);
+                    const leaderboardPath = `${activeRoot}/.dlway/modules/automl/runs/${automlRun.id}/leaderboard.json`;
+                    const code = generateScriptForEngine(config.engine, {
+                        datasetPath: config.datasetPath,
+                        task: config.task,
+                        target: config.target,
+                        budgetSeconds: resolveBudgetSeconds(config.budget),
+                        metric: config.metric,
+                        leaderboardPath,
+                    });
+                    const scriptPath = await automlRepository.writeScript(activeRoot, automlRun.id, code);
+                    ok = await runJobAndWait(buildRunScriptJobSpec(capabilities?.pythonExecutable ?? 'python3', activeRoot, scriptPath));
+                    if (ok) await automlRepository.saveLeaderboard(activeRoot, automlRun.id, await automlRepository.readGenericLeaderboard(leaderboardPath));
                 } else {
                     setError(execution.reason);
                     ok = false;
@@ -278,7 +288,7 @@ const MlopsPipelinesPanel: React.FC = () => {
                         <option value="">Template…</option>
                         <option value="train-evaluate-deploy">train → evaluate → deploy</option>
                         <option value="dvc-train-monitor">DVC pull → train → monitor</option>
-                        <option value="automl-serve">AutoML → serve</option>
+                        <option value="dvc-automl">DVC pull → AutoML search</option>
                     </select>
                     <select className="settings-select" style={{ fontSize: 11 }} value={pipeline.target} onChange={(e) => savePipeline({ ...pipeline, target: e.target.value as Pipeline['target'] })}>
                         <option value="native">Native</option>

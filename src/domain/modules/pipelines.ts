@@ -12,7 +12,9 @@
 
 export type PipelineTarget = 'native' | 'kfp' | 'tfx';
 
-export type PipelineStepKind = 'shell' | 'python' | 'dvc-pull' | 'ml-studio-train' | 'automl' | 'serving-deploy' | 'monitoring-score';
+/** `ml-studio-train` is only read from pipelines saved before decision D-23 (the PyTorch ML Studio's removal); such a
+ * step does not run and says to use `model-builder-train` instead. */
+export type PipelineStepKind = 'shell' | 'python' | 'dvc-pull' | 'model-builder-train' | 'automl' | 'serving-deploy' | 'monitoring-score' | 'ml-studio-train';
 
 export interface PipelineStep {
     id: string;

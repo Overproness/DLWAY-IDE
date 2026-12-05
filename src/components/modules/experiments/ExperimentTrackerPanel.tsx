@@ -25,7 +25,7 @@ const BACKEND_LABELS: Record<TrackerBackend, string> = {
 };
 
 // Local MLflow first, then SQLite, then whatever the retired ML Studio left on disk (decision D-23).
-// The Model Builder's own training runs are on the Studio's Training page.
+// The Model Builder's own training runs are in the Studio's Experiments.
 const BACKEND_PRIORITY: TrackerBackend[] = ['mlflow-local', 'mlflow-sqlite', 'ml-studio'];
 
 const ExperimentTrackerPanel: React.FC = () => {
@@ -151,7 +151,7 @@ const ExperimentTrackerPanel: React.FC = () => {
             {activeRoot && backends.length === 0 && (
                 <PanelEmptyState
                     codicon="graph-line"
-                    message="No experiment data found yet. Point this workspace at an mlruns/ directory or an MLflow SQLite store. Model Builder runs are on the Studio's Training page."
+                    message="No experiment data found yet. Point this workspace at an mlruns/ directory or an MLflow SQLite store. Model Builder runs are in the Studio's Experiments."
                 />
             )}
             {activeRoot && backend && (

@@ -7,7 +7,7 @@
 // Summary established for reading each other's data.
 //
 // KFP/TFX targets are for CLUSTER execution, where this app's Rust
-// backend and `.dlway/` conventions don't exist — so the `ml-studio-
+// backend and `.dlway/` conventions don't exist — so the `model-builder-
 // train`/`automl`/`monitoring-score` integration step kinds (which are
 // inherently local to this app) generate an honest `NotImplementedError`
 // placeholder for those two targets rather than a command that looks
@@ -15,6 +15,7 @@
 // `dvc-pull` steps have a real cluster-portable command.
 
 import type { JobSpec } from '../../../domain/modules/jobs';
+import type { AutoMlConfig } from '../../../domain/modules/automl';
 import type { Pipeline, PipelineEdge, PipelineStep } from '../../../domain/modules/pipelines';
 import { buildPullJobSpec } from '../dvc/service';
 import { buildNativeStartJobSpec, buildTorchserveStartJobSpec } from '../serving/service';
@@ -211,10 +212,15 @@ export function generateNativeManifest(pipeline: Pipeline, order: string[]): str
 
 export type StepExecution =
     | { kind: 'job'; spec: Omit<JobSpec, 'module_id'> }
-    | { kind: 'ml-studio-train' }
+    /** Train a Model Builder design with PyTorch through the project's runner (`portable_run_start`); no design id
+     * means the project's first design. The design is in the project folder once the Model Builder has trained it. */
+    | { kind: 'model-builder-train'; designId?: string; device: 'auto' | 'cuda' | 'cpu' }
     | { kind: 'monitoring-score'; monitorId: string; dataPath: string; labelsPath?: string; predsPath?: string }
-    | { kind: 'automl-native'; mode: 'grid' | 'random' | 'optuna'; trials: number }
+    /** Generate the engine's search script, run it, and keep its leaderboard as an AutoML run. */
+    | { kind: 'automl'; config: AutoMlConfig }
     | { kind: 'unsupported'; reason: string };
+
+const AUTOML_ENGINES = ['flaml', 'auto-sklearn', 'h2o'] as const;
 
 export function resolveStepExecution(step: PipelineStep, root: string, pythonProgram: string): StepExecution {
     switch (step.kind) {
@@ -245,12 +251,23 @@ export function resolveStepExecution(step: PipelineStep, root: string, pythonPro
             return { kind: 'job', spec: buildNativeStartJobSpec(pythonProgram, root, setupName, `${dir}/serve.py`, port) };
         }
         case 'automl': {
-            if (step.params.engine && step.params.engine !== 'native') {
-                return { kind: 'unsupported', reason: `automl steps for the '${step.params.engine}' engine need a run created in the AutoML panel first — only the native engine runs directly from a pipeline step in this version.` };
+            const engine = typeof step.params.engine === 'string' ? step.params.engine : 'flaml';
+            if (!(AUTOML_ENGINES as readonly string[]).includes(engine)) {
+                return {
+                    kind: 'unsupported',
+                    reason: engine === 'native' ? "The native sweep went with the PyTorch ML Studio (decision D-23): pick flaml, auto-sklearn or h2o for this step." : `'${engine}' is not an AutoML engine: pick flaml, auto-sklearn or h2o.`,
+                };
             }
-            const mode = (step.params.mode as 'grid' | 'random' | 'optuna' | undefined) ?? 'random';
-            const trials = typeof step.params.trials === 'number' ? step.params.trials : 9;
-            return { kind: 'automl-native', mode, trials };
+            const datasetPath = typeof step.params.datasetPath === 'string' ? step.params.datasetPath.trim() : '';
+            const target = typeof step.params.target === 'string' ? step.params.target.trim() : '';
+            if (!datasetPath || !target) return { kind: 'unsupported', reason: 'automl step requires params.datasetPath (a CSV) and params.target (its label column)' };
+            const task = step.params.task === 'regression' ? 'regression' : 'classification';
+            const seconds = typeof step.params.budgetSeconds === 'number' && step.params.budgetSeconds > 0 ? step.params.budgetSeconds : 60;
+            const metric = typeof step.params.metric === 'string' && step.params.metric ? step.params.metric : task === 'regression' ? 'r2' : 'accuracy';
+            return {
+                kind: 'automl',
+                config: { engine: engine as AutoMlConfig['engine'], datasetPath, task, target, budget: { kind: 'time', value: seconds }, metric, cvFolds: 5 },
+            };
         }
         case 'monitoring-score': {
             const monitorId = typeof step.params.monitorId === 'string' ? step.params.monitorId : '';
@@ -264,8 +281,13 @@ export function resolveStepExecution(step: PipelineStep, root: string, pythonPro
                 predsPath: typeof step.params.predsPath === 'string' ? step.params.predsPath : undefined,
             };
         }
+        case 'model-builder-train': {
+            const designId = typeof step.params.designId === 'string' && step.params.designId.trim() ? step.params.designId.trim() : undefined;
+            const device = step.params.device === 'cuda' || step.params.device === 'cpu' ? step.params.device : 'auto';
+            return { kind: 'model-builder-train', designId, device };
+        }
         case 'ml-studio-train':
-            return { kind: 'ml-studio-train' };
+            return { kind: 'unsupported', reason: 'The PyTorch ML Studio was removed (decision D-23): replace this step with "Train (Model Builder)".' };
     }
 }
 
@@ -277,8 +299,8 @@ export const PIPELINE_TEMPLATES: Record<string, Pipeline> = {
         name: 'train → evaluate → deploy',
         target: 'native',
         steps: [
-            { id: 'train', kind: 'ml-studio-train', name: 'Train (ML Studio)', params: {}, inputs: [], outputs: ['model'] },
-            { id: 'evaluate', kind: 'python', name: 'Evaluate', params: { script: 'scripts/ml/evaluate.py' }, inputs: ['model'], outputs: ['metrics'] },
+            { id: 'train', kind: 'model-builder-train', name: 'Train (Model Builder)', params: { device: 'auto' }, inputs: [], outputs: ['model'] },
+            { id: 'evaluate', kind: 'python', name: 'Evaluate', params: { script: 'evaluate.py' }, inputs: ['model'], outputs: ['metrics'] },
             { id: 'deploy', kind: 'serving-deploy', name: 'Deploy (Serving)', params: { setupName: 'promoted-model', server: 'native', port: 8080 }, inputs: ['model'], outputs: ['endpoint'] },
         ],
         edges: [
@@ -292,7 +314,7 @@ export const PIPELINE_TEMPLATES: Record<string, Pipeline> = {
         target: 'native',
         steps: [
             { id: 'pull', kind: 'dvc-pull', name: 'DVC pull', params: {}, inputs: [], outputs: ['data.csv'] },
-            { id: 'train', kind: 'ml-studio-train', name: 'Train (ML Studio)', params: {}, inputs: ['data.csv'], outputs: ['model'] },
+            { id: 'train', kind: 'model-builder-train', name: 'Train (Model Builder)', params: { device: 'auto' }, inputs: ['data.csv'], outputs: ['model'] },
             { id: 'monitor', kind: 'monitoring-score', name: 'Score batch (Monitoring)', params: { monitorId: '', dataPath: 'data.csv' }, inputs: ['model', 'data.csv'], outputs: ['drift-report'] },
         ],
         edges: [
@@ -300,14 +322,14 @@ export const PIPELINE_TEMPLATES: Record<string, Pipeline> = {
             { from: 'train', to: 'monitor' },
         ],
     },
-    'automl-serve': {
-        id: 'template-automl-serve',
-        name: 'AutoML → serve',
+    'dvc-automl': {
+        id: 'template-dvc-automl',
+        name: 'DVC pull → AutoML search',
         target: 'native',
         steps: [
-            { id: 'search', kind: 'automl', name: 'AutoML search (native)', params: { engine: 'native', mode: 'random', trials: 9 }, inputs: [], outputs: ['model'] },
-            { id: 'deploy', kind: 'serving-deploy', name: 'Deploy (Serving)', params: { setupName: 'automl-winner', server: 'native', port: 8081 }, inputs: ['model'], outputs: ['endpoint'] },
+            { id: 'pull', kind: 'dvc-pull', name: 'DVC pull', params: {}, inputs: [], outputs: ['data.csv'] },
+            { id: 'search', kind: 'automl', name: 'AutoML search (FLAML)', params: { engine: 'flaml', datasetPath: 'data.csv', target: '', task: 'classification', budgetSeconds: 60 }, inputs: ['data.csv'], outputs: ['leaderboard'] },
         ],
-        edges: [{ from: 'search', to: 'deploy' }],
+        edges: [{ from: 'pull', to: 'search' }],
     },
 };

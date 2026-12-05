@@ -187,8 +187,9 @@ Tune's classical trials (D).
     trial results stream back.
   - Classical trials call C.
 - **Pipeline ML steps** (train, evaluate, predict): call the same runner. The adapters move with plan 07.
-- **Retire the IDE's old PyTorch ML Studio** (decision N-6) once A is in, keeping anything it does that A does not
-  (check first).
+- [x] **Retire the IDE's old PyTorch ML Studio** (decision N-6) once A is in, keeping anything it does that A does not
+  (check first). Done 5 Dec 2026, decision D-23: ROCm installs, the lessons and the memory check were built first; the
+  add-ons that used it moved to the Model Builder's runs.
 
 ## Risks
 

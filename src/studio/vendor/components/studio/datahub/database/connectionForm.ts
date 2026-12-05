@@ -54,6 +54,7 @@ export const DATABASE_ENGINE_LABEL: Record<DatabaseEngine, string> = {
   mssql: "SQL Server",
   http: "REST API",
   vector: "Vector DB",
+  sqlite: "SQLite",
 };
 
 export function defaultPort(engine: DatabaseEngine): string {
@@ -111,6 +112,7 @@ export function connectionSummary(connection: DatabaseConnectionPublic): string 
   if (connection.engine === "vector") return cfg.baseUrl || cfg.vectorProvider || "vector store";
   if (connection.engine === "bigquery") return [cfg.projectId, cfg.dataset].filter(Boolean).join(".") || "BigQuery";
   if (connection.engine === "snowflake") return [cfg.account, cfg.warehouse].filter(Boolean).join(" · ") || "Snowflake";
+  if (connection.engine === "sqlite") return cfg.database || "no file chosen";
   const hostPort = [cfg.host, cfg.port].filter(Boolean).join(":");
   return [hostPort, cfg.database].filter(Boolean).join(" · ") || "not configured";
 }

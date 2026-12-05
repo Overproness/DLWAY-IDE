@@ -7,7 +7,7 @@ const KIND_LABELS: Array<{ kind: PipelineStepKind; label: string }> = [
     { kind: 'shell', label: 'Shell command' },
     { kind: 'python', label: 'Python script' },
     { kind: 'dvc-pull', label: 'DVC pull' },
-    { kind: 'ml-studio-train', label: 'Train (ML Studio)' },
+    { kind: 'model-builder-train', label: 'Train (Model Builder)' },
     { kind: 'automl', label: 'AutoML search' },
     { kind: 'serving-deploy', label: 'Deploy (Serving)' },
     { kind: 'monitoring-score', label: 'Score batch (Monitoring)' },

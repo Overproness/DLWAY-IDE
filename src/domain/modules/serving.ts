@@ -4,10 +4,13 @@
 
 export type ServerKind = 'native' | 'torchserve' | 'tfserving';
 
+/** A Model Builder run (its `model.onnx`), or a file path. Setups saved before decision D-23 may still say `ml-studio`. */
+export type ModelSource = 'model-builder' | 'file';
+
 export interface ServingSetup {
     name: string;
-    modelSource: 'ml-studio' | 'file';
-    /** ML Studio run id, or an absolute/workspace-relative model file path. */
+    modelSource: ModelSource;
+    /** A Model Builder run id, or an absolute/workspace-relative model file path. */
     modelRef: string;
     server: ServerKind;
     port: number;
@@ -30,7 +33,7 @@ export interface ServingCapabilities {
     python: boolean;
     pythonVersion?: string;
     /** Resolved `sys.executable` absolute path — use this directly as a
-     * JobSpec `program`, matching ML Studio's own python resolution. */
+     * JobSpec `program`. */
     pythonExecutable?: string;
     java: boolean;
     torchserve: boolean;

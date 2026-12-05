@@ -115,9 +115,9 @@ webp = { version = "0.3", optional = true }
 ravif = { version = "0.11", default-features = false, features = ["threading"], optional = true }
 rgb = { version = "0.8", optional = true }
 redis = { version = "0.27", default-features = false, features = ["tokio-rustls-comp", "connection-manager"], optional = true }
-# Postgres/MySQL only — SQLite reuses the already-present `rusqlite` to
+# Postgres and MySQL (Studio Connections, db optimizer) — SQLite reuses the already-present `rusqlite` to
 # avoid pulling in sqlx's sqlite driver as well (master plan §7 decision).
-sqlx = { version = "=0.8.6", default-features = false, features = ["runtime-tokio-rustls", "postgres"], optional = true }
+sqlx = { version = "=0.8.6", default-features = false, features = ["runtime-tokio-rustls", "postgres", "mysql"], optional = true }
 sqlparser = { version = "0.52", optional = true }
 
 [features]
@@ -189,7 +189,10 @@ codegen-units = 16
 strip = true # smaller installer
 
 [patch.crates-io]
-rand = { git = "https://github.com/rust-random/rand", tag = "0.8.5" }
+# (rand 0.8 is no longer patched to the git tag 0.8.5: that tag's rand_core is
+# unreleased 0.6.4 code whose CryptoRngCore lacks the CryptoRng bound, so `rsa`,
+# which sqlx's MySQL driver needs, cannot compile against it. The registry
+# rand 0.8.5 is the same released code.)
 half = { git = "https://github.com/starkat99/half-rs", tag = "v2.3.1" }
 
 # Secrets (API keys, database passwords) live in the OS keychain, never in the WebView.

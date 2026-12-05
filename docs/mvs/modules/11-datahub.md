@@ -84,7 +84,7 @@ The entry point for data: import (files, folders, URLs, paste, samples, Kaggle, 
 | SQL query result saved as a new dataset with lineage back to its source | Not checked |
 | Kaggle: search "titanic", download, import `train.csv` | Partly: search passed (2 Dec); download and import not checked |
 | Hugging Face: import a split of a public dataset; attach one live and query it | Not checked; a token cannot be saved |
-| PostgreSQL and SQLite: connect, browse, preview, query into a dataset; MySQL the same | Partly: PostgreSQL passed (2 Dec); SQLite and MySQL not built |
+| PostgreSQL and SQLite: connect, browse, preview, query into a dataset; MySQL the same | Passed: PostgreSQL (2 Dec); SQLite and MySQL 8.4 (5 Dec, D-24) |
 | The active dataset appears in PrepFlow, Dashboard and Model Builder | Partly: PrepFlow and Dashboard used imported data (3 Dec) |
 
 ## 7. Risks

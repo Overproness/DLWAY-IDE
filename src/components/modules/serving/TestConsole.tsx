@@ -12,7 +12,7 @@ export interface TestConsoleProps {
 }
 
 const TestConsole: React.FC<TestConsoleProps> = ({ disabled, onSend, onLoad }) => {
-    const [inputText, setInputText] = useState('{\n  \n}');
+    const [inputText, setInputText] = useState('{\n  "inputs": [[]]\n}');
     const [result, setResult] = useState<ServeTestResult | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);

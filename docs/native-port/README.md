@@ -130,6 +130,7 @@ benchmark, signed installers, the `dlway` command).
 | 14 | [The Studio's AI, settings and agent tools](14-studio-ai-and-settings.md) | M to L | 13 step 3 | Not started |
 | 15 | [IDE features never built](15-ide-core.md) | XL | — | Not started |
 | 16 | [Fitting the Studio into the IDE](16-studio-integration.md) | XL | 13 step 1 | Not started |
+| 17 | [Jobs in Rust, the remaining analytics, native file formats](17-jobs-analytics-formats.md) (written 5 Dec) | XL | 03, 05, 07 | Started 5 Dec: Part F |
 
 ## Decisions (answered by the user, 3 December 2026)
 
@@ -140,7 +141,7 @@ benchmark, signed installers, the `dlway` command).
 | N-3 | **Project records in one SQLite file** (`.dlway/project.db`, [01](01-project-records-in-folder.md)). The user asked how VS Code does it and what separate files would mean: answered in 01, "SQLite or separate files". |
 | N-4 | **Logic both apps need goes to the web repository, but wherever possible port it properly to Rust in the desktop** for performance. Ask before changing the web repository. |
 | N-5 | **`.dlway/` stays out of Git by default.** |
-| N-6 | **Retire the IDE's older "PyTorch ML Studio"** once the Model Builder trains on PyTorch ([02](02-training-on-pytorch.md)). |
+| N-6 | **Retire the IDE's older "PyTorch ML Studio"** once the Model Builder trains on PyTorch ([02](02-training-on-pytorch.md)). Done 5 Dec 2026 (`docs/mvs/decisions.md` D-23). |
 | N-7 | **Data read in place over the network is downloaded through Rust** ([03](03-data-engine-and-files.md) step 6). |
 
 ## How to work on these plans

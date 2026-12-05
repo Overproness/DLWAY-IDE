@@ -41,8 +41,10 @@ import {
   Terminal,
   Crosshair,
   Play,
+  PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
+  X,
 } from "lucide-react";
 import type { DataSource, ParsedDataset } from "../../../lib/dataHub/types";
 import { usePrepFlowStore } from "../../../lib/ml/preprocessing/prepFlowStore";
@@ -73,7 +75,7 @@ import {
 } from "../../../lib/project-store";
 import { AddToPipelineMenu } from "../pipelines/AddToPipelineMenu";
 import { HubButton } from "../datahub/ui/hub";
-import { PriorityBar, type BarItem, type BarMode } from "../shell/PriorityBar";
+import { PriorityBar, useElementWidth, type BarItem, type BarMode } from "../shell/PriorityBar";
 import {
   stepForAsset,
   suggestedPipelineName,
@@ -125,6 +127,12 @@ interface PrepFlowPanelProps {
 /** The look of the header's buttons (datahub/ui/hub.tsx HubButton, ghost) for a trigger another component draws (Add to pipeline). */
 const HEADER_POPOVER_BUTTON =
   "inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-foreground/[0.04] px-3 py-[5px] text-xs font-semibold text-foreground transition-colors hover:bg-foreground/[0.08] [&>svg]:h-3 [&>svg]:w-3";
+
+// The canvas keeps at least this much room; the datasets rail and the applied-steps outline sit beside it only when there is
+// room for them as well, and otherwise open over it.
+const CANVAS_MIN = 480;
+const RAIL_WIDTH = 236;
+const OUTLINE_WIDTH = 280;
 
 /** Main PrepFlow tab shell — the canvas-first, drag-and-drop node-graph editor. Every attached
  *  dataset is an undeletable Source node; transforms are dropped from the palette (in
@@ -193,6 +201,13 @@ export function PrepFlowPanel({
   const closeConfigPanel = useCallback(() => setConfigNodeId(null), []);
   const [showLog, setShowLog] = useState(false);
   const [showOutline, setShowOutline] = useState(false);
+  const [railOpen, setRailOpen] = useState(false);
+  const [bodyRef, bodyWidth] = useElementWidth<HTMLDivElement>();
+  const roomFor = (needed: number) => bodyWidth === 0 || bodyWidth >= needed;
+  const railDocked = roomFor(RAIL_WIDTH + CANVAS_MIN);
+  const outlineDocked = roomFor((railDocked ? RAIL_WIDTH : 0) + CANVAS_MIN + OUTLINE_WIDTH);
+  // a share of the body, for the resizable panels, from a width in pixels
+  const share = (px: number, min: number, max: number) => (bodyWidth > 0 ? Math.min(max, Math.max(min, (px / bodyWidth) * 100)) : min);
   // `materializing` is true while a result is being written to Data Hub (the dialog's Save button waits on it).
   const [materializing, setMaterializing] = useState(false);
   const [pendingSave, setPendingSave] = useState<{
@@ -962,30 +977,49 @@ export function PrepFlowPanel({
         </div>
       )}
 
+      <div ref={bodyRef} className="relative flex min-h-0 flex-1 overflow-hidden">
       <ResizablePanelGroup
         direction="horizontal"
         className="min-h-0 flex-1 overflow-hidden"
       >
-        <ResizablePanel
-          id="dataset-browser"
-          order={1}
-          defaultSize={18}
-          minSize={12}
-          maxSize={30}
-        >
-          <DatasetBrowserPanel
-            activeDataset={activeDataset}
-            onOpenDataHub={onOpenDataHub}
-            onConfigure={setConfigNodeId}
-          />
-        </ResizablePanel>
-        <ResizableHandle withHandle />
+        {railDocked && (
+          <>
+            <ResizablePanel
+              id="dataset-browser"
+              order={1}
+              defaultSize={share(RAIL_WIDTH, 12, 30)}
+              minSize={share(200, 8, 30)}
+              maxSize={30}
+            >
+              <DatasetBrowserPanel
+                activeDataset={activeDataset}
+                onOpenDataHub={onOpenDataHub}
+                onConfigure={setConfigNodeId}
+              />
+            </ResizablePanel>
+            <ResizableHandle withHandle />
+          </>
+        )}
 
         <ResizablePanel id="prepflow-center" order={2} minSize={30}>
           <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
             <div className="flex flex-shrink-0 items-center justify-between border-b border-studio-border bg-studio-panel px-3 py-1.5">
-              <span className="text-[13px] font-medium text-muted-foreground">
-                Workflow
+              <span className="flex items-center gap-2">
+                {!railDocked && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setRailOpen((open) => !open)}
+                    aria-expanded={railOpen}
+                    className="h-8 gap-2 text-[13px]"
+                  >
+                    <PanelLeftOpen className="h-4 w-4" />
+                    Datasets
+                  </Button>
+                )}
+                <span className="text-[13px] font-medium text-muted-foreground">
+                  Workflow
+                </span>
               </span>
               <Button
                 size="sm"
@@ -1032,14 +1066,14 @@ export function PrepFlowPanel({
           </div>
         </ResizablePanel>
 
-        {showOutline && (
+        {showOutline && outlineDocked && (
           <>
             <ResizableHandle withHandle />
             <ResizablePanel
               id="outline"
               order={3}
-              defaultSize={20}
-              minSize={14}
+              defaultSize={share(OUTLINE_WIDTH, 14, 34)}
+              minSize={share(220, 10, 34)}
               maxSize={34}
             >
               <OutlinePanel onOpenNodeConfig={setConfigNodeId} />
@@ -1047,6 +1081,39 @@ export function PrepFlowPanel({
           </>
         )}
       </ResizablePanelGroup>
+
+      {/* Without room beside the canvas, the rail and the outline open over it, the canvas still in view at the side. */}
+      {!railDocked && railOpen && (
+        <div className="absolute inset-y-0 left-0 z-30 flex w-[min(260px,calc(100%-2.5rem))] flex-col border-r border-border bg-background shadow-[12px_0_32px_-12px_rgba(0,0,0,0.45)]">
+          <div className="flex h-9 shrink-0 items-center justify-between border-b border-studio-border px-3">
+            <span className="text-[12px] font-medium text-muted-foreground">Datasets and steps</span>
+            <button type="button" aria-label="Close" onClick={() => setRailOpen(false)} className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground">
+              <X aria-hidden className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1">
+            <DatasetBrowserPanel
+              activeDataset={activeDataset}
+              onOpenDataHub={onOpenDataHub}
+              onConfigure={setConfigNodeId}
+            />
+          </div>
+        </div>
+      )}
+      {showOutline && !outlineDocked && (
+        <div className="absolute inset-y-0 right-0 z-30 flex w-[min(300px,calc(100%-2.5rem))] flex-col border-l border-border bg-background shadow-[-12px_0_32px_-12px_rgba(0,0,0,0.45)]">
+          <div className="flex h-9 shrink-0 items-center justify-between border-b border-studio-border px-3">
+            <span className="text-[12px] font-medium text-muted-foreground">Applied steps</span>
+            <button type="button" aria-label="Close applied steps" onClick={() => setShowOutline(false)} className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground">
+              <X aria-hidden className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1">
+            <OutlinePanel onOpenNodeConfig={setConfigNodeId} />
+          </div>
+        </div>
+      )}
+      </div>
 
       <NodeConfigPanel
         nodeId={configNodeId}

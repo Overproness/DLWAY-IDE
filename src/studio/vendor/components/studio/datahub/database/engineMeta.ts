@@ -22,7 +22,11 @@ export const ENGINE_META: Record<DatabaseEngine, EngineMeta> = {
   mssql: { label: "SQL Server", short: "MS", badgeClass: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400", desc: "Relational · SQL" },
   http: { label: "REST / GraphQL API", short: "API", badgeClass: "bg-violet-500/15 text-violet-600 dark:text-violet-400", desc: "HTTP endpoint · JSON records" },
   vector: { label: "Vector DB", short: "VEC", badgeClass: "bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-400", desc: "Pinecone · Qdrant · Chroma" },
+  sqlite: { label: "SQLite file", short: "SQL", badgeClass: "bg-teal-500/15 text-teal-600 dark:text-teal-400", desc: "A database file on this computer" },
 };
+
+/** DLWAY Desktop sets this when it builds the Studio: it can open files on the computer, which the web cannot. */
+const IN_DESKTOP = process.env.NEXT_PUBLIC_DLWAY_DESKTOP === "1";
 
 export const ENGINE_ORDER: DatabaseEngine[] = [
   "postgres",
@@ -34,6 +38,7 @@ export const ENGINE_ORDER: DatabaseEngine[] = [
   "mssql",
   "http",
   "vector",
+  ...(IN_DESKTOP ? (["sqlite"] as const) : []),
 ];
 
 export function engineMeta(engine: DatabaseEngine): EngineMeta {

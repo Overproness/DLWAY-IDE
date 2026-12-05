@@ -14,7 +14,7 @@ export interface StudioModule {
 
 const MODULES: Array<Omit<StudioModule, 'title'>> = [
     { view: 'data', icon: Database, description: 'Import, preview and profile datasets' },
-    { view: 'connections', icon: Plug, description: 'PostgreSQL and Redshift databases' },
+    { view: 'connections', icon: Plug, description: 'PostgreSQL, MySQL and SQLite databases' },
     { view: 'prepflow', icon: Workflow, description: 'Clean and prepare data visually' },
     { view: 'model', icon: Boxes, description: 'Design and train models' },
     { view: 'experiments', icon: FlaskConical, description: 'Compare runs' },

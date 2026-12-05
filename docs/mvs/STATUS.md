@@ -95,7 +95,7 @@ All five were read from the code. None was reproduced in the running app. Plans:
 | N-3 egress | Done | |
 | N-4 Kaggle | Partly | Key and search checked; download and import not checked |
 | N-5 Hugging Face | Not built | No credential or model routes, so a token cannot be saved; public search calls the Hub directly (not checked) |
-| N-6 databases | Changed, partly | PostgreSQL and Redshift (D-10), checked against PostgreSQL. No MySQL, no SQLite |
+| N-6 databases | Changed, partly | PostgreSQL and Redshift (D-10), MySQL/MariaDB and SQLite files (D-24), checked against PostgreSQL 17, MySQL 8.4 and a SQLite file in the real window. Other engines and writes not in the desktop |
 | N-7 AI relay | Broken | Relay built; nothing can configure it (fault 5) |
 | N-8 research routes | Not checked | arXiv, OCR and task routes mounted |
 | N-9 Python environments | Done | As [05](05-managed-python.md) |

@@ -378,7 +378,7 @@ export function ConnectionsScreen(props: ConnectionsScreenProps) {
                         value={form.connectionString}
                         onChange={(e) => update("connectionString", e.target.value)}
                         rows={3}
-                        placeholder="postgres://user:pass@host:5432/db"
+                        placeholder={form.engine === "mysql" ? "mysql://user:pass@host:3306/db" : "postgres://user:pass@host:5432/db"}
                         className={cn(hubInputClass, "resize-none bg-background")}
                       />
                     </Field>
@@ -388,6 +388,13 @@ export function ConnectionsScreen(props: ConnectionsScreenProps) {
                       <textarea value={form.privateKey} onChange={(e) => update("privateKey", e.target.value)} rows={3} className={cn(hubInputClass, "resize-none bg-background")} />
                     </Field>
                   )}
+                </>
+              )}
+
+              {form.engine === "sqlite" && (
+                <>
+                  <Field label="database file">{input("database", "C:\\data\\shop.sqlite")}</Field>
+                  <span className="text-[11px] text-muted-foreground">The full path of a SQLite file on this computer. DLWAY opens it read-only.</span>
                 </>
               )}
 
@@ -462,7 +469,7 @@ export function ConnectionsScreen(props: ConnectionsScreenProps) {
               )}
 
               <div className="flex flex-col gap-2">
-                {form.engine !== "http" && form.engine !== "vector" && (
+                {form.engine !== "http" && form.engine !== "vector" && form.engine !== "sqlite" && (
                   <span className="flex items-center gap-2 text-[11.5px] text-foreground/80">
                     <Toggle checked={form.ssl} onChange={(v) => update("ssl", v)} label="SSL" /> SSL
                   </span>

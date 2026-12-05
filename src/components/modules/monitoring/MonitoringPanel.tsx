@@ -6,6 +6,7 @@ import { useStore } from '../../../store';
 import { monitoringRepository } from '../../../infrastructure/modules/monitoring';
 import type { Baseline, DriftReport, Monitor } from '../../../domain/modules/monitoring';
 import { latestReport } from '../../../application/modules/monitoring/service';
+import { openStudioModule } from '../../../application/studio/studioViews';
 import ModulePanelShell, { PanelEmptyState, PanelErrorBanner, PanelTabs } from '../ModulePanelShell';
 import NewMonitorDialog from './NewMonitorDialog';
 import ScoreBatchDialog from './ScoreBatchDialog';
@@ -20,7 +21,6 @@ type ViewId = 'overview' | 'featureDrift' | 'performance' | 'alerts';
 const MonitoringPanel: React.FC = () => {
     const activeModulePanel = useStore((s) => s.activeModulePanel);
     const activeRoot = useStore((s) => s.activeRoot);
-    const setLayoutMode = useStore((s) => s.setLayoutMode);
     const open = activeModulePanel === MODULE_ID;
 
     const [monitors, setMonitors] = useState<Monitor[]>([]);
@@ -98,7 +98,7 @@ const MonitoringPanel: React.FC = () => {
         [activeRoot, activeMonitorId, refreshMonitorData],
     );
 
-    const retrain = useCallback(() => setLayoutMode('ml-studio'), [setLayoutMode]);
+    const retrain = useCallback(() => openStudioModule('model'), []);
 
     const latest = latestReport(batches);
     const status = monitor

@@ -76,8 +76,8 @@ export function countAlertsBySeverity(report: DriftReport): { warn: number; aler
     );
 }
 
-/** What dataset the "retrain in ML Studio" hand-off should point at — the
- * monitor's own baseline source (an ML Studio run id or reference file),
+/** What dataset the "retrain in the Model Builder" hand-off should point at — the
+ * monitor's own baseline source (a reference file),
  * so retraining picks up from the same data the drift was measured
  * against. */
 export function resolveRetrainDataset(monitor: Monitor): string {

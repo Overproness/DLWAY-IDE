@@ -12,22 +12,29 @@ import {
     buildNativeStartJobSpec,
     buildArchiverJobSpec,
     buildTorchserveStartJobSpec,
+    modelBuilderOnnxPath,
 } from '../service';
 
 describe('generateNativeServeScript', () => {
-    const code = generateNativeServeScript({ scriptsDir: '/root/.dlway/ml/scripts', modelPath: '/root/.dlway/ml/runs/run1/model.pt', port: 8080 });
+    const code = generateNativeServeScript({ modelPath: '/root/dlway/runs/run1/model.onnx', port: 8080 });
 
-    it('embeds the real inference.py path and model path', () => {
-        expect(code).toContain('INFERENCE_SCRIPT = "/root/.dlway/ml/scripts/inference.py"');
-        expect(code).toContain('MODEL_PATH = "/root/.dlway/ml/runs/run1/model.pt"');
+    it('serves the named ONNX model through ONNX Runtime, overridable with --model', () => {
+        expect(code).toContain('MODEL_PATH = "/root/dlway/runs/run1/model.onnx"');
+        expect(code).toContain('import onnxruntime as ort');
+        expect(code).toContain('ort.InferenceSession(MODEL_PATH');
+        expect(code).toContain('parser.add_argument("--model", default=MODEL_PATH');
     });
 
-    it('invokes inference.py with the exact real CLI contract (model_path, then json payload)', () => {
-        expect(code).toContain('[sys.executable, INFERENCE_SCRIPT, MODEL_PATH, body]');
+    it('takes {"inputs": rows}: one row on its own is a batch of one, flat rows take the model\'s fixed shape', () => {
+        expect(code).toContain('payload.get("inputs")');
+        expect(code).toContain('return x[None, ...]');
+        expect(code).toContain('x = x.reshape([x.shape[0]] + dims)');
+        expect(code).toContain('{first.name: shaped(rows, first)}');
     });
 
-    it('exposes /health and /predict routes', () => {
+    it('exposes /health, / and /predict routes', () => {
         expect(code).toContain('if self.path == "/health"');
+        expect(code).toContain('elif self.path == "/":');
         expect(code).toContain('if self.path != "/predict"');
     });
 
@@ -36,38 +43,38 @@ describe('generateNativeServeScript', () => {
         expect(code).toContain('parser.add_argument("--host", default="127.0.0.1")');
     });
 
-    it('never imports fastapi/uvicorn — stdlib only', () => {
+    it('never imports fastapi/uvicorn — stdlib only, and says what to install when onnxruntime is missing', () => {
         expect(code).not.toMatch(/^import (fastapi|uvicorn)|^from (fastapi|uvicorn)/im);
         expect(code).toContain('from http.server import BaseHTTPRequestHandler, HTTPServer');
+        expect(code).toContain('pip install onnxruntime numpy');
+    });
+
+    it('no longer depends on the retired ML Studio inference script', () => {
+        expect(code).not.toContain('inference.py');
     });
 });
 
 describe('generateNativeRequirements', () => {
-    it('is just torch — no web-framework dependency', () => {
-        expect(generateNativeRequirements()).toBe('torch\n');
+    it('is ONNX Runtime and numpy — no web framework, no torch', () => {
+        expect(generateNativeRequirements()).toBe('onnxruntime\nnumpy\n');
     });
 });
 
 describe('generateTorchserveHandler', () => {
     const handler = generateTorchserveHandler();
 
-    it('reconstructs the exact same MLP class inference.py uses', () => {
-        expect(handler).toContain('class MLP(nn.Module):');
-        expect(handler).toContain('nn.Linear(in_dim, hidden)');
-    });
-
-    it('loads the same checkpoint keys as inference.py', () => {
-        expect(handler).toContain('ckpt["feature_cols"]');
-        expect(handler).toContain('ckpt["classes"]');
-        expect(handler).toContain('ckpt["state_dict"]');
+    it('loads the archive\'s serialized ONNX file with ONNX Runtime', () => {
+        expect(handler).toContain('context.manifest["model"]["serializedFile"]');
+        expect(handler).toContain('ort.InferenceSession(');
+        expect(handler).not.toContain('class MLP');
     });
 
     it('extends BaseHandler with the four-stage TorchServe interface', () => {
         expect(handler).toContain('class Handler(BaseHandler):');
         expect(handler).toContain('def initialize(self, context):');
         expect(handler).toContain('def preprocess(self, data):');
-        expect(handler).toContain('def inference(self, x):');
-        expect(handler).toContain('def postprocess(self, probs):');
+        expect(handler).toContain('def inference(self, batches):');
+        expect(handler).toContain('def postprocess(self, answers):');
     });
 });
 
@@ -95,15 +102,26 @@ describe('generateTfServingConfig', () => {
 });
 
 describe('isServerCompatible', () => {
-    it('allows native and torchserve for both model sources', () => {
-        expect(isServerCompatible('native', 'ml-studio')).toBe(true);
+    it('allows native and torchserve for a Model Builder run and for an .onnx file', () => {
+        expect(isServerCompatible('native', 'model-builder', 'run1')).toBe(true);
+        expect(isServerCompatible('native', 'file', 'models/a.ONNX')).toBe(true);
+        expect(isServerCompatible('torchserve', 'model-builder', 'run1')).toBe(true);
+        expect(isServerCompatible('torchserve', 'file', 'a.onnx')).toBe(true);
         expect(isServerCompatible('native', 'file')).toBe(true);
-        expect(isServerCompatible('torchserve', 'ml-studio')).toBe(true);
-        expect(isServerCompatible('torchserve', 'file')).toBe(true);
     });
 
-    it('rejects tfserving for ML Studio models (always a .pt, never a TF SavedModel)', () => {
-        expect(isServerCompatible('tfserving', 'ml-studio')).toBe(false);
+    it('rejects native and torchserve for a file that is not ONNX', () => {
+        expect(isServerCompatible('native', 'file', 'model.pt')).toBe(false);
+        expect(isServerCompatible('torchserve', 'file', 'saved_model')).toBe(false);
+    });
+
+    it('rejects tfserving for Model Builder runs (an ONNX model, never a TF SavedModel)', () => {
+        expect(isServerCompatible('tfserving', 'model-builder')).toBe(false);
+    });
+
+    it('finds a Model Builder run\'s model.onnx in the project folder', () => {
+        expect(modelBuilderOnnxPath('/root/', 'run1')).toBe('/root/dlway/runs/run1/model.onnx');
+        expect(modelBuilderOnnxPath('D:\\proj', 'run1')).toBe('D:\\proj/dlway/runs/run1/model.onnx');
     });
 
     it('allows tfserving only for a user-provided file (could be a real SavedModel)', () => {
@@ -112,9 +130,11 @@ describe('isServerCompatible', () => {
 });
 
 describe('deploy generators', () => {
-    it('generates a native Dockerfile that installs torch and binds the given port', () => {
+    it('generates a native Dockerfile that installs ONNX Runtime, serves model.onnx and binds the given port', () => {
         const df = generateNativeDockerfile(8080);
         expect(df).toContain('FROM python:3.11-slim');
+        expect(df).toContain('pip install --no-cache-dir onnxruntime numpy');
+        expect(df).toContain('"--model", "model.onnx"');
         expect(df).toContain('EXPOSE 8080');
         expect(df).toContain('"--port", "8080"');
     });

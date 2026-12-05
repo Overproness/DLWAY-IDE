@@ -25,8 +25,7 @@ pub struct ServingCapabilities {
     pub python: bool,
     pub python_version: Option<String>,
     /// The exact resolved python program (an absolute `sys.executable`
-    /// path, via `pytorch_commands::resolve_python` — the same resolution
-    /// ML Studio's own training path uses) — the frontend uses this
+    /// path, via `pytorch_commands::resolve_python`) — the frontend uses this
     /// directly as a JobSpec `program`, rather than guessing "python3" vs
     /// "python" itself.
     pub python_executable: Option<String>,
@@ -47,9 +46,9 @@ pub enum ServerKind {
 #[serde(rename_all = "camelCase")]
 pub struct ServingSetup {
     pub name: String,
-    /// `"ml-studio" | "file"` — kept as a plain string (matches the
-    /// frontend's union type) rather than a Rust enum, since this module
-    /// never branches on it itself.
+    /// `"model-builder" | "file"` (setups saved before decision D-23 may say
+    /// `"ml-studio"`) — kept as a plain string (matches the frontend's union
+    /// type) rather than a Rust enum, since this module never branches on it.
     pub model_source: String,
     pub model_ref: String,
     pub server: ServerKind,
@@ -105,7 +104,7 @@ fn module_data_dir(root: &str) -> PathBuf {
 }
 
 /// Resolves `..`/`.` purely lexically — same guard pattern as
-/// `model_builder.rs`/`dvc.rs` (duplicated rather than shared: each domain
+/// `dvc.rs`/`feature_store.rs` (duplicated rather than shared: each domain
 /// module is self-contained, and it's a handful of lines).
 fn lexically_normalize(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
@@ -326,7 +325,7 @@ mod tests {
         let root = dir.path().to_str().unwrap();
         assert!(setup_list(root).unwrap().is_empty());
 
-        let setup = ServingSetup { name: "bold-fox".into(), model_source: "ml-studio".into(), model_ref: "run1".into(), server: ServerKind::Native, port: 8080 };
+        let setup = ServingSetup { name: "bold-fox".into(), model_source: "model-builder".into(), model_ref: "run1".into(), server: ServerKind::Native, port: 8080 };
         setup_save(root, &setup).unwrap();
         let list = setup_list(root).unwrap();
         assert_eq!(list.len(), 1);
@@ -340,7 +339,7 @@ mod tests {
     fn setup_save_replaces_an_existing_entry_with_the_same_name() {
         let dir = TempDir::new().unwrap();
         let root = dir.path().to_str().unwrap();
-        let mut setup = ServingSetup { name: "bold-fox".into(), model_source: "ml-studio".into(), model_ref: "run1".into(), server: ServerKind::Native, port: 8080 };
+        let mut setup = ServingSetup { name: "bold-fox".into(), model_source: "model-builder".into(), model_ref: "run1".into(), server: ServerKind::Native, port: 8080 };
         setup_save(root, &setup).unwrap();
         setup.port = 9090;
         setup_save(root, &setup).unwrap();

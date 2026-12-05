@@ -15,11 +15,12 @@ import {
     generateNativeServeScript,
     generateTfServingConfig,
     generateTorchserveHandler,
+    modelBuilderOnnxPath,
 } from '../../../application/modules/serving/service';
-import { listMlRuns } from '../../../application/ml/mlStudio';
-import type { MlRunSummary } from '../../../domain/ml/IMlStudioRepository';
-import type { LoadResult, ServeTestResult, ServerKind, ServingCapabilities, ServingSetup } from '../../../domain/modules/serving';
-import { RUNS_DIR, RUN_FILES, SCRIPTS_DIR } from '../../../domain/ml/runContract';
+import { portableRepository } from '../../../infrastructure/modules/portable';
+import { pyenv } from '../../../infrastructure/pyenv/api';
+import type { PortableRun } from '../../../domain/modules/portable';
+import type { LoadResult, ModelSource, ServeTestResult, ServerKind, ServingCapabilities, ServingSetup } from '../../../domain/modules/serving';
 import ModulePanelShell, { PanelEmptyState, PanelErrorBanner, PanelTabs } from '../ModulePanelShell';
 import JobConsole from '../JobConsole';
 import SetupView from './SetupView';
@@ -37,13 +38,15 @@ const ModelServingPanel: React.FC = () => {
     const open = activeModulePanel === MODULE_ID;
 
     const [capabilities, setCapabilities] = useState<ServingCapabilities | null>(null);
-    const [mlRuns, setMlRuns] = useState<MlRunSummary[]>([]);
+    const [runs, setRuns] = useState<PortableRun[]>([]);
+    /** The project's Python (DLWAY: Manage Python), which serves before the one on PATH: it is where the model's packages go. */
+    const [projectPython, setProjectPython] = useState<string | null>(null);
     const [setups, setSetups] = useState<ServingSetup[]>([]);
     const [view, setView] = useState<ViewId>('setup');
     const [error, setError] = useState<string | null>(null);
 
     const [name, setName] = useState('model');
-    const [modelSource, setModelSource] = useState<'ml-studio' | 'file'>('ml-studio');
+    const [modelSource, setModelSource] = useState<ModelSource>('model-builder');
     const [modelRef, setModelRef] = useState('');
     const [server, setServer] = useState<ServerKind>('native');
     const [port, setPort] = useState(8080);
@@ -65,14 +68,16 @@ const ModelServingPanel: React.FC = () => {
     useEffect(() => {
         if (!open || !activeRoot) return;
         servingRepository.detect().then(setCapabilities).catch((e) => setError(String(e)));
-        listMlRuns(activeRoot).then(setMlRuns).catch(() => {});
+        // Model Builder runs that left an ONNX model (the PyTorch runner writes one when the onnx package is installed).
+        portableRepository.runs(activeRoot).then((all) => setRuns(all.filter((r) => r.onnx))).catch(() => {});
+        pyenv.current(activeRoot).then((env) => setProjectPython(env?.python ?? null)).catch(() => setProjectPython(null));
         refreshSetups();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, activeRoot]);
 
     const modelAbsolutePath = useMemo(() => {
         if (!activeRoot || !modelRef) return '';
-        if (modelSource === 'ml-studio') return `${activeRoot}/${RUNS_DIR}/${modelRef}/${RUN_FILES.model}`;
+        if (modelSource === 'model-builder') return modelBuilderOnnxPath(activeRoot, modelRef);
         return /^([a-zA-Z]:|\/)/.test(modelRef) ? modelRef : `${activeRoot}/${modelRef}`;
     }, [activeRoot, modelSource, modelRef]);
 
@@ -80,7 +85,7 @@ const ModelServingPanel: React.FC = () => {
         if (!activeRoot || !modelAbsolutePath) return {};
         if (server === 'native') {
             return {
-                'serve.py': generateNativeServeScript({ scriptsDir: `${activeRoot}/${SCRIPTS_DIR}`, modelPath: modelAbsolutePath, port }),
+                'serve.py': generateNativeServeScript({ modelPath: modelAbsolutePath, port }),
                 'requirements.txt': generateNativeRequirements(),
             };
         }
@@ -154,13 +159,13 @@ const ModelServingPanel: React.FC = () => {
             setRunningSetup(setup);
             setHealth((prev) => ({ ...prev, [setup.name]: undefined }));
             if (setup.server === 'native') {
-                const pythonProgram = capabilities?.pythonExecutable ?? 'python3';
+                const pythonProgram = projectPython ?? capabilities?.pythonExecutable ?? 'python3';
                 void job.start(buildNativeStartJobSpec(pythonProgram, activeRoot, setup.name, `${dir}/serve.py`, setup.port));
             } else {
                 void job.start(buildTorchserveStartJobSpec(activeRoot, `${dir}/model-store`, `${setup.name}.mar`));
             }
         },
-        [activeRoot, capabilities, job],
+        [activeRoot, capabilities, projectPython, job],
     );
 
     const stopServer = useCallback(() => {
@@ -239,7 +244,7 @@ const ModelServingPanel: React.FC = () => {
                         {view === 'setup' && (
                             <SetupView
                                 capabilities={capabilities}
-                                mlRuns={mlRuns}
+                                runs={runs}
                                 name={name}
                                 onNameChange={setName}
                                 modelSource={modelSource}

@@ -358,3 +358,77 @@ instance on the test project (23 datasets, 177 assets).
   served only the web's 6.3.289 worker; `studio-assets.mjs` now copies the IDE's own).
 - The Model Builder's AI bar answered through Ollama earlier the same day ("QWEN3.5:9B PROPOSES … Dense 1: units 128 →
   64 · Dropout: rate 0.5 → 0.3").
+
+## The add-ons after the PyTorch ML Studio went (5 December 2026)
+
+Decision D-23. Dev build on Windows, test project with an MNIST CNN (28 × 28 × 1, 10 classes) designed in the Model
+Builder, the project's `.venv` (Python 3.12) given torch 2.15.0+cpu, onnx 1.23.2, onnxruntime 1.32.0.
+
+- **Registry migration**: a version 3 registry holding `pytorch-studio` and five add-ons loads as version 4 with the
+  five; the catalog served is version 7 without `pytorch-studio`. `ml_studio_init`, `pytorch_detect`, `mlbuild_list`
+  and `automl_read_native_hpo_results` answer "not found".
+- **MLOps Pipelines, one "Train (Model Builder)" step on cpu**: the step started the design's runner, waited for its
+  process and passed; the run took 17.8 s (5 epochs) and left `model.onnx`, which `portable_runs` now reports.
+- **Model Serving, native server on that run**: the run list offers it ("acc 0.970"); Package wrote `serve.py` and
+  `requirements.txt`; Start ran it with the project's Python and the panel showed it healthy (2 ms). `/predict` with
+  two of the run's own sample rows sent flat (784 numbers each) gave the run's `sample_predictions.json` answers to
+  within 1.2e-7 (same argmax, 5 and 0); a body without `inputs` is a 400 that says what to send; `GET /` describes the
+  model's input `[null, 28, 28, 1]`. The first try failed on rank (flat rows into a 4-D input): `serve.py` now gives
+  flat rows the model's fixed shape.
+- **Found on the way**: the module job runner accepted only bare program names, and every panel passed the detected
+  Python's full path, so no add-on's Python job (AutoML, Serving, Pipelines' python steps) could start; a full path to
+  a `python`/`python3` file is now accepted.
+
+## MySQL and SQLite connections (5 December 2026)
+
+Decision D-24. Dev build on Windows; MySQL 8.4.13 and PostgreSQL 17.12 in throwaway Docker containers on 127.0.0.1
+(removed afterwards); a SQLite file of 50 customers and 1,200 orders with a view. Every step went through the Studio's
+own `/api/studio/database/*` routes in the real window; the SQLite form, table browser, live import and SQL panel were
+also driven by clicks.
+
+- **Test**: SQLite "Opened shop.sqlite with SQLite 3.51.3: 3 tables" in 4 ms; MySQL "Connected to MySQL 8.4.13" in
+  54–57 ms (a new pool each test); PostgreSQL 34 ms. A wrong MySQL password says "The database refused the user name or
+  password."; a missing SQLite file "There is no file at that path."; MongoDB "…not available in DLWAY Desktop yet.
+  PostgreSQL, MySQL and SQLite are."
+- **Schema**: MySQL lists every database but the server's own, with InnoDB's row estimates and primary keys, including a
+  table named ``odd `name``, which previews; SQLite lists tables and views in `main` with primary keys, and a column
+  with no declared type shows as "any".
+- **Reads**: preview, `count` (SQLite 1,200 exact; MySQL 4 from `table_rows`), aggregate (sum by customer; SQLite 50
+  groups, MySQL 3), a query ending in a `--` comment (it is now wrapped on a new line, for PostgreSQL too), dataset
+  batches with offsets. A first preview now reports the table's row count, so a live import of the SQLite table says
+  1,200 rows instead of the 200 it previewed. The SQL panel ran a join with `GROUP BY` on the file in 1 ms.
+- **Values**: MySQL `DECIMAL` and dates come back as numbers and text, `JSON` as JSON, bytes as `\x00ff` (MySQL's JSON
+  writes them as `base64:type15:AP8=`; they are now shown as PostgreSQL and SQLite show them).
+- **Refused**: `delete from orders` and session SQL are refused with a sentence on all three; MySQL `INTO OUTFILE` is
+  refused; on SQLite a `WITH … DELETE … RETURNING` that gets past the text check fails on the read-only file, and the
+  file still holds every row (unit test). A recursive query that never ends is stopped at the time limit.
+- **Secrets**: a MySQL connection string is kept only in the keychain (the stored profiles hold no password); a
+  profile saved earlier with its PostgreSQL connection string in page storage was moved to the keychain on the next
+  start and still connected.
+- **Found on the way**: deleting or editing a connection that had been used **crashed the app** ("there is no reactor
+  running": `db_forget` ran on the main thread and `tokio::spawn` panicked, and the release profile aborts on a
+  panic). It is an async command now and `forget` only spawns when it is on the runtime (regression test). The desktop
+  also ignored session SQL silently; it now says it is not supported.
+- **Build**: `sqlx`'s `mysql` feature adds `sqlx-mysql` and `rsa` (+2 min on a clean dev build). It did not compile at
+  first: the `[patch.crates-io]` of `rand` to its git tag 0.8.5 brings an unreleased `rand_core` whose `CryptoRngCore`
+  lacks the `CryptoRng` bound, and `rsa` needs it; patching `rand_core` the same way failed the same way, so the `rand`
+  patch is gone (the registry `rand` 0.8.5 is the same code; cargo test 939 passed).
+
+## Tune, SHAP and LoRA on the desktop's Python (5 December 2026)
+
+Dev build on Windows; the test project's DLWAY-managed `.venv` (Python 3.12, torch 2.15.0+cpu); the web code ran
+unchanged in the Studio frame, its "Pyodide worker" answered by the desktop's kernel in that `.venv`. Packages the
+code asked for were installed into the `.venv` by the worker.
+
+- **Tune with Optuna**: `createOptunaSampler` installed optuna 3.6.1 and alembic 1.13.3, created the study and ran 12
+  ask/tell trials on a space with a conditional setting (`y` only when `k` is "b", which held in every trial). Setup
+  5.3 s the first time, the 12 trials 54 ms.
+- **Python SHAP**: a RandomForest fitted in the kernel was listed with its features and classes; `explainWithPythonShap`
+  installed shap and explained 20 rows with 10 background rows in 9 s. Mean |SHAP|: `a` 0.294, `b` 0.159, `noise`
+  0.029, matching the label rule (2a + b > 0).
+- **LoRA fine-tune** through the Fine-Tune module's kernel job (`lib/fineTune/kernel`): preflight saw transformers
+  4.57.6, peft 0.22.0, datasets 5.0.1, accelerate 1.16.0 and the RTX 3050; a LoRA run of
+  `hf-internal-testing/tiny-random-DistilBertForSequenceClassification` on 48 rows (2 epochs, r 4) ran as its own
+  process, reported its steps and epochs, finished, and its adapter came back (`adapter_model.safetensors` 17.9 KB with
+  its config and tokenizer files) in 23 s from start. (Accuracy stays at 0.5: the model is random, the point was the
+  path.)

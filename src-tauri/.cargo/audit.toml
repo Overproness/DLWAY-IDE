@@ -31,4 +31,11 @@ ignore = [
     "RUSTSEC-2024-0428",  # unic-common
     "RUSTSEC-2024-0429",  # unic-ucd-ident
     "RUSTSEC-2024-0430",  # unic-ucd-version
+
+    # rsa "Marvin Attack": timing can leak a PRIVATE key during decryption or
+    # signing. rsa comes in with sqlx's MySQL driver, which only ENCRYPTS the
+    # password with the server's PUBLIC key (caching_sha2_password on a
+    # connection without TLS; with TLS it is not used at all). DLWAY never holds
+    # an RSA private key, so there is nothing to leak. docs/mvs/decisions.md D-24.
+    "RUSTSEC-2023-0071",  # rsa
 ]

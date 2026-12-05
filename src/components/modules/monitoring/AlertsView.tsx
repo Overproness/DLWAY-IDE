@@ -1,5 +1,5 @@
-// All alerts across scored batches (most recent first) + a "retrain in ML
-// Studio" hand-off. Per-alert acknowledgement isn't implemented in this
+// All alerts across scored batches (most recent first) + a "retrain in the
+// Model Builder" hand-off. Per-alert acknowledgement isn't implemented in this
 // version — alerts are recomputed fresh from each scored batch rather than
 // stored as individually-mutable records, so there's no ack state to
 // persist against; this view is informational history, not a queue.
@@ -21,7 +21,7 @@ const AlertsView: React.FC<AlertsViewProps> = ({ batches, onRetrain }) => {
         <div style={{ padding: 12, fontSize: 12, overflowY: 'auto', height: '100%' }}>
             <div style={{ marginBottom: 12 }}>
                 <button type="button" className="settings-button" onClick={onRetrain}>
-                    → Retrain in ML Studio
+                    → Retrain in the Model Builder
                 </button>
             </div>
             {withAlerts.length === 0 && <div style={{ opacity: 0.5 }}>No alerts yet.</div>}

@@ -257,6 +257,12 @@ fn runs_are_listed_in_the_states_the_web_studio_shows() {
     write(&runs.join("run_done/config.json"), &config_text("run_done", 5));
     write(&runs.join("run_done/run.json"), &finished_run_json("run_done", "completed"));
     write(&runs.join("run_done/checkpoint.pt"), "x");
+    // completed with an ONNX model that is there, and one whose model.onnx is gone
+    write(&runs.join("run_onnx/config.json"), &config_text("run_onnx", 5));
+    write(&runs.join("run_onnx/run.json"), &finished_run_json("run_onnx", "completed").replacen("\"durationMs\"", "\"artifacts\": { \"onnx\": { \"path\": \"dlway/runs/run_onnx/model.onnx\" } }, \"durationMs\"", 1));
+    write(&runs.join("run_onnx/model.onnx"), "x");
+    write(&runs.join("run_lost/config.json"), &config_text("run_lost", 5));
+    write(&runs.join("run_lost/run.json"), &finished_run_json("run_lost", "completed").replacen("\"durationMs\"", "\"artifacts\": { \"onnx\": { \"path\": \"dlway/runs/run_lost/model.onnx\" } }, \"durationMs\"", 1));
     // stopped, with a checkpoint: can resume
     write(&runs.join("run_stopped/config.json"), &config_text("run_stopped", 5));
     write(&runs.join("run_stopped/run.json"), &finished_run_json("run_stopped", "stopped"));
@@ -299,6 +305,9 @@ fn runs_are_listed_in_the_states_the_web_studio_shows() {
     assert_eq!((done.state.as_str(), done.status.as_deref(), done.runtime.as_deref(), done.device.as_deref()), ("finished", Some("completed"), Some("native-pytorch"), Some("cuda:0")));
     assert_eq!((done.val_accuracy, done.duration_ms), (Some(0.8), Some(1234.0)));
     assert!(!done.can_resume, "a completed run cannot be resumed");
+    assert_eq!(done.onnx, None);
+    assert_eq!(by_id(&later, "run_onnx").onnx.as_deref(), Some("dlway/runs/run_onnx/model.onnx"));
+    assert_eq!(by_id(&later, "run_lost").onnx, None, "a model.onnx that is not there is not offered");
 
     assert!(by_id(&later, "run_stopped").can_resume);
     let failed = by_id(&later, "run_failed");

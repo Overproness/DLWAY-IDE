@@ -31,7 +31,6 @@ pub mod gdpr_trackers;
 pub mod image_optimizer;
 pub mod knowledge_base;
 pub mod lighthouse;
-pub mod model_builder;
 pub mod monitoring;
 pub mod nist;
 pub mod nist_data;

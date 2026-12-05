@@ -523,9 +523,31 @@ function CanvasInner({ onOpenNodeConfig }: PrepFlowCanvasProps) {
         <Background gap={16} />
         <CanvasToolPanel />
         <Controls />
-        <MiniMap pannable zoomable className="!bg-studio-panel" />
+        <CanvasMap />
       </ReactFlow>
     </NodeActionsContext.Provider>
+  );
+}
+
+/** The overview of the flow, in the Model Builder's look. Left out when the canvas is too narrow for it to leave room for the
+ *  flow itself (a narrow window, or the side panels open). */
+function CanvasMap() {
+  const width = useStore((s) => s.width);
+  if (width > 0 && width < 560) return null;
+  return (
+    <MiniMap
+      pannable
+      zoomable
+      position="bottom-right"
+      ariaLabel="Flow map"
+      nodeColor="hsl(var(--primary) / 0.55)"
+      nodeStrokeWidth={0}
+      nodeBorderRadius={6}
+      bgColor="hsl(var(--card))"
+      maskColor="hsl(var(--foreground) / 0.07)"
+      style={{ width: 168, height: 112 }}
+      className="!mb-4 !mr-4 overflow-hidden rounded-[10px] border border-border"
+    />
   );
 }
 

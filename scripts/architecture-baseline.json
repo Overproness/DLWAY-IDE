@@ -48,7 +48,6 @@
   "src/components/platform/RemoteSshPanel.tsx",
   "src/components/platform/WorktreesPanel.tsx",
   "src/components/ports/PortsPanel.tsx",
-  "src/components/pytorch/PyTorchLearningPanel.tsx",
   "src/components/rightSidebar/BackgroundAgentsTray.tsx",
   "src/components/rightSidebar/agentStatus.tsx",
   "src/components/rightSidebar/banners.tsx",

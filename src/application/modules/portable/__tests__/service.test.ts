@@ -18,7 +18,7 @@ const env = (over: Partial<PortableEnv> = {}): PortableEnv => ({
 
 const run = (over: Partial<PortableRun> = {}): PortableRun => ({
     id: 'run_1', state: 'running', designId: 'mg_1', status: null, runtime: null, device: null, epochsDone: null, totalEpochs: null,
-    loss: null, valLoss: null, accuracy: null, valAccuracy: null, durationMs: null, updatedMs: null, canResume: false, note: null, ...over,
+    loss: null, valLoss: null, accuracy: null, valAccuracy: null, durationMs: null, updatedMs: null, canResume: false, note: null, onnx: null, ...over,
 });
 
 describe('the device a run will use', () => {

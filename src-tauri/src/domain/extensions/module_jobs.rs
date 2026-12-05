@@ -162,8 +162,19 @@ async fn stream_reader<R: AsyncRead + Unpin>(
     flush(&app, &mut batch);
 }
 
+/// An allowlisted program by name, or a Python interpreter by its full path: the panels run the Python they detected
+/// (`sys.executable`, which is absolute) or the project's environment, and a bare name would not reach either.
+fn program_allowed(program: &str) -> bool {
+    if ALLOWED_PROGRAMS.contains(&program) {
+        return true;
+    }
+    let path = std::path::Path::new(program);
+    let python = path.file_stem().and_then(|s| s.to_str()).map(|s| s.eq_ignore_ascii_case("python") || s.eq_ignore_ascii_case("python3")).unwrap_or(false);
+    python && path.is_absolute() && path.is_file()
+}
+
 pub async fn start(app: AppHandle, spec: JobSpec) -> Result<JobHandle, String> {
-    if !ALLOWED_PROGRAMS.contains(&spec.program.as_str()) {
+    if !program_allowed(&spec.program) {
         return Err(format!(
             "'{}' is not an allowlisted program for module jobs",
             spec.program
@@ -361,6 +372,22 @@ mod tests {
             timeout_secs: None,
         };
         assert!(!ALLOWED_PROGRAMS.contains(&spec.program.as_str()));
+    }
+
+    #[test]
+    fn a_python_named_by_its_full_path_is_allowed_and_nothing_else_is() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let python = dir.path().join(if cfg!(windows) { "python.exe" } else { "python3" });
+        std::fs::write(&python, "").unwrap();
+        assert!(program_allowed(python.to_str().unwrap()));
+        assert!(program_allowed("python"));
+        // a path that is not there, a relative one, and another program by its full path are refused
+        assert!(!program_allowed(dir.path().join("missing").join("python.exe").to_str().unwrap()));
+        assert!(!program_allowed("bin/python"));
+        let shell = dir.path().join(if cfg!(windows) { "cmd.exe" } else { "sh" });
+        std::fs::write(&shell, "").unwrap();
+        assert!(!program_allowed(shell.to_str().unwrap()));
+        assert!(!program_allowed("rm"));
     }
 
     #[test]

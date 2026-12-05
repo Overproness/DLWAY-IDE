@@ -322,7 +322,7 @@ pub fn list_definition_files(root: &str) -> Vec<String> {
 }
 
 /// Resolves `..`/`.` purely lexically — same guard pattern used across
-/// every other Track E module (dvc.rs/model_builder.rs/serving.rs).
+/// every other Track E module (dvc.rs/serving.rs).
 fn lexically_normalize(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for component in path.components() {

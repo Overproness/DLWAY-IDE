@@ -5,17 +5,18 @@
 import React, { useState } from 'react';
 import MonacoEditor from '@monaco-editor/react';
 import { useStore } from '../../../store';
-import type { ServerKind, ServingCapabilities } from '../../../domain/modules/serving';
+import type { ModelSource, ServerKind, ServingCapabilities } from '../../../domain/modules/serving';
+import type { PortableRun } from '../../../domain/modules/portable';
 import { isServerCompatible } from '../../../application/modules/serving/service';
-import type { MlRunSummary } from '../../../domain/ml/IMlStudioRepository';
 
 export interface SetupViewProps {
     capabilities: ServingCapabilities | null;
-    mlRuns: MlRunSummary[];
+    /** Model Builder runs with an ONNX model. */
+    runs: PortableRun[];
     name: string;
     onNameChange: (v: string) => void;
-    modelSource: 'ml-studio' | 'file';
-    onModelSourceChange: (v: 'ml-studio' | 'file') => void;
+    modelSource: ModelSource;
+    onModelSourceChange: (v: ModelSource) => void;
     modelRef: string;
     onModelRefChange: (v: string) => void;
     server: ServerKind;
@@ -29,14 +30,14 @@ export interface SetupViewProps {
 }
 
 const SERVER_OPTIONS: Array<{ id: ServerKind; label: string }> = [
-    { id: 'native', label: 'Native (stdlib http.server)' },
+    { id: 'native', label: 'Native (ONNX Runtime, stdlib http.server)' },
     { id: 'torchserve', label: 'TorchServe' },
     { id: 'tfserving', label: 'TF Serving' },
 ];
 
 const SetupView: React.FC<SetupViewProps> = ({
     capabilities,
-    mlRuns,
+    runs,
     name,
     onNameChange,
     modelSource,
@@ -58,8 +59,11 @@ const SetupView: React.FC<SetupViewProps> = ({
     const shownFile = fileNames.includes(activeFile) ? activeFile : fileNames[0];
 
     const serverAvailable = (kind: ServerKind): { ok: boolean; reason?: string } => {
-        if (!isServerCompatible(kind, modelSource)) {
-            return { ok: false, reason: 'ML Studio models are always PyTorch .pt checkpoints — never a TF SavedModel.' };
+        if (!isServerCompatible(kind, modelSource, modelRef)) {
+            return {
+                ok: false,
+                reason: kind === 'tfserving' ? 'A Model Builder run gives an ONNX model, not a TensorFlow SavedModel.' : 'This server answers with an ONNX model: name an .onnx file.',
+            };
         }
         if (kind === 'torchserve' && capabilities && (!capabilities.torchserve || !capabilities.java)) {
             return { ok: false, reason: 'torch-model-archiver/torchserve and Java are required.' };
@@ -88,26 +92,33 @@ const SetupView: React.FC<SetupViewProps> = ({
                     <div style={{ fontSize: 10, opacity: 0.6, textTransform: 'uppercase', marginBottom: 4 }}>Model</div>
                     <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 6, fontSize: 12 }}>
                         <label>
-                            <input type="radio" checked={modelSource === 'ml-studio'} onChange={() => onModelSourceChange('ml-studio')} /> ML Studio run
+                            <input type="radio" checked={modelSource === 'model-builder'} onChange={() => onModelSourceChange('model-builder')} /> Model Builder run
                         </label>
                         <label>
                             <input type="radio" checked={modelSource === 'file'} onChange={() => onModelSourceChange('file')} /> File path
                         </label>
                     </div>
-                    {modelSource === 'ml-studio' ? (
-                        <select className="settings-select" style={{ fontSize: 12, width: 260 }} value={modelRef} onChange={(e) => onModelRefChange(e.target.value)}>
-                            <option value="">Select a run…</option>
-                            {mlRuns.map((r) => (
-                                <option key={r.id} value={r.id}>
-                                    {r.id} {r.val_acc !== undefined && r.val_acc !== null ? `(acc ${r.val_acc.toFixed(3)})` : ''}
-                                </option>
-                            ))}
-                        </select>
+                    {modelSource === 'model-builder' ? (
+                        <>
+                            <select className="settings-select" style={{ fontSize: 12, width: 260 }} value={modelRef} onChange={(e) => onModelRefChange(e.target.value)}>
+                                <option value="">Select a run…</option>
+                                {runs.map((r) => (
+                                    <option key={r.id} value={r.id}>
+                                        {r.id} {r.valAccuracy !== null ? `(val acc ${r.valAccuracy.toFixed(3)})` : r.accuracy !== null ? `(acc ${r.accuracy.toFixed(3)})` : ''}
+                                    </option>
+                                ))}
+                            </select>
+                            {runs.length === 0 && (
+                                <div style={{ fontSize: 11, opacity: 0.6, marginTop: 4 }}>
+                                    No Model Builder run with an ONNX model yet. Train with PyTorch in the Model Builder; the run writes model.onnx when the onnx package is in its Python.
+                                </div>
+                            )}
+                        </>
                     ) : (
                         <input
                             className="settings-input"
                             style={{ fontSize: 12, width: 320 }}
-                            placeholder="workspace-relative path to a model file"
+                            placeholder="workspace-relative path to an .onnx file (a SavedModel for TF Serving)"
                             value={modelRef}
                             onChange={(e) => onModelRefChange(e.target.value)}
                         />

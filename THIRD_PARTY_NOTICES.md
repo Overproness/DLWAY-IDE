@@ -676,7 +676,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | zustand | 5.0.11 | MIT |
 | zwitch | 2.0.4 | MIT |
 
-## Rust crates (1011)
+## Rust crates (1020)
 
 | Package | Version | Licence |
 | --- | --- | --- |
@@ -798,6 +798,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | comfy-table | 7.1.4 | MIT |
 | compact_str | 0.9.1 | MIT |
 | concurrent-queue | 2.5.0 | Apache-2.0 OR MIT |
+| const-oid | 0.9.6 | Apache-2.0 OR MIT |
 | const-random | 0.1.20 | MIT OR Apache-2.0 |
 | const-random-macro | 0.1.18 | MIT OR Apache-2.0 |
 | constant_time_eq | 0.1.5 | CC0-1.0 |
@@ -841,6 +842,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | data-encoding | 2.10.0 | MIT |
 | dbus | 0.9.12 | Apache-2.0/MIT |
 | dbus-secret-service | 4.1.0 | MIT OR Apache-2.0 |
+| der | 0.7.10 | Apache-2.0 OR MIT |
 | deranged | 0.5.5 | MIT OR Apache-2.0 |
 | derive_arbitrary | 1.4.2 | MIT OR Apache-2.0 |
 | derive_builder | 0.20.2 | MIT OR Apache-2.0 |
@@ -1129,6 +1131,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | num_enum_derive | 0.7.5 | BSD-3-Clause OR MIT OR Apache-2.0 |
 | num_threads | 0.1.7 | MIT OR Apache-2.0 |
 | num-bigint | 0.4.6 | MIT OR Apache-2.0 |
+| num-bigint-dig | 0.8.6 | MIT/Apache-2.0 |
 | num-complex | 0.4.6 | MIT OR Apache-2.0 |
 | num-conv | 0.2.1 | MIT OR Apache-2.0 |
 | num-derive | 0.4.2 | MIT OR Apache-2.0 |
@@ -1188,6 +1191,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | pastey | 0.2.3 | MIT OR Apache-2.0 |
 | pathdiff | 0.2.3 | MIT/Apache-2.0 |
 | pbkdf2 | 0.11.0 | MIT OR Apache-2.0 |
+| pem-rfc7468 | 0.7.0 | Apache-2.0 OR MIT |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
 | petgraph | 0.8.3 | MIT OR Apache-2.0 |
 | phf | 0.10.1 | MIT |
@@ -1206,6 +1210,8 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | pin-project-lite | 0.2.16 | Apache-2.0 OR MIT |
 | pin-utils | 0.1.0 | MIT OR Apache-2.0 |
 | piper | 0.2.4 | MIT OR Apache-2.0 |
+| pkcs1 | 0.7.5 | Apache-2.0 OR MIT |
+| pkcs8 | 0.10.2 | Apache-2.0 OR MIT |
 | pkg-config | 0.3.32 | MIT OR Apache-2.0 |
 | plist | 1.8.0 | MIT |
 | plotters | 0.3.7 | MIT |
@@ -1250,11 +1256,9 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | rand | 0.9.4 | MIT OR Apache-2.0 |
 | rand_chacha | 0.2.2 | MIT OR Apache-2.0 |
 | rand_chacha | 0.3.1 | MIT OR Apache-2.0 |
-| rand_chacha | 0.3.1 | MIT OR Apache-2.0 |
 | rand_chacha | 0.9.0 | MIT OR Apache-2.0 |
 | rand_core | 0.10.1 | MIT OR Apache-2.0 |
 | rand_core | 0.5.1 | MIT OR Apache-2.0 |
-| rand_core | 0.6.4 | MIT OR Apache-2.0 |
 | rand_core | 0.6.4 | MIT OR Apache-2.0 |
 | rand_core | 0.9.5 | MIT OR Apache-2.0 |
 | rand_distr | 0.4.3 | MIT OR Apache-2.0 |
@@ -1294,6 +1298,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | rmp | 0.8.15 | MIT |
 | rmp-serde | 1.3.1 | MIT |
 | ropey | 1.6.1 | MIT |
+| rsa | 0.9.10 | MIT OR Apache-2.0 |
 | rsqlite-vfs | 0.1.0 | MIT |
 | rusqlite | 0.39.0 | MIT |
 | rust_decimal | 1.42.1 | MIT |
@@ -1361,6 +1366,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | sigchld | 0.2.4 | MIT |
 | signal-hook | 0.3.18 | Apache-2.0/MIT |
 | signal-hook-registry | 1.4.8 | MIT OR Apache-2.0 |
+| signature | 2.2.0 | Apache-2.0 OR MIT |
 | simd_helpers | 0.1.0 | MIT |
 | simd-adler32 | 0.3.10 | MIT |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 |
@@ -1373,6 +1379,8 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | softbuffer | 0.4.6 | MIT OR Apache-2.0 |
 | soup3 | 0.5.0 | MIT |
 | soup3-sys | 0.5.0 | MIT |
+| spin | 0.9.8 | MIT |
+| spki | 0.7.3 | Apache-2.0 OR MIT |
 | spm_precompiled | 0.1.4 | Apache-2.0 |
 | sptr | 0.3.2 | MIT OR Apache-2.0 |
 | sqlite-wasm-rs | 0.5.2 | MIT |
@@ -1381,6 +1389,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | sqlx-core | 0.8.6 | MIT OR Apache-2.0 |
 | sqlx-macros | 0.8.6 | MIT OR Apache-2.0 |
 | sqlx-macros-core | 0.8.6 | MIT OR Apache-2.0 |
+| sqlx-mysql | 0.8.6 | MIT OR Apache-2.0 |
 | sqlx-postgres | 0.8.6 | MIT OR Apache-2.0 |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
 | static_assertions | 1.1.0 | MIT OR Apache-2.0 |

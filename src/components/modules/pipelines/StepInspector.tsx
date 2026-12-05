@@ -70,22 +70,36 @@ const StepInspector: React.FC<StepInspectorProps> = ({ step, onChange, onRemove 
                 <>
                     <div style={{ marginBottom: 8 }}>
                         <div style={{ fontSize: 10, opacity: 0.6, marginBottom: 2 }}>Engine</div>
-                        <select className="settings-select" style={{ width: '100%', fontSize: 11 }} value={(step.params.engine as string) ?? 'native'} onChange={(e) => setParam('engine', e.target.value)}>
-                            <option value="native">native</option>
-                            <option value="flaml">flaml (unsupported from a step)</option>
-                            <option value="auto-sklearn">auto-sklearn (unsupported from a step)</option>
-                            <option value="h2o">h2o (unsupported from a step)</option>
+                        <select className="settings-select" style={{ width: '100%', fontSize: 11 }} value={(step.params.engine as string) ?? 'flaml'} onChange={(e) => setParam('engine', e.target.value)}>
+                            <option value="flaml">flaml</option>
+                            <option value="auto-sklearn">auto-sklearn</option>
+                            <option value="h2o">h2o</option>
                         </select>
                     </div>
+                    <TextField label="Dataset (CSV path)" value={param('datasetPath')} onChange={(v) => setParam('datasetPath', v)} />
+                    <TextField label="Target column" value={param('target')} onChange={(v) => setParam('target', v)} />
                     <div style={{ marginBottom: 8 }}>
-                        <div style={{ fontSize: 10, opacity: 0.6, marginBottom: 2 }}>Mode</div>
-                        <select className="settings-select" style={{ width: '100%', fontSize: 11 }} value={(step.params.mode as string) ?? 'random'} onChange={(e) => setParam('mode', e.target.value)}>
-                            <option value="grid">grid</option>
-                            <option value="random">random</option>
-                            <option value="optuna">optuna</option>
+                        <div style={{ fontSize: 10, opacity: 0.6, marginBottom: 2 }}>Task</div>
+                        <select className="settings-select" style={{ width: '100%', fontSize: 11 }} value={(step.params.task as string) ?? 'classification'} onChange={(e) => setParam('task', e.target.value)}>
+                            <option value="classification">classification</option>
+                            <option value="regression">regression</option>
                         </select>
                     </div>
-                    <TextField label="Trials" value={param('trials') || '9'} onChange={(v) => setParam('trials', Number(v))} />
+                    <TextField label="Time budget (seconds)" value={param('budgetSeconds') || '60'} onChange={(v) => setParam('budgetSeconds', Number(v))} />
+                </>
+            )}
+            {step.kind === 'model-builder-train' && (
+                <>
+                    <TextField label="Design id (empty: the project's first design)" value={param('designId')} onChange={(v) => setParam('designId', v)} />
+                    <div style={{ marginBottom: 8 }}>
+                        <div style={{ fontSize: 10, opacity: 0.6, marginBottom: 2 }}>Device</div>
+                        <select className="settings-select" style={{ width: '100%', fontSize: 11 }} value={(step.params.device as string) ?? 'auto'} onChange={(e) => setParam('device', e.target.value)}>
+                            <option value="auto">auto</option>
+                            <option value="cuda">cuda</option>
+                            <option value="cpu">cpu</option>
+                        </select>
+                    </div>
+                    <div style={{ opacity: 0.6, fontSize: 11, marginBottom: 8 }}>Trains the design with PyTorch, with its last training settings. Train it once in the Model Builder first so it is in the project folder.</div>
                 </>
             )}
             {step.kind === 'monitoring-score' && (
@@ -96,7 +110,7 @@ const StepInspector: React.FC<StepInspectorProps> = ({ step, onChange, onRemove 
                     <TextField label="Predictions path (optional)" value={param('predsPath')} onChange={(v) => setParam('predsPath', v)} />
                 </>
             )}
-            {step.kind === 'ml-studio-train' && <div style={{ opacity: 0.6, fontSize: 11 }}>Trains ML Studio's currently-configured model — no extra params.</div>}
+            {step.kind === 'ml-studio-train' && <div style={{ opacity: 0.6, fontSize: 11 }}>The PyTorch ML Studio was removed: replace this step with "Train (Model Builder)".</div>}
 
             <TextField label="Inputs (comma-separated)" value={step.inputs.join(', ')} onChange={(v) => onChange({ ...step, inputs: v.split(',').map((s) => s.trim()).filter(Boolean) })} />
             <TextField label="Outputs (comma-separated)" value={step.outputs.join(', ')} onChange={(v) => onChange({ ...step, outputs: v.split(',').map((s) => s.trim()).filter(Boolean) })} />

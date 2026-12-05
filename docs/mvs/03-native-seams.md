@@ -233,7 +233,7 @@ Starting the kernel, running pipelines, starting the runner and installing packa
 |---|---|
 | Kaggle: save a key, search, download a dataset into the project, key not visible in WebView storage | Partly: key saved and search checked (2 Dec), key not in page storage; download not checked |
 | Hugging Face: search datasets/models with and without a token; a gated dataset reads with a token | Not built: a token cannot be saved |
-| PostgreSQL, MySQL, SQLite: connect, browse, preview, read-only query; password only in the keychain | Partly: PostgreSQL passed (2 Dec); MySQL and SQLite not built |
+| PostgreSQL, MySQL, SQLite: connect, browse, preview, read-only query; password only in the keychain | Passed: PostgreSQL (2 Dec); MySQL 8.4 and a SQLite file (5 Dec, D-24; PostgreSQL 17 again) |
 | Studio AI action (e.g. Research extraction) answers through the IDE's Ollama and through a cloud provider | Broken: no screen sets the Studio's provider |
 | Python: environments listed; `.venv` created with the base set; Studio Python code runs in it via the local Jupyter Server | Passed 2–3 Dec (DLWAY's own kernel, not Jupyter) |
 | "Train on GPU" from the Model Builder starts a CUDA run and its curves update | Passed 3 Dec |

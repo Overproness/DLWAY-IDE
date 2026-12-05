@@ -62,7 +62,7 @@ describe('generateKfpPipeline', () => {
         target: 'kfp',
         steps: [
             { id: 'prep', kind: 'shell', name: 'prep', params: { command: 'prep.sh', args: ['--fast'] }, inputs: [], outputs: ['data'] },
-            { id: 'train', kind: 'ml-studio-train', name: 'train', params: {}, inputs: ['data'], outputs: ['model'] },
+            { id: 'train', kind: 'model-builder-train', name: 'train', params: {}, inputs: ['data'], outputs: ['model'] },
         ],
         edges: [{ from: 'prep', to: 'train' }],
     };
@@ -129,7 +129,7 @@ describe('generateNativeManifest', () => {
             id: 'p1',
             name: 'my-pipeline',
             target: 'native',
-            steps: [{ id: 'train', kind: 'ml-studio-train', name: 'Train', params: {}, inputs: [], outputs: [] }],
+            steps: [{ id: 'train', kind: 'model-builder-train', name: 'Train', params: {}, inputs: [], outputs: [] }],
             edges: [],
         };
         const manifest = generateNativeManifest(pipeline, ['train']);
@@ -180,15 +180,24 @@ describe('resolveStepExecution', () => {
         if (result.kind === 'job') expect(result.spec.program).toBe('torchserve');
     });
 
-    it('resolves a native automl step', () => {
-        const s = step({ kind: 'automl', params: { engine: 'native', mode: 'grid', trials: 20 } });
-        expect(resolveStepExecution(s, root, python)).toEqual({ kind: 'automl-native', mode: 'grid', trials: 20 });
+    it('resolves an automl step to the AutoML config its generated script is made from', () => {
+        const s = step({ kind: 'automl', params: { engine: 'h2o', datasetPath: 'data.csv', target: 'price', task: 'regression', budgetSeconds: 120 } });
+        expect(resolveStepExecution(s, root, python)).toEqual({
+            kind: 'automl',
+            config: { engine: 'h2o', datasetPath: 'data.csv', task: 'regression', target: 'price', budget: { kind: 'time', value: 120 }, metric: 'r2', cvFolds: 5 },
+        });
     });
 
-    it('marks a non-native automl engine as unsupported from a pipeline step', () => {
-        const s = step({ kind: 'automl', params: { engine: 'flaml' } });
-        const result = resolveStepExecution(s, root, python);
-        expect(result.kind).toBe('unsupported');
+    it('defaults an automl step to FLAML, classification, accuracy and a minute', () => {
+        const result = resolveStepExecution(step({ kind: 'automl', params: { datasetPath: 'd.csv', target: 'y' } }), root, python);
+        expect(result).toMatchObject({ kind: 'automl', config: { engine: 'flaml', task: 'classification', metric: 'accuracy', budget: { kind: 'time', value: 60 } } });
+    });
+
+    it('rejects an automl step without a dataset and target, and the retired native engine', () => {
+        expect(resolveStepExecution(step({ kind: 'automl', params: { engine: 'flaml' } }), root, python).kind).toBe('unsupported');
+        const native = resolveStepExecution(step({ kind: 'automl', params: { engine: 'native', datasetPath: 'd.csv', target: 'y' } }), root, python);
+        expect(native.kind).toBe('unsupported');
+        if (native.kind === 'unsupported') expect(native.reason).toContain('ML Studio');
     });
 
     it('resolves a monitoring-score step', () => {
@@ -201,8 +210,15 @@ describe('resolveStepExecution', () => {
         expect(result.kind).toBe('unsupported');
     });
 
-    it('resolves an ml-studio-train step to its own special kind', () => {
-        expect(resolveStepExecution(step({ kind: 'ml-studio-train' }), root, python)).toEqual({ kind: 'ml-studio-train' });
+    it('resolves a model-builder-train step to the design and device the runner is started with', () => {
+        expect(resolveStepExecution(step({ kind: 'model-builder-train' }), root, python)).toEqual({ kind: 'model-builder-train', designId: undefined, device: 'auto' });
+        expect(resolveStepExecution(step({ kind: 'model-builder-train', params: { designId: ' mg_1 ', device: 'cuda' } }), root, python)).toEqual({ kind: 'model-builder-train', designId: 'mg_1', device: 'cuda' });
+    });
+
+    it('says what to use instead of a step saved from the retired ML Studio', () => {
+        const result = resolveStepExecution(step({ kind: 'ml-studio-train' }), root, python);
+        expect(result.kind).toBe('unsupported');
+        if (result.kind === 'unsupported') expect(result.reason).toContain('Train (Model Builder)');
     });
 });
 

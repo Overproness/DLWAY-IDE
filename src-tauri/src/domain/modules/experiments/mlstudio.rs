@@ -68,7 +68,7 @@ fn read_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> T {
     std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
 
-/// Mirrors `ai::ml_studio::ml_studio_get_run_metrics`'s own precedence.
+/// The precedence the ML Studio's own run metrics used: live over final.
 fn metrics_path(run_dir: &Path) -> Option<PathBuf> {
     let live = run_dir.join("live_metrics.json");
     let final_m = run_dir.join("metrics.json");

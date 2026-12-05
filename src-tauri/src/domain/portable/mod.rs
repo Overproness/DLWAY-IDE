@@ -321,6 +321,8 @@ pub struct RunInfo {
     /// A checkpoint is there to `--resume` from, and the run is not completed.
     pub can_resume: bool,
     pub note: Option<String>,
+    /// The run's ONNX model (`artifacts.onnx.path` in run.json, from the project folder) when the file is there.
+    pub onnx: Option<String>,
 }
 
 fn blank_run(id: &str, state: &str) -> RunInfo {
@@ -341,6 +343,7 @@ fn blank_run(id: &str, state: &str) -> RunInfo {
         updated_ms: None,
         can_resume: false,
         note: None,
+        onnx: None,
     }
 }
 
@@ -412,6 +415,7 @@ pub fn scan_runs(root: &Path, now_ms: i64) -> Vec<RunInfo> {
                     info.val_accuracy = run.pointer("/metrics/valAccuracy").and_then(Value::as_f64).or(info.val_accuracy);
                     info.updated_ms = modified_ms(&run_json).or(info.updated_ms);
                     info.can_resume = info.status.as_deref() != Some("completed") && dir.join("checkpoint.pt").is_file();
+                    info.onnx = run.pointer("/artifacts/onnx/path").and_then(Value::as_str).filter(|p| root.join(p).is_file()).map(str::to_string);
                     if info.status.as_deref() == Some("failed") {
                         info.note = run.pointer("/error/message").and_then(Value::as_str).map(str::to_string);
                     }

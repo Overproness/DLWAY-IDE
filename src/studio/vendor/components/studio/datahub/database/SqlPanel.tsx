@@ -27,11 +27,14 @@ export interface SqlResponse {
 }
 
 const SESSION_ENGINES = new Set<string>(["postgres", "redshift", "mysql"]);
-const EXAMPLE: Record<string, string> = { postgres: "select * from orders\nwhere region = :region\nlimit 100", mysql: "select * from orders\nwhere region = :region\nlimit 100" };
+const EXAMPLE: Record<string, string> = { postgres: "select * from orders\nwhere region = :region\nlimit 100", mysql: "select * from orders\nwhere region = :region\nlimit 100", sqlite: "select * from sqlite_master" };
 
 export function SqlPanel({ connection, table, columns, onRun, onSaveAsDataset, onOpenDataset }: { connection: DatabaseConnectionPublic; table?: TableRef | null; columns?: ColumnMeta[] | null; onRun: (body: SqlRequestBody) => Promise<SqlResponse>; onSaveAsDataset: (name: string, headers: string[], rows: (string | number)[][]) => Promise<string | null>; onOpenDataset: (datasetId: string) => void }) {
-  const supported = (NATIVE_ENGINES as readonly string[]).includes(connection.engine);
-  const engine = connection.engine as NativeEngine;
+  // A SQLite file (DLWAY Desktop only) is read by the desktop; its SQL quotes the way Postgres's does. Recipes are not
+  // written for it: the recipe SQL uses functions SQLite does not have (LEFT, RIGHT, POSITION).
+  const sqlite = connection.engine === "sqlite";
+  const supported = sqlite || (NATIVE_ENGINES as readonly string[]).includes(connection.engine);
+  const engine = (sqlite ? "postgres" : connection.engine) as NativeEngine;
   const [sql, setSql] = useState(EXAMPLE[connection.engine] ?? "select 1");
   const [init, setInit] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
@@ -102,68 +105,70 @@ export function SqlPanel({ connection, table, columns, onRun, onSaveAsDataset, o
         ) : (
           <span className="text-[11px] text-muted-foreground">{connection.engine} runs each query on its own: put any settings in the query.</span>
         )}
-        <details onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && recipes === null && openRecipes()}>
-          <summary className="cursor-pointer text-[11.5px] text-muted-foreground">Write the SQL from a recipe: the steps run in the database</summary>
-          <div className="mt-1.5 flex flex-col gap-1.5 rounded-lg border border-border p-2.5 text-[11.5px]">
-            {!table || !columns?.length ? (
-              <span className="text-muted-foreground">Pick a table in the list first; its columns are needed to write the SQL.</span>
-            ) : recipes === null ? (
-              <span className="text-muted-foreground">Loading…</span>
-            ) : recipes.length === 0 ? (
-              <span className="text-muted-foreground">No recipes yet. Build one in the Transform window and choose Save as template.</span>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <select aria-label="Recipe" value={recipeId} onChange={(e) => { setRecipeId(e.target.value); setFold(null); }} className={cn(hubSelectClass, "py-0.5 text-[11.5px]")}>
-                    <option value="">Pick a recipe…</option>
-                    {recipes.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.pipeline.name} ({r.pipeline.steps.length} steps)
-                      </option>
-                    ))}
-                  </select>
-                  <HubButton
-                    variant="outline"
-                    size="sm"
-                    disabled={!recipeId}
-                    onClick={() => {
-                      const record = recipes.find((r) => r.id === recipeId);
-                      if (record) setFold(foldToDatabase(record.pipeline.steps, tableReference(table, engine), columns.map((c) => ({ name: c.name, type: c.type })), engine));
-                    }}
-                  >
-                    Show the SQL
-                  </HubButton>
-                </div>
-                {fold && (
-                  <div className="flex flex-col gap-1.5" data-testid="fold-result">
-                    <span>
-                      {fold.foldedCount} step{fold.foldedCount === 1 ? "" : "s"} run in the database
-                      {fold.blockedReason ? `; the rest run in the browser, because ${fold.blockedReason}` : ""}.
-                    </span>
-                    {fold.sql ? (
-                      <>
-                        {fold.steps.map((s, i) => (
-                          <details key={s.stepId}>
-                            <summary className="cursor-pointer text-muted-foreground">Step {i + 1}: the query so far</summary>
-                            <pre className="whitespace-pre-wrap font-mono text-[11px]">{s.sql}</pre>
-                          </details>
-                        ))}
-                        {fold.notes.map((n) => (
-                          <span key={n} className="text-muted-foreground">
-                            {n}
-                          </span>
-                        ))}
-                        <HubButton variant="solid" size="sm" className="self-start" onClick={() => setSql(fold.sql!)}>
-                          Put it in the editor
-                        </HubButton>
-                      </>
-                    ) : null}
+        {!sqlite && (
+          <details onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && recipes === null && openRecipes()}>
+            <summary className="cursor-pointer text-[11.5px] text-muted-foreground">Write the SQL from a recipe: the steps run in the database</summary>
+            <div className="mt-1.5 flex flex-col gap-1.5 rounded-lg border border-border p-2.5 text-[11.5px]">
+              {!table || !columns?.length ? (
+                <span className="text-muted-foreground">Pick a table in the list first; its columns are needed to write the SQL.</span>
+              ) : recipes === null ? (
+                <span className="text-muted-foreground">Loading…</span>
+              ) : recipes.length === 0 ? (
+                <span className="text-muted-foreground">No recipes yet. Build one in the Transform window and choose Save as template.</span>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select aria-label="Recipe" value={recipeId} onChange={(e) => { setRecipeId(e.target.value); setFold(null); }} className={cn(hubSelectClass, "py-0.5 text-[11.5px]")}>
+                      <option value="">Pick a recipe…</option>
+                      {recipes.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.pipeline.name} ({r.pipeline.steps.length} steps)
+                        </option>
+                      ))}
+                    </select>
+                    <HubButton
+                      variant="outline"
+                      size="sm"
+                      disabled={!recipeId}
+                      onClick={() => {
+                        const record = recipes.find((r) => r.id === recipeId);
+                        if (record) setFold(foldToDatabase(record.pipeline.steps, tableReference(table, engine), columns.map((c) => ({ name: c.name, type: c.type })), engine));
+                      }}
+                    >
+                      Show the SQL
+                    </HubButton>
                   </div>
-                )}
-              </>
-            )}
-          </div>
-        </details>
+                  {fold && (
+                    <div className="flex flex-col gap-1.5" data-testid="fold-result">
+                      <span>
+                        {fold.foldedCount} step{fold.foldedCount === 1 ? "" : "s"} run in the database
+                        {fold.blockedReason ? `; the rest run in the browser, because ${fold.blockedReason}` : ""}.
+                      </span>
+                      {fold.sql ? (
+                        <>
+                          {fold.steps.map((s, i) => (
+                            <details key={s.stepId}>
+                              <summary className="cursor-pointer text-muted-foreground">Step {i + 1}: the query so far</summary>
+                              <pre className="whitespace-pre-wrap font-mono text-[11px]">{s.sql}</pre>
+                            </details>
+                          ))}
+                          {fold.notes.map((n) => (
+                            <span key={n} className="text-muted-foreground">
+                              {n}
+                            </span>
+                          ))}
+                          <HubButton variant="solid" size="sm" className="self-start" onClick={() => setSql(fold.sql!)}>
+                            Put it in the editor
+                          </HubButton>
+                        </>
+                      ) : null}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </details>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <HubButton variant="gradient" size="sm" busy={busy} disabled={busy || sql.trim() === ""} onClick={() => void run()}>
             Run (Ctrl+Enter)

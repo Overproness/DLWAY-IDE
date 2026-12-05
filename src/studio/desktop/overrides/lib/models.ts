@@ -8,4 +8,6 @@ export type DatabaseEngine =
     | 'bigquery'
     | 'mssql'
     | 'http'
-    | 'vector';
+    | 'vector'
+    // A SQLite file on this computer (desktop only; src/studio/desktop/api/database.ts).
+    | 'sqlite';
