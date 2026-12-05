@@ -4,7 +4,7 @@
 import { directoryHandleFor, fsx, joinPath } from '../platform/fs';
 import { createProjectId, ensureProject, setActiveProjectId } from '@/lib/project-store';
 import { publishWorkspace } from '@/lib/workspace-store';
-import { projectRecords } from '../platform/records';
+import { loadWebRecords, projectRecords, save as saveRecords } from '../platform/records';
 
 const FOLDERS_KEY = 'dlway.desktop.folders';
 
@@ -72,8 +72,11 @@ export async function loadProjectRecords(root: string): Promise<boolean> {
         const { projectId, changed } = await records.prepare(root);
         // A copied or moved folder keeps its project.
         if (projectId) rememberProjectFolder(projectId, root);
+        // A folder the Web Studio wrote since this app last saw it (.dlway/records.json).
+        const fromWeb = await loadWebRecords(root, projectId);
+        if (fromWeb) rememberProjectFolder(fromWeb, root);
         recordsLoadedFor = key;
-        return changed;
+        return changed || fromWeb !== null;
     } catch (error) {
         console.warn("The project's records could not be read from its folder:", error);
         return false;
@@ -100,12 +103,18 @@ export function bindProject(root: string | null): void {
     ensureProject(id, name);
     setActiveProjectId(id);
     publishWorkspace({ projectId: id, projectName: name, projectOpened: true, hasDiskAccess: false });
-    if (inTheApp()) void prepareFolder(root, id, name).then(() => projectRecords()).then((records) => records.attach(root, id, name));
+    if (inTheApp())
+        void prepareFolder(root, id, name)
+            .then(() => projectRecords())
+            .then((records) => {
+                records.attach(root, id, name);
+                saveRecords();
+            });
     else void prepareFolder(root, id, name);
 }
 
 /** Data, records and this computer's choices stay out of Git; exported bundles (.dlway/bundles) do not. */
-const IGNORED = ['store/', 'cache/', 'project.db', 'project.db*', 'records.lock', 'studio-desktop.json'];
+const IGNORED = ['store/', 'cache/', 'project.db', 'project.db*', 'records.json', 'records.lock', 'studio-desktop.json'];
 
 async function keepOutOfGit(dlway: string): Promise<void> {
     const file = joinPath(dlway, '.gitignore');

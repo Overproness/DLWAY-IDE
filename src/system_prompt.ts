@@ -286,6 +286,9 @@ export async function buildSystemPrompt(config: SystemPromptConfig): Promise<str
     parts.push(`Current date/time: ${new Date().toISOString()}`);
     if (config.activeRoot) {
         parts.push(`Project root: ${config.activeRoot}`);
+        const { dlwayProjectSection } = await import('./application/studio/studioAgentTools');
+        const section = await dlwayProjectSection(config.activeRoot).catch(() => '');
+        if (section) parts.push(`\n${section}`);
     }
 
     // ── Agent Mode ──

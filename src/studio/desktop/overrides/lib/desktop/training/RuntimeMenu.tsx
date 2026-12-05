@@ -7,7 +7,8 @@ import { Dot } from '@/components/studio/datahub/ui/hub';
 import { cn } from '@/lib/utils';
 import type { RemoteRuntimeStatus, RuntimeTarget } from '@/components/studio/builder/types';
 import { hostIde } from '../../../../bridge';
-import { useDesktopTraining, type DesktopEngine } from './engine';
+import { setDebugNextRun, setMeasureNextRun, useDesktopTraining, type DesktopEngine } from './engine';
+import { openLessons } from './lessons';
 
 const PILL = 'flex h-8 min-w-0 shrink items-center gap-2 rounded-[9px] border border-border bg-foreground/[0.03] px-2.5 text-left transition-colors hover:bg-foreground/[0.07]';
 
@@ -20,7 +21,7 @@ interface RuntimeMenuProps {
 }
 
 export function RuntimeMenu({ target, remoteAttached, remoteStatus, onChange, onConnect }: RuntimeMenuProps) {
-    const { engine, readiness, choose } = useDesktopTraining();
+    const { engine, readiness, choose, debugNext, measureNext } = useDesktopTraining();
     const shown: DesktopEngine = engine === 'pytorch' ? 'pytorch' : target === 'remote' ? 'remote' : 'browser';
     const pick = (next: DesktopEngine) => {
         choose(next);
@@ -62,11 +63,34 @@ export function RuntimeMenu({ target, remoteAttached, remoteStatus, onChange, on
                     </span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
+                {shown === 'pytorch' && readiness?.ready && (
+                    <DropdownMenuItem onSelect={() => setDebugNextRun(!debugNext)} className="items-start gap-2.5">
+                        <Check aria-hidden className={cn('mt-0.5 h-3.5 w-3.5 shrink-0 text-primary', !debugNext && 'invisible')} />
+                        <span>
+                            <span className="block text-[12.5px] font-medium">Debug the next run in the IDE</span>
+                            <span className="block text-[11.5px] text-muted-foreground">Train starts the runner in the IDE's debugger, so breakpoints in its train.py stop it.</span>
+                        </span>
+                    </DropdownMenuItem>
+                )}
+                {shown === 'pytorch' && readiness?.ready && readiness.device === 'cuda' && (
+                    <DropdownMenuItem onSelect={() => setMeasureNextRun(!measureNext)} className="items-start gap-2.5">
+                        <Check aria-hidden className={cn('mt-0.5 h-3.5 w-3.5 shrink-0 text-primary', !measureNext && 'invisible')} />
+                        <span>
+                            <span className="block text-[12.5px] font-medium">Measure GPU memory on the next Train</span>
+                            <span className="block text-[11.5px] text-muted-foreground">Train takes one real step at several batch sizes instead of training, and says which batch size fits the card.</span>
+                        </span>
+                    </DropdownMenuItem>
+                )}
                 {readiness && !readiness.ready && (
                     <DropdownMenuItem onSelect={() => hostIde()?.requestPython()} className="pl-[34px] text-[12.5px]">
                         Set up Python for PyTorch…
                     </DropdownMenuItem>
                 )}
+                {/* For every engine, and before PyTorch is set up: a beginner meets it here, and the first lesson says
+                    whether the project's Python has PyTorch. */}
+                <DropdownMenuItem onSelect={() => void openLessons()} className="pl-[34px] text-[12.5px]" title="Six short lessons as a notebook in this project (learn/pytorch-basics.ipynb), run in its Python">
+                    PyTorch basics: lessons for beginners
+                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={onConnect} className="pl-[34px] text-[12.5px]">
                     {remoteAttached ? 'Manage the Jupyter connection…' : 'Connect a Jupyter kernel…'}
                 </DropdownMenuItem>

@@ -2,6 +2,7 @@ import React, { useEffect, Suspense, lazy } from 'react';
 import { invoke } from './tauri_bridge';
 import TitleBar from './components/TitleBar';
 import Workbench from './components/Workbench';
+import WorkspaceTrustBanner from './components/WorkspaceTrustBanner';
 import StatusBar from './components/StatusBar';
 import LoadingSplash from './components/LoadingSplash';
 import './styles.css';
@@ -12,6 +13,7 @@ import './styles/brand.css';
 import { TrustDialog } from './components/TrustDialog';
 import { useStore } from './store.ts';
 import { initCommands } from './commands.ts';
+import { DATA_FILE } from './application/studio/importData';
 import { initTheme } from './theme_engine';
 import { loadBrandFonts } from './application/theme/brandFonts';
 import { scheduleDeferredInit, DEFERRED_INIT_MS } from './memory_budget';
@@ -26,6 +28,12 @@ const TrajectoryPanel = lazy(() => import('./components/agent/TrajectoryPanel'))
 const QuickOpen = lazy(() => import('./components/QuickOpen'));
 const ColorThemePicker = lazy(() => import('./components/ColorThemePicker'));
 const ToolPermissionDialog = lazy(() => import('./components/ToolPermissionDialog'));
+
+/** A file in the Explorer that the Data Hub can import (docs/native-port/16 step 2). */
+const explorerDataFile = (): boolean => {
+    const ctx = (window as any).__explorerContext;
+    return !!ctx && !ctx.isDir && DATA_FILE.test(String(ctx.name ?? ''));
+};
 
 const ContextMenu: React.FC = () => {
     const isOpen = useStore(state => state.isContextMenuOpen);
@@ -47,6 +55,71 @@ const ContextMenu: React.FC = () => {
             <div className="menu-item" id="cm-new-file">New File...</div>
             <div className="menu-item" id="cm-new-folder">New Folder...</div>
             <div className="menu-separator"></div>
+            {explorerDataFile() && (
+                <>
+                    <div
+                        className="menu-item"
+                        id="cm-open-data-hub"
+                        onClick={() => {
+                            const path = (window as any).__explorerContext?.path as string;
+                            setOpen(false);
+                            void import('./application/studio/openInDataHub').then((m) => m.openInDataHub([path])).catch((e) => console.error(e));
+                        }}
+                    >
+                        Open in Data Hub
+                    </div>
+                    <div
+                        className="menu-item"
+                        id="cm-open-prepflow"
+                        onClick={() => {
+                            const path = (window as any).__explorerContext?.path as string;
+                            setOpen(false);
+                            void import('./application/studio/openInDataHub').then((m) => m.openInDataHub([path], 'prepflow')).catch((e) => console.error(e));
+                        }}
+                    >
+                        Prepare with PrepFlow
+                    </div>
+                    <div
+                        className="menu-item"
+                        id="cm-open-builder"
+                        onClick={() => {
+                            const path = (window as any).__explorerContext?.path as string;
+                            setOpen(false);
+                            void import('./application/studio/openInDataHub').then((m) => m.openInDataHub([path], 'model')).catch((e) => console.error(e));
+                        }}
+                    >
+                        Open in Model Builder
+                    </div>
+                    <div
+                        className="menu-item"
+                        id="cm-open-dashboard"
+                        onClick={() => {
+                            const path = (window as any).__explorerContext?.path as string;
+                            setOpen(false);
+                            void import('./application/studio/openInDataHub').then((m) => m.openInDataHub([path], 'dashboard')).catch((e) => console.error(e));
+                        }}
+                    >
+                        Open in Dashboard
+                    </div>
+                    <div className="menu-separator"></div>
+                </>
+            )}
+            {String((window as any).__explorerContext?.name ?? '').toLowerCase().endsWith('.onnx') && (
+                <>
+                    <div
+                        className="menu-item"
+                        id="cm-serve-model"
+                        onClick={() => {
+                            const path = (window as any).__explorerContext?.path as string;
+                            setOpen(false);
+                            void import('./application/studio/serveModel').then((m) => m.serveOnThisComputer(path)).catch((e) => console.error(e));
+                        }}
+                    >
+                        Serve on This Computer
+                    </div>
+                    <div className="menu-separator"></div>
+                </>
+            )}
             <div className="menu-item" id="cm-rename">Rename...</div>
             <div className="menu-item" id="cm-delete" style={{ color: '#f87171' }}>Delete</div>
             <div className="menu-separator"></div>
@@ -174,6 +247,7 @@ const App: React.FC = () => {
 
             <div className="body-backdrop"></div>
             <TitleBar />
+            <WorkspaceTrustBanner />
             <Workbench />
             <StatusBar />
             <LoadingSplash />

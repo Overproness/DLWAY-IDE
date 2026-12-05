@@ -35,6 +35,8 @@ export interface AgentToolsSlice {
     currentPhaseStatus: string;
     currentThought: { logic: string; action: string; confidence?: number } | null;
     pendingToolPermission: { id: string; tool: string; args: any; level: 'caution' | 'dangerous' } | null;
+    /** The last answer given in the tool-permission dialog, for tools that run in the window (Studio tools). */
+    lastToolPermissionAnswer: { id: string; approved: boolean } | null;
     ghostRuntimeResults: any[];
     brainTelemetry: any | null;
     kairosSuggestions: any[];
@@ -89,6 +91,7 @@ export const createAgentToolsSlice: StateCreator<AppState, [], [], AgentToolsSli
     currentPhaseStatus: 'Waiting for task...',
     currentThought: null,
     pendingToolPermission: null,
+    lastToolPermissionAnswer: null,
     ghostRuntimeResults: [],
     brainTelemetry: null,
     kairosSuggestions: [],
@@ -334,7 +337,9 @@ export const createAgentToolsSlice: StateCreator<AppState, [], [], AgentToolsSli
     setPendingToolPermission: (req) => set({ pendingToolPermission: req }),
 
     respondToolPermission: async (id, approved) => {
-        set({ pendingToolPermission: null });
+        set({ pendingToolPermission: null, lastToolPermissionAnswer: { id, approved } });
+        // Requests the window made itself (Studio tools) have no Rust side to tell.
+        if (id.startsWith('window-')) return;
         try { await invoke('respond_tool_permission', { toolId: id, approved }); } catch { /* ignore */ }
     },
 });

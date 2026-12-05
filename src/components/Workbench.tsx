@@ -8,7 +8,6 @@ import { RIGHT_SIDEBAR_MIN_WIDTH } from '../store/layoutSlice';
 import { STUDIO_PAGE_TAB_ID } from '../store/editorSlice';
 import TabStrip from './workbench/TabStrip';
 import ToastManager from './ToastManager';
-import WorkspaceTrustBanner from './WorkspaceTrustBanner';
 import { ErrorBoundary } from './ErrorBoundary';
 import { useOpenOnPortableLink } from '../application/modules/portable/useOpenOnLink';
 import { invoke } from '@tauri-apps/api/core';
@@ -26,12 +25,12 @@ const CanvasView = lazy(() => import('./canvas/CanvasView'));
 const PythonView = lazy(() => import('./dlway/python/PythonView'));
 const FileViewer = lazy(() => import('./viewers/FileViewer'));
 const NotebookEditor = lazy(() => import('./notebook/NotebookEditor'));
+const HelpView = lazy(() => import('./help/HelpView'));
 const NewProjectDialog = lazy(() => import('./NewProjectDialog'));
 const VisualLab = lazy(() => import('./visual/VisualLab'));
 const SpecsToCodeWizard = lazy(() => import('./SpecsToCodeWizard'));
 const ActiveModulePanelHost = lazy(() => import('./modules/ActiveModulePanelHost'));
 const BrowserPreviewWorkbench = lazy(() => import('./browser/BrowserPreviewWorkbench'));
-const MlStudioWorkbench = lazy(() => import('./browser/MlStudioWorkbench'));
 const DiffViewer = lazy(() => import('./DiffViewer'));
 const PlanningPanel = lazy(() => import('./PlanningPanel').then(m => ({ default: m.PlanningPanel })));
 const GhostRuntimePanel = lazy(() => import('./GhostRuntimePanel').then(m => ({ default: m.GhostRuntimePanel })));
@@ -164,7 +163,6 @@ const Workbench: React.FC = () => {
 
     return (
         <div id="workbench" style={{ display: 'flex', flex: 1, height: '100%', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
-            <WorkspaceTrustBanner />
             <Suspense fallback={null}><NewProjectDialog /></Suspense>
             {!isZenMode && <ActivityBar />}
             {!isZenMode && isSidebarOpen && <div style={{ width: sidebarWidth, flexShrink: 0, display: 'flex' }}><Sidebar /></div>}
@@ -204,6 +202,8 @@ const Workbench: React.FC = () => {
                                                 <Suspense fallback={<PanelFallback />}><CanvasView path={tabs.find(t => t.id === activeTabId)?.path || ''} /></Suspense>
                                             ) : tabs.find(t => t.id === activeTabId)?.type === 'notebook' ? (
                                                 <ErrorBoundary><Suspense fallback={<PanelFallback />}><NotebookEditor key={activeTabId} tab={tabs.find(t => t.id === activeTabId)!} /></Suspense></ErrorBoundary>
+                                            ) : tabs.find(t => t.id === activeTabId)?.type === 'help' ? (
+                                                <ErrorBoundary><Suspense fallback={<PanelFallback />}><HelpView tab={tabs.find(t => t.id === activeTabId)!} /></Suspense></ErrorBoundary>
                                             ) : tabs.find(t => t.id === activeTabId)?.type === 'viewer' ? (
                                                 <ErrorBoundary><Suspense fallback={<PanelFallback />}><FileViewer key={activeTabId} tab={tabs.find(t => t.id === activeTabId)!} /></Suspense></ErrorBoundary>
                                             ) : (
@@ -268,8 +268,6 @@ const Workbench: React.FC = () => {
                             </div>
                         </div>
                     </main>
-                ) : layoutMode === 'ml-studio' ? (
-                    <Suspense fallback={<PanelFallback />}><MlStudioWorkbench /></Suspense>
                 ) : (
                     <Suspense fallback={<PanelFallback />}><BrowserPreviewWorkbench /></Suspense>
                 )}

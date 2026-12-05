@@ -3,9 +3,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
 import { usePythonStore } from '../../../application/python/pythonStore';
 import { pickPythonInterpreter, pickRequirementsFile } from '../../../application/python/pickers';
-import type { PyEnvironment } from '../../../infrastructure/pyenv/api';
+import { pyenv, type PyEnvironment } from '../../../infrastructure/pyenv/api';
 import { NewEnvironmentForm, buttonStyle } from './NewEnvironmentForm';
 import { confirmed } from '../../../infrastructure/tauri/confirm';
+import { exportRequirements, lookUpPackage, lookupName } from '../../../application/python/packages';
+import type { PackageInfo } from '../../../infrastructure/pyenv/api';
 
 const Section: React.FC<{ title: string; actions?: React.ReactNode; children: React.ReactNode }> = ({ title, actions, children }) => (
     <section style={{ marginBottom: 22 }}>
@@ -92,10 +94,27 @@ const Environments: React.FC<{ onNew: () => void }> = ({ onNew }) => {
 };
 
 const Packages: React.FC = () => {
-    const { current, packages, outdated, install, uninstall, installRequirements, checkUpdates, job } = usePythonStore();
+    const { root, current, packages, outdated, install, uninstall, installRequirements, checkUpdates, job } = usePythonStore();
     const [filter, setFilter] = useState('');
     const [spec, setSpec] = useState('');
     const busy = job.running;
+    // A single name typed into the install box is looked up on PyPI (latest version and what it is).
+    const [found, setFound] = useState<{ name: string; info?: PackageInfo; error?: string } | null>(null);
+    useEffect(() => {
+        const name = lookupName(spec);
+        if (!name) return setFound(null);
+        let stale = false;
+        const timer = window.setTimeout(() => {
+            lookUpPackage(name).then(
+                (info) => !stale && setFound({ name, info }),
+                (error) => !stale && setFound({ name, error: error instanceof Error ? error.message : String(error) }),
+            );
+        }, 500);
+        return () => {
+            stale = true;
+            clearTimeout(timer);
+        };
+    }, [spec]);
 
     const shown = useMemo(() => (packages ?? []).filter((p) => p.name.toLowerCase().includes(filter.toLowerCase())), [packages, filter]);
     if (!current) return null;
@@ -119,6 +138,15 @@ const Packages: React.FC = () => {
                     >
                         Install from requirements.txt…
                     </button>
+                    <button
+                        type="button"
+                        disabled={busy || !root || !packages?.length}
+                        onClick={() => root && packages && void exportRequirements(root, packages)}
+                        style={buttonStyle(false)}
+                        title="Writes the installed packages, with their versions, to requirements.txt in the project"
+                    >
+                        Export requirements.txt
+                    </button>
                 </>
             }
         >
@@ -141,6 +169,20 @@ const Packages: React.FC = () => {
                     Install
                 </button>
             </form>
+            {found && found.name === lookupName(spec) && (
+                <p style={{ fontSize: 12, margin: '-2px 0 8px', opacity: 0.85 }} aria-live="polite">
+                    {found.info ? (
+                        <>
+                            <strong>{found.info.name}</strong> {found.info.version}
+                            {found.info.summary && ` — ${found.info.summary}`}
+                            {found.info.requiresPython && <span style={{ opacity: 0.7 }}> (Python {found.info.requiresPython})</span>}
+                            {packages?.some((p) => p.name.toLowerCase() === found.info!.name.toLowerCase()) && <span style={{ opacity: 0.7 }}> · installed</span>}
+                        </>
+                    ) : (
+                        <span style={{ opacity: 0.75 }}>{found.error}</span>
+                    )}
+                </p>
+            )}
             <input
                 aria-label="Filter installed packages"
                 value={filter}
@@ -188,6 +230,10 @@ const Packages: React.FC = () => {
     );
 };
 
+const ROCM_GUIDE = navigator.userAgent.includes('Windows')
+    ? 'https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/install/installrad/windows/install-pytorch.html'
+    : 'https://pytorch.org/get-started/locally/';
+
 const GpuCard: React.FC = () => {
     const { gpu, current, refreshGpu, installTorch, packages, job } = usePythonStore();
     useEffect(() => {
@@ -196,6 +242,16 @@ const GpuCard: React.FC = () => {
         return () => window.clearInterval(timer);
     }, [refreshGpu]);
     const hasTorch = packages?.some((p) => p.name.toLowerCase() === 'torch');
+    // Without an NVIDIA GPU, an AMD one can run PyTorch's ROCm build (asked once; the adapters do not change).
+    const [amd, setAmd] = useState<string | null>(null);
+    useEffect(() => {
+        if (gpu) return;
+        let live = true;
+        void pyenv.amdGpu().then((name) => live && setAmd(name), () => undefined);
+        return () => {
+            live = false;
+        };
+    }, [gpu]);
     return (
         <Section title="GPU">
             {gpu ? (
@@ -216,8 +272,29 @@ const GpuCard: React.FC = () => {
                         </div>
                     )}
                 </div>
+            ) : amd ? (
+                <div style={{ fontSize: 12, lineHeight: 1.7 }}>
+                    <div style={{ fontWeight: 500 }}>{amd}</div>
+                    <div style={{ opacity: 0.8 }}>
+                        PyTorch uses an AMD GPU through its ROCm build.{' '}
+                        {navigator.userAgent.includes('Windows')
+                            ? "On Windows that is AMD's build (Radeon RX 7000 and 9000, Ryzen AI; current AMD driver), which needs Python 3.12."
+                            : 'On Linux it needs ROCm installed with the driver.'}{' '}
+                        <a href={ROCM_GUIDE} target="_blank" rel="noreferrer">
+                            How to set it up
+                        </a>
+                    </div>
+                    {current && (
+                        <div style={{ marginTop: 6 }}>
+                            {hasTorch ? 'PyTorch is installed in this environment.' : 'PyTorch is not installed in this environment.'}{' '}
+                            <button type="button" disabled={job.running} onClick={() => void installTorch('rocm')} style={buttonStyle(false)}>
+                                {hasTorch ? 'Reinstall PyTorch for this AMD GPU' : 'Install PyTorch for this AMD GPU (ROCm)'}
+                            </button>
+                        </div>
+                    )}
+                </div>
             ) : (
-                <p style={{ fontSize: 12, opacity: 0.75, margin: 0 }}>No NVIDIA GPU was found. Training runs on the CPU, or in the browser with WebGPU.</p>
+                <p style={{ fontSize: 12, opacity: 0.75, margin: 0 }}>No NVIDIA or AMD GPU was found. Training runs on the CPU, or in the browser with WebGPU.</p>
             )}
         </Section>
     );

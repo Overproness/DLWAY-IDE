@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, tooltipDiv, TEXT_DIM, TEXT_BRIGHT, GRID_DASH, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, chartTextSnippet, TEXT_DIM, TEXT_BRIGHT, GRID_DASH } from "../shared/theme";
 import { bandPaddingFromBarSize } from "../shared/cartesian";
 import { applySortOrder } from "../shared/dataOps";
 import type { ChartDataRow } from "../types";
@@ -31,7 +31,7 @@ export function buildComboCode(data: ChartDataRow[], cfg: ComboChartConfig): str
   return `
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const data = ${JSON.stringify(data)};
 const keyBar = ${JSON.stringify(keyBar)};
@@ -108,15 +108,19 @@ const dots = seriesG.selectAll(".dot").data(linePts).join("circle")
 ${showTooltip ? `
 function showComboTip(event, name) {
   const b = barsData.find(p => p.name === name), l = linePts.find(p => p.name === name);
-  showTip(\`<div style="font-weight:600;margin-bottom:6px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${name}</div>\` +
-    \`<span style="color:\${COLORS[0]}">■</span> \${keyBar}: <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(b.v)}</span><br/>\` +
-    \`<span style="color:\${COLORS[1 % COLORS.length]}">●</span> \${keyLine}: <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(l.v)}</span>\`, event);
+  showTip({
+    title: name,
+    rows: [
+      { label: measureName(keyBar), value: b.v, color: COLORS[0], swatch: "square" },
+      { label: measureName(keyLine), value: l.v, color: COLORS[1 % COLORS.length] },
+    ],
+  }, event);
 }
 bars.on("mouseover", function(event, d) { d3.select(this).attr("opacity", 1); showComboTip(event, d.name); })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() { bars.attr("opacity", ${op}); hideTip(); });
 dots.on("mouseover", function(event, d) { d3.select(this).attr("r", 6); showComboTip(event, d.name); })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() { dots.attr("r", 4); hideTip(); });` : ""}
 
 ${showLabels ? `
@@ -125,12 +129,9 @@ seriesG.selectAll(".bar-label").data(barsData).join("text").attr("class", "bar-l
   .attr("text-anchor", "middle").style("font-size", "${labelFontSize}px").style("fill", "${TEXT_DIM}").text(d => fmt(d.v));` : ""}
 
 ${showLegend ? `
-const leg = svg_.append("g").attr("transform", \`translate(\${marginLeft}, 10)\`);
-leg.append("rect").attr("width", 10).attr("height", 10).attr("y", -8).attr("rx", 2).attr("fill", COLORS[0]);
-leg.append("text").attr("x", 15).attr("y", 1).style("font-size", "${fontSize}px").style("fill", "${TEXT_DIM}").text(keyBar);
-const leg2 = leg.append("g").attr("transform", \`translate(\${(keyBar.length + 4) * 6.5}, 0)\`);
-leg2.append("line").attr("x1", 0).attr("y1", -3).attr("x2", 14).attr("y2", -3).attr("stroke", COLORS[1 % COLORS.length]).attr("stroke-width", 2.5);
-leg2.append("text").attr("x", 18).attr("y", 1).style("font-size", "${fontSize}px").style("fill", "${TEXT_DIM}").text(keyLine);` : ""}
+legendRow(svg_.append("g").attr("transform", "translate(" + marginLeft + "," + (${title ? 22 : 0} + 12) + ")"),
+  [{ label: measureName(keyBar), color: COLORS[0], swatch: "square" }, { label: measureName(keyLine), color: COLORS[1 % COLORS.length], swatch: "line" }],
+  { maxWidth: Math.min(svgWidth, width) - marginLeft - 8 });` : ""}
 
 window.addEventListener("message", function(e) {
   if (e.data === "export-svg") {
@@ -146,6 +147,6 @@ window.addEventListener("message", function(e) {
   }
 });
 
-svg_.attr("role", "img").attr("aria-label", \`Combo chart: \${keyBar} columns with \${keyLine} line overlay\`);
+svg_.attr("role", "img").attr("aria-label", \`Combo chart: \${measureName(keyBar)} columns with \${measureName(keyLine)} line overlay\`);
 `.trim();
 }

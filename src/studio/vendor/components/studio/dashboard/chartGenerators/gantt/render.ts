@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, tooltipDiv, titleSnippet, TEXT_DIM, TEXT_BRIGHT, GRID_DASH, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, chartTextSnippet, titleSnippet, TEXT_DIM, TEXT_BRIGHT, GRID_DASH } from "../shared/theme";
 import { applySortOrder } from "../shared/dataOps";
 import type { ChartDataRow } from "../types";
 import type { GanttChartConfig } from "./types";
@@ -59,7 +59,7 @@ export function buildGanttCode(
   return `
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const tasks = ${JSON.stringify(finalTasks)};
 const lanes = ${JSON.stringify(lanes)};
@@ -133,9 +133,9 @@ bars
   .on("mouseover", function(event, t) {
     d3.select(this).attr("opacity", 1).attr("stroke", "${TEXT_BRIGHT}").attr("stroke-width", 1);
     bars.filter(function() { return this !== event.currentTarget; }).attr("opacity", 0.25);
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${t.lane}</div>\${t.label}<br/><span style="color:${TEXT_DIM}">Span</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(t.start)}, \${fmt(t.end)}</span>\`, event);
+    showTip({ title: t.lane, rows: [{ label: "Start", value: t.start }, { label: "End", value: t.end }], note: t.label !== t.lane ? t.label : undefined }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     bars.attr("opacity", ${op}).attr("stroke", "none");
     hideTip();

@@ -108,6 +108,10 @@ pub struct Sentient {
     /// Shared with EditorState::tool_permission_senders.
     /// The frontend resolves dangerous-tool approvals by sending the bool here.
     pub permission_senders: Arc<std::sync::Mutex<std::collections::HashMap<String, tokio::sync::oneshot::Sender<bool>>>>,
+    /// Tools the agent's loop wants run in the window (tool_loop.rs), drained by `ai_tool_requests_drain`.
+    pub tool_requests: Arc<std::sync::Mutex<Vec<Value>>>,
+    /// Where the window's answer to each of those goes (`ai_tool_result`).
+    pub tool_results: Arc<std::sync::Mutex<std::collections::HashMap<String, tokio::sync::oneshot::Sender<String>>>>,
 }
 
 impl Sentient {
@@ -218,6 +222,8 @@ impl Sentient {
             global_brain_cache: tokio::sync::Mutex::new(None),
             airi: Arc::new(tokio::sync::Mutex::new(None)),
             permission_senders: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
+            tool_requests: Arc::new(std::sync::Mutex::new(Vec::new())),
+            tool_results: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
         }
     }
 

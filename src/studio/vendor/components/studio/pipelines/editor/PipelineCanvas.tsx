@@ -1,4 +1,5 @@
 "use client";
+import { useTheme } from "next-themes";
 import { useCallback, useEffect, useMemo, type DragEvent, type Dispatch, type SetStateAction } from "react";
 import {
   ReactFlow,
@@ -62,6 +63,8 @@ interface PipelineCanvasProps {
 
 function PipelineCanvasInner({ nodes, edges, onNodesUpdate, onEdgesUpdate, canvas, onCanvasUpdate, fitSignal, onOpenNodeConfig, onDropAsset, onDropOperation, onCopySteps, onPasteSteps }: PipelineCanvasProps) {
   const { screenToFlowPosition, fitView } = useReactFlow();
+  // Without this React Flow keeps its light colours in dark theme, where the zoom buttons cannot be seen.
+  const { resolvedTheme } = useTheme();
   const canvasElement = useStore((state) => state.domNode);
 
   // Copy, cut and paste of the selected steps. A paste lands where the pointer is over the canvas,
@@ -296,6 +299,7 @@ function PipelineCanvasInner({ nodes, edges, onNodesUpdate, onEdgesUpdate, canva
         elevateNodesOnSelect={false}
         {...canvasToolProps(tool)}
         fitView
+        colorMode={resolvedTheme === "dark" ? "dark" : "light"}
         className="bg-studio-bg"
       >
         <Background gap={16} />

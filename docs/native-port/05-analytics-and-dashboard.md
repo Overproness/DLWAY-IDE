@@ -57,6 +57,30 @@ against the Rust result (stated tolerance) and used only when the setting and a 
 | 6 | Port `lib/ml/*.ts` helpers, `explain/`, `errors/` | Same; explanations on a 100k-row dataset run without the page holding the rows |
 | 7 | Overrides switch each entry point to the command; JavaScript fallback kept until green in the real window | — |
 
+## State on 5 December
+
+- **Steps 3 and 4 done for `lib/stats`.** `scripts/parity/analytics-golden.mjs` runs 516 cases
+  (`scripts/parity/analytics-cases.mjs`: fixed, seeded data; every exported function of the 17 files, 180 in all, with
+  their option variants and error cases) in the vendored code and writes inputs and outputs to
+  `src-tauri/tests/fixtures/analytics_golden.json` (`--check` fails when the web's functions start giving other
+  answers). Functions that take a function (an objective, a model, a forecaster, a statistic) get one of a short list
+  of named ones that both sides define alike. `src-tauri/src/domain/analytics/stats/` is the port, file by file and
+  line by line (the same summation order, `Math.round`, `Math.hypot` and mulberry32 as JavaScript), with
+  `domain::analytics::call(module, function, json_args)` taking the web's JSON. The Rust test
+  `domain::analytics::golden` holds every case to the web's output: **all 516 agree** to 1e-9 relative (error cases
+  with the same message); the six functions whose answer is where a Nelder–Mead search stopped (exponential smoothing,
+  ARIMA) are held to 1e-6, and only one case needed it (multiplicative damped Holt–Winters, 1e-8 apart: the last bit
+  of `ln` differs between V8 and the platform's maths library). A tampered fixture fails the test. In CI (`mvs.yml`,
+  `release.yml` Linux).
+- **Not wired (step 7).** The web calls these functions synchronously from its screens and its formula library
+  (`tInverse` in Experiments, `wilsonInterval` in the error analysis, `forecastSheet` in insights, the distributions
+  in formulas), so an override cannot swap in a call to Rust without the callers becoming asynchronous, which is a
+  change in the web repository. For the small inputs those screens pass, a round trip would also cost more than the
+  JavaScript. The port pays off where the plan's design puts it: analytics on a dataset reference, the rows read by
+  Rust from the engine, which needs the web's screens to ask that way (plan 03 step 7).
+- Steps 5 and 6 (signal, vision, text, the ML helpers, explanations, errors: about 18,000 lines) are not started:
+  without the wiring they would only add tested code nobody calls.
+
 ## Benchmarks
 
 - **Dashboard:** a 12-widget dashboard on 10M rows. Time to first draw, and time for a filter change.

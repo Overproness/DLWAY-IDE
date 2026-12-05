@@ -8,7 +8,7 @@
 export const AI_ENGINEER_TAGLINE =
     'A desktop IDE for machine learning. Write code, train PyTorch models on your own GPU, and work with an AI agent, all on your own machine.';
 
-/** A shorter line for tight spaces, such as the PyTorch ML Studio's header. */
+/** A shorter line for tight spaces. */
 export const AI_ENGINEER_LEAD =
     'Train on your own GPU, and keep your code, datasets and checkpoints on your machine.';
 
@@ -18,8 +18,8 @@ export const AI_ENGINEER_PILLARS = [
         desc: 'Your code, data and checkpoints stay on your machine. Use local models through Ollama, or your own API key.',
     },
     {
-        title: 'PyTorch ML Studio',
-        desc: 'Train on your own GPU and watch the metrics live. Datasets, hyperparameter search and export are built in.',
+        title: 'Model Builder',
+        desc: 'Design a model, check it fits in your GPU memory, then train it on your own GPU and watch the metrics live.',
     },
     {
         title: 'AI agent',

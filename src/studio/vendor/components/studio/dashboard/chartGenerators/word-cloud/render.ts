@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, tooltipDiv, titleSnippet, crossFilterEmitSnippet, TEXT_BRIGHT, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, chartTextSnippet, titleSnippet, crossFilterEmitSnippet, measureLabel } from "../shared/theme";
 import { applySortOrder } from "../shared/dataOps";
 import type { ChartDataRow } from "../types";
 import type { WordCloudChartConfig } from "./types";
@@ -21,7 +21,7 @@ export function buildWordCloudCode(data: ChartDataRow[], cfg: WordCloudChartConf
   return `
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const data = ${JSON.stringify(data)};
 const key = ${JSON.stringify(key)};
@@ -91,9 +91,9 @@ texts
   .on("mouseover", function(event, d) {
     d3.select(this).attr("opacity", 1).style("text-decoration", "underline");
     texts.filter(function() { return this !== event.currentTarget; }).attr("opacity", 0.35);
-    showTip(\`<div style="font-weight:600;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px;margin-bottom:4px">\${d.text}</div>\${key}: <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(d.value)}</span>\`, event);
+    showTip({ title: d.text, rows: [{ label: measureName(key), value: d.value }] }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     texts.attr("opacity", 1).style("text-decoration", "none");
     hideTip();
@@ -118,6 +118,6 @@ window.addEventListener("message", function(e) {
   }
 });
 
-svg_.attr("role", "img").attr("aria-label", \`Word cloud of ${key} across \${nodes.length} words\`);
+svg_.attr("role", "img").attr("aria-label", \`Word cloud of ${measureLabel(cfg.measureLabels, key)} across \${nodes.length} words\`);
 `.trim();
 }

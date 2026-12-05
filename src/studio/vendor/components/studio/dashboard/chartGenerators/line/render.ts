@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, tooltipDiv, crossFilterEmitSnippet, TEXT_DIM, TEXT_BRIGHT, GRID_DASH, PANEL_BG, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, chartTextSnippet, crossFilterEmitSnippet, measureLabel, TEXT_DIM, TEXT_BRIGHT, GRID_DASH } from "../shared/theme";
 import { gridLinesSnippet } from "../shared/axis";
 import { resolveReferenceMarks, referenceMarksSnippet } from "../shared/referenceLines";
 import { computeMovingAverage, computeForecast, overlayLineSnippet, forecastOverlaySnippet } from "../shared/trend";
@@ -55,7 +55,7 @@ export function buildLineCode(data: ChartDataRow[], cfg: LineChartConfig): strin
       trendOverlaySnippet(
         trendFitOfData(data, k, cfg.trendLineModel ?? "linear", { intercept: cfg.trendLineIntercept, forward: cfg.trendLineForward, backward: cfg.trendLineBackward }),
         cfg.trendPerSeries ? trendPalette[keys.indexOf(k) % trendPalette.length] : "#f59e0b",
-        cfg.trendPerSeries ? `${k} trend` : "Trend",
+        cfg.trendPerSeries ? `${measureLabel(cfg.measureLabels, k)} trend` : "Trend",
         { equation: !!cfg.trendLineEquation, r2: !!cfg.trendLineR2 },
         i,
       ),
@@ -75,7 +75,7 @@ export function buildLineCode(data: ChartDataRow[], cfg: LineChartConfig): strin
   return `
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const data = ${JSON.stringify(data)};
 const keys = ${JSON.stringify(keys)};
@@ -124,6 +124,13 @@ const valueAt = (d, k) => {
   return empty ? (missingMode === "zero" ? 0 : NaN) : +raw;
 };
 const allVals = data.flatMap(d => keys.map(k => +d[k] || 0)).filter(v => !isNaN(v));
+// What the tooltip says about one point on the axis: every series' value there, by the series' name. A missing value is a dash, not a zero.
+const pointCard = name => {
+  const row = data.find(r => r.name === name) || {};
+  return { title: name, rows: keys.map((k, i) => { const v = valueAt(row, k); return { label: measureName(k), value: Number.isNaN(v) ? "–" : v, color: COLORS[i % COLORS.length] }; }) };
+};
+// The point of the svg at plot coordinates (px, py), where the page sees it.
+const pagePoint = (px, py) => { const box = svg.getBoundingClientRect(); return { clientX: box.left + marginLeft + px, clientY: box.top + marginTop + py }; };
 const yMin = d3.min(allVals) ?? 0;
 const yMax = d3.max(allVals) ?? 1;
 const yPad = (yMax - yMin) * 0.12 || 1;
@@ -234,21 +241,10 @@ keys.forEach((k, i) => {
       seriesG.selectAll(".interactive-mark")
         .filter(function() { return this !== event.currentTarget; })
         .attr("opacity", 0.2);
-      const row = data.find(r => r.name === d.name);
-      const rows = keys.map((kk, ii) =>
-        \`<span style="display:inline-flex;align-items:center;gap:5px">
-          <span style="width:8px;height:8px;border-radius:50%;background:\${COLORS[ii % COLORS.length]};display:inline-block"></span>
-          <span style="color:${TEXT_DIM}">\${kk}</span>
-          <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(+(row?.[kk] ?? 0))}</span>
-        </span>\`
-      ).join("<br/>");
-      showTip(
-        \`<div style="font-weight:600;margin-bottom:6px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${d.name}</div>\${rows}\`,
-        event
-      );
+      showTip(pointCard(d.name), event);
     })
     .on("mousemove", event => {
-      tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px");
+      placeTip(event);
     })
     .on("mouseout", function() {
       d3.select(this).attr("r", 3.5).attr("stroke-width", 1.5);
@@ -319,26 +315,8 @@ xAxisG.selectAll(".tick text")
     xAxisG.selectAll(".tick text").classed("selected-tick", false);
     d3.select(this).classed("selected-tick", true);
 
-    // build tooltip HTML
-    const rows = keys.map((kk, ii) =>
-      \`<span style="display:inline-flex;align-items:center;gap:5px">
-        <span style="width:8px;height:8px;border-radius:50%;background:\${COLORS[ii % COLORS.length]};display:inline-block"></span>
-        <span style="color:${TEXT_DIM}">\${kk}</span>
-        <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(+(row[kk] ?? 0))}</span>
-      </span>\`
-    ).join("<br/>");
-    const html = \`<div style="font-weight:600;margin-bottom:6px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${name}</div>\${rows}\`;
-
-    // Position tooltip above the data point (not at the axis label)
-    const firstVal = +row[keys[0]] || 0;
-    const dotSVGX = x(name) + marginLeft;   // SVG x in viewport
-    const dotSVGY = y(firstVal) + marginTop; // SVG y in viewport
-    const svgNode = d3.select(svg).node();
-    const pt = svgNode.createSVGPoint();
-    pt.x = dotSVGX;
-    pt.y = dotSVGY;
-    const screenPt = pt.matrixTransform(svgNode.getScreenCTM());
-    showTip(html, { clientX: screenPt.x, clientY: screenPt.y });
+    // the tooltip goes by the data point, not by the axis label
+    showTip(pointCard(name), pagePoint(x(name), y(+row[keys[0]] || 0)));
 
     // select point(s)
     selectedName = name;
@@ -380,25 +358,14 @@ d3.select(window).on("keydown.line", function(event) {
   const d = data[focusIdx];
   const cx = x(d.name), cy = y(+d[keys[0]] || 0);
   focusRing.attr("cx", cx).attr("cy", cy).style("opacity", 1);
-  const rows = keys.map((k, i) => \`<span style="color:\${COLORS[i % COLORS.length]}">\${k}</span>: \${fmt(+d[k] || 0)}\`).join("<br/>");
-  tip.html(\`<div style="font-weight:600;color:${TEXT_BRIGHT}">\${d.name}</div>\${rows}\`)
-    .style("opacity", 1)
-    .style("left", (cx + marginLeft + 14) + "px")
-    .style("top", (cy + marginTop - 40) + "px");
+  showTip(pointCard(d.name), pagePoint(cx, cy));
 });
 
 // ── legend ────────────────────────────────────────────────────────────────────
 if (keys.length > 1 && ${showLegend}) {
-  const leg = svg_.append("g").attr("transform", \`translate(\${marginLeft}, 10)\`);
-  keys.forEach((k, i) => {
-    const lg = leg.append("g").attr("transform", \`translate(\${i * 110}, 0)\`);
-    lg.append("line").attr("x1", 0).attr("y1", 5).attr("x2", 16).attr("y2", 5)
-      .attr("stroke", COLORS[i % COLORS.length]).attr("stroke-width", 2);
-    lg.append("circle").attr("cx", 8).attr("cy", 5).attr("r", 3)
-      .attr("fill", COLORS[i % COLORS.length]).attr("stroke", "#0f1117").attr("stroke-width", 1);
-    lg.append("text").attr("x", 20).attr("y", 9)
-      .style("font-size", fontSize + "px").style("fill", "${TEXT_DIM}").text(k);
-  });
+  legendRow(svg_.append("g").attr("transform", "translate(" + marginLeft + "," + (${title ? 22 : 0} + 12) + ")"),
+    keys.map((k, i) => ({ label: measureName(k), color: COLORS[i % COLORS.length], swatch: "line" })),
+    { maxWidth: Math.min(svgWidth, width) - marginLeft - 8 });
 }
 
 // ── export listener ───────────────────────────────────────────────────────────
@@ -419,7 +386,7 @@ window.addEventListener("message", function(e) {
     };
     const headers = ["name", ...keys];
     const rows = data.map(d => headers.map(h => escCsv(d[h] ?? '')).join(","));
-    navigator.clipboard.writeText([headers.map(escCsv).join(","), ...rows].join("\\n")).catch(() => {});
+    navigator.clipboard.writeText([headers.map(h => escCsv(measureName(h))).join(","), ...rows].join("\\n")).catch(() => {});
   }
 });
 

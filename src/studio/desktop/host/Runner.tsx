@@ -27,6 +27,7 @@ import type { DataHubCell, DataSource } from '@/lib/dataHub/types';
 import { pyenv } from '../../../infrastructure/pyenv/api';
 import { KernelClient } from '../platform/python/kernelClient';
 import { fsx, joinPath } from '../platform/fs';
+import { nativeClassicalJob, trainClassicalNatively } from './nativeClassical';
 
 /** The IDE tells the frame when the project's Python environment changes. */
 export const PYTHON_CHANGED_EVENT = 'dlway:python-changed';
@@ -228,6 +229,45 @@ export function Runner({ activeDataset, root }: { activeDataset: DataSource | nu
             const projectId = context?.projectId ?? getActiveProjectId();
             const sources = () => modelSources({ filename, datasetName, context });
             let trained = false;
+            const onMetrics = (metrics: unknown) => {
+                trained = true;
+                reportRunMetrics(metrics);
+                const report = metrics as { model?: unknown; algorithm?: unknown; seed?: unknown } | null;
+                if (!report?.model || typeof report.algorithm !== 'string' || !data || !projectId) return;
+                const s = sources();
+                const startedAt = getRunConsole().startedAt;
+                const endedAt = Date.now();
+                const algorithm = report.algorithm;
+                const seed = typeof report.seed === 'number' ? report.seed : null;
+                void recordClassicalRun({
+                    projectId,
+                    payload: report,
+                    records: data.records,
+                    name: s.graph?.name ?? algorithm.replace(/_/g, ' '),
+                    inputs: [s.graph?.id, s.dataset?.id, s.version?.id].filter((id): id is string => !!id),
+                    targetColumn: s.targetColumn ?? undefined,
+                }).then((result) => {
+                    if (result.model) recordClassicalTraining({ model: result.model, algorithm, seed, evaluations: result.evaluations, startedAt, endedAt }, { filename, datasetName, context });
+                    append(`[info] ${result.message}`);
+                });
+            };
+
+            // A classical model from the Builder trains natively, with the same result as the script (nativeClassical.ts).
+            const native = data ? nativeClassicalJob(code, extras) : null;
+            if (native && data) {
+                const at = performance.now();
+                try {
+                    const report = await trainClassicalNatively(native, data);
+                    append(`[info] Trained natively (${native.algorithm.replace(/_/g, ' ')}) in ${Math.round(performance.now() - at)} ms: the same model the website's script trains.`);
+                    onMetrics(report);
+                    finish();
+                    if (trained) noteActivity(projectId, 'train', `Trained a model (${filename})`);
+                    append('─── Run complete ───');
+                    return;
+                } catch (error) {
+                    append(`[info] Native training was not possible (${error instanceof Error ? error.message : String(error)}); running the script instead.`);
+                }
+            }
 
             runCode(
                 preambleFor(data) + start + bundleForWorker(code, filename, { [filename]: code }),
@@ -238,28 +278,7 @@ export function Runner({ activeDataset, root }: { activeDataset: DataSource | nu
                     },
                     onError: (text) => append(`[error] ${text}`),
                     onRunInfo: (info) => reportRunInfo(info),
-                    onMetrics: (metrics) => {
-                        trained = true;
-                        reportRunMetrics(metrics);
-                        const report = metrics as { model?: unknown; algorithm?: unknown; seed?: unknown } | null;
-                        if (!report?.model || typeof report.algorithm !== 'string' || !data || !projectId) return;
-                        const s = sources();
-                        const startedAt = getRunConsole().startedAt;
-                        const endedAt = Date.now();
-                        const algorithm = report.algorithm;
-                        const seed = typeof report.seed === 'number' ? report.seed : null;
-                        void recordClassicalRun({
-                            projectId,
-                            payload: report,
-                            records: data.records,
-                            name: s.graph?.name ?? algorithm.replace(/_/g, ' '),
-                            inputs: [s.graph?.id, s.dataset?.id, s.version?.id].filter((id): id is string => !!id),
-                            targetColumn: s.targetColumn ?? undefined,
-                        }).then((result) => {
-                            if (result.model) recordClassicalTraining({ model: result.model, algorithm, seed, evaluations: result.evaluations, startedAt, endedAt }, { filename, datasetName, context });
-                            append(`[info] ${result.message}`);
-                        });
-                    },
+                    onMetrics,
                     // No project folder access yet: the trained model is kept in the Studio's storage.
                     captureModelArtifacts: true,
                     onModelArtifact: ({ name, artifact }) => {

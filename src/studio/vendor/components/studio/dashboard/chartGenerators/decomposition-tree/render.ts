@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, tooltipDiv, titleSnippet, TEXT_DIM, TEXT_BRIGHT, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, chartTextSnippet, titleSnippet, TEXT_DIM, TEXT_BRIGHT } from "../shared/theme";
 import type { ChartDataRow } from "../types";
 import type { DecompositionTreeChartConfig } from "./types";
 
@@ -12,7 +12,7 @@ export function buildDecompositionTreeCode(data: ChartDataRow[], cfg: Decomposit
   return `
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const data = ${JSON.stringify(data)};
 const key = ${JSON.stringify(key)};
@@ -71,9 +71,9 @@ ${showTooltip ? `
     leaf.style("opacity", dd => dd.name === d.name ? 1 : 0.3);
     links.style("opacity", dd => dd.name === d.name ? 1 : 0.12);
     const pct = ((Math.abs(d.v) / total) * 100).toFixed(1);
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${d.name}</div><span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(d.v)}</span> <span style="color:${TEXT_DIM}">(\${pct}% of total)</span>\`, event);
+    showTip({ title: d.name, rows: [{ label: measureName(key), value: d.v }, { label: "Share of total", value: pct + "%" }] }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     leaf.style("opacity", 1); links.style("opacity", 0.5);
     hideTip();

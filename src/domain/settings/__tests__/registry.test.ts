@@ -37,9 +37,9 @@ describe('settings registry', () => {
         }
     });
 
-    it('search finds an Advanced setting by keyword ("thermal" → PyTorch)', () => {
-        const hits = searchSettings('thermal');
-        expect(hits.map((h) => h.id)).toContain('pytorch');
+    it('search finds an Advanced setting by keyword ("hooks" → Hooks)', () => {
+        const hits = searchSettings('on save');
+        expect(hits.map((h) => h.id)).toContain('hooks');
     });
 
     it('search finds providers by old section name ("api key")', () => {

@@ -1,8 +1,7 @@
 // Adapter for the AutoML module — the only place that talks to Tauri for
-// automl_* commands. Running a search (native's `ml_studio_hpo`, or a
-// generated FLAML/auto-sklearn/H2O script via the module job runner)
-// happens from the panel, reusing the ML Studio adapter / `useModuleJob`
-// respectively — not through this repository.
+// automl_* commands. Running a search (a generated FLAML/auto-sklearn/H2O
+// script via the module job runner) happens from the panel through
+// `useModuleJob`, not through this repository.
 
 import { invoke } from '../../tauri_bridge';
 import type { AutoMlCapabilities, AutoMlConfig, AutoMlRun, IAutoMlRepository, LeaderboardEntry } from '../../domain/modules/automl';
@@ -22,9 +21,6 @@ export const automlRepository: IAutoMlRepository = {
     },
     writeScript(root: string, runId: string, code: string): Promise<string> {
         return invoke<string>('automl_write_script', { root, runId, code });
-    },
-    readNativeHpoResults(root: string): Promise<LeaderboardEntry[]> {
-        return invoke<LeaderboardEntry[]>('automl_read_native_hpo_results', { root });
     },
     readGenericLeaderboard(path: string): Promise<LeaderboardEntry[]> {
         return invoke<LeaderboardEntry[]>('automl_read_generic_leaderboard', { path });

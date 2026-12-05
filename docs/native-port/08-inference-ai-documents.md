@@ -49,6 +49,34 @@ happen in native code, on the GPU where it helps.
 | 6 | Local model via Ollama | Research and the AI settings list Ollama models; a chat answer arrives (first real AI answer test, listed as untested so far) |
 | 7 | docx/HTML (optional) | — |
 
+## State on 4 December (evening)
+
+- **Step 1 done.** `domain/infer/runtime.rs` downloads ONNX Runtime 1.24.4 once into `<DLWAY home>/runtime/` from
+  Microsoft's PyPI wheel, pinned by SHA-256 (Windows: the DirectML build, which also has the CPU provider; Linux: the
+  CPU build), and loads it with `ort` (`load-dynamic`, nothing bundled). `domain/infer/onnx.rs` reads the features from
+  an engine query in Arrow batches, runs the model (DirectML first, CPU as fallback, or as asked) and writes
+  `row_index`, `prediction` and `p_<class>` (the runner's `predict.py` columns) to a new engine table through a second
+  connection. Commands `infer_runtime`, `infer_runtime_install`, `infer_score` (the model must be in a folder the
+  Studio may read). Checked in the real window (debug build): the Iris run from plan 02, exported to ONNX, scored
+  1,000,000 rows; largest difference from the runner's PyTorch predictions 3.6e-7, no label differs. Time: 2.5 s on
+  DirectML (RTX 3050), 3.3 s on the CPU, against 29 s for `predict.py` on the CPU (with Python's start-up). First use
+  adds the 25 MB download (about 9 s here).
+- **Step 2 done, with one finding.** `domain/infer/embed.rs`: Hugging Face's `tokenizers` crate reads the model's own
+  `tokenizer.json` (padding to the longest text, truncation at `model_max_length`, as transformers.js does), ONNX
+  Runtime runs the same ONNX file transformers.js picks for a dtype, then mean pooling over the attention mask and L2
+  normalisation. Models download once into `<DLWAY home>/models/<owner>/<name>/`. Commands `infer_embed` (texts in,
+  vectors out) and `infer_embed_table` (a text column of an engine query into a table `row_index, embedding FLOAT[]`).
+  Real window, `Xenova/all-MiniLM-L6-v2`, 100 varied sentences (accents, emoji, numbers, a long one) against the page's
+  own `transformersRuntime`: **fp32: worst cosine 0.9999999999996** on the CPU and on DirectML. **q8 (the page's
+  WebAssembly default, `model_quantized.onnx`): worst 0.9939, mean 0.9963**: the same file, but native ONNX Runtime's
+  integer kernels round differently from the WebAssembly build's, so quantized vectors are close, not equal. Since the
+  Studio already treats the dtype as part of a vector space (`encoderKey`), native embedding should default to fp32 and
+  keep q8 vectors apart from page-made ones. Time (debug build): 100,000 sentences on DirectML 68 s (≈ 1,500 a second);
+  10,000 on the CPU 23 s; the page did 100 in 1–2 s.
+- The runner exports `model.onnx` only when the `onnx` package is in the environment; DLWAY's base preset has it, a
+  person's own environment may not (the check above exported it from the run's weights).
+- CUDA through ONNX Runtime is not used: DirectML covers NVIDIA, AMD and Intel GPUs without the CUDA libraries.
+
 ## Risks
 
 - **Bundle size.** The ONNX Runtime with CUDA is large. Ship the CPU and DirectML builds, and download the CUDA

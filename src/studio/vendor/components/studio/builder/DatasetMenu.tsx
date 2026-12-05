@@ -46,7 +46,7 @@ export function DatasetMenu({ sources, activeId, onChange, onOpenDataHub }: Data
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={active ? `Dataset: ${active.name}` : "Dataset: none"} className={cn(PILL, "max-w-[300px]")}>
+        <button type="button" aria-label={active ? `Dataset: ${active.name}` : "Dataset: none"} className={cn(PILL, "max-w-[300px] overflow-hidden")}>
           <Dot tone={!active ? "neutral" : active.access === "cursor" ? "warn" : "success"} />
           {active ? (
             <>

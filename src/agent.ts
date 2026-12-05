@@ -817,7 +817,9 @@ export async function sendAgentMessage(
             ollama_url: routingOllamaUrl
         });
 
-        if (routingProvider === 'ollama') {
+        // Shown until the first tokens arrive, which replace it (appended to it, a short reply was kept behind it).
+        const loadingNote = routingProvider === 'ollama';
+        if (loadingNote) {
             store.getState().updateLastAgentMessage?.(
                 `⏳ *Loading **${routingModel}** on local Ollama — first reply can take 1–2 min while the model loads…*`,
             );
@@ -866,9 +868,11 @@ export async function sendAgentMessage(
             try {
                 const chunk = await invoke<string>('chat_stream_drain');
                 if (chunk && !isAgentRunAborted()) {
+                    const first = !streamedAny;
                     streamedAny = true;
                     bumpAgentRunActivity();
-                    store.getState().appendLastAgentMessage?.(chunk);
+                    if (first && loadingNote) store.getState().updateLastAgentMessage?.(chunk);
+                    else store.getState().appendLastAgentMessage?.(chunk);
                 }
             } catch { /* backend busy */ }
             finally { pollBusy = false; }
@@ -876,19 +880,50 @@ export async function sendAgentMessage(
         const streamTimer = setInterval(drainOnce, 50);
         registerStreamPollTimer(streamTimer);
 
+        // Tools the backend's loop asks the window to run (local Ollama models: src/application/agent/windowTools.ts).
+        const [{ drainWindowTools, answerWindowTool }, { askToRun }] = await Promise.all([
+            import('./application/agent/windowTools'),
+            import('./application/studio/studioAgentTools'),
+        ]);
+        const runInWindow = async (name: string, args: Record<string, unknown>, callId: string): Promise<string> => {
+            const { addAgentStep, updateAgentStepStatus } = store.getState();
+            addAgentStep(name, 'other', args, callId);
+            updateAgentStepStatus(name, 'running', 'Executing...', undefined, callId);
+            const ctx: ToolContext = {
+                activeRoot: store.getState().activeRoot || '',
+                activeFile: store.getState().activeEditorPath || '',
+                agentMode: store.getState().agentMode || 'Agent',
+            };
+            const { content } = await executeToolCall({ id: callId, name, arguments: args }, ctx);
+            const ok = !/^(Error:|Tool execution error:|Tool not found:)/.test(content);
+            updateAgentStepStatus(name, ok ? 'success' : 'error', content, formatToolSummary(name, args, content), callId);
+            return content;
+        };
+        const notRun = (name: string, args: Record<string, unknown>, callId: string, why: string) => {
+            const { addAgentStep, updateAgentStepStatus } = store.getState();
+            addAgentStep(name, 'other', args, callId);
+            updateAgentStepStatus(name, 'error', why, why, callId);
+        };
+        const windowToolDeps = { run: runInWindow, ask: askToRun, answer: answerWindowTool, activity: bumpAgentRunActivity, notRun };
+        const toolTimer = setInterval(() => {
+            if (!isAgentRunAborted()) void drainWindowTools(windowToolDeps);
+        }, 200);
+
         let finalText = '';
         try {
             finalText = (await Promise.race([fullCall, fullTimeout])) as string;
         } finally {
+            clearInterval(toolTimer);
             clearStreamPollTimer();
             stopAgentRunWatchdog();
             if (!isAgentRunAborted()) await drainOnce(); // flush any tail tokens
         }
-        // Fallback / reconcile: if nothing streamed (non-streaming provider or a
-        // dropped buffer), write the authoritative final text from the call.
+        // Reconcile: write the authoritative final text from the call: when nothing streamed (non-streaming provider or a
+        // dropped buffer), and also when something did, since the backend's final `ai-content` event can replace the
+        // streamed text before the last poll above appends the buffer's tail to it again (the reply's last token twice).
         const ft = typeof finalText === 'string' ? finalText.trim() : '';
         const streamed = store.getState().agentMessages.at(-1)?.content?.trim() ?? '';
-        if (!streamedAny && ft && !isAgentRunAborted()) {
+        if (ft && !isAgentRunAborted()) {
             const { cleanAgentContent, shouldReplaceAgentContent } = await import('./domain/agent/cleanAgentContent');
             const cleaned = cleanAgentContent(ft);
             const last = store.getState().agentMessages.at(-1);

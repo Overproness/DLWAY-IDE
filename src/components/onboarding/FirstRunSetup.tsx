@@ -1,11 +1,11 @@
 // The first-run setup (docs/native-port/15 item 8): look and keys, AI (local Ollama, a cloud key, or none), Python,
 // Git, then New Project / Open Folder. Every step can be skipped; "DLWAY: Run First-Time Setup" opens it again.
 import React, { useCallback, useEffect, useState } from 'react';
-import { invoke } from '../../tauri_bridge';
 import { useStore } from '../../store';
 import { applyColorTheme, getCurrentColorThemeId } from '../../application/theme/themeService';
 import { getKeymapPreset, KEYMAP_PRESETS, setKeymapPreset, type KeymapPreset } from '../../application/keybindings/keybindingService';
 import { pyenv, type PyEnvironment } from '../../infrastructure/pyenv/api';
+import { gitInfo, ollamaModels as listOllamaModels, ollamaRunning, saveProviderKey, type GitInfo } from '../../infrastructure/onboarding/setupRepository';
 import {
     aiSkipped,
     CLOUD_PROVIDERS,
@@ -27,13 +27,6 @@ const STEPS: { id: Step; label: string }[] = [
 ];
 
 type AiChoice = 'ollama' | 'cloud' | 'none';
-interface GitInfo {
-    found: boolean;
-    path?: string;
-    version?: string | null;
-    own?: boolean;
-    downloading?: boolean;
-}
 
 const run = (id: string) => (window as any).executeCommand?.(id);
 const external = (url: string) => window.open(url, '_blank', 'noopener,noreferrer');
@@ -71,9 +64,9 @@ const FirstRunSetup: React.FC = () => {
     const checkOllama = useCallback(async () => {
         setOllamaUp(null);
         try {
-            const up = await invoke<boolean>('check_ollama_status');
+            const up = await ollamaRunning();
             setOllamaUp(up);
-            const models = up ? await invoke<string[]>('list_provider_models', { provider: 'ollama' }).catch(() => []) : [];
+            const models = up ? await listOllamaModels().catch(() => [] as string[]) : [];
             setOllamaModels(models);
             setOllamaModel((current) => current || models[0] || '');
             // With no local model and no Ollama, "no AI" is the honest starting choice.
@@ -90,7 +83,7 @@ const FirstRunSetup: React.FC = () => {
 
     const checkGit = useCallback(async () => {
         setGit(null);
-        setGit(await invoke<GitInfo>('ide_git_info').catch(() => ({ found: false })));
+        setGit(await gitInfo().catch((): GitInfo => ({ found: false })));
     }, []);
 
     useEffect(() => {
@@ -101,12 +94,14 @@ const FirstRunSetup: React.FC = () => {
         return () => window.removeEventListener(OLLAMA_SETUP_CLOSED_EVENT, recheck);
     }, [open, checkOllama]);
 
+    // Everything is looked up as soon as the setup opens (finding Python takes a few seconds), so the later steps
+    // are usually ready when the person reaches them.
     useEffect(() => {
         if (!open) return;
-        if (step === 'ai' && ollamaUp === null) void checkOllama();
-        if (step === 'python' && pythons === null) void checkPython();
-        if (step === 'git' && git === null) void checkGit();
-    }, [open, step, ollamaUp, pythons, git, checkOllama, checkPython, checkGit]);
+        void checkOllama();
+        void checkPython();
+        void checkGit();
+    }, [open, checkOllama, checkPython, checkGit]);
 
     const close = () => {
         markFirstRunDone();
@@ -150,8 +145,7 @@ const FirstRunSetup: React.FC = () => {
             return false;
         }
         try {
-            // Into the system keychain (Rust: domain/services/ai_keys.rs), never the page's storage.
-            await invoke('save_api_key', { key: chosen.keyName, value: key.trim() });
+            await saveProviderKey(chosen.keyName, key.trim());
         } catch (error) {
             setAiNote(`The key was not saved: ${error instanceof Error ? error.message : String(error)}`);
             return false;

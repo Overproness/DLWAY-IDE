@@ -122,6 +122,17 @@ pub async fn pyenv_gpu() -> Result<Option<Gpu>, String> {
     tauri::async_runtime::spawn_blocking(crate::domain::pyenv::gpu::info).await.map_err(|e| e.to_string())
 }
 
+/// An AMD Radeon GPU's name (for PyTorch's ROCm build), or null. Asked once: the adapters do not change while DLWAY runs.
+#[tauri::command]
+pub async fn pyenv_amd_gpu() -> Result<Option<String>, String> {
+    static AMD: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    if let Some(known) = AMD.get() {
+        return Ok(known.clone());
+    }
+    let found = tauri::async_runtime::spawn_blocking(crate::domain::pyenv::gpu::amd).await.map_err(|e| e.to_string())?;
+    Ok(AMD.get_or_init(|| found).clone())
+}
+
 #[tauri::command]
 pub async fn pyenv_env_list(root: Option<String>) -> Result<Vec<Environment>, String> {
     // The environments inside an untrusted folder are not listed: listing one starts its interpreter.
@@ -266,11 +277,12 @@ pub async fn pyenv_install_requirements(app: AppHandle, job_id: String, root: Op
     ops::install_requirements(&ctx, &env, Path::new(&file)).await
 }
 
-/// Installs PyTorch: `auto` (the GPU build when an NVIDIA GPU is found), `cuda` or `cpu`. Returns whether CUDA wheels were used.
+/// Installs PyTorch: `auto` (the GPU build when an NVIDIA GPU is found), `cuda`, `cpu` or `rocm` (an AMD GPU). Returns
+/// whether GPU wheels were used.
 #[tauri::command]
 pub async fn pyenv_install_torch(app: AppHandle, job_id: String, root: Option<String>, python: Option<String>, mode: String) -> Result<bool, String> {
-    if !matches!(mode.as_str(), "auto" | "cuda" | "cpu") {
-        return Err("PyTorch must be auto, cuda or cpu.".to_string());
+    if !matches!(mode.as_str(), "auto" | "cuda" | "cpu" | "rocm") {
+        return Err("PyTorch must be auto, cuda, cpu or rocm.".to_string());
     }
     require_trusted(root.as_deref())?;
     let env = env_for(root.as_deref(), python.as_deref())?;

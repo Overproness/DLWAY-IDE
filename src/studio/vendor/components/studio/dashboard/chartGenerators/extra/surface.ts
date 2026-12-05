@@ -59,7 +59,7 @@ g.append("g").attr("class", "axis axis-y").call(d3.axisLeft(y).ticks(5).tickForm
 g.append("text").attr("class", "axis-title").attr("x", w / 2).attr("y", h + 34).attr("text-anchor", "middle").style("font-size", fontSize + "px").style("fill", "${TEXT_DIM}").text(${JSON.stringify(cfg.xAxisTitle?.trim() || cfg.measureKeys[0])});
 g.append("text").attr("class", "axis-title").attr("transform", "rotate(-90)").attr("x", -h / 2).attr("y", -42).attr("text-anchor", "middle").style("font-size", fontSize + "px").style("fill", "${TEXT_DIM}").text(${JSON.stringify(cfg.yAxisTitle?.trim() || cfg.measureKeys[1])});
 ${exportSnippet("contour-chart.svg", `"row", "column", "value"`, "values.flatMap((row, r) => row.map((v, c) => [r, c, v]))")}
-svg_.attr("role", "img").attr("aria-label", "Contour chart of " + keyY + " against " + keyX + (grid.kind === "density" ? ", by density of points" : ", by height"));
+svg_.attr("role", "img").attr("aria-label", "Contour chart of " + measureName(keyY) + " against " + measureName(keyX) + (grid.kind === "density" ? ", by density of points" : ", by height"));
 `.trim();
 }
 
@@ -100,9 +100,9 @@ const draw = () => {
     .attr("fill", COLORS[0]).attr("fill-opacity", q => (0.2 + 0.7 * (q.v - grid.min) / zspan) * ${op}).attr("stroke", "${BORDER}").attr("stroke-width", 0.5);
   const o = corner(0, 0), px = corner(1, 0), py = corner(0, 1);
   g.append("text").attr("class", "surface-axis").attr("x", (o.x + px.x) / 2).attr("y", (o.y + px.y) / 2 + 16).attr("text-anchor", "middle").style("font-size", fontSize + "px").style("fill", "${TEXT_DIM}")
-    .text(keyX + " " + fmt(grid.xMin) + " – " + fmt(grid.xMax));
+    .text(measureName(keyX) + " " + fmt(grid.xMin) + " – " + fmt(grid.xMax));
   g.append("text").attr("class", "surface-axis").attr("x", (o.x + py.x) / 2 - 12).attr("y", (o.y + py.y) / 2).attr("text-anchor", "end").style("font-size", fontSize + "px").style("fill", "${TEXT_DIM}")
-    .text(keyY + " " + fmt(grid.yMin) + " – " + fmt(grid.yMax));
+    .text(measureName(keyY) + " " + fmt(grid.yMin) + " – " + fmt(grid.yMax));
   g.append("text").attr("class", "surface-range").attr("x", 10).attr("y", svgHeight - 8).style("font-size", (fontSize - 1) + "px").style("fill", "${TEXT_DIM}")
     .text((grid.kind === "density" ? "Density" : "Height") + " " + fmt(grid.min) + " – " + fmt(grid.max) + " · drag to turn");
 };
@@ -120,6 +120,6 @@ svg_.style("cursor", "grab")
   .on("mouseup.rotate", () => { dragging = null; })
   .on("mouseleave.rotate", () => { dragging = null; });
 ${exportSnippet("surface-chart.svg", `"row", "column", "value"`, "values.flatMap((row, r) => row.map((v, c) => [r, c, v]))")}
-svg_.attr("role", "img").attr("aria-label", "Surface chart of " + keyY + " against " + keyX + ", drag to rotate");
+svg_.attr("role", "img").attr("aria-label", "Surface chart of " + measureName(keyY) + " against " + measureName(keyX) + ", drag to rotate");
 `.trim();
 }

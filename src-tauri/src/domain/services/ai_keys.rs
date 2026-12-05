@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 
-use crate::domain::studio::secrets::{Keychain, SecretStore};
+use crate::domain::studio::secrets::{SecretStore, SystemStore};
 
 /// Names whose value is a key, checked when the page asks what is saved.
 pub const KNOWN_SECRETS: &[&str] = &[
@@ -196,13 +196,13 @@ impl<'a> AiKeys<'a> {
 
 /// The app's keys: the system keychain and the app's config folder.
 pub fn app_keys(config_dir: &Path, run: impl FnOnce(&AiKeys) -> Value) -> Value {
-    let keychain = Keychain;
+    let keychain = SystemStore::new();
     run(&AiKeys::new(&keychain, config_dir))
 }
 
 /// A provider's key for Rust code, from the keychain (or the old environment variable).
 pub fn provider_secret(config_dir: Option<&Path>, provider: &str) -> Option<String> {
-    let keychain = Keychain;
+    let keychain = SystemStore::new();
     let dir = config_dir.map(Path::to_path_buf).unwrap_or_else(std::env::temp_dir);
     AiKeys::new(&keychain, &dir).secret(&provider_key_name(provider))
 }

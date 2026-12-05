@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, rowLabelSnippet, tooltipDiv, titleSnippet, crossFilterEmitSnippet, TEXT_BRIGHT, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, rowLabelSnippet, chartTextSnippet, titleSnippet, crossFilterEmitSnippet, TEXT_BRIGHT } from "../shared/theme";
 import { applySortOrder } from "../shared/dataOps";
 import type { ChartDataRow } from "../types";
 import type { PackedBubbleChartConfig } from "./types";
@@ -21,7 +21,7 @@ export function buildPackedBubbleCode(data: ChartDataRow[], cfg: PackedBubbleCha
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
 ${rowLabelSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const data = ${JSON.stringify(data)};
 const key = ${JSON.stringify(key)};
@@ -75,11 +75,9 @@ nodes
     d3.select(this).select("circle").attr("opacity", 1).attr("stroke", "${TEXT_BRIGHT}").attr("stroke-width", 2);
     nodes.filter(function() { return this !== event.currentTarget; }).select("circle").attr("opacity", 0.3);
     const pct = ((d.data.v / total) * 100).toFixed(1);
-    const colorLine = keyColor ? \`<br/><span style="opacity:.7">\${keyColor}</span>: \${d.data.color}\` : "";
-    const nameLine = rowLabel(d.data.name) ? \`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${rowLabel(d.data.name)}</div>\` : "";
-    showTip(\`\${nameLine}<span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(d.data.v)}</span> (\${pct}%)\${colorLine}\`, event);
+    showTip({ title: rowLabel(d.data.name), rows: [{ label: measureName(key), value: d.data.v }, { label: "Share", value: pct + "%" }].concat(keyColor ? [{ label: measureName(keyColor), value: d.data.color }] : []) }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     nodes.select("circle").attr("opacity", ${op}).attr("stroke", "#0f1117").attr("stroke-width", 1.5);
     hideTip();

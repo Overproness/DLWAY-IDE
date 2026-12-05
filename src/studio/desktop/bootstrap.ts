@@ -3,6 +3,7 @@ import { installApiRouter } from './api/router';
 import { registerAiRoutes } from './api/ai';
 import { registerDatabaseRoutes } from './api/database';
 import { registerKaggleRoutes } from './api/kaggle';
+import { registerHuggingFaceRoutes } from './api/huggingface';
 import { hostIde } from './bridge';
 import { installDownloadCapture } from './platform/downloads';
 import { guardFileDrop } from '../../infrastructure/dnd/guardFileDrop';
@@ -27,6 +28,7 @@ installDownloadCapture();
 installPythonWorker();
 installApiRouter();
 registerKaggleRoutes();
+registerHuggingFaceRoutes();
 registerDatabaseRoutes();
 registerAiRoutes();
 // The Studio's AI uses the IDE's AI set-up (docs/native-port/14 step 1); its keys stay in the system keychain (13 step 3).

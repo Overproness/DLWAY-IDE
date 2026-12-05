@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, tooltipDiv, titleSnippet, TEXT_DIM, TEXT_BRIGHT, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, chartTextSnippet, titleSnippet, TEXT_DIM, TEXT_BRIGHT } from "../shared/theme";
 import type { ChartDataRow } from "../types";
 import type { GaugeChartConfig } from "./types";
 
@@ -15,7 +15,7 @@ export function buildGaugeCode(data: ChartDataRow[], cfg: GaugeChartConfig): str
   return `
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const data = ${JSON.stringify(data)};
 const keyValue = ${JSON.stringify(keyValue)};
@@ -56,9 +56,9 @@ g.append("text").attr("text-anchor", "middle").attr("y", 16)
 
 ${showTooltip ? `
 fg.on("mouseover", function(event) {
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">${keyValue}</div><span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(total)}</span> <span style="color:${TEXT_DIM}">of \${fmt(target)} target (\${(pct*100).toFixed(1)}%)</span>\`, event);
+    showTip({ title: measureName(${JSON.stringify(keyValue)}), rows: [{ label: "Value", value: total }, { label: "Target", value: target }, { label: "Progress", value: (pct * 100).toFixed(1) + "%" }] }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", hideTip);` : ""}
 
 window.addEventListener("message", function(e) {
@@ -74,6 +74,6 @@ window.addEventListener("message", function(e) {
   }
 });
 
-svg_.attr("role", "img").attr("aria-label", \`Gauge showing ${keyValue} at \${(rawPct*100).toFixed(0)}% of target\`);
+svg_.attr("role", "img").attr("aria-label", \`Gauge showing \${measureName(${JSON.stringify(keyValue)})} at \${(rawPct*100).toFixed(0)}% of target\`);
 `.trim();
 }

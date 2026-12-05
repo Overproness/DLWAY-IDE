@@ -34,6 +34,7 @@ import { writeProjectZip, type ZipPlan } from "@/lib/portable/zip";
 import { accessProjectFolder, NO_FOLDER_SUPPORT } from "@/lib/pipelines/portability/projectFolder";
 import { getActiveProject, getAsset, noteActivity } from "@/lib/project-store";
 import type { SharedDataset } from "@/components/studio/builder/types";
+import { nonNumericInputs, textColumnsMessage, textReading } from "@/components/studio/builder/datasetHints";
 import { cn } from "@/lib/utils";
 import { formatBytes, plural } from "../datahub/ui/format";
 import { HubButton, Segmented } from "../datahub/ui/hub";
@@ -123,6 +124,10 @@ export function ExportPortableDialog({ intent = "export", open, onOpenChange, de
   const ready = check?.kind === "ready";
   const available: Record<Format, boolean> = { script: ready, notebook: ready, keras: !!design && !!dataset && check?.kind !== "stop", node: !!design && !!dataset && check?.kind !== "stop", model: trained.length > 0, onnx: kept.length > 0, project: ready };
   const format: Format | null = desktop ? (ready ? "project" : null) : available[chosenFormat] ? chosenFormat : (FORMATS.find((entry) => available[entry.value])?.value ?? null);
+  // What is exported trains the way its code is written (Keras in Python, the rest as the browser does): said when a column of text would not be read as it is.
+  const reading = open && design && format && format !== "model" && format !== "onnx" ? textReading(design.graph.nodes, format === "keras" ? "remote" : "browser") : null;
+  const textColumns = reading && design && dataset ? nonNumericInputs(dataset, design.graph.nodes) : [];
+  const textWarning = reading && textColumns.length > 0 ? textColumnsMessage(textColumns, reading) : null;
   // Which formats can carry (or are made from) a run's weights.
   const weightRuns = format === "onnx" ? kept : format === "keras" && kerasRefusal ? [] : format === "script" || format === "notebook" || format === "keras" || format === "model" ? trained : [];
   const weights = weightRuns.find((run) => run.id === weightsRun) ?? (format === "model" || format === "onnx" ? weightRuns[0] : undefined);
@@ -399,6 +404,9 @@ export function ExportPortableDialog({ intent = "export", open, onOpenChange, de
               <input type="checkbox" checked={includeData} onChange={(event) => setIncludeData(event.target.checked)} className="h-3.5 w-3.5 accent-[hsl(var(--primary))]" />
               Include the data
             </label>
+          )}
+          {textWarning && phase.kind === "idle" && (
+            <Notice title="Not every input is a number" tone="warn">{textWarning}</Notice>
           )}
           {check?.kind === "ready" && phase.kind === "idle" && (
             <>

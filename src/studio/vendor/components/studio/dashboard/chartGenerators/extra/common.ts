@@ -1,7 +1,7 @@
 // Shared pieces of the chart types in this folder (radar, lollipop, sankey, calendar …): the page set-up, the tooltip and the click/right-click
 // behaviour every chart has, written once so each chart file only describes its marks. The code returned is the same kind of script every other
 // generator makes — it runs in the dashboard's sandboxed frame, where `d3`, `svg`, `width` and `height` exist.
-import { paletteSnippet, fmtSnippet, tooltipDiv, titleSnippet, crossFilterEmitSnippet, TEXT_DIM, TEXT_BRIGHT, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, chartTextSnippet, titleSnippet, crossFilterEmitSnippet, TEXT_DIM, TEXT_BRIGHT } from "../shared/theme";
 import { buildFmtSnippet, isDefaultFormat } from "../shared/format";
 import type { CartesianFrameOptions } from "../shared/cartesian";
 import type { VisualChartConfig } from "../types";
@@ -16,13 +16,12 @@ export function interactionSnippet(cfg: VisualChartConfig): string {
   const showTooltip = cfg.showTooltip ?? true;
   return `
 ${crossFilterEmitSnippet(cfg.rawGroupByField, cfg.widgetId, cfg.urlAction)}
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const tipHtml = (title, rows) => '<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">' + esc(title) + '</div>' +
-  rows.map(r => '<div><span style="color:${TEXT_DIM}">' + esc(r[0]) + '</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">' + esc(r[1]) + '</span></div>').join("");
+// [label, value] rows; a label that is a measure's key is shown by its name.
+const tipHtml = (title, rows) => tipCard({ title, rows: rows.map(r => ({ label: measureName(r[0]), value: r[1] })) });
 ${showTooltip ? `
 const hover = (sel, html) => sel
   .on("mouseover.tip", (event, d) => showTip(html(d), event))
-  .on("mousemove.tip", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove.tip", event => placeTip(event))
   .on("mouseout.tip", () => hideTip());` : "const hover = sel => sel;"}
 let selectedName = null;
 // A click picks (or drops) one name and cross-filters by it; a right click drills through. Marks that are lines are faded instead of outlined.
@@ -54,7 +53,7 @@ export function plainFrame(cfg: VisualChartConfig, opts: { minWidth?: number; mi
   return `
 ${paletteSnippet(cfg.palette)}
 ${fmtCode(cfg)}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 const fontSize = ${cfg.fontSize ?? 10};
 const svgWidth = Math.max(width, ${opts.minWidth ?? 260});
 const svgHeight = Math.max(height, ${opts.minHeight ?? 200});
@@ -70,6 +69,7 @@ ${interactionSnippet(cfg)}`.trim();
 export function frameOptions(cfg: VisualChartConfig, own: Pick<CartesianFrameOptions, "valueDomain"> & Partial<CartesianFrameOptions>): CartesianFrameOptions {
   return {
     showTooltip: cfg.showTooltip ?? true,
+    measureLabels: cfg.measureLabels,
     title: cfg.title,
     fontSize: cfg.fontSize,
     xAxisTitle: cfg.xAxisTitle,
@@ -88,7 +88,8 @@ export function frameOptions(cfg: VisualChartConfig, own: Pick<CartesianFrameOpt
   };
 }
 
-/** Message handlers that save the chart as an svg and copy its table as csv. `rows` is an expression for an array of arrays; `header` for the first row. */
+/** Message handlers that save the chart as an svg and copy its table as csv. `rows` is an expression for an array of arrays; `header` for the cells of the
+ *  first row (a measure's key among them is written as its name). */
 export function exportSnippet(file: string, header: string, rows: string): string {
   return `
 window.addEventListener("message", function (e) {
@@ -101,24 +102,19 @@ window.addEventListener("message", function (e) {
   }
   if (e.data === "export-csv") {
     const csvCell = v => { let s = String(v ?? ""); if (/^[=+\\-@]/.test(s)) s = "'" + s; return /[",\\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const table = [${header}].concat(${rows});
+    const table = [[${header}].map(measureName)].concat(${rows});
     navigator.clipboard.writeText(table.map(r => r.map(csvCell).join(",")).join("\\n")).catch(() => {});
   }
 });`.trim();
 }
 
-/** A swatch legend across the top, one entry per series; nothing for a single series. */
+/** A swatch legend across the top, one entry per series, that never runs past the visible width (theme.ts legendRow); nothing for a single series. */
 export function legendCode(keysExpr = "keys", yExpr = "titleH + 4"): string {
   return `
 if (${keysExpr}.length > 1) {
-  const leg = svg_.append("g").attr("class", "legend").attr("transform", "translate(12," + (${yExpr}) + ")");
-  let lx = 0;
-  ${keysExpr}.forEach((k, i) => {
-    const lg = leg.append("g").attr("transform", "translate(" + lx + ",0)");
-    lg.append("rect").attr("width", 10).attr("height", 10).attr("rx", 2).attr("fill", COLORS[i % COLORS.length]);
-    lg.append("text").attr("x", 14).attr("y", 9).style("font-size", fontSize + "px").style("fill", "${TEXT_DIM}").text(k);
-    lx += 26 + String(k).length * (fontSize * 0.62);
-  });
+  legendRow(svg_.append("g").attr("transform", "translate(12," + ((${yExpr}) + 9) + ")"),
+    ${keysExpr}.map((k, i) => ({ label: measureName(k), color: COLORS[i % COLORS.length], swatch: "square" })),
+    { maxWidth: Math.min(svgWidth, width) - 24 });
 }`.trim();
 }
 

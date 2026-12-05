@@ -5,7 +5,6 @@ import { STUDIO_MODULES, toggleStudioModule } from '../application/studio/studio
 import { STUDIO_PAGE_TAB_ID } from '../store/editorSlice';
 import { openPythonView } from '../application/python/runFile';
 import { invoke } from '../tauri_bridge';
-import { togglePyTorchStudio } from '../application/pytorch/openPyTorchStudio';
 
 // Stable sentinel so a missing viewsContainers entry never produces a fresh
 // array reference; otherwise Zustand's selector identity check thrashes and
@@ -34,7 +33,6 @@ const ActivityBar: React.FC = () => {
         { id: 'extensions-view', icon: 'extensions', title: 'Extensions (Ctrl+Shift+X)' },
         // External browser hidden:
         // { id: 'browser-panel', icon: 'globe', title: 'External Browser — live Firefox (Ctrl+Shift+U)', isBrowser: true },
-        { id: 'pytorch-studio', icon: 'flame', title: 'PyTorch ML Studio (click again to close)', isPyTorch: true },
         ...extensionItems
             .filter((ext: any) => {
                 const id = String(ext.id || '').toLowerCase();
@@ -73,15 +71,11 @@ const ActivityBar: React.FC = () => {
     const renderViewItem = (item: (typeof items)[number]) => (
         <div
             key={item.id}
-            className={`activity-item ${(activeView === item.id && isSidebarOpen && !onStudioPage) || ((item as any).isBrowser && externalBrowserActive) || ((item as any).isPyTorch && layoutMode === 'ml-studio') ? 'active' : ''}`}
+            className={`activity-item ${(activeView === item.id && isSidebarOpen && !onStudioPage) || ((item as any).isBrowser && externalBrowserActive) ? 'active' : ''}`}
             title={item.title}
             onClick={() => {
                 if ((item as any).isBrowser) {
                     import('../application/browser/openBrowserPanel').then(m => m.toggleExternalBrowser());
-                    return;
-                }
-                if ((item as any).isPyTorch) {
-                    togglePyTorchStudio();
                     return;
                 }
                 const store = (window as any).useStore?.getState();

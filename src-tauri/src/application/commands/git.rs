@@ -5,6 +5,12 @@ use std::process::Command;
 use crate::process_ext::CommandExtHidden;
 use serde_json::{json, Value};
 
+/// The project's commit, branch and uncommitted state, for a run's reproducibility record; null without a repository.
+#[tauri::command]
+pub async fn git_project_state(path: String) -> Result<Option<git::ProjectGitState>, String> {
+    tauri::async_runtime::spawn_blocking(move || git::project_state(std::path::Path::new(&path))).await.map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub async fn git_status(path: String) -> Result<Vec<git::GitFileStatus>, String> {
     let manager = GitManager::new();

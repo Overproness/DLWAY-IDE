@@ -27,6 +27,7 @@ import { recordScriptExport } from "@/lib/fineTune/records";
 import { epochsFromLog, type RunEpoch } from "@/lib/studio/runConsole";
 import { useTrainingQueue } from "@/lib/studio/trainingQueue";
 import { ScriptGenPanel } from "../finetune/ScriptGenPanel";
+import { PriorityBar, type BarItem } from "../shell/PriorityBar";
 import { requestOpenView } from "@/lib/studioNavigation";
 import { cn } from "@/lib/utils";
 import { formatBytes, formatCompact, formatDuration, plural } from "../datahub/ui/format";
@@ -672,6 +673,85 @@ export function Dock(props: DockProps) {
     setDragHeight(null);
   };
 
+  // How often each tab is wanted decides which go into the menu first.
+  const TAB_PRIORITY: Record<DockTab, number> = { run: 90, runs: 88, problems: 86, code: 70, resources: 60, compare: 50, explain: 45, errors: 44, tune: 40 };
+  const problemCount = problems.length > 0 ? `${plural(errors, "error")} · ${plural(warnings, "warning")}` : "none";
+  const barItems: BarItem[] = [
+    {
+      id: "status",
+      priority: 95,
+      grow: true,
+      basis: 112,
+      render: () => (
+        <button type="button" onClick={() => pick("run")} title={`${status.text} (show the run)`} className="flex min-w-0 flex-1 items-center gap-2 text-left font-mono text-[11.5px] text-muted-foreground transition-colors hover:text-foreground">
+          <span aria-hidden className="shrink-0 text-[12px] font-semibold text-primary">
+            $
+          </span>
+          {status.tone === "busy" && <Loader2 aria-hidden className="h-3 w-3 shrink-0 animate-spin text-primary" />}
+          <span className={cn("truncate", status.tone === "bad" && "text-hub-danger")} aria-live="polite">
+            {status.text}
+          </span>
+        </button>
+      ),
+    },
+    ...(run.running
+      ? [
+          {
+            id: "stop",
+            priority: 99,
+            render: () => (
+              <HubButton size="xs" variant="danger" onClick={training.stop}>
+                <Square aria-hidden className="h-2.5 w-2.5 fill-current" />
+                Stop
+              </HubButton>
+            ),
+          },
+        ]
+      : []),
+    ...tabs.map((tab, index): BarItem => {
+      const active = state.open && state.tab === tab.id;
+      return {
+        id: `tab:${tab.id}`,
+        // The open tab never goes into the menu.
+        priority: active ? 98 : TAB_PRIORITY[tab.id],
+        menu: { label: tab.label, onSelect: () => pick(tab.id), detail: tab.id === "problems" ? problemCount : tab.id === "runs" && queued > 0 ? `${queued} waiting or going` : undefined },
+        render: () => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => pick(tab.id)}
+            className={cn(
+              "flex h-7 items-center gap-1.5 rounded-[7px] px-2.5 font-mono text-[11.5px] transition-colors",
+              index === 0 && "ml-1",
+              active ? "bg-foreground/[0.07] font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {tab.label}
+            {tab.badge}
+            {active && <ChevronDown aria-hidden className="h-3 w-3 text-muted-foreground" />}
+          </button>
+        ),
+      };
+    }),
+    {
+      id: "toggle",
+      priority: 97,
+      render: () => (
+        <button
+          type="button"
+          onClick={() => onChange({ ...state, open: !state.open })}
+          title={state.open ? "Close the dock" : "Open the dock"}
+          aria-label={state.open ? "Close the dock" : "Open the dock"}
+          aria-expanded={state.open}
+          className="grid h-7 w-7 place-items-center rounded-[7px] text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+        >
+          {state.open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+        </button>
+      ),
+    },
+  ];
+
   return (
     <div className="shrink-0 border-t border-border/70 bg-background/60">
       {state.open && (
@@ -712,59 +792,10 @@ export function Dock(props: DockProps) {
         </div>
       )}
 
-      <div className="flex h-[38px] items-center gap-3 px-4">
-        <span aria-hidden className="font-mono text-[12px] font-semibold text-primary">
-          $
-        </span>
-        <button
-          type="button"
-          onClick={() => pick("run")}
-          title="Show the run"
-          className="flex min-w-0 flex-1 items-center gap-2 text-left font-mono text-[11.5px] text-muted-foreground transition-colors hover:text-foreground"
-        >
-          {status.tone === "busy" && <Loader2 aria-hidden className="h-3 w-3 shrink-0 animate-spin text-primary" />}
-          <span className={cn("truncate", status.tone === "bad" && "text-hub-danger")} aria-live="polite">
-            {status.text}
-          </span>
-        </button>
-        {run.running && (
-          <HubButton size="xs" variant="danger" onClick={training.stop}>
-            <Square aria-hidden className="h-2.5 w-2.5 fill-current" />
-            Stop
-          </HubButton>
-        )}
-        <div role="tablist" aria-label="Dock" className="flex shrink-0 items-center gap-0.5">
-          {tabs.map((tab) => {
-            const active = state.open && state.tab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => pick(tab.id)}
-                className={cn(
-                  "flex h-7 items-center gap-1.5 rounded-[7px] px-2.5 font-mono text-[11.5px] transition-colors",
-                  active ? "bg-foreground/[0.07] font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {tab.label}
-                {tab.badge}
-                {active && <ChevronDown aria-hidden className="h-3 w-3 text-muted-foreground" />}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => onChange({ ...state, open: !state.open })}
-            title={state.open ? "Close the dock" : "Open the dock"}
-            aria-label={state.open ? "Close the dock" : "Open the dock"}
-            aria-expanded={state.open}
-            className="ml-1 grid h-7 w-7 place-items-center rounded-[7px] text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
-          >
-            {state.open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
-          </button>
-        </div>
+      {/* One row that never wraps: the run's status takes what the tabs leave, and the tabs used least go into a
+          "More" menu when the editor area is narrow. The open tab always stays in view. */}
+      <div className="flex h-[38px] items-center px-4">
+        <PriorityBar items={barItems} gap={4} moreLabel="More tabs" moreWidth={28} moreClassName="h-7 rounded-[7px] text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground data-[state=open]:bg-foreground/[0.07] data-[state=open]:text-foreground" moreBefore="toggle" groupRole="tablist" groupLabel="Dock" />
       </div>
     </div>
   );

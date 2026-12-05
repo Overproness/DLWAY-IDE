@@ -9,9 +9,12 @@ const NOT_A_KEY = /(_base_url|_url|_voice_id|_model|_region|_project|_endpoint|_
 
 export function aiChoiceFrom(state: { agentModel?: string; ollamaUrl?: string; availableModels?: { id: string; provider: string }[] }, saved: Record<string, unknown>): IdeAiChoice {
     const models = state.availableModels ?? [];
-    const model = state.agentModel ?? '';
-    const found = models.find((m) => m.id === model);
-    const provider = (found?.provider ?? (model ? 'ollama' : '')).toLowerCase();
+    // The agent's model is kept as "Provider|model" ("Ollama|qwen3.5:9b"), or as a bare model id (an Ollama one).
+    const stored = state.agentModel ?? '';
+    const bar = stored.indexOf('|');
+    const model = bar >= 0 ? stored.slice(bar + 1).trim() : stored;
+    const found = models.find((m) => m.id === model && (bar < 0 || m.provider?.toLowerCase() === stored.slice(0, bar).trim().toLowerCase())) ?? models.find((m) => m.id === model);
+    const provider = (bar >= 0 ? stored.slice(0, bar).trim() : (found?.provider ?? (model ? 'ollama' : ''))).toLowerCase();
     const keys = Object.entries(saved).filter(([name, value]) => typeof value === 'string' && value !== '' && !NOT_A_KEY.test(name)).map(([name]) => name);
     const baseUrls = Object.fromEntries(Object.entries(saved).filter(([name, value]) => /_base_url$/i.test(name) && typeof value === 'string' && value !== '')) as Record<string, string>;
     return {

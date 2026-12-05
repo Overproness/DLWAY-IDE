@@ -28,7 +28,11 @@ It does not depend on the native-port plans and touches mostly `src/components/`
   Python Terminal" (Shift+Enter in Python files; a block is sent as one `exec`), "Python" section in the Run panel,
   `launch.json` entries of type `python`/`debugpy`, the Run menu.
 - **3:** Rust starts Python language servers with the project's environment first on `PATH` (trusted folders only);
-  a change of environment stops the server and starts it again for the open file. Not checked in the real window.
+  a change of environment stops the server and starts it again for the open file. Seen in the real window (4 Dec,
+  pyright 1.1.390): a file importing `torch` and `numpy` had no diagnostics in the `pytorch` conda environment; after
+  choosing `sktime-dev` (numpy, no torch) pyright reported `Import "torch" could not be resolved` and nothing about
+  numpy; back on `pytorch` the diagnostic went away. A dev build only finds pyright when `src-tauri/binaries/lsp` holds
+  it and the portable Node it runs on (`npm run fetch:lsp`); the installer ships them.
 - **4:** `debug_start_python` (debugpy in the project's environment, trust required; offers to install debugpy, saying
   when the environment is not DLWAY's), the DAP order fixed for it (breakpoints and `configurationDone` after
   `initialized`), breakpoints sent per file. Seen in the real window: F5 stopped at a breakpoint in a function, stack
@@ -54,11 +58,22 @@ It does not depend on the native-port plans and touches mostly `src/components/`
 - **8:** `components/onboarding/FirstRunSetup.tsx` replaces the two old wizards: look (DLWAY Dark/Light or any theme,
   VS Code or Cursor keys), AI (a local Ollama model, a cloud key into the system keychain, or no AI), Python (what was
   found, or that DLWAY can download it per project), Git (which one, or that DLWAY is fetching its own copy), then New
-  Project / Open Folder. Every step can be skipped; "DLWAY: Run First-Time Setup" opens it again. The Ollama model
-  window opens from the AI step only.
+  Project / Open Folder. Every step can be skipped; "DLWAY: Run First-Time Setup" (also in the Help menu) opens it
+  again. The Ollama model window opens from the AI step only. Seen in the real window on a fresh profile: both
+  themes, "No AI for now" (chosen by itself when Ollama is not running), seven Python environments found, Git found;
+  not shown again after Close; the palette opens it again.
 - **9:** the updater was set up before this plan ran (plugin started, public key and release address in
   `tauri.conf.json`, `latest.json` and signatures from `release.yml`, "Help: Check for Updates"). Left: the check
   against a published test release, which needs the owner's push and signing secret.
+- **10:** "DLWAY Help" (Help menu and palette) shows the website's documentation and tutorials, vendored with the
+  Studio (`lib/content/docs.ts`, `tutorials.ts` added to `src/studio/manifest.json`), plus "What is different in DLWAY
+  Desktop" (`docs/desktop-differences.md`, the same file), with search; links between pages stay in the tab. The
+  palette has VS Code's Python and notebook command names: Select Interpreter, Create Environment, Debug Python File,
+  Restart Language Server, Create: New Jupyter Notebook, Notebook: Run All / Interrupt / Restart Kernel / Clear All
+  Outputs. Ctrl+B is handed from the Studio frame to the IDE like the other global keys. The Python view looks a
+  typed package name up on PyPI (version, summary, Python needed) and exports `requirements.txt`. Seen in the real
+  window: help pages, a link, search; a new notebook; Run All printed 42 from the palette; the PyPI lookup; an export
+  of 363 packages.
 
 Also from plan 05: the package search box, exporting an environment, and making the old ML Studio use the project's
 environment (or retiring it, decision N-6 of this folder).

@@ -43,6 +43,7 @@
     "lib/research/workflow.ts",
     "lib/ml/compareModelsAuto.ts",
     "lib/account-store.ts",
+    "lib/projectFolder/records.ts",
     "lib/portable/export.ts",
     "lib/portable/read.ts",
     "lib/portable/desktop.ts",

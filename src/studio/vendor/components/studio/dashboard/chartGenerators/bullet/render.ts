@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, tooltipDiv, titleSnippet, TEXT_DIM, TEXT_BRIGHT, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, chartTextSnippet, titleSnippet, TEXT_DIM, TEXT_BRIGHT } from "../shared/theme";
 import { applySortOrder } from "../shared/dataOps";
 import type { ChartDataRow } from "../types";
 import type { BulletChartConfig } from "./types";
@@ -21,7 +21,7 @@ export function buildBulletCode(data: ChartDataRow[], cfg: BulletChartConfig): s
   return `
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const data = ${JSON.stringify(data)};
 const keyActual = ${JSON.stringify(keyActual)};
@@ -88,10 +88,9 @@ rows
   .on("mouseover", function(event, d) {
     d3.select(this).select("rect:nth-of-type(4)").attr("opacity", 1);
     rows.filter(function() { return this !== event.currentTarget; }).style("opacity", 0.4);
-    const targetLine = keyTarget ? \`<br/><span style="color:${TEXT_DIM}">\${keyTarget} (target)</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(+d[keyTarget]||0)}</span>\` : "";
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${d.name}</div><span style="color:${TEXT_DIM}">\${keyActual}</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(+d[keyActual]||0)}</span>\${targetLine}\`, event);
+    showTip({ title: d.name, rows: [{ label: measureName(keyActual), value: +d[keyActual] || 0 }].concat(keyTarget ? [{ label: measureName(keyTarget) + " (target)", value: +d[keyTarget] || 0 }] : []) }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() { rows.style("opacity", 1); hideTip(); });` : ""}
 
 window.addEventListener("message", function(e) {
@@ -108,6 +107,6 @@ window.addEventListener("message", function(e) {
   }
 });
 
-svg_.attr("role", "img").attr("aria-label", \`Bullet chart of \${keyActual}\${keyTarget ? " vs " + keyTarget : ""} across \${data.length} categories\`);
+svg_.attr("role", "img").attr("aria-label", \`Bullet chart of \${measureName(keyActual)}\${keyTarget ? " vs " + measureName(keyTarget) : ""} across \${data.length} categories\`);
 `.trim();
 }

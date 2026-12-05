@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { openPyTorchStudio } from '../application/pytorch/openPyTorchStudio';
+import { openStudioModule } from '../application/studio/studioViews';
 import { AI_ENGINEER_PILLARS, AI_ENGINEER_TAGLINE } from '../lib/aiEngineerManifesto';
 import { useStore } from '../store';
 import DlwayAppIcon from './DlwayAppIcon';
@@ -15,7 +15,7 @@ const START_ACTIONS = [
     { label: 'New Project…', desc: 'Iris, digits, data science or empty, ready to run', icon: 'new-folder', cmd: 'dlway.project.new' },
     { label: 'New File…', desc: 'Start an empty file', icon: 'new-file', cmd: 'explorer.newFile' },
     { label: 'Open Folder…', desc: 'Open a project from your computer', icon: 'folder-opened', cmd: 'explorer.openFolder' },
-    { label: 'PyTorch ML Studio', desc: 'Train and compare models on your GPU', icon: 'beaker', cmd: 'pytorch.mlStudio' },
+    { label: 'Model Builder', desc: 'Design a model and train it on your GPU', icon: 'beaker', cmd: 'dlway.modelBuilder' },
     { label: 'Clone Repository…', desc: 'Copy a Git repository to your computer', icon: 'source-control', cmd: 'git.clone' },
     { label: 'New AI Project…', desc: 'Turn an idea into a planned project', icon: 'sparkle', cmd: 'specs.newProject' },
 ] as const;
@@ -65,8 +65,8 @@ const BrandedWelcomeScreen: React.FC<BrandedWelcomeScreenProps> = ({ compact = f
             s.setSpecsWizardOpen?.(true);
             return;
         }
-        if (cmd === 'pytorch.mlStudio') {
-            openPyTorchStudio();
+        if (cmd === 'dlway.modelBuilder') {
+            openStudioModule('model');
             return;
         }
         (window as any).executeCommand?.(cmd);

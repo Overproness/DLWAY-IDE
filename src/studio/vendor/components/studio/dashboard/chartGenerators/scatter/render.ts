@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, rowLabelSnippet, tooltipDiv, titleSnippet, crossFilterEmitSnippet, TEXT_DIM, TEXT_BRIGHT, GRID_DASH, BORDER, PANEL_BG } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, rowLabelSnippet, chartTextSnippet, titleSnippet, crossFilterEmitSnippet, measureLabel, TEXT_DIM, TEXT_BRIGHT, GRID_DASH, BORDER, PANEL_BG } from "../shared/theme";
 import { DIVERGING_PALETTES } from "../shared/palettes";
 import { kmeans } from "../shared/kmeans";
 import { resolveReferenceMarks, referenceMarksSnippet } from "../shared/referenceLines";
@@ -53,8 +53,8 @@ export function buildScatterCode(data: ChartDataRow[], cfg: ScatterChartConfig):
   // Only a dimension-valued Color field makes sense to cross-filter by — a
   // measure-valued one drives a diverging gradient, not a discrete category.
   const colorIsDimension = !!keyColor && data.some((d) => typeof d[keyColor] === "string");
-  const xAxisLabel = cfg.xAxisTitle?.trim() || keyX;
-  const yAxisLabel = cfg.yAxisTitle?.trim() || keyY || "";
+  const xAxisLabel = cfg.xAxisTitle?.trim() || measureLabel(cfg.measureLabels, keyX);
+  const yAxisLabel = cfg.yAxisTitle?.trim() || measureLabel(cfg.measureLabels, keyY);
   const titleH = cfg.title?.trim() ? 22 : 0;
   // Reference lines (e.g. a y=0 residual line) default to the Y measure — the axis a residual
   // plot's "how far off zero" question is actually about — falling back to X only when there's
@@ -66,7 +66,7 @@ export function buildScatterCode(data: ChartDataRow[], cfg: ScatterChartConfig):
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
 ${rowLabelSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const data = ${JSON.stringify(data)};
 const keyX = ${JSON.stringify(keyX)};
@@ -197,14 +197,16 @@ function attachDotInteractions(sel) {
       // Loyalty Tier") instead of only the single hovered mark.
       const sameGroup = keyColor && !colorIsNumeric;
       dots.attr("fill-opacity", dd => (sameGroup ? dd.color === d.color : dd === d) ? ${op} : 0.2);
-      const sizeLine = keySize ? \`<br/><span style="color:${TEXT_DIM}">\${keySize}</span>: <span style="color:${TEXT_BRIGHT}">\${fmt(d.size)}</span>\` : "";
-      const colorLine = clusterLabels ? \`<br/><span style="color:${TEXT_BRIGHT}">\${d.color}</span>\` : (keyColor ? \`<br/><span style="color:${TEXT_DIM}">\${keyColor}</span>: <span style="color:${TEXT_BRIGHT}">\${colorIsNumeric ? fmt(d.color) : d.color}</span>\` : "");
-      const shapeLine = keyShape ? \`<br/><span style="color:${TEXT_DIM}">\${keyShape}</span>: <span style="color:${TEXT_BRIGHT}">\${d.shape}</span>\` : "";
-      const extraLines = tooltipKeys.map(k => \`<br/><span style="color:${TEXT_DIM}">\${k}</span>: <span style="color:${TEXT_BRIGHT}">\${fmt(+d.raw[k]) !== "NaN" && typeof d.raw[k] === "number" ? fmt(d.raw[k]) : d.raw[k]}</span>\`).join("");
-      const nameLine = rowLabel(d.name) ? \`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${rowLabel(d.name)}</div>\` : "";
-      showTip(\`\${nameLine}<span style="color:${TEXT_DIM}">\${keyX}</span>: <span style="color:${TEXT_BRIGHT}">\${fmt(d.x)}</span>\${keyY ? '<br/><span style="color:${TEXT_DIM}">' + keyY + '</span>: <span style="color:${TEXT_BRIGHT}">' + fmt(d.y) + '</span>' : ''}\${sizeLine}\${colorLine}\${shapeLine}\${extraLines}\`, event);
+      const rows = [{ label: measureName(keyX), value: d.x }];
+      if (keyY) rows.push({ label: measureName(keyY), value: d.y });
+      if (keySize) rows.push({ label: measureName(keySize), value: d.size });
+      if (clusterLabels) rows.push({ label: "Cluster", value: String(d.color).replace(/^Cluster /, "") });
+      else if (keyColor) rows.push({ label: measureName(keyColor), value: colorIsNumeric ? fmt(d.color) : d.color });
+      if (keyShape) rows.push({ label: measureName(keyShape), value: d.shape });
+      tooltipKeys.forEach(k => rows.push({ label: measureName(k), value: d.raw[k] }));
+      showTip({ title: rowLabel(d.name), rows }, event);
     })
-    .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+    .on("mousemove", event => placeTip(event))
     .on("mouseout", function() {
       dots.attr("stroke", "#0f1117").attr("stroke-width", 1).attr("fill-opacity", ${op});
       hideTip();
@@ -395,10 +397,10 @@ window.addEventListener("message", function(e) {
   if (e.data === "export-csv") {
     const headers = ["name", keyX, ...(keyY ? [keyY] : []), ...(keySize ? [keySize] : []), ...(keyColor ? [keyColor] : [])];
     const rows = points.map(d => [d.name, d.x, ...(keyY ? [d.y] : []), ...(keySize ? [d.size] : []), ...(keyColor ? [d.color] : [])].join(","));
-    navigator.clipboard.writeText([headers.join(","), ...rows].join("\\n")).catch(() => {});
+    navigator.clipboard.writeText([headers.map(csvName).join(","), ...rows].join("\\n")).catch(() => {});
   }
 });
 
-svg_.attr("role", "img").attr("aria-label", \`Scatter plot of ${keyX}\${keyY ? " vs " + keyY : ""} across \${points.length} points\`);
+svg_.attr("role", "img").attr("aria-label", \`Scatter plot of ${measureLabel(cfg.measureLabels, keyX)}\${keyY ? " vs " + measureName(keyY) : ""} across \${points.length} points\`);
 `.trim();
 }

@@ -24,12 +24,32 @@ export async function debugActivePythonFile(): Promise<void> {
         return;
     }
     if (tab.isModified) await saveActiveFile();
+    await debugPythonProgram(root, tab.path, [], `Python: ${tab.filename}`);
+}
+
+/**
+ * Starts the debugger on a Python program in the project's environment, offering to install debugpy when it is
+ * missing (asked first, as for any environment DLWAY did not make). Also used by the Studio's Model Builder for a
+ * PyTorch run ("Debug the next run in the IDE", docs/native-port/16 step 4). True when the session started.
+ */
+export async function debugPythonProgram(root: string, program: string, args: string[], label: string): Promise<boolean> {
+    const python = usePythonStore.getState().current;
+    if (!python) {
+        usePythonStore.getState().requestPython();
+        openPythonView();
+        return false;
+    }
+    const store = useStore.getState();
     store.setActiveSidebarView?.('run-view');
     useStore.getState().setActivePanelTab('DEBUG CONSOLE');
-    try {
+    const start = async () => {
         expectConfigurationOnInitialized();
-        await invoke('debug_start_python', { root, program: tab.path, args: [], cwd: root });
-        useStore.getState().setDebugging(true, `Python: ${tab.filename}`);
+        await invoke('debug_start_python', { root, program, args, cwd: root });
+        useStore.getState().setDebugging(true, label);
+    };
+    try {
+        await start();
+        return true;
     } catch (error) {
         const text = String(error);
         if (text.startsWith('debugpy|')) {
@@ -38,14 +58,14 @@ export async function debugActivePythonFile(): Promise<void> {
                 ? `debugpy is not installed in ${python.name || python.python}. Install it now (about 5 MB)?`
                 : `debugpy is not installed in ${python.python}. This environment is not one DLWAY made: install debugpy into it (about 5 MB)?`;
             if (await confirmed(ask)) {
-                if (!(await usePythonStore.getState().install(['debugpy']))) return;
-                expectConfigurationOnInitialized();
-                await invoke('debug_start_python', { root, program: tab.path, args: [], cwd: root });
-                useStore.getState().setDebugging(true, `Python: ${tab.filename}`);
+                if (!(await usePythonStore.getState().install(['debugpy']))) return false;
+                await start();
+                return true;
             }
-            return;
+            return false;
         }
         useStore.getState().addDebugOutput?.(`Could not start debugging: ${text}`);
         window.alert(`Could not start debugging: ${text}`);
+        return false;
     }
 }

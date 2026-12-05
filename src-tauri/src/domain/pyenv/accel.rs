@@ -125,8 +125,8 @@ pub fn status(choice: Acceleration, gpu: Option<Gpu>, probe: Option<TorchProbe>,
         training,
         // Plan 05: Rust with all cores; GPU paths come with PyTorch for the listed operations.
         analytics: cpu.clone(),
-        // Plan 08 adds ONNX Runtime with CUDA or DirectML.
-        inference: cpu,
+        // Plan 08: ONNX Runtime, on any DirectX 12 GPU through DirectML on Windows.
+        inference: if choice == Acceleration::CpuOnly || !cfg!(windows) { cpu } else { "GPU through DirectML (ONNX Runtime), the CPU when there is none".to_string() },
         advice,
     }
 }

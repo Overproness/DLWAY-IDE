@@ -18,13 +18,20 @@ export function lspFollowsPythonEnvironment(): void {
         const had = python;
         python = next;
         if (had === null && next === null) return;
-        void (async () => {
-            const stopped = await invoke<string[]>('lsp_restart_python').catch(() => []);
-            if (stopped.length === 0) return;
-            const { tabs, activeTabId, activeRoot } = useStore.getState();
-            const tab = tabs.find((t) => t.id === activeTabId);
-            if (!tab || !activeRoot || !/\.py$/i.test(tab.path)) return;
-            await ensureLanguageServerForFile({ root: activeRoot, path: tab.path, languageId: 'python', version: 1, text: tab.content });
-        })();
+        void restartPythonLanguageServer(false);
     });
+}
+
+/**
+ * Stops the Python language servers and starts one again for the open Python file ("Python: Restart Language
+ * Server"). After a change of environment only a server that was running is started again.
+ */
+export async function restartPythonLanguageServer(always = true): Promise<boolean> {
+    const stopped = await invoke<string[]>('lsp_restart_python').catch(() => []);
+    if (!always && stopped.length === 0) return false;
+    const { tabs, activeTabId, activeRoot } = useStore.getState();
+    const tab = tabs.find((t) => t.id === activeTabId);
+    if (!tab || !activeRoot || !/\.py$/i.test(tab.path)) return stopped.length > 0;
+    await ensureLanguageServerForFile({ root: activeRoot, path: tab.path, languageId: 'python', version: 1, text: tab.content });
+    return true;
 }

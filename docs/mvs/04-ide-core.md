@@ -150,7 +150,7 @@ With an environment selected, pyright resolves imports from it (no false "import
 
 | Check | Result |
 |---|---|
-| Select, create and change a Python environment; terminals and pyright follow | Partly: environments and terminals yes; pyright is not told the environment |
+| Select, create and change a Python environment; terminals and pyright follow | Done (4 Dec, real window): environments, terminals, and pyright (an import unresolved in one environment resolved after switching to one that has it) |
 | Install and remove a package from the Packages view | Not checked |
 | Open, edit, run (all cell kinds and outputs above), save a notebook; reopen it unchanged | Not built |
 | Breakpoint, step, inspect a variable in a Python script with F5 | Not built |

@@ -8,7 +8,7 @@
 // runs are the training queue (lib/studio/trainingQueue.ts), shown above them.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, RefreshCw, X } from "lucide-react";
+import { ArrowLeft, FileArchive, FlaskConical, Loader2, RefreshCw, Scale, X } from "lucide-react";
 import { toast } from "sonner";
 import { openDeploymentWith, openFineTuneWith } from "@/lib/ml/modelSaving";
 import { browserModelAssetId, isBrowserModelPath } from "@/lib/ml/browserModels";
@@ -36,6 +36,10 @@ import { repeatRun } from "@/lib/ml/applyAndCompare";
 import { importCapsuleFile } from "@/lib/repro/archive/project";
 import { MicroLabel } from "./ui";
 import { useActiveDesign } from "./useActiveDesign";
+import { PriorityBar, useElementWidth, type BarItem } from "../shell/PriorityBar";
+
+// Below this width the list and the chosen run take turns instead of sharing the dock.
+const SPLIT_AT = 820;
 
 type Scope = "model" | "all";
 
@@ -122,7 +126,7 @@ function placeDetail(run: RunSummary): string {
   ].filter(Boolean).join(" · ");
 }
 
-function RunDetail({ run, projectId, canEdit, height, onOpenTab }: { run: RunSummary; projectId: string; canEdit: boolean; height: number; onOpenTab?: (tab: "errors" | "explain") => void }) {
+function RunDetail({ run, projectId, canEdit, height, onOpenTab, onBack }: { run: RunSummary; projectId: string; canEdit: boolean; height: number; onOpenTab?: (tab: "errors" | "explain") => void; onBack?: () => void }) {
   const [confirming, setConfirming] = useState(false);
   const m = run.metrics;
   const modelStillThere = !!run.modelPath && (!isBrowserModelPath(run.modelPath) || !!getAsset(browserModelAssetId(run.modelPath), projectId));
@@ -135,90 +139,104 @@ function RunDetail({ run, projectId, canEdit, height, onOpenTab }: { run: RunSum
   const modelAssetId = run.modelPath && isBrowserModelPath(run.modelPath) ? browserModelAssetId(run.modelPath) : null;
   const evaluation = modelAssetId ? evaluationOfModel(getProjectAssets(projectId), modelAssetId) : null;
   const found = evaluation ? errorHighlightsOf(getAsset(evaluation.id, projectId)?.metadata) : [];
+
+  const repeat = () => {
+    const result = repeatRun(projectId, run.id, 3);
+    if (result.ok) toast.success(`Queued ${result.queued} runs with seeds ${result.seeds.join(", ")}.`, { description: "They start one after another; the group's mean and interval show here." });
+    else toast.error(result.reason);
+  };
+  const restore = () => {
+    const restored = restoreDesignFromRun(projectId, run.id);
+    if (restored) toast.success(`Restored as “${restored.name}”.`);
+    else toast.error("This run did not keep its design.");
+  };
+  const button = (label: string, onClick: () => void, title: string, disabled = false) => (
+    <HubButton size="xs" variant="outline" disabled={disabled} onClick={onClick} title={title}>
+      {label}
+    </HubButton>
+  );
+  const hasModel = modelStillThere && !!run.modelPath;
+  // Highest first to stay in view: the model it came from, then what to do with the model it made.
+  const actions: BarItem[] = [
+    ...(run.modelGraphId && run.designName
+      ? [{ id: "open", priority: 80, menu: { label: run.designChangedSince ? "Open model (edited since)" : "Open model", onSelect: () => openModelDesignById(projectId, run.modelGraphId!), disabled: !canEdit }, render: () => button(`Open model${run.designChangedSince ? " (edited since)" : ""}`, () => openModelDesignById(projectId, run.modelGraphId!), run.designChangedSince ? "Open the model this came from. It has been edited since this run." : "Open the model this came from", !canEdit) }]
+      : []),
+    ...(hasModel ? [{ id: "deploy", priority: 70, menu: { label: "Deploy", onSelect: () => openDeploymentWith(run.modelPath!) }, render: () => button("Deploy", () => openDeploymentWith(run.modelPath!), "Deploy this model: Deployment opens with a page already built") }] : []),
+    ...(hasModel && onOpenTab && run.source === "builder"
+      ? [
+          { id: "fails", priority: 66, menu: { label: "Where it fails", onSelect: () => onOpenTab("errors"), detail: found[0] }, render: () => button("Where it fails", () => onOpenTab("errors"), "Open the Errors tab: which rows this model gets wrong, and where") },
+          ...(found.length > 0
+            ? [
+                {
+                  id: "found",
+                  priority: 30,
+                  drop: true,
+                  render: () => (
+                    <button type="button" onClick={() => onOpenTab("errors")} className="max-w-[26ch] truncate text-[11px] text-hub-warn underline-offset-2 hover:underline" title={`Found on its own after the evaluation: ${found.join("; ")}`}>
+                      {found[0]}
+                      {found.length > 1 ? ` +${found.length - 1}` : ""}
+                    </button>
+                  ),
+                },
+              ]
+            : []),
+          { id: "explain", priority: 60, menu: { label: "Explain", onSelect: () => onOpenTab("explain") }, render: () => button("Explain", () => onOpenTab("explain"), "Open the Explain tab: why the model answers as it does") },
+        ]
+      : []),
+    ...(hasModel && !run.classical ? [{ id: "finetune", priority: 55, menu: { label: "Fine-tune", onSelect: () => openFineTuneWith(run.modelPath!) }, render: () => button("Fine-tune", () => openFineTuneWith(run.modelPath!), "Open Fine-Tune with this model chosen") }] : []),
+    ...(run.source === "builder" && !run.classical && run.hasDesignSnapshot && !run.verifyOf && run.runtime !== "native-pytorch"
+      ? [{ id: "repeat", priority: 50, menu: { label: "Repeat with 3 more seeds", onSelect: repeat, disabled: !canEdit, detail: "grouped with this run" }, render: () => button("Repeat with 3 more seeds", repeat, "Queue three more runs of the same design on the same data with new seeds, grouped with this one", !canEdit) }]
+      : []),
+    ...(run.hasDesignSnapshot && (run.designChangedSince || !run.designName)
+      ? [{ id: "restore", priority: 40, menu: { label: "Restore the design it used", onSelect: restore, disabled: !canEdit }, render: () => button("Restore the design it used", restore, "Start a new model from the layers and settings this run used", !canEdit) }]
+      : []),
+    ...(run.portableRunPath
+      ? [{ id: "remove", priority: 20, menu: { label: "Remove", onSelect: () => setConfirming(true), detail: "its files stay in the folder" }, render: () => button("Remove", () => setConfirming(true), "Remove this run from the Studio. Its files stay in the project folder, and it is not added again.") }]
+      : []),
+  ];
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 pb-2 pt-3">
-        <span className="min-w-0 text-[13px] font-semibold text-foreground">{run.modelName ?? run.name}</span>
-        <span className="font-mono text-[10.5px] text-muted-foreground">{versionLabel(run)}</span>
-        {run.source === "pipeline" && <Tag tone="neutral" title="Trained by a pipeline step">pipeline</Tag>}
-        {run.verifyOf && <Tag tone="accent" title="Made to check another run: it repeats that run, and its verdict is on that run">verification</Tag>}
-        <Tag tone={run.runtime === "native-pytorch" ? "accent" : "neutral"} title={placeDetail(run)}>{run.ranOn}</Tag>
-        {run.runStatus !== "completed" && <Tag tone={run.runStatus === "failed" ? "danger" : "warn"}>{run.runStatus}</Tag>}
-        <span className="flex-1" />
-        {run.source === "builder" && !run.classical && run.hasDesignSnapshot && !run.verifyOf && run.runtime !== "native-pytorch" && (
-          <HubButton
-            size="xs"
-            variant="outline"
-            disabled={!canEdit}
-            title="Queue three more runs of the same design on the same data with new seeds, grouped with this one"
-            onClick={() => {
-              const result = repeatRun(projectId, run.id, 3);
-              if (result.ok) toast.success(`Queued ${result.queued} runs with seeds ${result.seeds.join(", ")}.`, { description: "They start one after another; the group's mean and interval show here." });
-              else toast.error(result.reason);
-            }}
-          >
-            Repeat with 3 more seeds
-          </HubButton>
+      {/* Which run: its name and what it ran on, on one line that truncates the name before anything else. */}
+      <div className="flex shrink-0 items-center gap-2 px-4 pt-3">
+        {onBack && (
+          <button type="button" onClick={onBack} aria-label="All runs" title="Back to all runs" className="-ml-1.5 grid h-6 w-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground">
+            <ArrowLeft aria-hidden className="h-3.5 w-3.5" />
+          </button>
         )}
-        {modelStillThere && run.modelPath && (
-          <>
-            {onOpenTab && run.source === "builder" && (
-              <>
-                <HubButton size="xs" variant="outline" onClick={() => onOpenTab("errors")} title="Open the Errors tab: which rows this model gets wrong, and where">Where it fails</HubButton>
-                {found.length > 0 && (
-                  <button type="button" onClick={() => onOpenTab("errors")} className="max-w-[26ch] truncate text-[11px] text-hub-warn underline-offset-2 hover:underline" title={`Found on its own after the evaluation: ${found.join("; ")}`}>
-                    {found[0]}{found.length > 1 ? ` +${found.length - 1}` : ""}
-                  </button>
-                )}
-                <HubButton size="xs" variant="outline" onClick={() => onOpenTab("explain")} title="Open the Explain tab: why the model answers as it does">Explain</HubButton>
-              </>
-            )}
-            {!run.classical && <HubButton size="xs" variant="outline" onClick={() => openFineTuneWith(run.modelPath!)} title="Open Fine-Tune with this model chosen">Fine-tune</HubButton>}
-            <HubButton size="xs" variant="outline" onClick={() => openDeploymentWith(run.modelPath!)} title="Deploy this model: Deployment opens with a page already built">Deploy</HubButton>
-          </>
-        )}
-        {run.modelGraphId && run.designName && (
-          <HubButton size="xs" variant="outline" disabled={!canEdit} onClick={() => openModelDesignById(projectId, run.modelGraphId!)} title={run.designChangedSince ? "Open the model this came from. It has been edited since this run." : "Open the model this came from"}>
-            Open model{run.designChangedSince ? " (edited since)" : ""}
-          </HubButton>
-        )}
-        {run.portableRunPath &&
-          (confirming ? (
-            <>
-              <HubButton
-                size="xs"
-                variant="outline"
-                title="Remove this run, its model and its scores from the Studio. Its files stay in the project folder."
-                onClick={async () => {
-                  const removed = await removeFolderRun(projectId, run.id);
-                  if (removed) toast.success(`Removed “${run.modelName ?? run.name}”. Its files are still in the project folder, and it will not be added again.`);
-                  else toast.error("This run could not be removed.");
-                }}
-              >
-                Remove it
-              </HubButton>
-              <HubButton size="xs" variant="outline" onClick={() => setConfirming(false)}>Keep</HubButton>
-            </>
-          ) : (
-            <HubButton size="xs" variant="outline" onClick={() => setConfirming(true)} title="Remove this run from the Studio. Its files stay in the project folder, and it is not added again.">Remove</HubButton>
-          ))}
-        {run.hasDesignSnapshot && (run.designChangedSince || !run.designName) && (
-          <HubButton
-            size="xs"
-            variant="outline"
-            disabled={!canEdit}
-            title="Start a new model from the layers and settings this run used"
-            onClick={() => {
-              const restored = restoreDesignFromRun(projectId, run.id);
-              if (restored) toast.success(`Restored as “${restored.name}”.`);
-              else toast.error("This run did not keep its design.");
-            }}
-          >
-            Restore the design it used
-          </HubButton>
-        )}
+        <span className="min-w-0 truncate text-[13px] font-semibold text-foreground" title={run.modelName ?? run.name}>{run.modelName ?? run.name}</span>
+        <span className="shrink-0 font-mono text-[10.5px] text-muted-foreground">{versionLabel(run)}</span>
+        {run.source === "pipeline" && <Tag tone="neutral" title="Trained by a pipeline step" className="shrink-0">pipeline</Tag>}
+        {run.verifyOf && <Tag tone="accent" title="Made to check another run: it repeats that run, and its verdict is on that run" className="shrink-0">verification</Tag>}
+        <Tag tone={run.runtime === "native-pytorch" ? "accent" : "neutral"} title={placeDetail(run)} className="shrink-0">{run.ranOn}</Tag>
+        {run.runStatus !== "completed" && <Tag tone={run.runStatus === "failed" ? "danger" : "warn"} className="shrink-0">{run.runStatus}</Tag>}
       </div>
-      <div className="flex shrink-0 flex-wrap gap-1.5 px-4 pb-2">
+      {/* What can be done with it: one row; what does not fit goes into "More". */}
+      {actions.length > 0 && (
+        <div className="shrink-0 px-4 pb-2 pt-2">
+          <PriorityBar items={actions} gap={6} moreLabel="More for this run" moreWidth={26} moreClassName="h-[22px] rounded-md border border-border text-foreground/90 hover:bg-foreground/[0.05] data-[state=open]:bg-foreground/[0.05]" />
+        </div>
+      )}
+      {confirming && (
+        <div role="alertdialog" aria-label="Remove this run" className="mx-4 mb-2 flex shrink-0 flex-wrap items-center gap-2 rounded-lg border border-hub-danger/30 bg-hub-danger/[0.06] px-3 py-1.5 text-[11.5px] text-foreground">
+          <span className="min-w-0 flex-1">Remove this run from the Studio? Its files stay in the project folder, and it is not added again.</span>
+          <HubButton
+            size="xs"
+            variant="danger"
+            onClick={async () => {
+              const removed = await removeFolderRun(projectId, run.id);
+              if (removed) toast.success(`Removed “${run.modelName ?? run.name}”. Its files are still in the project folder, and it will not be added again.`);
+              else toast.error("This run could not be removed.");
+            }}
+          >
+            Remove it
+          </HubButton>
+          <HubButton size="xs" variant="outline" onClick={() => setConfirming(false)}>
+            Keep
+          </HubButton>
+        </div>
+      )}
+      <div className="grid shrink-0 grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-1.5 px-4 pb-2">
         {run.classical ? <StatBox label="algorithm" value={algorithmName(run)} className="px-2.5 py-1.5" /> : <StatBox label="epochs" value={run.totalEpochs ? `${run.epochsCompleted} / ${run.totalEpochs}` : run.epochsCompleted} className="px-2.5 py-1.5" />}
         {m?.loss !== undefined && <StatBox label="loss" value={formatMetric(m.loss)} className="px-2.5 py-1.5" />}
         {m?.valLoss !== undefined && <StatBox label="val loss" value={formatMetric(m.valLoss)} className="px-2.5 py-1.5" />}
@@ -267,6 +285,8 @@ export function RunsPane({ height, canEdit, onOpenTab }: RunsPaneProps) {
   const folder = useRunFolders(projectId);
   const [scope, setScope] = useState<Scope>("model");
   const [chosenId, setChosenId] = useState<string | null>(null);
+  const [drilled, setDrilled] = useState(false);
+  const [paneRef, paneWidth] = useElementWidth<HTMLDivElement>();
   const lastLook = useRef(0);
   const capsuleInput = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
@@ -346,31 +366,52 @@ export function RunsPane({ height, canEdit, onOpenTab }: RunsPaneProps) {
     return <p className="grid h-full place-items-center px-6 text-center text-[12.5px] text-muted-foreground">Open a project to see the runs it has kept.</p>;
   }
 
+  // Wide: the list and the chosen run side by side. Narrow (a small editor area): the list, and a run opens over it
+  // with a way back, so neither is squeezed.
+  const split = paneWidth === 0 || paneWidth >= SPLIT_AT;
+  const showDetail = split || drilled;
+  const listActions: BarItem[] = [
+    {
+      id: "check",
+      priority: 70,
+      compact: true,
+      menu: { label: "Check for new runs", icon: <RefreshCw />, onSelect: () => void look(true), disabled: folder.checking, detail: "in the project folder" },
+      render: (mode) => (
+        <HubButton size="xs" variant="outline" disabled={folder.checking} onClick={() => void look(true)} aria-label="Check for new runs" title="Look in the project folder for runs made elsewhere (the Python runner, the DLWAY Desktop app) and add the finished ones">
+          <RefreshCw aria-hidden className={cn("h-3 w-3", folder.checking && "animate-spin")} />
+          {mode === "full" && "Check for new runs"}
+        </HubButton>
+      ),
+    },
+    { id: "compare", priority: 60, menu: { label: "Compare runs", icon: <Scale />, onSelect: () => setComparing(true) }, render: () => <HubButton size="xs" variant="outline" onClick={() => setComparing(true)} title="Is one run, or one group of runs, really better than another? The difference, its interval and what it rests on">Compare runs</HubButton> },
+    { id: "experiments", priority: 50, menu: { label: "Open in Experiments", icon: <FlaskConical />, onSelect: () => requestOpenView({ view: "experiments" }) }, render: () => <HubButton size="xs" variant="outline" onClick={() => requestOpenView({ view: "experiments" })} title="Every run of the project (Builder, pipelines, tuning, Fine-Tune, Research) in one table">Open in Experiments</HubButton> },
+    { id: "import", priority: 40, menu: { label: "Import capsule", icon: <FileArchive />, onSelect: () => capsuleInput.current?.click(), disabled: importing }, render: () => <HubButton size="xs" variant="outline" busy={importing} disabled={importing} onClick={() => capsuleInput.current?.click()} title="Open a capsule file (a run, its script, its data and its model) made by DLWAY, check it, and add it here to verify">Import capsule</HubButton> },
+  ];
+
   return (
-    <div className="flex h-full min-h-0">
-      <div className="flex min-w-[320px] flex-1 flex-col border-r border-border/70">
-        <div className="flex shrink-0 items-center gap-2 px-4 pb-1.5 pt-3">
-          <MicroLabel>Runs</MicroLabel>
-          <span className="font-mono text-[10.5px] text-muted-foreground">{plural(shown.length, "kept run")}</span>
-          <span className="flex-1" />
+    <div ref={paneRef} className="flex h-full min-h-0">
+      <div className={cn("min-w-0 flex-col", split ? "flex w-[min(22rem,40%)] shrink-0 border-r border-border/70" : drilled ? "hidden" : "flex flex-1")}>
+        <div className="flex shrink-0 items-center gap-3 px-4 pb-1.5 pt-3">
+          <span className="flex shrink-0 items-baseline gap-2">
+            <MicroLabel>Runs</MicroLabel>
+            <span className="whitespace-nowrap font-mono text-[10.5px] text-muted-foreground">{plural(shown.length, "kept run")}</span>
+          </span>
           <input ref={capsuleInput} type="file" accept=".zip,.dlway-capsule.zip" className="hidden" onChange={(event) => void importCapsule(event.target.files?.[0])} aria-label="Choose a capsule file" />
-          <HubButton size="xs" variant="outline" onClick={() => requestOpenView({ view: "experiments" })} title="Every run of the project (Builder, pipelines, tuning, Fine-Tune, Research) in one table">Open in Experiments</HubButton>
-          <HubButton size="xs" variant="outline" onClick={() => setComparing(true)} title="Is one run, or one group of runs, really better than another? The difference, its interval and what it rests on">Compare runs</HubButton>
-          <HubButton size="xs" variant="outline" busy={importing} disabled={importing} onClick={() => capsuleInput.current?.click()} title="Open a capsule file (a run, its script, its data and its model) made by DLWAY, check it, and add it here to verify">Import capsule</HubButton>
-          <HubButton size="xs" variant="outline" disabled={folder.checking} onClick={() => void look(true)} title="Look in the project folder for runs made elsewhere (the Python runner, the DLWAY Desktop app) and add the finished ones">
-            <RefreshCw aria-hidden className={cn("h-3 w-3", folder.checking && "animate-spin")} />
-            Check for new runs
-          </HubButton>
-          {ofModel.length > 0 && all.length > ofModel.length && (
-            <div role="tablist" aria-label="Which runs" className="flex gap-0.5 rounded-md border border-border bg-foreground/[0.03] p-0.5">
+          <div className="min-w-0 flex-1">
+            <PriorityBar items={listActions} align="end" gap={6} moreLabel="More for runs" moreWidth={26} moreClassName="h-[22px] rounded-md border border-border text-foreground/90 hover:bg-foreground/[0.05] data-[state=open]:bg-foreground/[0.05]" />
+          </div>
+        </div>
+        {ofModel.length > 0 && all.length > ofModel.length && (
+          <div className="shrink-0 px-4 pb-1.5">
+            <div role="tablist" aria-label="Which runs" className="inline-flex gap-0.5 rounded-md border border-border bg-foreground/[0.03] p-0.5">
               {(["model", "all"] as const).map((option) => (
                 <button key={option} type="button" role="tab" aria-selected={effectiveScope === option} onClick={() => setScope(option)} className={cn("rounded px-2 py-[2px] font-mono text-[10.5px]", effectiveScope === option ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
                   {option === "model" ? `This model · ${ofModel.length}` : `All · ${all.length}`}
                 </button>
               ))}
             </div>
-          )}
-        </div>
+          </div>
+        )}
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           {folder.message && (
             <p role="status" className="mx-2 mb-2 rounded-lg border border-hub-danger/30 bg-hub-danger/[0.06] px-3 py-2 text-[11.5px] leading-snug text-hub-danger">{folder.message}</p>
@@ -432,7 +473,7 @@ export function RunsPane({ height, canEdit, onOpenTab }: RunsPaneProps) {
                 const on = run.id === selected?.id;
                 return (
                   <li key={run.id}>
-                    <button type="button" aria-current={on} onClick={() => setChosenId(run.id)} className={cn("flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-foreground/[0.05]", on && "bg-primary/[0.09]")}>
+                    <button type="button" aria-current={on && split} onClick={() => { setChosenId(run.id); setDrilled(true); }} className={cn("flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-foreground/[0.05]", on && split && "bg-primary/[0.09]")}>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5">
                           <span className="min-w-0 truncate text-[12.5px] font-medium text-foreground">{run.modelName ?? run.name}</span>
@@ -458,9 +499,15 @@ export function RunsPane({ height, canEdit, onOpenTab }: RunsPaneProps) {
         </div>
       </div>
       {comparing && <CompareRunsDialog projectId={projectId} onClose={() => setComparing(false)} />}
-      <div className="min-w-0 flex-[1.4]">
-        {selected ? <RunDetail key={selected.id} run={selected} projectId={projectId} canEdit={canEdit} height={height} onOpenTab={onOpenTab} /> : <p className="grid h-full place-items-center px-6 text-center text-[12.5px] text-muted-foreground">Select a run to see its curves and what it was trained on.</p>}
-      </div>
+      {showDetail && (
+        <div className="min-w-0 flex-1">
+          {selected ? (
+            <RunDetail key={selected.id} run={selected} projectId={projectId} canEdit={canEdit} height={height} onOpenTab={onOpenTab} onBack={split ? undefined : () => setDrilled(false)} />
+          ) : (
+            <p className="grid h-full place-items-center px-6 text-center text-[12.5px] text-muted-foreground">Select a run to see its curves and what it was trained on.</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

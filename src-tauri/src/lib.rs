@@ -356,6 +356,11 @@ pub fn run() {
                 }
             }
 
+            // The paths of files dropped on the window or chosen in a file input (docs/native-port/03 step 2b).
+            if let Some(w) = app.get_webview_window("main") {
+                application::picked_paths::install(&w);
+            }
+
             // Memory watchdog — soft trim ~90MB, hard trim ~150MB (lean idle target 54MB when panels closed).
             let perf_monitor = state.services.perf_monitor.clone();
             let engine_for_trim = state.ai.engine.clone();
@@ -394,6 +399,7 @@ pub fn run() {
             pyenv_commands::pyenv_cancel,
             pyenv_commands::pyenv_status,
             pyenv_commands::pyenv_gpu,
+            pyenv_commands::pyenv_amd_gpu,
             pyenv_commands::pyenv_env_list,
             pyenv_commands::pyenv_env_current,
             pyenv_commands::pyenv_python_available,
@@ -457,6 +463,7 @@ pub fn run() {
             studio_commands::fsx_write_close,
             studio_commands::fsx_write_abort,
             studio_commands::fsx_disk_free,
+            studio_commands::secret_backend,
             studio_commands::secret_set,
             studio_commands::secret_has,
             studio_commands::secret_delete,
@@ -469,9 +476,22 @@ pub fn run() {
             studio_commands::engine_query,
             studio_commands::engine_profile,
             studio_commands::engine_cancel,
+            crate::application::commands::infer::infer_runtime,
+            crate::application::commands::infer::infer_runtime_install,
+            crate::application::commands::infer::infer_score,
+            crate::application::commands::infer::infer_embed,
+            crate::application::commands::infer::infer_embed_table,
+            crate::application::commands::infer::classical_train_records,
+            crate::application::commands::infer::serve_onnx_start,
+            crate::application::commands::infer::serve_onnx_stop,
+            crate::application::commands::infer::serve_onnx_list,
+            crate::application::commands::pipelines::pipelines_clock_start,
+            crate::application::commands::pipelines::pipelines_wake_at,
+            crate::application::commands::pipelines::pipelines_watch,
             studio_commands::engine_close,
             studio_commands::engine_register,
             studio_commands::engine_copy_in,
+            studio_commands::engine_convert_parquet,
             studio_commands::engine_drop,
             studio_commands::engine_read,
             studio_commands::records_open,
@@ -556,6 +576,7 @@ pub fn run() {
             ai_commands::ai_refactor_code,
             ai_commands::set_ai_status,
             ai_commands::ai_tool_result,
+            ai_commands::ai_tool_requests_drain,
             ai_commands::airi_broadcast,
             ai_commands::call_tool,
             ai_commands::grep_files,
@@ -692,6 +713,9 @@ pub fn run() {
             portable_commands::portable_env_check,
             portable_commands::portable_env_install,
             portable_commands::portable_run_start,
+            portable_commands::portable_run_prepare,
+            portable_commands::portable_run_record,
+            portable_commands::portable_probe_memory,
             portable_commands::portable_run_stop,
             portable_commands::portable_run_kill,
             portable_commands::portable_running,
@@ -804,6 +828,7 @@ pub fn run() {
             extensions_commands::check_activation_event,
             // ═══ Git Commands ═══
             git_commands::git_status,
+            git_commands::git_project_state,
             git_commands::git_diff,
             git_commands::get_git_diff,
             git_commands::git_diff_file,
@@ -1225,7 +1250,6 @@ pub fn run() {
             modules_ml_commands::automl_runs,
             modules_ml_commands::automl_run,
             modules_ml_commands::automl_write_script,
-            modules_ml_commands::automl_read_native_hpo_results,
             modules_ml_commands::automl_read_generic_leaderboard,
             modules_ml_commands::automl_save_leaderboard,
             modules_ml_commands::automl_promote,

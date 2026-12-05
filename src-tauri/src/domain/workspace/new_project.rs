@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 const IRIS_CSV: &str = include_str!("../../../../src/public/samples/iris.csv");
 
-const GITIGNORE: &str = "# Python\n__pycache__/\n*.pyc\n.venv/\nvenv/\n.ipynb_checkpoints/\n\n# DLWAY keeps its data copies and caches here (records travel in .dlway/project.db, also left out)\n.dlway/\n\n# Runs and exports\nruns/\noutputs/\n";
+const GITIGNORE: &str = "# Python\n__pycache__/\n*.pyc\n.venv/\nvenv/\n.ipynb_checkpoints/\n\n# DLWAY keeps its data copies and caches here (records travel in .dlway/project.db, also left out)\n.dlway/\n# State the IDE keeps while the folder is open\n.aim/\n.kortex/\n.cursor/debug.log\n\n# Runs and exports\nruns/\noutputs/\n";
 
 fn notebook(cells: &[(&str, &str)]) -> String {
     let cells: Vec<serde_json::Value> = cells

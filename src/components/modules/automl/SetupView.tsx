@@ -8,21 +8,18 @@ export interface SetupViewProps {
     capabilities: AutoMlCapabilities | null;
     config: AutoMlConfig;
     onChange: (config: AutoMlConfig) => void;
-    nativeMode: 'grid' | 'random' | 'optuna';
-    onNativeModeChange: (mode: 'grid' | 'random' | 'optuna') => void;
     errors: string[];
     onRun: () => void;
     busy: boolean;
 }
 
 const ENGINE_OPTIONS: Array<{ id: AutoMlEngine; label: string; capKey: keyof AutoMlCapabilities | null }> = [
-    { id: 'native', label: 'Native sweep', capKey: null },
     { id: 'flaml', label: 'FLAML', capKey: 'flaml' },
     { id: 'auto-sklearn', label: 'auto-sklearn', capKey: 'autosklearn' },
     { id: 'h2o', label: 'H2O', capKey: 'h2o' },
 ];
 
-const SetupView: React.FC<SetupViewProps> = ({ capabilities, config, onChange, nativeMode, onNativeModeChange, errors, onRun, busy }) => {
+const SetupView: React.FC<SetupViewProps> = ({ capabilities, config, onChange, errors, onRun, busy }) => {
     const set = <K extends keyof AutoMlConfig>(key: K, value: AutoMlConfig[K]) => onChange({ ...config, [key]: value });
 
     return (
@@ -37,17 +34,7 @@ const SetupView: React.FC<SetupViewProps> = ({ capabilities, config, onChange, n
                         </label>
                     );
                 })}
-                {config.engine === 'native' && (
-                    <select className="settings-select" style={{ fontSize: 11 }} value={nativeMode} onChange={(e) => onNativeModeChange(e.target.value as 'grid' | 'random' | 'optuna')} title="ml_toolkit.py hpo --mode">
-                        <option value="grid">grid</option>
-                        <option value="random">random</option>
-                        <option value="optuna">optuna</option>
-                    </select>
-                )}
             </div>
-            {config.engine === 'native' && (
-                <div style={{ opacity: 0.5, fontSize: 10, marginBottom: 12 }}>Runs ML Studio's own hyperparameter search (scripts/ml/ml_toolkit.py hpo) — no separate training path.</div>
-            )}
 
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
                 <label style={{ flex: '1 1 220px' }}>

@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, tooltipDiv, titleSnippet, TEXT_DIM, TEXT_BRIGHT, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, chartTextSnippet, titleSnippet, TEXT_DIM, TEXT_BRIGHT } from "../shared/theme";
 import { applySortOrder, applyColumnSortOrder } from "../shared/dataOps";
 import type { ChartDataRow } from "../types";
 import type { HeatmapChartConfig } from "./types";
@@ -29,7 +29,7 @@ export function buildHeatmapCode(data: ChartDataRow[], cfg: HeatmapChartConfig):
   return `
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const data = ${JSON.stringify(data)};
 const keys = ${JSON.stringify(keys)};
@@ -111,9 +111,9 @@ rects
   .on("mouseover", function(event, c) {
     d3.select(this).attr("opacity", 1).attr("stroke", "${TEXT_BRIGHT}").attr("stroke-width", 1.5);
     rects.filter(function() { return this !== event.currentTarget; }).attr("opacity", 0.25);
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${c.row}</div><span style="color:${TEXT_DIM}">\${labels[c.col] ?? c.col}</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">${corr ? "r = " : ""}\${shown(c.v)}</span>\`, event);
+    showTip({ title: c.row, rows: [{ label: labels[c.col] ?? c.col, value: ${corr ? `"r = " + shown(c.v)` : "shown(c.v)"} }] }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     rects.attr("opacity", ${op}).attr("stroke", "none");
     hideTip();
@@ -130,7 +130,7 @@ window.addEventListener("message", function(e) {
   if (e.data === "export-csv") {
     const headers = ["name", ...keys];
     const rows = data.map(d => headers.map(h => d[h] ?? '').join(","));
-    navigator.clipboard.writeText([headers.join(","), ...rows].join("\\n")).catch(() => {});
+    navigator.clipboard.writeText([headers.map(csvName).join(","), ...rows].join("\\n")).catch(() => {});
   }
 });
 

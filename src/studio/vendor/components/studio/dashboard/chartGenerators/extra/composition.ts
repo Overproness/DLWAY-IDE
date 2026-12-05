@@ -130,7 +130,7 @@ const has = rects.filter(c => !!c.rec);
 hover(has, c => tipHtml(c.rec.label, [[key, fmt(c.rec.v)]]));
 select(has, c => c.rec.name);
 ${exportSnippet("calendar-heat-map.svg", `"date", key`, "days.map(d => [d.label, d.v])")}
-svg_.attr("role", "img").attr("aria-label", "Calendar heat map of " + key + " over " + days.length + " days");
+svg_.attr("role", "img").attr("aria-label", "Calendar heat map of " + measureName(key) + " over " + days.length + " days");
 `.trim();
 }
 

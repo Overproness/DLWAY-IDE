@@ -1,0 +1,8007 @@
+{
+ "fixtureCsv": "id,name,city,amount,qty,flag,note,code\n1,Alice,Lahore,10.5,3,true,  hello ,A-1\n2,bob,lahore,,5,false,world,B-2\n3,Çelik,Karachi,7.25,,true,,C-3\n4,Alice,Lahore,10.5,3,true,  hello ,A-1\n5,Dana,Islamabad,-2,0,false,x,D-4\n6,,Karachi,100,7,,Ünïcode text,E-5\n7,eve,KARACHI,0.1,2,true,\"comma, inside\",F-6\n8,Frank,Lahore,3.333333,1,false,end ,G-7\n",
+ "cases": [
+  {
+   "name": "keep two columns",
+   "step": "column-select",
+   "sql": "SELECT \"name\", \"amount\" FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "name",
+     "amount"
+    ],
+    "rows": [
+     [
+      "Alice",
+      "10.5"
+     ],
+     [
+      "bob",
+      null
+     ],
+     [
+      "Çelik",
+      "7.25"
+     ],
+     [
+      "Alice",
+      "10.5"
+     ],
+     [
+      "Dana",
+      "-2"
+     ],
+     [
+      null,
+      "100"
+     ],
+     [
+      "eve",
+      "0.1"
+     ],
+     [
+      "Frank",
+      "3.333333"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "name",
+     "amount"
+    ],
+    "rows": [
+     [
+      "Alice",
+      "10.5"
+     ],
+     [
+      "bob",
+      null
+     ],
+     [
+      "Çelik",
+      "7.25"
+     ],
+     [
+      "Alice",
+      "10.5"
+     ],
+     [
+      "Dana",
+      "-2"
+     ],
+     [
+      null,
+      "100"
+     ],
+     [
+      "eve",
+      "0.1"
+     ],
+     [
+      "Frank",
+      "3.333333"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "remove a column",
+   "step": "column-select",
+   "sql": "SELECT * EXCLUDE (\"note\") FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "rename a column",
+   "step": "rename-column",
+   "sql": "SELECT * RENAME (\"city\" AS \"town\") FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "town",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "town",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "reorder columns",
+   "step": "reorder-columns",
+   "sql": "SELECT \"code\", \"id\", * EXCLUDE (\"code\", \"id\") FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "code",
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note"
+    ],
+    "rows": [
+     [
+      "A-1",
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello "
+     ],
+     [
+      "B-2",
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world"
+     ],
+     [
+      "C-3",
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null
+     ],
+     [
+      "A-1",
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello "
+     ],
+     [
+      "D-4",
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x"
+     ],
+     [
+      "E-5",
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text"
+     ],
+     [
+      "F-6",
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside"
+     ],
+     [
+      "G-7",
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end "
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "code",
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note"
+    ],
+    "rows": [
+     [
+      "A-1",
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello "
+     ],
+     [
+      "B-2",
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world"
+     ],
+     [
+      "C-3",
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null
+     ],
+     [
+      "A-1",
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello "
+     ],
+     [
+      "D-4",
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x"
+     ],
+     [
+      "E-5",
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text"
+     ],
+     [
+      "F-6",
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside"
+     ],
+     [
+      "G-7",
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end "
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "filter: greater than",
+   "step": "filter-rows",
+   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) WHERE TRY_CAST(CAST(\"amount\" AS VARCHAR) AS DOUBLE) > TRY_CAST('5' AS DOUBLE)",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "filter: contains, or empty",
+   "step": "filter-rows",
+   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) WHERE contains(LOWER(COALESCE(CAST(\"city\" AS VARCHAR), '')), LOWER('lah')) OR (\"name\" IS NULL OR CAST(\"name\" AS VARCHAR) = '')",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "filter: remove between",
+   "step": "filter-rows",
+   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) WHERE NOT COALESCE((TRY_CAST(CAST(\"qty\" AS VARCHAR) AS DOUBLE) BETWEEN TRY_CAST('1' AS DOUBLE) AND TRY_CAST('3' AS DOUBLE)), FALSE)",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "filter: in a list",
+   "step": "filter-rows",
+   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) WHERE (NOT (\"city\" IS NULL OR CAST(\"city\" AS VARCHAR) = '') AND COALESCE((CAST(\"city\" AS VARCHAR) IN ('Lahore', 'Karachi') OR FALSE), FALSE))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "sort descending",
+   "step": "sort-rows",
+   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) ORDER BY \"amount\" DESC NULLS LAST",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "sort by two keys",
+   "step": "sort-rows",
+   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) ORDER BY \"city\" ASC NULLS FIRST, \"id\" DESC NULLS LAST",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ]
+    ]
+   },
+   "wasmMatches": false
+  },
+  {
+   "name": "drop rows missing any",
+   "step": "drop-missing-rows",
+   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) WHERE NOT (\"amount\" IS NULL OR CAST(\"amount\" AS VARCHAR) = '') AND NOT (\"qty\" IS NULL OR CAST(\"qty\" AS VARCHAR) = '')",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "drop rows missing all",
+   "step": "drop-missing-rows",
+   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) WHERE NOT ((\"name\" IS NULL OR CAST(\"name\" AS VARCHAR) = '') AND (\"flag\" IS NULL OR CAST(\"flag\" AS VARCHAR) = ''))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "trim both sides",
+   "step": "trim-whitespace",
+   "sql": "SELECT * REPLACE (TRIM(REPLACE(\"note\", chr(160), ' ')) AS \"note\") FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "hello",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "hello",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "hello",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "hello",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "lowercase",
+   "step": "normalize-case",
+   "sql": "SELECT * REPLACE (LOWER(\"city\") AS \"city\") FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "karachi",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "karachi",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "uppercase",
+   "step": "normalize-case",
+   "sql": "SELECT * REPLACE (UPPER(\"name\") AS \"name\") FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "ALICE",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "BOB",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "ÇELIK",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "ALICE",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "DANA",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "EVE",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "FRANK",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "ALICE",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "BOB",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "ÇELIK",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "ALICE",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "DANA",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "EVE",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "FRANK",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "cast to number",
+   "step": "cast-type",
+   "sql": "SELECT * REPLACE (TRY_CAST(REPLACE(CAST(\"code\" AS VARCHAR), ',', '') AS DOUBLE) AS \"code\", CAST(\"qty\" AS VARCHAR) AS \"qty\") FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      null
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      null
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      null
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      null
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      null
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      null
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      null
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      null
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      null
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      null
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      null
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      null
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      null
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      null
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      null
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      null
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "cast to whole number and true/false",
+   "step": "cast-type",
+   "sql": "SELECT * REPLACE (CAST(TRUNC(TRY_CAST(REPLACE(CAST(\"amount\" AS VARCHAR), ',', '') AS DOUBLE)) AS BIGINT) AS \"amount\", (CASE WHEN lower(trim(CAST(\"flag\" AS VARCHAR))) IN ('true', 'yes', 'y', 't', '1', 'on') THEN TRUE WHEN lower(trim(CAST(\"flag\" AS VARCHAR))) IN ('false', 'no', 'n', 'f', '0', 'off') THEN FALSE WHEN TRY_CAST(lower(trim(CAST(\"flag\" AS VARCHAR))) AS DOUBLE) = 1 THEN TRUE WHEN TRY_CAST(lower(trim(CAST(\"flag\" AS VARCHAR))) AS DOUBLE) = 0 THEN FALSE ELSE NULL END) AS \"flag\") FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "remove duplicates on two columns",
+   "step": "deduplicate-rows",
+   "sql": "WITH _numbered AS (SELECT *, row_number() OVER () AS _rn FROM (SELECT * FROM read_csv_auto('{fixture}'))) SELECT * EXCLUDE (_rn) FROM _numbered QUALIFY row_number() OVER (PARTITION BY \"name\", \"city\" ORDER BY _rn ASC) = 1 ORDER BY _rn",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "sum and count by city",
+   "step": "aggregate-group-by",
+   "sql": "SELECT \"city\", sum(\"amount\") AS \"total\", count(\"id\") AS \"n\" FROM (SELECT * FROM read_csv_auto('{fixture}')) GROUP BY \"city\"",
+   "ordered": false,
+   "expected": {
+    "columns": [
+     "city",
+     "total",
+     "n"
+    ],
+    "rows": [
+     [
+      "Lahore",
+      "24.333333",
+      "3"
+     ],
+     [
+      "lahore",
+      "0",
+      "1"
+     ],
+     [
+      "Karachi",
+      "107.25",
+      "2"
+     ],
+     [
+      "Islamabad",
+      "-2",
+      "1"
+     ],
+     [
+      "KARACHI",
+      "0.1",
+      "1"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "city",
+     "total",
+     "n"
+    ],
+    "rows": [
+     [
+      "Lahore",
+      "24.333333",
+      "3"
+     ],
+     [
+      "lahore",
+      null,
+      "1"
+     ],
+     [
+      "Karachi",
+      "107.25",
+      "2"
+     ],
+     [
+      "Islamabad",
+      "-2",
+      "1"
+     ],
+     [
+      "KARACHI",
+      "0.1",
+      "1"
+     ]
+    ]
+   },
+   "wasmMatches": false
+  },
+  {
+   "name": "standardize values",
+   "step": "standardize-values",
+   "sql": "SELECT * REPLACE ((CASE CAST(\"city\" AS VARCHAR) WHEN 'lahore' THEN 'Lahore' WHEN 'LAHORE' THEN 'Lahore' ELSE CAST(\"city\" AS VARCHAR) END) AS \"city\") FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "Lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "Lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "hash a column",
+   "step": "hash-column",
+   "sql": "SELECT * REPLACE ((CASE WHEN \"code\" IS NULL THEN NULL ELSE sha256(CAST(\"code\" AS VARCHAR)) END) AS \"code\") FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "bc4e7be982ab79ec4fb6388a6153e03ba1c5e60486b2119062654c326bf5db5c"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "b32987837fc372230b71597cba6b2b771a382b0eb39df11f55957b61d0447dbc"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "10ef882f18a75c33e60f4a1f0e51efeed452e73ea012f84180584ea4147aca8d"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "bc4e7be982ab79ec4fb6388a6153e03ba1c5e60486b2119062654c326bf5db5c"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "82629a517a25cf543db7c94ffe2c9b6fda67f078e044a2c03a5569a0b27a15be"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "7760e9aacb02ce08d34e8c9b665f8bf4c3e4396345164d3a55b29200bb187811"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "242fe5706a2e61b2f8298910cd220b0f32d7e57009735015bd32f5cde6df189b"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "5eb9e63ce792bf4f92fb5cc20c24cd64764be23f19add6105151e76e79a367c8"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "bc4e7be982ab79ec4fb6388a6153e03ba1c5e60486b2119062654c326bf5db5c"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "b32987837fc372230b71597cba6b2b771a382b0eb39df11f55957b61d0447dbc"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "10ef882f18a75c33e60f4a1f0e51efeed452e73ea012f84180584ea4147aca8d"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "bc4e7be982ab79ec4fb6388a6153e03ba1c5e60486b2119062654c326bf5db5c"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "82629a517a25cf543db7c94ffe2c9b6fda67f078e044a2c03a5569a0b27a15be"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "7760e9aacb02ce08d34e8c9b665f8bf4c3e4396345164d3a55b29200bb187811"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "242fe5706a2e61b2f8298910cd220b0f32d7e57009735015bd32f5cde6df189b"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "5eb9e63ce792bf4f92fb5cc20c24cd64764be23f19add6105151e76e79a367c8"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "keep the top three rows",
+   "step": "keep-rows",
+   "sql": "SELECT * EXCLUDE (_rn, _total) FROM (SELECT *, count(*) OVER () AS _total FROM (SELECT *, row_number() OVER () AS _rn FROM (SELECT * FROM read_csv_auto('{fixture}')))) WHERE (_rn - 1) < 3 ORDER BY _rn",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "reverse the rows",
+   "step": "reverse-rows",
+   "sql": "SELECT * EXCLUDE (_rn) FROM (SELECT *, row_number() OVER () AS _rn FROM (SELECT * FROM read_csv_auto('{fixture}'))) ORDER BY _rn DESC",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "count the rows",
+   "step": "count-rows",
+   "sql": "SELECT CAST(count(*) AS BIGINT) AS \"Rows\" FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "Rows"
+    ],
+    "rows": [
+     [
+      "8"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "Rows"
+    ],
+    "rows": [
+     [
+      "8"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "index column",
+   "step": "index-column",
+   "sql": "SELECT (1 + (_rn - 1) * 1) AS \"Index\", \"id\", \"name\", \"city\", \"amount\", \"qty\", \"flag\", \"note\", \"code\" FROM (SELECT *, row_number() OVER () AS _rn FROM (SELECT * FROM read_csv_auto('{fixture}'))) ORDER BY _rn",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "Index",
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "Index",
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "duplicate a column",
+   "step": "duplicate-column",
+   "sql": "SELECT \"id\", \"name\", \"name\" AS \"name copy\", \"city\", \"amount\", \"qty\", \"flag\", \"note\", \"code\" FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "name copy",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "name copy",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "round to one decimal",
+   "step": "round-numbers",
+   "sql": "SELECT \"id\", \"name\", \"city\", (CASE WHEN (CASE WHEN isfinite(\"amount\") THEN \"amount\" END) IS NULL THEN CAST(NULL AS DOUBLE) WHEN abs((CASE WHEN isfinite(\"amount\") THEN \"amount\" END)) < 1e8 THEN CAST(round(CAST(CAST((CASE WHEN isfinite(\"amount\") THEN \"amount\" END) AS VARCHAR) AS DECIMAL(38,30)), 1) AS DOUBLE) WHEN abs((CASE WHEN isfinite(\"amount\") THEN \"amount\" END)) < 1e15 THEN CAST(round(CAST(CAST((CASE WHEN isfinite(\"amount\") THEN \"amount\" END) AS VARCHAR) AS DECIMAL(38,18)), 1) AS DOUBLE) ELSE (CASE WHEN isfinite(\"amount\") THEN \"amount\" END) END) AS \"amount\", \"qty\", \"flag\", \"note\", \"code\" FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.3",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.3",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.3",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.3",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "multiply a column",
+   "step": "column-math",
+   "sql": "SELECT \"id\", \"name\", \"city\", \"amount\", (CAST(\"qty\" AS DOUBLE) * CAST('2' AS DOUBLE)) AS \"qty\", \"flag\", \"note\", \"code\" FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "6",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "10",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "6",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "14",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "4",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "2",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "6",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "10",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "6",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "14",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "4",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "2",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "find and replace",
+   "step": "find-replace",
+   "sql": "SELECT \"id\", \"name\", regexp_replace(\"city\", '(?i)Lahore', 'LHR', 'g') AS \"city\", \"amount\", \"qty\", \"flag\", \"note\", \"code\" FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "LHR",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "LHR",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "LHR",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "LHR",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "LHR",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "LHR",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "LHR",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "LHR",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "merge two columns",
+   "step": "merge-columns",
+   "sql": "SELECT \"id\", \"name\", \"city\", \"amount\", \"qty\", \"flag\", \"note\", \"code\", concat_ws('-', NULLIF(CAST(\"name\" AS VARCHAR), ''), NULLIF(CAST(\"city\" AS VARCHAR), '')) AS \"who\" FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "who"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "Alice-Lahore"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      "bob-lahore"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      "Çelik-Karachi"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "Alice-Lahore"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "Dana-Islamabad"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "Karachi"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "eve-KARACHI"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "Frank-Lahore"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "who"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "Alice-Lahore"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      "bob-lahore"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      "Çelik-Karachi"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "Alice-Lahore"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "Dana-Islamabad"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "Karachi"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "eve-KARACHI"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "Frank-Lahore"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "merge, keeping empty cells",
+   "step": "merge-columns",
+   "sql": "SELECT \"id\", \"city\", \"amount\", \"qty\", \"flag\", \"code\", (COALESCE(CAST(\"name\" AS VARCHAR), '') || '/' || COALESCE(CAST(\"note\" AS VARCHAR), '')) AS \"who\" FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "code",
+     "who"
+    ],
+    "rows": [
+     [
+      "1",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "A-1",
+      "Alice/  hello "
+     ],
+     [
+      "2",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "B-2",
+      "bob/world"
+     ],
+     [
+      "3",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      "C-3",
+      "Çelik/"
+     ],
+     [
+      "4",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "A-1",
+      "Alice/  hello "
+     ],
+     [
+      "5",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "D-4",
+      "Dana/x"
+     ],
+     [
+      "6",
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "E-5",
+      "/Ünïcode text"
+     ],
+     [
+      "7",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "F-6",
+      "eve/comma, inside"
+     ],
+     [
+      "8",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "G-7",
+      "Frank/end "
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "code",
+     "who"
+    ],
+    "rows": [
+     [
+      "1",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "A-1",
+      "Alice/  hello "
+     ],
+     [
+      "2",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "B-2",
+      "bob/world"
+     ],
+     [
+      "3",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      "C-3",
+      "Çelik/"
+     ],
+     [
+      "4",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "A-1",
+      "Alice/  hello "
+     ],
+     [
+      "5",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "D-4",
+      "Dana/x"
+     ],
+     [
+      "6",
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "E-5",
+      "/Ünïcode text"
+     ],
+     [
+      "7",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "F-6",
+      "eve/comma, inside"
+     ],
+     [
+      "8",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "G-7",
+      "Frank/end "
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "split on a delimiter",
+   "step": "split-column",
+   "sql": "SELECT \"id\", \"name\", \"city\", \"amount\", \"qty\", \"flag\", \"note\", \"code\", _parts[1] AS \"letter\", _parts[2] AS \"number\" FROM (SELECT *, string_split(\"code\", '-') AS _parts FROM (SELECT * FROM read_csv_auto('{fixture}')))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "letter",
+     "number"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "A",
+      "1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      "B",
+      "2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      "C",
+      "3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "A",
+      "1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "D",
+      "4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "E",
+      "5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "F",
+      "6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "G",
+      "7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "letter",
+     "number"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "A",
+      "1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      "B",
+      "2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      "C",
+      "3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "A",
+      "1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "D",
+      "4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "E",
+      "5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "F",
+      "6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "G",
+      "7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "clean column names",
+   "step": "sanitize-column-names",
+   "sql": "SELECT \"id\" AS \"id\", \"name\" AS \"name\", \"city\" AS \"city\", \"amount\" AS \"amount\", \"qty\" AS \"qty\", \"flag\" AS \"flag\", \"note\" AS \"note\", \"code\" AS \"code\" FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "running total",
+   "step": "running-total",
+   "sql": "SELECT * EXCLUDE (_rn) FROM (SELECT \"id\", \"name\", \"city\", \"amount\", \"qty\", \"flag\", \"note\", \"code\", _rn, (CASE WHEN _n IS NULL THEN NULL ELSE sum(_n) OVER ( ORDER BY _rn ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) END) AS \"qty running total\" FROM (SELECT *, CAST(\"qty\" AS DOUBLE) AS _n FROM (SELECT *, row_number() OVER () AS _rn FROM (SELECT * FROM read_csv_auto('{fixture}'))))) ORDER BY _rn",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "qty running total"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "3"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      "8"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      null
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "11"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "11"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "18"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "20"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "21"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "qty running total"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "3"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      "8"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      null
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "11"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "11"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "18"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "20"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "21"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "rank",
+   "step": "rank-column",
+   "sql": "SELECT * EXCLUDE (_rn) FROM (SELECT \"id\", \"name\", \"city\", \"amount\", \"qty\", \"flag\", \"note\", \"code\", _rn, (CASE WHEN _n IS NULL THEN NULL ELSE rank() OVER ( ORDER BY _n DESC NULLS LAST) END) AS \"amount rank\" FROM (SELECT *, (CASE WHEN isfinite(\"amount\") THEN \"amount\" END) AS _n FROM (SELECT *, row_number() OVER () AS _rn FROM (SELECT * FROM read_csv_auto('{fixture}'))))) ORDER BY _rn",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "amount rank"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "2"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      null
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      "4"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "2"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "7"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "1"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "5"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "amount rank"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "2"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      null
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      "4"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "2"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "7"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "1"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "5"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "percent of total",
+   "step": "percent-of-total",
+   "sql": "SELECT * EXCLUDE (_rn) FROM (SELECT \"id\", \"name\", \"city\", \"amount\", \"qty\", \"flag\", \"note\", \"code\", _rn, (CASE WHEN _n IS NULL OR sum(_n) OVER () = 0 THEN NULL ELSE (_n / sum(_n) OVER ()) * 100 END) AS \"amount % of total\" FROM (SELECT *, (CASE WHEN isfinite(\"amount\") THEN \"amount\" END) AS _n FROM (SELECT *, row_number() OVER () AS _rn FROM (SELECT * FROM read_csv_auto('{fixture}'))))) ORDER BY _rn",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "amount % of total"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "8.096645696174388"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      null
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      "5.590541075929934"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "8.096645696174388"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "-1.5422182278427405"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "77.11091139213703"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "0.07711091139213704"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "2.570363456034863"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "amount % of total"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "8.096645696174388"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      null
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      "5.590541075929934"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "8.096645696174388"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "-1.5422182278427405"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "77.11091139213703"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "0.07711091139213704"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "2.570363456034863"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "fill down",
+   "step": "fill-forward-backward",
+   "sql": "SELECT \"id\", COALESCE(\"name\", last_value(\"name\" IGNORE NULLS) OVER (ORDER BY _rn ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)) AS \"name\", \"city\", COALESCE(\"amount\", last_value(\"amount\" IGNORE NULLS) OVER (ORDER BY _rn ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)) AS \"amount\", \"qty\", \"flag\", \"note\", \"code\" FROM (SELECT *, row_number() OVER () AS _rn FROM (SELECT * FROM read_csv_auto('{fixture}'))) ORDER BY _rn",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      "10.5",
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      "Dana",
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      "10.5",
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      "Dana",
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "derived column",
+   "step": "derive-column",
+   "sql": "SELECT *, ((CASE WHEN isfinite((CASE WHEN isfinite(((CASE WHEN isfinite(CAST(\"amount\" AS DOUBLE)) THEN CAST(\"amount\" AS DOUBLE) END) * CAST('2' AS DOUBLE))) THEN ((CASE WHEN isfinite(CAST(\"amount\" AS DOUBLE)) THEN CAST(\"amount\" AS DOUBLE) END) * CAST('2' AS DOUBLE)) END)) THEN (CASE WHEN isfinite(((CASE WHEN isfinite(CAST(\"amount\" AS DOUBLE)) THEN CAST(\"amount\" AS DOUBLE) END) * CAST('2' AS DOUBLE))) THEN ((CASE WHEN isfinite(CAST(\"amount\" AS DOUBLE)) THEN CAST(\"amount\" AS DOUBLE) END) * CAST('2' AS DOUBLE)) END) END)) AS \"double\" FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "double"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "21"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      null
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      "14.5"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "21"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "200"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "0.2"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "6.666666"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "double"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "21"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      null
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      "14.5"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "21"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "200"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "0.2"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "6.666666"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "drop constant columns",
+   "step": "drop-constant-columns",
+   "sql": "SELECT \"id\", \"name\", \"city\", \"amount\", \"qty\", \"flag\", \"note\", \"code\" FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "keep duplicates",
+   "step": "keep-duplicates",
+   "sql": "SELECT * EXCLUDE (_rn) FROM (SELECT *, row_number() OVER () AS _rn FROM (SELECT * FROM read_csv_auto('{fixture}'))) QUALIFY count(*) OVER (PARTITION BY \"name\") >= 2 ORDER BY _rn",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "unpivot",
+   "step": "melt",
+   "sql": "SELECT \"id\", _p.n AS \"variable\", _p.v AS \"value\" FROM (SELECT \"id\", \"_rn\", unnest([{'i': 0, 'n': 'amount', 'v': (CASE WHEN isfinite(\"amount\") THEN \"amount\" END)}, {'i': 1, 'n': 'qty', 'v': CAST(\"qty\" AS DOUBLE)}]) AS _p FROM (SELECT *, row_number() OVER () AS \"_rn\" FROM (SELECT * FROM read_csv_auto('{fixture}')))) ORDER BY \"_rn\", _p.i",
+   "ordered": false,
+   "expected": {
+    "columns": [
+     "id",
+     "variable",
+     "value"
+    ],
+    "rows": [
+     [
+      "1",
+      "amount",
+      "10.5"
+     ],
+     [
+      "1",
+      "qty",
+      "3"
+     ],
+     [
+      "2",
+      "amount",
+      null
+     ],
+     [
+      "2",
+      "qty",
+      "5"
+     ],
+     [
+      "3",
+      "amount",
+      "7.25"
+     ],
+     [
+      "3",
+      "qty",
+      null
+     ],
+     [
+      "4",
+      "amount",
+      "10.5"
+     ],
+     [
+      "4",
+      "qty",
+      "3"
+     ],
+     [
+      "5",
+      "amount",
+      "-2"
+     ],
+     [
+      "5",
+      "qty",
+      "0"
+     ],
+     [
+      "6",
+      "amount",
+      "100"
+     ],
+     [
+      "6",
+      "qty",
+      "7"
+     ],
+     [
+      "7",
+      "amount",
+      "0.1"
+     ],
+     [
+      "7",
+      "qty",
+      "2"
+     ],
+     [
+      "8",
+      "amount",
+      "3.333333"
+     ],
+     [
+      "8",
+      "qty",
+      "1"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "variable",
+     "value"
+    ],
+    "rows": [
+     [
+      "1",
+      "amount",
+      "10.5"
+     ],
+     [
+      "1",
+      "qty",
+      "3"
+     ],
+     [
+      "2",
+      "amount",
+      null
+     ],
+     [
+      "2",
+      "qty",
+      "5"
+     ],
+     [
+      "3",
+      "amount",
+      "7.25"
+     ],
+     [
+      "3",
+      "qty",
+      null
+     ],
+     [
+      "4",
+      "amount",
+      "10.5"
+     ],
+     [
+      "4",
+      "qty",
+      "3"
+     ],
+     [
+      "5",
+      "amount",
+      "-2"
+     ],
+     [
+      "5",
+      "qty",
+      "0"
+     ],
+     [
+      "6",
+      "amount",
+      "100"
+     ],
+     [
+      "6",
+      "qty",
+      "7"
+     ],
+     [
+      "7",
+      "amount",
+      "0.1"
+     ],
+     [
+      "7",
+      "qty",
+      "2"
+     ],
+     [
+      "8",
+      "amount",
+      "3.333333"
+     ],
+     [
+      "8",
+      "qty",
+      "1"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "conditional column",
+   "step": "conditional-column",
+   "sql": "SELECT *, (CASE WHEN COALESCE(TRY_CAST(CAST(\"amount\" AS VARCHAR) AS DOUBLE) > TRY_CAST('5' AS DOUBLE), FALSE) THEN 'big' ELSE 'small' END) AS \"size\" FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "size"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "big"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      "small"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      "big"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "big"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "small"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "big"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "small"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "small"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "size"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "big"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      "small"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      "big"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "big"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "small"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "big"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "small"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "small"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "conditional column on text",
+   "step": "conditional-column",
+   "sql": "SELECT *, (CASE WHEN COALESCE((CASE WHEN TRY_CAST(CAST(\"city\" AS VARCHAR) AS DOUBLE) IS NOT NULL AND TRY_CAST('Lahore' AS DOUBLE) IS NOT NULL THEN CAST(\"city\" AS DOUBLE) = TRY_CAST('Lahore' AS DOUBLE) ELSE COALESCE(CAST(\"city\" AS VARCHAR), '') = 'Lahore' END), FALSE) THEN CAST('1' AS DOUBLE) ELSE CAST('0' AS DOUBLE) END) AS \"is lahore\" FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "is lahore"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      "0"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      "0"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "0"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "0"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "0"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "1"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "is lahore"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      "0"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      "0"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "0"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "0"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "0"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "1"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "drop empty rows and columns",
+   "step": "drop-empty-records",
+   "sql": "SELECT \"id\", \"name\", \"city\", \"amount\", \"qty\", \"flag\", \"note\", \"code\" FROM (SELECT * FROM read_csv_auto('{fixture}')) WHERE CAST(CASE WHEN (\"id\" IS NULL) THEN 1 ELSE 0 END + CASE WHEN (\"name\" IS NULL OR \"name\" = '') THEN 1 ELSE 0 END + CASE WHEN (\"city\" IS NULL OR \"city\" = '') THEN 1 ELSE 0 END + CASE WHEN (\"amount\" IS NULL) THEN 1 ELSE 0 END + CASE WHEN (\"qty\" IS NULL) THEN 1 ELSE 0 END + CASE WHEN (\"flag\" IS NULL) THEN 1 ELSE 0 END + CASE WHEN (\"note\" IS NULL OR \"note\" = '') THEN 1 ELSE 0 END + CASE WHEN (\"code\" IS NULL OR \"code\" = '') THEN 1 ELSE 0 END AS DOUBLE) / 8.0 < CAST('1' AS DOUBLE)",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "remove cells that are not numbers",
+   "step": "remove-errors",
+   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) WHERE NOT (NOT (((\"code\" IS NULL OR NOT regexp_matches(\"code\", '[^\\x{9}-\\x{d}\\x{20}\\x{a0}\\x{1680}\\x{2000}-\\x{200a}\\x{2028}\\x{2029}\\x{202f}\\x{205f}\\x{3000}\\x{feff}]')) OR ((CASE WHEN regexp_matches(\"code\", '^[\\x{9}-\\x{d}\\x{20}\\x{a0}\\x{1680}\\x{2000}-\\x{200a}\\x{2028}\\x{2029}\\x{202f}\\x{205f}\\x{3000}\\x{feff}]*[-+]?(\\d{1,3}(,\\d{3})+(\\.\\d+)?|(\\d+\\.?\\d*|\\.\\d+)([eE][-+]?\\d+)?)[\\x{9}-\\x{d}\\x{20}\\x{a0}\\x{1680}\\x{2000}-\\x{200a}\\x{2028}\\x{2029}\\x{202f}\\x{205f}\\x{3000}\\x{feff}]*$') AND isfinite(TRY_CAST(REPLACE(regexp_replace(\"code\", '^[\\x{9}-\\x{d}\\x{20}\\x{a0}\\x{1680}\\x{2000}-\\x{200a}\\x{2028}\\x{2029}\\x{202f}\\x{205f}\\x{3000}\\x{feff}]+|[\\x{9}-\\x{d}\\x{20}\\x{a0}\\x{1680}\\x{2000}-\\x{200a}\\x{2028}\\x{2029}\\x{202f}\\x{205f}\\x{3000}\\x{feff}]+$', '', 'g'), ',', '') AS DOUBLE)) THEN TRY_CAST(REPLACE(regexp_replace(\"code\", '^[\\x{9}-\\x{d}\\x{20}\\x{a0}\\x{1680}\\x{2000}-\\x{200a}\\x{2028}\\x{2029}\\x{202f}\\x{205f}\\x{3000}\\x{feff}]+|[\\x{9}-\\x{d}\\x{20}\\x{a0}\\x{1680}\\x{2000}-\\x{200a}\\x{2028}\\x{2029}\\x{202f}\\x{205f}\\x{3000}\\x{feff}]+$', '', 'g'), ',', '') AS DOUBLE) END) IS NOT NULL))))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": []
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": []
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "bins of ten",
+   "step": "bin",
+   "sql": "SELECT *, (CASE WHEN (CASE WHEN isfinite(CAST(\"amount\" AS DOUBLE)) THEN CAST(\"amount\" AS DOUBLE) END) IS NULL THEN NULL WHEN (CASE WHEN isfinite(CAST(\"amount\" AS DOUBLE)) THEN CAST(\"amount\" AS DOUBLE) END) < CAST('-5.0000004137018543e-11' AS DOUBLE) THEN '-10–-1' WHEN (CASE WHEN isfinite(CAST(\"amount\" AS DOUBLE)) THEN CAST(\"amount\" AS DOUBLE) END) < CAST('9.999999999950003' AS DOUBLE) THEN '0–9' WHEN (CASE WHEN isfinite(CAST(\"amount\" AS DOUBLE)) THEN CAST(\"amount\" AS DOUBLE) END) < CAST('19.999999999950003' AS DOUBLE) THEN '10–19' WHEN (CASE WHEN isfinite(CAST(\"amount\" AS DOUBLE)) THEN CAST(\"amount\" AS DOUBLE) END) < CAST('29.999999999950003' AS DOUBLE) THEN '20–29' WHEN (CASE WHEN isfinite(CAST(\"amount\" AS DOUBLE)) THEN CAST(\"amount\" AS DOUBLE) END) < CAST('39.999999999950006' AS DOUBLE) THEN '30–39' WHEN (CASE WHEN isfinite(CAST(\"amount\" AS DOUBLE)) THEN CAST(\"amount\" AS DOUBLE) END) < CAST('49.999999999950006' AS DOUBLE) THEN '40–49' WHEN (CASE WHEN isfinite(CAST(\"amount\" AS DOUBLE)) THEN CAST(\"amount\" AS DOUBLE) END) < CAST('59.99999999995' AS DOUBLE) THEN '50–59' WHEN (CASE WHEN isfinite(CAST(\"amount\" AS DOUBLE)) THEN CAST(\"amount\" AS DOUBLE) END) < CAST('69.99999999995' AS DOUBLE) THEN '60–69' WHEN (CASE WHEN isfinite(CAST(\"amount\" AS DOUBLE)) THEN CAST(\"amount\" AS DOUBLE) END) < CAST('79.99999999995' AS DOUBLE) THEN '70–79' WHEN (CASE WHEN isfinite(CAST(\"amount\" AS DOUBLE)) THEN CAST(\"amount\" AS DOUBLE) END) < CAST('89.99999999995' AS DOUBLE) THEN '80–89' WHEN (CASE WHEN isfinite(CAST(\"amount\" AS DOUBLE)) THEN CAST(\"amount\" AS DOUBLE) END) < CAST('99.99999999995' AS DOUBLE) THEN '90–99' ELSE '100–109' END) AS \"amount (bins)\" FROM (SELECT * FROM read_csv_auto('{fixture}'))",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "amount (bins)"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "10–19"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      null
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      "0–9"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "10–19"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "-10–-1"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "100–109"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "0–9"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "0–9"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code",
+     "amount (bins)"
+    ],
+    "rows": [
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "10–19"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2",
+      null
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3",
+      "0–9"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1",
+      "10–19"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4",
+      "-10–-1"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5",
+      "100–109"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6",
+      "0–9"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7",
+      "0–9"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  }
+ ]
+}

@@ -4,14 +4,14 @@
 // graph with the bound dataset use the code generator's own helpers, so they describe the code
 // that will actually run.
 
-import { isClassicalGraph } from "./classicalCodeGenerator";
-import { fedFeatureColumns, isImageManifest, needsTarget } from "./datasetHints";
+import { CLASSICAL_ALGORITHM_TYPES, isClassicalGraph } from "./classicalCodeGenerator";
+import { fedFeatureColumns, isImageManifest, needsTarget, nonNumericInputs, textColumnsMessage, textReading } from "./datasetHints";
 import { headDatasetShell, headGraphToModelGraph, hubFamily, hubGraphProblems, isHubGraph, type HubContext } from "./hubGraph";
 import { getLayerDef } from "./layerRegistry";
 import { nodeTitle } from "./nodeMeta";
 import { inferGraphShapes, shapeContextFor, type GraphFix, type ShapeReport } from "./shapes";
 import { collectOutputHeads, computeLabelValues, topoSort } from "./tfCodeGenerator";
-import type { BuilderNodeData, ModelGraph, SharedDataset } from "./types";
+import type { BuilderNodeData, ModelGraph, RuntimeTarget, SharedDataset } from "./types";
 
 export interface GraphProblem {
   id: string;
@@ -84,8 +84,9 @@ export interface HubValidation extends HubContext {
   dimension?: number | null;
 }
 
-/** `report` is the shape engine's answer for this graph when the caller already has it (the canvas does, for the connections); otherwise it is worked out here. */
-export function validateGraph(graph: ModelGraph, dataset?: SharedDataset | null, encoder: HubValidation = {}, report?: ShapeReport): GraphProblem[] {
+/** `report` is the shape engine's answer for this graph when the caller already has it (the canvas does, for the connections); otherwise it is worked out here.
+ *  `runtime` is where the run would train: the two runtimes read a column of text differently. */
+export function validateGraph(graph: ModelGraph, dataset?: SharedDataset | null, encoder: HubValidation = {}, report?: ShapeReport, runtime: RuntimeTarget = "browser"): GraphProblem[] {
   const { nodes, connections } = graph;
   if (nodes.length === 0) return [];
   // A head on an encoder is two checks. The blocks (a Text input, a Pretrained model) and how they meet the data are hubGraph.ts's; the
@@ -151,6 +152,20 @@ export function validateGraph(graph: ModelGraph, dataset?: SharedDataset | null,
       fails: true,
       nodeId: nodes.find((node) => node.type === "output")?.id,
       message: `No Output layer names a target, so the code would use the last column of ${dataset.name} as the label, and that is its split column. Add an Output layer and choose its target column.`,
+    });
+  }
+
+  // Training works on numbers. A column that holds anything else is said before training, with
+  // what the code would do with it. Until a target is chosen, which columns are inputs is not settled.
+  const reading = targetIsSplit ? null : textReading(nodes, runtime);
+  const textColumns = reading ? nonNumericInputs(dataset, nodes) : [];
+  if (reading && textColumns.length > 0) {
+    problems.push({
+      id: "text-input",
+      severity: "warning",
+      fails: true,
+      nodeId: (nodes.find((node) => CLASSICAL_ALGORITHM_TYPES.has(node.type)) ?? inputs[0])?.id,
+      message: textColumnsMessage(textColumns, reading),
     });
   }
 

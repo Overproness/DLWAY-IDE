@@ -1,5 +1,5 @@
 // Experiment Tracker panel — browses MLflow (local filesystem or SQLite
-// store) and ML Studio's own runs. Every backend here is auto-detected and
+// store), and runs the retired PyTorch ML Studio left in .dlway/ml/runs. Every backend here is auto-detected and
 // zero-config (mlflow-server/wandb are a documented v1 cut — see
 // domain/modules/experiments.ts). See catalog/plans/26-mlflow-tracker.md.
 
@@ -17,16 +17,16 @@ const MODULE_ID = 'mlflow-tracker';
 type ViewId = 'runs' | 'compare' | 'leaderboard';
 
 const BACKEND_LABELS: Record<TrackerBackend, string> = {
-    'ml-studio': 'ML Studio',
+    'ml-studio': 'Old ML Studio runs',
     'mlflow-local': 'MLflow (local)',
     'mlflow-sqlite': 'MLflow (SQLite)',
     'mlflow-server': 'MLflow (server)',
     wandb: 'Weights & Biases',
 };
 
-// Prefer ML Studio first (the zero-setup killer default per the plan),
-// then local MLflow, then SQLite.
-const BACKEND_PRIORITY: TrackerBackend[] = ['ml-studio', 'mlflow-local', 'mlflow-sqlite'];
+// Local MLflow first, then SQLite, then whatever the retired ML Studio left on disk (decision D-23).
+// The Model Builder's own training runs are on the Studio's Training page.
+const BACKEND_PRIORITY: TrackerBackend[] = ['mlflow-local', 'mlflow-sqlite', 'ml-studio'];
 
 const ExperimentTrackerPanel: React.FC = () => {
     const activeModulePanel = useStore((s) => s.activeModulePanel);
@@ -151,7 +151,7 @@ const ExperimentTrackerPanel: React.FC = () => {
             {activeRoot && backends.length === 0 && (
                 <PanelEmptyState
                     codicon="graph-line"
-                    message="No experiment data found yet. Train a run in ML Studio, or point this workspace at an mlruns/ directory or MLflow SQLite store."
+                    message="No experiment data found yet. Point this workspace at an mlruns/ directory or an MLflow SQLite store. Model Builder runs are on the Studio's Training page."
                 />
             )}
             {activeRoot && backend && (

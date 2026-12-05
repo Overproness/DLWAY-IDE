@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, tooltipDiv, titleSnippet, crossFilterEmitSnippet, TEXT_BRIGHT, TEXT_DIM, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, chartTextSnippet, titleSnippet, crossFilterEmitSnippet, TEXT_BRIGHT, TEXT_DIM } from "../shared/theme";
 import { geoTopologySnippet } from "../shared/geo";
 import type { ChartDataRow } from "../types";
 import type { ChoroplethChartConfig } from "./types";
@@ -18,7 +18,7 @@ export function buildChoroplethCode(data: ChartDataRow[], cfg: ChoroplethChartCo
   return `
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 ${geoTopologySnippet(scope)}
 
 const data = ${JSON.stringify(data)};
@@ -67,9 +67,9 @@ regions
     const name = d.properties && d.properties.name;
     const v = valueByName.get(normalize(name));
     d3.select(this).attr("stroke", "${TEXT_BRIGHT}").attr("stroke-width", 1.5);
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${name}</div>\${v === undefined ? '<span style="color:${TEXT_DIM}">No data</span>' : '<span style="color:${TEXT_DIM}">' + key + '</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">' + fmt(v) + '</span>'}\`, event);
+    showTip(v === undefined ? { title: name, note: "No data" } : { title: name, rows: [{ label: measureName(key), value: v }] }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     regions.attr("stroke", "#0f1117").attr("stroke-width", 0.5);
     hideTip();

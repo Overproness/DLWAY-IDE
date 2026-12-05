@@ -1,9 +1,5 @@
 // AutoML — pure script generators for the FLAML/auto-sklearn/H2O engines
-// (real library APIs), config validation, and JobSpec builders. The
-// native engine needs no generator at all — it reuses ML Studio's own
-// `ml_studio_hpo` command (`scripts/ml/ml_toolkit.py hpo`, verified
-// against that real script), so "Script" for native mode just displays
-// the equivalent CLI invocation for transparency, not a new file.
+// (real library APIs), config validation, and JobSpec builders.
 //
 // Every generated script writes ONE common leaderboard JSON shape
 // (`{model_id, model_type, params, metric, extra_metrics, train_time_ms}[]`,
@@ -31,21 +27,6 @@ export interface ScriptParams {
 export function resolveBudgetSeconds(budget: AutoMlConfig['budget']): number {
     if (budget.kind === 'time') return Math.max(1, Math.round(budget.value));
     return Math.max(1, Math.round(budget.value * 10));
-}
-
-export function nativeSweepCommandPreview(root: string, mode: 'grid' | 'random' | 'optuna', trials: number): string {
-    return `python scripts/ml/ml_toolkit.py hpo --root ${root} --mode ${mode} --trials ${trials}`;
-}
-
-/** `scripts/ml/ml_toolkit.py`'s real `hpo` subcommand only accepts
- * `--trials` — it has no time-budget concept — so a `'time'`-kind budget
- * is converted with a documented, approximate 5s-per-trial heuristic when
- * running the native engine specifically (the other three engines' APIs
- * genuinely support a time budget, so `resolveBudgetSeconds` is exact for
- * them; this one is a real, honest estimate). */
-export function resolveNativeTrials(budget: AutoMlConfig['budget']): number {
-    if (budget.kind === 'trials') return Math.max(1, Math.round(budget.value));
-    return Math.max(1, Math.round(budget.value / 5));
 }
 
 /** Reports only the single best config — FLAML's public API doesn't

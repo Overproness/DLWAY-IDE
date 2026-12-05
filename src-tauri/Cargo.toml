@@ -1,6 +1,6 @@
 [package]
 name = "dlway"
-version = "0.1.0"
+version = "0.1.1"
 description = "DLWAY: a desktop IDE for machine learning"
 authors = ["DLWAY"]
 license-file = "../LICENSE.md"
@@ -27,6 +27,11 @@ tauri-build = { version = "2", features = [] }
 # minutes, once).
 duckdb = { version = "=1.10504.0", features = ["bundled", "json", "parquet"] }
 arrow = { version = "58", default-features = false, features = ["ipc"] }
+# Native inference (domain/infer, docs/native-port/08): ONNX Runtime loaded at run time from the copy DLWAY downloads
+# on first use (`load-dynamic`; nothing bundled or downloaded at build time). `api-24` matches ONNX Runtime 1.24.
+ort = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "load-dynamic", "directml", "api-24"] }
+# Hugging Face's tokenizers for the embedding models (domain/infer/embed.rs); Oniguruma for their regular expressions.
+tokenizers = { version = "0.23", default-features = false, features = ["onig"] }
 boa_engine = "0.20"
 memmap2 = "0.9.10"
 tauri = { version = "2", features = ["protocol-asset"] }
@@ -43,7 +48,7 @@ tauri-plugin-deep-link = "2"  # dlway:// links from the web Studio ("Open in Des
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }  # a second launch hands its link to the running app
 
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order"] } # objects keep their order: a JavaScript object's keys (domain/analytics)
 semver = "1.0"
 ropey = "1.6"
 tree-sitter = "0.26"
@@ -132,6 +137,12 @@ rmp-serde = "1.3"
 name = "ipc_bench"
 harness = false
 
+# The `dlway` command line (application/portable_cli.rs): `dlway train <project> --device cuda:0`. A console program,
+# shipped beside the app (src-tauri/binaries/cli/, see release.yml); the IDE's terminals have it as `dlway`.
+[[bin]]
+name = "dlway-cli"
+path = "src/bin/dlway_cli.rs"
+
 # Standalone CLI shim around the kortex_gac module.
 # Build with: cargo build --release --bin kortex-gac-cli
 [[bin]]
@@ -194,6 +205,9 @@ features = ["sync-secret-service", "crypto-rust", "vendored"]
 [target.'cfg(target_os = "macos")'.dependencies.keyring]
 version = "3"
 features = ["apple-native"]
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.58", features = [

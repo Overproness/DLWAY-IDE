@@ -12,9 +12,9 @@ use sha2::{Digest, Sha256};
 pub const UV_VERSION: &str = "0.13.12";
 pub const MICROMAMBA_VERSION: &str = "2.10.0-0";
 
-struct Download {
-    url: String,
-    sha256: &'static str,
+pub(crate) struct Download {
+    pub(crate) url: String,
+    pub(crate) sha256: &'static str,
 }
 
 fn uv_download() -> Result<Download, String> {
@@ -81,7 +81,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// Downloads a file into memory, reporting megabytes as it goes, and checks its SHA-256.
-async fn fetch_checked(download: &Download, what: &str, status: &(dyn Fn(&str) + Send + Sync)) -> Result<Vec<u8>, String> {
+pub(crate) async fn fetch_checked(download: &Download, what: &str, status: &(dyn Fn(&str) + Send + Sync)) -> Result<Vec<u8>, String> {
     let client = reqwest::Client::builder().user_agent("DLWAY").connect_timeout(std::time::Duration::from_secs(20)).timeout(std::time::Duration::from_secs(600)).build().map_err(|e| e.to_string())?;
     let response = client.get(&download.url).send().await.map_err(|e| format!("Downloading {what} failed: no network? ({})", e.without_url()))?;
     if !response.status().is_success() {
@@ -125,7 +125,7 @@ fn make_executable(path: &Path) {
 }
 
 /// Writes `bytes` to `target` through a temporary file, so a half-written tool is never left in place.
-fn install_file(target: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn install_file(target: &Path, bytes: &[u8]) -> Result<(), String> {
     let dir = target.parent().ok_or("The tools folder is invalid.")?;
     fs::create_dir_all(dir).map_err(|e| format!("The tools folder could not be made: {e}"))?;
     let temp = target.with_extension("download");

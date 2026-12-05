@@ -117,7 +117,9 @@ export const pyenv = {
     install: (jobId: string, t: Target, specs: string[], indexUrl?: string) => invoke<void>('pyenv_install', { jobId, ...target(t), specs, indexUrl: indexUrl ?? null }),
     uninstall: (jobId: string, t: Target, names: string[]) => invoke<void>('pyenv_uninstall', { jobId, ...target(t), names }),
     installRequirements: (jobId: string, t: Target, file: string) => invoke<void>('pyenv_install_requirements', { jobId, ...target(t), file }),
-    installTorch: (jobId: string, t: Target, mode: 'auto' | 'cuda' | 'cpu') => invoke<boolean>('pyenv_install_torch', { jobId, ...target(t), mode }),
+    installTorch: (jobId: string, t: Target, mode: 'auto' | 'cuda' | 'cpu' | 'rocm') => invoke<boolean>('pyenv_install_torch', { jobId, ...target(t), mode }),
+    /** An AMD Radeon GPU's name (for PyTorch's ROCm build), or null. */
+    amdGpu: () => invoke<string | null>('pyenv_amd_gpu'),
     packageInfo: (name: string) => invoke<PackageInfo>('pyenv_package_info', { name }),
     /** Runs `python <args>` in the project's environment; resolves to the exit code. */
     run: (jobId: string, root: string, args: string[], options: { cwd?: string; python?: string } = {}) =>

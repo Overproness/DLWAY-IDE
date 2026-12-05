@@ -48,6 +48,9 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
 export const SETTINGS_ITEMS: SettingsItem[] = [
     // ── DLWAY Studio (docs/native-port/12 and 14 step 3) ────────────────
     { id: 'hardware', label: 'Hardware Acceleration', section: 'studio', icon: 'chip', panel: 'hardware', keywords: ['gpu', 'cuda', 'cpu only', 'performance', 'training device', 'nvidia', 'acceleration'] },
+    { id: 'studio-data-sources', label: 'Data Sources', section: 'studio', icon: 'cloud-download', panel: 'studio-data-sources', keywords: ['kaggle', 'hugging face', 'huggingface', 'token', 'api key', 'datasets', 'account'] },
+    { id: 'studio-data', label: 'Data', section: 'studio', icon: 'database', panel: 'studio-data', keywords: ['data saver', 'metered', 'download', 'onnx', 'onnx runtime', 'inference', 'embeddings', 'directml', 'eda', 'overview', 'analysis', 'profile'] },
+    { id: 'studio-ai', label: 'Studio AI', section: 'studio', icon: 'sparkle', panel: 'studio-ai', keywords: ['ai', 'copilot', 'research', 'agent', 'assistant', 'switch', 'turn off', 'inline completions'] },
 
     // ── Editor ──────────────────────────────────────────────────────────
     { id: 'editor', label: 'Editor', section: 'editor', icon: 'edit', panel: 'editor', keywords: ['font', 'tab size', 'autosave', 'monaco'] },
@@ -91,7 +94,6 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
     { id: 'ag-hooks', label: 'Lifecycle Hooks', section: 'advanced', icon: 'debug-breakpoint-log', panel: 'ag-hooks', keywords: ['antigravity', 'lifecycle', 'events'] },
     { id: 'lsp', label: 'Language Servers', section: 'advanced', icon: 'symbol-class', panel: 'lsp', keywords: ['lsp', 'diagnostics', 'rust-analyzer', 'tsserver', 'intellisense'] },
     { id: 'mcps', label: 'MCP & Tools', section: 'advanced', icon: 'plug', panel: 'agent-view:mcps', keywords: ['mcp', 'servers', 'tools', 'protocol'] },
-    { id: 'pytorch', label: 'PyTorch ML Studio', section: 'advanced', icon: 'flame', panel: 'pytorch', keywords: ['ml', 'training', 'thermal', 'studio', 'torch'] },
 ];
 
 /** Old flat category id (pre-Milestone-C) → new item id. Keeps deep links
@@ -99,7 +101,8 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
 export const LEGACY_CATEGORY_MAP: Record<string, string> = {
     chat: 'chat', permissions: 'permissions', models: 'models', workspace: 'workspace',
     lsp: 'lsp', 'skill-store': 'skill-store', modules: 'modules', platform: 'platform',
-    pytorch: 'pytorch', ollama: 'ollama', steering: 'steering', hooks: 'hooks',
+    // The PyTorch ML Studio's page went with it (decision D-23); its old links open Hardware Acceleration.
+    pytorch: 'hardware', ollama: 'ollama', steering: 'steering', hooks: 'hooks',
     'ag-hooks': 'ag-hooks', workflow: 'workflow', mcps: 'mcps',
     apex: 'apex', ane: 'ane', 'model-selection': 'model-selection',
     memory: 'memory', voice: 'voice', privacy: 'privacy',

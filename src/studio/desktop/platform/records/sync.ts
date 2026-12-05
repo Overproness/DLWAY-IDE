@@ -155,6 +155,11 @@ export class ProjectRecords {
         void this.flush();
     }
 
+    /** The project whose changes are being written, or null. */
+    current(): { root: string; projectId: string } | null {
+        return this.attached && !this.attached.readOnly ? { root: this.attached.root, projectId: this.attached.projectId } : null;
+    }
+
     /** Called for every write to the database; the next flush rereads that store. */
     markDirty(store: string): void {
         for (const affected of affectedStores(store)) this.dirty.add(affected);

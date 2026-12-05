@@ -1,6 +1,6 @@
 {
-  "version": 5,
-  "updated": "2026-07-05",
+  "version": 7,
+  "updated": "2026-12-05",
   "catalog_url": "https://raw.githubusercontent.com/Overproness/DLWAY-IDE/main/catalog/dlway-modules.json",
   "publisher": "DLWAY",
   "categories": [
@@ -43,21 +43,6 @@
         "training",
         "portable",
         "handoff"
-      ]
-    },
-    {
-      "id": "pytorch-studio",
-      "name": "AI Model Training UI",
-      "description": "PyTorch integration — train, experiment, and verify locally.",
-      "category": "tech-industry",
-      "kind": "component",
-      "component_id": "pytorch-studio",
-      "requires": ["python3"],
-      "size_mb": 8,
-      "tags": [
-        "pytorch",
-        "ml",
-        "training"
       ]
     },
     {
@@ -286,24 +271,6 @@
       ]
     },
     {
-      "id": "ml-training-ui",
-      "name": "Visual Model Builder",
-      "description": "Drag-and-drop neural network builder that generates PyTorch models and trains them in ML Studio.",
-      "category": "ai-ml",
-      "kind": "component",
-      "component_id": "ml-training-ui",
-      "requires": [
-        "python3"
-      ],
-      "size_mb": 3,
-      "tags": [
-        "automl",
-        "pytorch",
-        "visual",
-        "builder"
-      ]
-    },
-    {
       "id": "dvc-integration",
       "name": "Dataset Versioning (DVC)",
       "description": "Drive DVC from the IDE — track datasets/models, manage remotes, push/pull, and view the pipeline graph.",
@@ -320,7 +287,7 @@
     },
     {
       "id": "mlflow-tracker",
-      "name": "Experiment Tracker",
+      "name": "MLflow / W&B Runs",
       "description": "Browse and compare MLflow experiments, plus native ML Studio runs.",
       "category": "ai-ml",
       "kind": "component",
@@ -403,7 +370,7 @@
     },
     {
       "id": "mlops-pipelines",
-      "name": "MLOps Pipelines",
+      "name": "Pipeline Export (Kubeflow / TFX)",
       "description": "Kubeflow and TFX pipeline orchestration.",
       "category": "ai-ml",
       "kind": "component",

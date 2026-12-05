@@ -9,6 +9,7 @@
 
 import { invoke } from './tauri_bridge';
 import { canonicalToolName, BACKEND_TO_TS_TOOL } from './domain/agent/toolAliases';
+import { STUDIO_AGENT_TOOLS } from './application/studio/studioAgentTools';
 
 // ---------------------------------------------------------------------------
 // Core Types
@@ -2303,6 +2304,9 @@ const ALL_TOOLS: ToolDef[] = [
     AgPhaseWrapTool,
     AgGetNextTaskTool,
     AgListTasksTool,
+
+    // DLWAY Studio (docs/native-port/14 step 4)
+    ...STUDIO_AGENT_TOOLS,
 ];
 
 // ---------------------------------------------------------------------------

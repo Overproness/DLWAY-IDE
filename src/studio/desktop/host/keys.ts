@@ -8,7 +8,7 @@ function belongsToIde(event: KeyboardEvent): boolean {
     if (!command) return false;
     const key = event.key.toLowerCase();
     if (event.shiftKey) return ['p', 'e', 'f', 'g', 'x', 'd', 'm'].includes(key);
-    return key === 'p' || key === '`' || key === 'j' || key === ',';
+    return key === 'p' || key === '`' || key === 'j' || key === ',' || key === 'b';
 }
 
 export function installKeyForwarding(): () => void {

@@ -110,7 +110,10 @@ pub fn backups_dir(home: &Path) -> PathBuf {
 
 fn backup_file(home: &Path, path: &str) -> PathBuf {
     use sha2::{Digest, Sha256};
-    let digest = Sha256::digest(path.replace('\\', "/").to_lowercase().as_bytes());
+    // The same file however its path is written; letter case only counts where the file system says it does.
+    let normal = path.replace('\\', "/");
+    let normal = if cfg!(windows) { normal.to_lowercase() } else { normal };
+    let digest = Sha256::digest(normal.as_bytes());
     let name: String = digest.iter().take(12).map(|b| format!("{b:02x}")).collect();
     backups_dir(home).join(format!("{name}.json"))
 }

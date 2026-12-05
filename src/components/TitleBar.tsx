@@ -213,6 +213,8 @@ const menus: Menu[] = [
         label: 'Help',
         items: [
             { label: 'Welcome' },
+            { label: 'DLWAY Help' },
+            { label: 'Run First-Time Setup...' },
             { label: 'Command Palette...', shortcut: 'Ctrl+Shift+P' },
             { label: 'Show All Commands' },
             { separator: true, label: '' },
@@ -492,6 +494,12 @@ function executeMenuAction(item: string) {
         // ── Help ──────────────────────────────────────────────────────────
         case 'Welcome':
             exec?.('workbench.action.showWelcome');
+            break;
+        case 'DLWAY Help':
+            exec?.('dlway.help.open');
+            break;
+        case 'Run First-Time Setup...':
+            exec?.('dlway.setup.firstRun');
             break;
         case 'Report Issue':
             exec?.('dlway.help.reportIssue');

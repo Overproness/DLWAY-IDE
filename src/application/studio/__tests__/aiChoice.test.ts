@@ -19,4 +19,11 @@ describe('the IDE AI choice', () => {
         expect(aiChoiceFrom({ agentModel: 'mystery:7b' }, {}).provider).toBe('ollama');
         expect(aiChoiceFrom({}, {})).toMatchObject({ provider: '', model: '', ollamaUrl: 'http://localhost:11434' });
     });
+
+    it('reads the agent model kept as "Provider|model", as the IDE keeps it', async () => {
+        const { aiChoiceFrom } = await import('../aiChoice');
+        const models = [{ id: 'qwen3.5:9b', provider: 'ollama' }, { id: 'claude-sonnet-5-5', provider: 'anthropic' }];
+        expect(aiChoiceFrom({ agentModel: 'Ollama|qwen3.5:9b', availableModels: models }, {})).toMatchObject({ model: 'qwen3.5:9b', provider: 'ollama', ollamaModels: ['qwen3.5:9b'] });
+        expect(aiChoiceFrom({ agentModel: 'Anthropic|claude-sonnet-5-5', availableModels: models }, {})).toMatchObject({ model: 'claude-sonnet-5-5', provider: 'anthropic' });
+    });
 });

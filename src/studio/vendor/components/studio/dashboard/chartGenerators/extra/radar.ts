@@ -65,6 +65,6 @@ ${showLabels ? `g.selectAll(".radar-value").data(shapes.flatMap(s => s.points.ma
   .style("font-size", (fontSize - 1) + "px").style("fill", "${TEXT_DIM}").text(p => fmt(p.v));` : ""}
 ${(cfg.showLegend ?? true) ? legendCode("keys", "titleH + 2") : ""}
 ${exportSnippet("radar-chart.svg", `"name", ...keys`, "data.map(d => [d.name, ...keys.map(k => d[k])])")}
-svg_.attr("role", "img").attr("aria-label", "Radar chart of " + keys.join(", ") + " across " + n + " categories");
+svg_.attr("role", "img").attr("aria-label", "Radar chart of " + keys.map(measureName).join(", ") + " across " + n + " categories");
 `.trim();
 }

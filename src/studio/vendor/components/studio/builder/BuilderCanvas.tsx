@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ReactFlowProvider, useReactFlow, useViewport } from "@xyflow/react";
-import { Boxes, Braces, Check, Code2, Cpu, ListPlus, Lock, Map as MapIcon, Maximize, Minus, PanelLeftOpen, Play, Plus, Redo2, Ruler, ScanLine, SlidersHorizontal, Square, Undo2, Unlock } from "lucide-react";
+import { Boxes, Braces, Check, Code2, Cpu, Grid3x3, LayoutList, ListPlus, Lock, Map as MapIcon, Maximize, Minus, PanelLeftOpen, Play, Plus, Redo2, Ruler, ScanLine, SlidersHorizontal, Square, Undo2, Unlock } from "lucide-react";
 import { worstFor, xrayByNode, xrayFindings } from "@/lib/xray/view";
 import type { XrayFrame } from "@/lib/xray/rules";
 import { exp, XrayDepthStrip } from "./XrayViews";
@@ -43,7 +43,8 @@ import { formatBytes, formatCompact, plural } from "../datahub/ui/format";
 import { Callout, HubButton } from "../datahub/ui/hub";
 import { CLASSICAL_ALGORITHM_TYPES, isClassicalGraph } from "./classicalCodeGenerator";
 import { outputHeadConfig } from "./datasetHints";
-import { DesignMenu } from "./DesignMenu";
+import { ModelIdentity } from "./ModelIdentity";
+import { PriorityBar, useElementWidth, type BarItem, type BarMode } from "../shell/PriorityBar";
 import { DOCK_MAX_HEIGHT, DOCK_MIN_HEIGHT, Dock, type DockState, type DockTab } from "./Dock";
 import { EmptyCanvas } from "./EmptyCanvas";
 import { type EdgeShapeView } from "./BuilderEdge";
@@ -81,6 +82,10 @@ export type { BuilderNodeData, Connection, SharedDataset } from "./types";
 export type { CursorSource } from "./Suggestions";
 
 const RAIL_KEY = "dlway:builder:rail";
+// Widths of the panels beside the canvas (LayerRail.tsx, Inspector.tsx), and the least the canvas keeps.
+const RAIL_WIDTH = 236;
+const INSPECTOR_WIDTH = 320;
+const CANVAS_MIN = 480;
 /** What a layer's card shows for its shape: the engine's; "?" when it waits on an earlier problem; the approximate one when the engine does not check this graph. */
 /** No shapes are written on the connections of a preview: they are the current graph's, not the proposal's. */
 const NO_EDGE_SHAPES = new Map<string, EdgeShapeView>();
@@ -381,6 +386,36 @@ function Workspace({ onGenerateCode, sharedDataset, runtimeTarget = "browser", r
   };
   const dropLayer = useCallback((layer: string, position: { x: number; y: number }) => addLayer(layer, { position }), [addLayer]);
   const addFromRail = useCallback((layer: string) => addLayer(layer), [addLayer]);
+
+  // ── Room ──────────────────────────────────────────────────────────────────
+  // The canvas is the work: it keeps at least CANVAS_MIN pixels. The rail and the inspector sit beside it only while
+  // that holds, and lie over it otherwise. Measured, so it follows the editor area, not the window.
+  const [frameRef, frameWidth] = useElementWidth<HTMLDivElement>();
+  const roomy = (needed: number) => frameWidth === 0 || frameWidth >= needed;
+  const railDocked = railOpen && roomy(RAIL_WIDTH + CANVAS_MIN);
+  const inspectorDocked = roomy((railDocked ? RAIL_WIDTH : 0) + CANVAS_MIN + INSPECTOR_WIDTH);
+  // Over the canvas, the rail is shown on request and put away once a layer is added.
+  const [railOverlay, setRailOverlay] = useState(false);
+  const showRail = useCallback(() => {
+    if (roomy(RAIL_WIDTH + CANVAS_MIN)) toggleRail(true);
+    else setRailOverlay(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frameWidth, toggleRail]);
+  const hideRailOverlay = useCallback(() => setRailOverlay(false), []);
+  const addFromRailOverlay = useCallback(
+    (layer: string) => {
+      addLayer(layer);
+      setRailOverlay(false);
+    },
+    [addLayer],
+  );
+  const loadTemplateOverlay = useCallback(
+    (...args: Parameters<typeof loadTemplate>) => {
+      setRailOverlay(false);
+      return loadTemplate(...args);
+    },
+    [loadTemplate],
+  );
 
   // ── Training ──────────────────────────────────────────────────────────────
   const { generate, pinned, persist: persistGraph, prepareHeadRun } = b;
@@ -718,60 +753,311 @@ function Workspace({ onGenerateCode, sharedDataset, runtimeTarget = "browser", r
 
   const project = getActiveProject();
 
-  return (
-    <div ref={root} className="hub-surface relative flex h-full min-h-0 flex-1 flex-col overflow-hidden text-foreground">
-      <header className="@container flex h-[50px] shrink-0 items-center gap-2 border-b border-border/70 px-4">
-        <BuilderMark />
-        <h1 className="mr-1 shrink-0 font-display text-[14px] font-semibold tracking-tight text-foreground">Model Builder</h1>
-        <DesignMenu locked={training.active} />
-        {!empty && <PortabilityBadge portability={portability} onSelectNode={showNode} />}
-        {!empty && shapeCheck.result?.status === "agree" && (
-          <span title="TensorFlow.js built this model and every layer has the shape and weights shown on the canvas. Any edit puts the question back." className="flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] border border-hub-success/40 bg-hub-success/[0.08] px-2.5 text-[12px] font-medium text-hub-success">
-            <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={2.5} />
-            <span className="hidden @[100rem]:inline">Shapes checked by TF.js</span>
+  // What the model adds up to, under its name in the header.
+  const facts = (
+    <>
+      {training.active && (
+        <span className="shrink-0 text-hub-success">
+          training
+          {lastEpoch ? ` · epoch ${lastEpoch.epoch}${lastEpoch.totalEpochs ? ` / ${lastEpoch.totalEpochs}` : ""}` : ""}
+        </span>
+      )}
+      {training.active && <span aria-hidden>·</span>}
+      <span className="shrink-0">{plural(layerCount, "layer")}</span>
+      {b.head?.parameters && (
+        <>
+          <span aria-hidden>·</span>
+          <span className="truncate" title="The encoder's own parameters, which are not changed">{formatCompact(b.head.parameters)} encoder params, frozen</span>
+        </>
+      )}
+      {b.hub && b.hub.parameters && (
+        <>
+          <span aria-hidden>·</span>
+          <span className="truncate">
+            {formatCompact(b.hub.parameters)} params
+            {b.hub.figures?.trainable ? ` · ${b.hub.figures.trainable === null ? "" : "≈ "}${formatCompact(b.hub.figures.trainable)} trainable` : ""}
           </span>
-        )}
-        {!empty && !pinned && !classical && portability.portable && (
-          <HubButton aria-label="Scale to GPU" onClick={() => setExportIntent("desktop")} disabled={training.active} title="Write this model and its data to the project folder and train it on this computer's GPU in DLWAY Desktop">
-            <Cpu aria-hidden className="h-3 w-3" />
-            <span className="hidden @[100rem]:inline">Scale to GPU</span>
-          </HubButton>
-        )}
-        <span className="flex-1" />
-        {datasetControl}
+        </>
+      )}
+      {estimate && estimate.totalParams > 0 && (
+        <>
+          <span aria-hidden>·</span>
+          <span className="shrink-0">
+            {formatCompact(estimate.totalParams)} params
+            {estimate.frozenParams > 0 && ` · ${formatCompact(estimate.trainableParams)} trainable`}
+          </span>
+          <span aria-hidden>·</span>
+          <span
+            className={cn("shrink-0", overBudget && "text-hub-warn")}
+            title={`Estimated training memory at batch ${b.training.batchSize}: parameters (weights, gradients, optimizer state) and the activations kept for the backward pass.${overBudget ? " More than the memory budget." : ""}`}
+          >
+            ~{formatBytes(b.memory ? b.memory.totalBytes : estimate.estimatedVRAMBytes)}
+          </span>
+        </>
+      )}
+    </>
+  );
+
+  const generateCode = () => {
+    if (b.publishCode()?.ok) openDock("code");
+  };
+
+  // The canvas tools, one row in the bottom right corner (shell/PriorityBar): settings that are rarely changed go
+  // into the toolbar's own menu first, then the labels of Fit and Lock; the pointer tools, undo and zoom stay.
+  const onOff = (on: boolean) => (on ? "on" : "off");
+  const toggleMinimap = () => {
+    setShowMinimap(!showMinimap);
+    writeStored(MINIMAP_KEY, !showMinimap);
+  };
+  const toggleShapes = () => {
+    setShowShapes(!showShapes);
+    writeStored(SHAPES_KEY, !showShapes);
+  };
+  const toolItems: BarItem[] = [
+    { id: "pointer", priority: 90, render: () => <CanvasToolSwitch /> },
+    {
+      id: "history",
+      priority: 85,
+      render: () => (
+        <div className="flex items-center gap-0.5">
+          <ToolDivider />
+          <ToolButton onClick={undo} disabled={!b.canUndo || readOnly} title={`Undo (${MOD_KEY} Z)`} aria-label="Undo">
+            <Undo2 className="h-3.5 w-3.5" />
+          </ToolButton>
+          <ToolButton onClick={redo} disabled={!b.canRedo || readOnly} title={`Redo (${MOD_KEY} Shift Z)`} aria-label="Redo">
+            <Redo2 className="h-3.5 w-3.5" />
+          </ToolButton>
+          <ToolDivider />
+        </div>
+      ),
+    },
+    {
+      id: "layout",
+      priority: 30,
+      menu: { label: "Arrange the layers", icon: <LayoutList />, onSelect: b.layout, disabled: readOnly || empty, detail: "Top to bottom" },
+      render: () => (
+        <ToolButton onClick={b.layout} disabled={readOnly || empty} title="Arrange the layers top to bottom">
+          Layout
+        </ToolButton>
+      ),
+    },
+    {
+      id: "snap",
+      priority: 26,
+      menu: { label: "Snap to the grid", icon: <Grid3x3 />, onSelect: () => b.setGridSnap(!b.gridSnap), detail: onOff(b.gridSnap) },
+      render: () => (
+        <ToolButton active={b.gridSnap} onClick={() => b.setGridSnap(!b.gridSnap)} title="Snap layers to the grid while dragging">
+          Snap
+        </ToolButton>
+      ),
+    },
+    {
+      id: "lock",
+      priority: 40,
+      compact: true,
+      menu: { label: b.userLocked ? "Unlock the canvas" : "Lock the canvas", icon: b.userLocked ? <Lock /> : <Unlock />, onSelect: () => b.setUserLocked(!b.userLocked), disabled: pinned, detail: b.userLocked ? "locked against edits" : undefined },
+      render: (mode) => (
+        <ToolButton active={b.userLocked} onClick={() => b.setUserLocked(!b.userLocked)} disabled={pinned} title={b.userLocked ? "Unlock the canvas" : "Lock the canvas against edits"} aria-label={b.userLocked ? "Unlock the canvas" : "Lock the canvas"}>
+          {b.userLocked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+          {mode === "full" && "Lock"}
+        </ToolButton>
+      ),
+    },
+    {
+      id: "minimap",
+      priority: 22,
+      menu: { label: "Minimap", icon: <MapIcon />, onSelect: () => toggleMinimap(), detail: onOff(showMinimap) },
+      render: () => (
+        <ToolButton active={showMinimap} onClick={toggleMinimap} title="Show a map of the whole model" aria-label="Minimap">
+          <MapIcon className="h-3.5 w-3.5" />
+        </ToolButton>
+      ),
+    },
+    {
+      id: "shapes",
+      priority: 21,
+      menu: { label: "Shapes on connections", icon: <Ruler />, onSelect: () => toggleShapes(), detail: onOff(showShapes) },
+      render: () => (
+        <ToolButton active={showShapes} onClick={toggleShapes} title="Write the shape of what flows through every connection" aria-label="Shapes on connections">
+          <Ruler className="h-3.5 w-3.5" />
+        </ToolButton>
+      ),
+    },
+    ...(xray
+      ? [
+          {
+            id: "xray",
+            priority: 20,
+            menu: { label: "X-ray view", icon: <ScanLine />, onSelect: () => setShowXray(!showXray), detail: onOff(showXray) },
+            render: () => (
+              <ToolButton active={showXray} onClick={() => setShowXray(!showXray)} title="X-ray: colour each layer by its gradient from the last run's probes" aria-label="X-ray view">
+                <ScanLine className="h-3.5 w-3.5" />
+              </ToolButton>
+            ),
+          },
+        ]
+      : []),
+    {
+      id: "zoom",
+      priority: 80,
+      compact: true,
+      render: (mode) => (
+        <div className="flex items-center gap-0.5">
+          <ToolDivider />
+          <ToolButton onClick={() => void zoomOut({ duration: 120 })} title="Zoom out" aria-label="Zoom out">
+            <Minus className="h-3.5 w-3.5" />
+          </ToolButton>
+          {mode === "full" && <ZoomReadout />}
+          <ToolButton onClick={() => void zoomIn({ duration: 120 })} title="Zoom in" aria-label="Zoom in">
+            <Plus className="h-3.5 w-3.5" />
+          </ToolButton>
+        </div>
+      ),
+    },
+    {
+      id: "fit",
+      priority: 70,
+      compact: true,
+      menu: { label: "Fit the model in view", icon: <Maximize />, onSelect: () => void fitView({ ...FIT_VIEW, duration: 220 }), disabled: empty },
+      render: (mode) => (
+        <ToolButton onClick={() => void fitView({ ...FIT_VIEW, duration: 220 })} disabled={empty} title="Fit the model in view" aria-label="Fit the model in view">
+          <Maximize className="h-3 w-3" />
+          {mode === "full" && "Fit"}
+        </ToolButton>
+      ),
+    },
+  ];
+
+  // The header is one row that never wraps (shell/PriorityBar): when the editor area is narrow, the secondary
+  // actions lose their labels first, then move into the "More" menu; the model, its data and Train stay.
+  const headerItems: BarItem[] = [
+    {
+      // The activity bar already says which module this is: the title is the first thing to give way.
+      id: "module",
+      priority: 5,
+      compact: true,
+      render: (mode) => (
+        <div className="flex items-center gap-2.5">
+          <BuilderMark />
+          {mode === "full" && <h1 className="shrink-0 font-display text-[14px] font-semibold tracking-tight text-foreground">Model Builder</h1>}
+        </div>
+      ),
+    },
+    {
+      id: "identity",
+      priority: 95,
+      shrink: true,
+      render: () => <ModelIdentity name={b.training.modelName} onRename={(modelName) => b.setTraining({ modelName })} editable={!pinned} facts={facts} locked={training.active} empty={empty} />,
+    },
+    // The Training dialog points at this badge, so it stays (as its icon alone when the header is narrow).
+    ...(!empty ? [{ id: "portability", priority: 30, render: () => <PortabilityBadge portability={portability} onSelectNode={showNode} /> }] : []),
+    ...(!empty && shapeCheck.result?.status === "agree"
+      ? [
+          {
+            id: "shapes-checked",
+            priority: 15,
+            compact: true,
+            drop: true,
+            render: (mode: BarMode) => (
+              <span
+                title="TensorFlow.js built this model and every layer has the shape and weights shown on the canvas. Any edit puts the question back."
+                className="flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] border border-hub-success/40 bg-hub-success/[0.08] px-2.5 text-[12px] font-medium text-hub-success"
+              >
+                <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={2.5} />
+                {mode === "full" ? <span>Shapes checked by TF.js</span> : <span className="sr-only">Shapes checked by TF.js</span>}
+              </span>
+            ),
+          },
+        ]
+      : []),
+    ...(!empty && !pinned && !classical && portability.portable
+      ? [
+          {
+            id: "gpu",
+            priority: 25,
+            compact: true,
+            menu: { label: "Scale to GPU", icon: <Cpu />, onSelect: () => setExportIntent("desktop"), disabled: training.active, detail: "Train it on this computer's GPU" },
+            render: (mode: BarMode) => (
+              <HubButton aria-label="Scale to GPU" onClick={() => setExportIntent("desktop")} disabled={training.active} title="Write this model and its data to the project folder and train it on this computer's GPU in DLWAY Desktop">
+                <Cpu aria-hidden className="h-3 w-3" />
+                {mode === "full" && <span>Scale to GPU</span>}
+              </HubButton>
+            ),
+          },
+        ]
+      : []),
+    { id: "spacer", priority: 0, spacer: true, render: () => null },
+    { id: "dataset", priority: 80, shrink: true, render: () => <div className="flex min-w-[9.5rem] items-center gap-2">{datasetControl}</div> },
+    {
+      id: "training",
+      priority: 50,
+      compact: true,
+      menu: { label: "Training settings", icon: <SlidersHorizontal />, onSelect: () => setTrainingOpen(true), disabled: pinned, detail: `${plural(b.training.epochs, "epoch")} · batch ${b.training.batchSize}` },
+      render: (mode) => (
         <HubButton aria-label="Training" onClick={() => setTrainingOpen(true)} disabled={pinned} title="Epochs, batch size, early stopping and checkpoints">
           <SlidersHorizontal aria-hidden className="h-3 w-3" />
-          <span className="hidden @4xl:inline">Training</span>
+          {mode === "full" && <span>Training</span>}
         </HubButton>
-        <HubButton onClick={() => setJsonMode("export")} title="Export or import the model as JSON" aria-label="Model JSON">
-          <Braces aria-hidden className="h-3 w-3" />
-          <span className="hidden @4xl:inline">JSON</span>
-        </HubButton>
+      ),
+    },
+    {
+      id: "code",
+      priority: 45,
+      compact: true,
+      menu: { label: "Generate code", icon: <Code2 />, onSelect: generateCode, disabled: pinned || empty },
+      render: (mode) => (
         <HubButton
           aria-label="Generate Code"
           disabled={pinned || empty}
           title={pinned ? "Edit this pinned model in Research Configuration or Code." : "Save the graph and record its training code as a project asset"}
-          onClick={() => {
-            if (b.publishCode()?.ok) openDock("code");
-          }}
+          onClick={generateCode}
         >
           <Code2 aria-hidden className="h-3 w-3" />
-          <span className="hidden @3xl:inline">Generate Code</span>
+          {mode === "full" && <span>Generate Code</span>}
         </HubButton>
-        {!pinned && !empty && project?.id && (
-          <AddToPipelineMenu
-            projectId={project.id}
-            what="this model graph"
-            suggestedName={suggestedPipelineName(b.training.modelName.trim() || "Model")}
-            unavailable="Add some layers to the graph first."
-            className="grid h-[28px] w-[30px] shrink-0 place-items-center rounded-lg border border-border bg-foreground/[0.04] text-foreground transition-colors hover:bg-foreground/[0.08] [&>svg]:h-3.5 [&>svg]:w-3.5"
-            step={() => {
-              // Saved as it is right now, so the pipeline trains what is on the canvas.
-              const asset = b.persist();
-              return asset ? stepForAsset(project.id, "modelGraph", asset.id) : null;
-            }}
-          />
-        )}
+      ),
+    },
+    {
+      id: "json",
+      priority: 40,
+      compact: true,
+      menu: { label: "Model JSON", icon: <Braces />, onSelect: () => setJsonMode("export"), detail: "Export or import the model" },
+      render: (mode) => (
+        <HubButton onClick={() => setJsonMode("export")} title="Export or import the model as JSON" aria-label="Model JSON">
+          <Braces aria-hidden className="h-3 w-3" />
+          {mode === "full" && <span>JSON</span>}
+        </HubButton>
+      ),
+    },
+    ...(!pinned && !empty && project?.id
+      ? [
+          {
+            // Its own popover cannot move into the More menu, so a very narrow header leaves it out until there is room.
+            id: "pipeline",
+            priority: 12,
+            drop: true,
+            render: () => (
+              <AddToPipelineMenu
+                projectId={project.id}
+                what="this model graph"
+                suggestedName={suggestedPipelineName(b.training.modelName.trim() || "Model")}
+                unavailable="Add some layers to the graph first."
+                className="grid h-[28px] w-[30px] shrink-0 place-items-center rounded-lg border border-border bg-foreground/[0.04] text-foreground transition-colors hover:bg-foreground/[0.08] [&>svg]:h-3.5 [&>svg]:w-3.5"
+                step={() => {
+                  // Saved as it is right now, so the pipeline trains what is on the canvas.
+                  const asset = b.persist();
+                  return asset ? stepForAsset(project.id, "modelGraph", asset.id) : null;
+                }}
+              />
+            ),
+          },
+        ]
+      : []),
+    {
+      id: "runtime",
+      priority: 75,
+      render: () => (
+        <>
         {hubGraph ? (
           <span
             title="A Hugging Face model is fine-tuned by a Python script, on a GPU machine or in Colab. It cannot run in the browser, so the browser runtime is not available for this graph."
@@ -791,6 +1077,14 @@ function Workspace({ onGenerateCode, sharedDataset, runtimeTarget = "browser", r
         ) : (
           runtimeControl
         )}
+        </>
+      ),
+    },
+    {
+      id: "train",
+      priority: 100,
+      render: () => (
+        <div className="flex items-center gap-2">
         {hubGraph ? (
           <HubButton variant="gradient" onClick={() => openDock("code")} title="The script that fine-tunes this model, with its requirements, rows and a notebook for Colab">
             <Code2 aria-hidden className="h-3 w-3" />
@@ -839,6 +1133,15 @@ function Workspace({ onGenerateCode, sharedDataset, runtimeTarget = "browser", r
             Queue
           </HubButton>
         )}
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div ref={root} className="hub-surface relative flex h-full min-h-0 flex-1 flex-col overflow-hidden text-foreground">
+      <header className="@container flex h-[52px] shrink-0 items-center border-b border-border/70 px-4">
+        <PriorityBar items={headerItems} gap={6} moreBefore="runtime" moreLabel="More model actions" />
       </header>
 
       {pinned && (
@@ -865,8 +1168,10 @@ function Workspace({ onGenerateCode, sharedDataset, runtimeTarget = "browser", r
 
       {!pinned && runtimeTarget === "browser" && !classical && !b.hub && !b.head && <ResumeOffer modelName={b.training.modelName} running={training.active} canResume={canTrain} onResume={resumeRun} gpuLost={gpuLost} batchSize={b.training.batchSize} onRetrySmaller={retrySmaller} />}
 
-      <div className="flex min-h-0 flex-1">
-        {railOpen && <LayerRail disabled={readOnly} onAdd={addFromRail} onLoadTemplate={loadTemplate} onCollapse={foldRail} onQuickAdd={openQuickAdd} />}
+      {/* The canvas keeps room to work in. The layer rail and the inspector sit beside it while there is room for
+          all three, and lie over it when there is not (a narrow editor area in the desktop app, a small window). */}
+      <div ref={frameRef} className="relative flex min-h-0 flex-1">
+        {railDocked && <LayerRail disabled={readOnly} onAdd={addFromRail} onLoadTemplate={loadTemplate} onCollapse={foldRail} onQuickAdd={openQuickAdd} />}
 
         <div ref={setCanvas} className="@container relative min-w-0 flex-1 bg-studio-bg/60">
           <FlowCanvas
@@ -887,117 +1192,45 @@ function Workspace({ onGenerateCode, sharedDataset, runtimeTarget = "browser", r
             showShapes={showShapes && !preview}
           />
           {showXray && !preview && <XrayDepthStrip layers={depthLayers} onSelect={showNode} />}
-          {preview && (
-            <div className="pointer-events-none absolute left-6 top-[4.5rem] z-10 rounded-md border border-primary/40 bg-background/90 px-2.5 py-1 font-mono text-[11px] text-primary shadow-sm">
-              Previewing a change that is not applied yet: dashed layers are new
-            </div>
-          )}
 
           {empty && <EmptyCanvas disabled={readOnly} onQuickAdd={openQuickAdd} onImport={() => setJsonMode("import")} onLoadTemplate={loadTemplate} />}
 
-          {/* "Tell the canvas…": edits by sentence, checked on a copy and applied as one undo step (canvasProposal.ts). */}
-          {!empty && !b.hub && !b.head && !classical && (
-            <div className="pointer-events-none absolute right-4 top-5 z-20 w-[min(27rem,calc(100%-3rem))]">
-              <CanvasCommandBar graph={graph} selected={selected} dataset={dataset} training={b.training} disabled={readOnly} disabledReason={whyReadOnly} onApply={b.applyProposal} onPreview={setPreview} lastRunError={lastRunError} xray={xrayFound} />
-            </div>
-          )}
-
-          {/* The model's name and what it adds up to, on the canvas itself. */}
-          <div className="pointer-events-none absolute left-6 top-5 z-10 flex max-w-[calc(100%-3rem)] flex-col items-start gap-3">
-            {!empty && (
-              <div className="pointer-events-auto">
-                <input
-                  value={b.training.modelName}
-                  onChange={(event) => b.setTraining({ modelName: event.target.value })}
-                  disabled={pinned}
-                  aria-label="Model name"
-                  title="Names the saved model and its checkpoints"
-                  spellCheck={false}
-                  size={Math.max(6, b.training.modelName.length)}
-                  className="-ml-1.5 max-w-full rounded-lg border border-transparent bg-transparent px-1.5 font-display text-[26px] font-semibold leading-tight tracking-tight text-foreground outline-none transition-colors hover:border-border focus:border-primary/50 focus:bg-card/70"
-                />
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 font-mono text-[11.5px] text-muted-foreground">
-                  {training.active && <span className="text-hub-success">training</span>}
-                  {training.active && lastEpoch && (
-                    <span>
-                      · epoch {lastEpoch.epoch}
-                      {lastEpoch.totalEpochs ? ` / ${lastEpoch.totalEpochs}` : ""} ·
-                    </span>
-                  )}
-                  <span>{plural(layerCount, "layer")}</span>
-                  {b.head?.parameters && (
-                    <>
-                      <span aria-hidden>·</span>
-                      <span title="The encoder's own parameters, which are not changed">{formatCompact(b.head.parameters)} encoder params, frozen</span>
-                    </>
-                  )}
-                  {b.hub && b.hub.parameters && (
-                    <>
-                      <span aria-hidden>·</span>
-                      <span>
-                        {formatCompact(b.hub.parameters)} params
-                        {b.hub.figures?.trainable ? ` · ${b.hub.figures.trainable === null ? "" : "≈ "}${formatCompact(b.hub.figures.trainable)} trainable` : ""}
-                      </span>
-                    </>
-                  )}
-                  {estimate && estimate.totalParams > 0 && (
-                    <>
-                      <span aria-hidden>·</span>
-                      <span>
-                        {formatCompact(estimate.totalParams)} params
-                        {estimate.frozenParams > 0 && ` · ${formatCompact(estimate.trainableParams)} trainable`}
-                      </span>
-                      <span aria-hidden>·</span>
-                      <span
-                        className={cn(overBudget && "text-hub-warn")}
-                        title={`Estimated training memory at batch ${b.training.batchSize}: parameters (weights, gradients, optimizer state) and the activations kept for the backward pass.${overBudget ? " More than the memory budget." : ""}`}
-                      >
-                        ~{formatBytes(b.memory ? b.memory.totalBytes : estimate.estimatedVRAMBytes)}
-                      </span>
-                    </>
-                  )}
-                </p>
+          {/* Along the top of the canvas, laid out together so neither covers the other: "Tell the canvas…" on the
+              right (edits by sentence, checked on a copy and applied as one undo step, canvasProposal.ts), what the
+              dataset suggests on the left. When both do not fit on one line, the suggestions go under. */}
+          <div className="pointer-events-none absolute inset-x-4 top-4 z-20 flex flex-row-reverse flex-wrap items-start gap-3">
+            {!empty && !b.hub && !b.head && !classical && (
+              <div className="pointer-events-none w-[min(27rem,100%)]">
+                <CanvasCommandBar graph={graph} selected={selected} dataset={dataset} training={b.training} disabled={readOnly} disabledReason={whyReadOnly} onApply={b.applyProposal} onPreview={setPreview} lastRunError={lastRunError} xray={xrayFound} />
               </div>
             )}
             {!b.hub && !b.head && (
-            <Suggestions
-              dataset={dataset}
-              cursor={cursorSource ?? null}
-              nodes={nodes}
-              disabled={readOnly}
-              onAddInput={(shape) => addLayer("input", { config: { shape } })}
-              onAddOutputs={(columns) => addLayers(columns.map((column) => ({ layer: "output", config: outputHeadConfig(dataset, column) })))}
-              onAddOutput={() => addLayer("output")}
-              onShowNode={showNode}
-            />
+              <div className="pointer-events-none mr-auto min-w-0 flex-1 basis-[240px]">
+              <Suggestions
+                dataset={dataset}
+                cursor={cursorSource ?? null}
+                nodes={nodes}
+                disabled={readOnly}
+                onAddInput={(shape) => addLayer("input", { config: { shape } })}
+                onAddOutputs={(columns) => addLayers(columns.map((column) => ({ layer: "output", config: outputHeadConfig(dataset, column) })))}
+                onAddOutput={() => addLayer("output")}
+                onShowNode={showNode}
+              />
+              </div>
+            )}
+            {preview && (
+              <div className="basis-full">
+                <span className="inline-block rounded-md border border-primary/40 bg-background/90 px-2.5 py-1 font-mono text-[11px] text-primary shadow-sm">
+                  Previewing a change that is not applied yet: dashed layers are new
+                </span>
+              </div>
             )}
           </div>
 
-          {/* Status, bottom left. */}
-          {!empty && (
-            <div className="pointer-events-none absolute bottom-[98px] left-4 right-5 z-10 flex @xl:bottom-[62px] @4xl:bottom-5 @4xl:right-[30rem]">
-              {/* A backing of its own: layers pass underneath it as the canvas pans. */}
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg bg-background/75 px-1 py-0.5 font-mono text-[11px] text-muted-foreground backdrop-blur-sm">
-                <button
-                  type="button"
-                  onClick={() => openDock("problems")}
-                  className="pointer-events-auto flex items-center gap-1.5 rounded-md px-1 py-0.5 transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
-                  title="Show the problems"
-                >
-                  <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", errors > 0 ? "bg-hub-danger" : warnings > 0 ? "bg-hub-warn" : "bg-hub-success")} />
-                  {errors > 0 ? plural(errors, "error") : warnings > 0 ? plural(warnings, "warning") : "no problems"}
-                  {errors > 0 && warnings > 0 && ` · ${plural(warnings, "warning")}`}
-                </button>
-                <span aria-hidden>·</span>
-                <span className="pr-1">{whyReadOnly ? whyReadOnly : b.savedAt ? `saved ${new Date(b.savedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}` : project ? "not saved yet" : "no project open"}</span>
-              </div>
-            </div>
-          )}
-
-          {/* With the rail folded away, the two things it offered stay within reach. */}
-          {!railOpen && (
+          {/* With the rail out of the way, the two things it offered stay within reach. */}
+          {!railDocked && !railOverlay && (
             <Floating className="absolute left-4 top-1/2 z-10 flex -translate-y-1/2 flex-col items-center gap-0.5 p-1">
-              <ToolButton onClick={() => toggleRail(true)} title="Show the layer rail" aria-label="Show the layer rail" className="w-7 justify-center px-0">
+              <ToolButton onClick={showRail} title="Show the layer rail" aria-label="Show the layer rail" className="w-7 justify-center px-0">
                 <PanelLeftOpen className="h-3.5 w-3.5" />
               </ToolButton>
               <ToolButton onClick={openQuickAdd} disabled={readOnly} title={`Add a layer (${MOD_KEY} K)`} aria-label="Add a layer" className="w-7 justify-center px-0 text-foreground">
@@ -1006,69 +1239,42 @@ function Workspace({ onGenerateCode, sharedDataset, runtimeTarget = "browser", r
             </Floating>
           )}
 
-          {/* Toolbar, bottom right. */}
-          <Floating className="absolute bottom-5 right-4 z-10 flex max-w-[calc(100%-2rem)] flex-wrap items-center justify-end gap-0.5 p-1">
-            <CanvasToolSwitch />
-            <ToolDivider />
-            <ToolButton onClick={undo} disabled={!b.canUndo || readOnly} title={`Undo (${MOD_KEY} Z)`} aria-label="Undo">
-              <Undo2 className="h-3.5 w-3.5" />
-            </ToolButton>
-            <ToolButton onClick={redo} disabled={!b.canRedo || readOnly} title={`Redo (${MOD_KEY} Shift Z)`} aria-label="Redo">
-              <Redo2 className="h-3.5 w-3.5" />
-            </ToolButton>
-            <ToolDivider />
-            <ToolButton onClick={b.layout} disabled={readOnly || empty} title="Arrange the layers top to bottom">
-              Layout
-            </ToolButton>
-            <ToolButton active={b.gridSnap} onClick={() => b.setGridSnap(!b.gridSnap)} title="Snap layers to the grid while dragging">
-              Snap
-            </ToolButton>
-            <ToolButton active={b.userLocked} onClick={() => b.setUserLocked(!b.userLocked)} disabled={pinned} title={b.userLocked ? "Unlock the canvas" : "Lock the canvas against edits"}>
-              {b.userLocked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
-              Lock
-            </ToolButton>
-            <ToolButton
-              active={showMinimap}
-              onClick={() => {
-                setShowMinimap(!showMinimap);
-                writeStored(MINIMAP_KEY, !showMinimap);
-              }}
-              title="Show a map of the whole model"
-              aria-label="Minimap"
-            >
-              <MapIcon className="h-3.5 w-3.5" />
-            </ToolButton>
-            <ToolButton
-              active={showShapes}
-              onClick={() => {
-                setShowShapes(!showShapes);
-                writeStored(SHAPES_KEY, !showShapes);
-              }}
-              title="Write the shape of what flows through every connection"
-              aria-label="Shapes on connections"
-            >
-              <Ruler className="h-3.5 w-3.5" />
-            </ToolButton>
-            {xray && (
-              <ToolButton active={showXray} onClick={() => setShowXray(!showXray)} title="X-ray: colour each layer by its gradient from the last run's probes" aria-label="X-ray view">
-                <ScanLine className="h-3.5 w-3.5" />
-              </ToolButton>
+          {/* Along the bottom: the model's state on the left, the canvas tools on the right. One row; the tools give
+              way into their own "More" menu before anything overlaps. */}
+          <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end gap-3">
+            {!empty && (
+              // A backing of its own: layers pass underneath it as the canvas pans.
+              <div className="flex min-w-0 max-w-[45%] shrink items-center gap-x-2 rounded-lg bg-background/75 px-1 py-0.5 font-mono text-[11px] text-muted-foreground backdrop-blur-sm">
+                <button
+                  type="button"
+                  onClick={() => openDock("problems")}
+                  className="pointer-events-auto flex shrink-0 items-center gap-1.5 rounded-md px-1 py-0.5 transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+                  title="Show the problems"
+                >
+                  <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", errors > 0 ? "bg-hub-danger" : warnings > 0 ? "bg-hub-warn" : "bg-hub-success")} />
+                  {errors > 0 ? plural(errors, "error") : warnings > 0 ? plural(warnings, "warning") : "no problems"}
+                  {errors > 0 && warnings > 0 && ` · ${plural(warnings, "warning")}`}
+                </button>
+                <span aria-hidden className="shrink-0">·</span>
+                <span className="truncate pr-1" title={whyReadOnly ?? undefined}>{whyReadOnly ? whyReadOnly : b.savedAt ? `saved ${new Date(b.savedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}` : project ? "not saved yet" : "no project open"}</span>
+              </div>
             )}
-            <ToolDivider />
-            <ToolButton onClick={() => void zoomOut({ duration: 120 })} title="Zoom out" aria-label="Zoom out">
-              <Minus className="h-3.5 w-3.5" />
-            </ToolButton>
-            <ZoomReadout />
-            <ToolButton onClick={() => void zoomIn({ duration: 120 })} title="Zoom in" aria-label="Zoom in">
-              <Plus className="h-3.5 w-3.5" />
-            </ToolButton>
-            <ToolButton onClick={() => void fitView({ ...FIT_VIEW, duration: 220 })} disabled={empty} title="Fit the model in view">
-              <Maximize className="h-3 w-3" />
-              Fit
-            </ToolButton>
-          </Floating>
+            <div className="pointer-events-auto ml-auto min-w-0 flex-1">
+              <PriorityBar
+                items={toolItems}
+                align="end"
+                gap={2}
+                moreLabel="Canvas tools"
+                moreWidth={28}
+                moreClassName="h-7 rounded-[7px] text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground data-[state=open]:bg-primary/[0.14] data-[state=open]:text-primary"
+                groupClassName="rounded-[11px] border border-border bg-card/90 p-1 shadow-[0_8px_30px_hsl(240_20%_4%/0.18)] backdrop-blur-md"
+              />
+            </div>
+          </div>
         </div>
 
+        {/* The inspector: beside the canvas, or over its right side when the canvas would be too narrow. */}
+        <div className={cn(inspectorDocked ? "contents" : "absolute inset-y-0 right-0 z-30 flex max-w-[calc(100%-2.5rem)] bg-background shadow-[-12px_0_32px_hsl(240_20%_4%/0.35)]")}>
         <Inspector
           nodes={nodes}
           selected={selected}
@@ -1093,6 +1299,14 @@ function Workspace({ onGenerateCode, sharedDataset, runtimeTarget = "browser", r
           onApplyFix={applyFix}
           xray={single && xray?.get(single.id) ? { layer: xray.get(single.id)!, findings: xrayFound.filter((finding) => finding.nodeIds.includes(single.id)) } : null}
         />
+        </div>
+
+        {/* The rail over the canvas, when there is no room for it beside. Adding a layer puts it away. */}
+        {railOverlay && !railDocked && (
+          <div className="absolute inset-y-0 left-0 z-30 flex max-w-[calc(100%-2.5rem)] bg-background shadow-[12px_0_32px_hsl(240_20%_4%/0.35)]">
+            <LayerRail disabled={readOnly} onAdd={addFromRailOverlay} onLoadTemplate={loadTemplateOverlay} onCollapse={hideRailOverlay} onQuickAdd={openQuickAdd} />
+          </div>
+        )}
       </div>
 
       <Dock

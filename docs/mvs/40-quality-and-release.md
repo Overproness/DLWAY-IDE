@@ -10,7 +10,7 @@ How the MVS is tested, shown and shipped. Estimate: **10 d** plus the bug-fix bu
 |---|---|---|---|
 | IDE unit tests | Existing vitest suites (65 files on 2026-12-01) and the architecture check | `src/**/__tests__`, `scripts/check-architecture.mjs` | CI on every PR (`npm test`) |
 | Rust unit tests | Existing (~780 `#[test]`) plus new `fsx`, `egress`, secrets, `pyenv`, databases (SQLite), Jupyter launcher (with a fake server) | `src-tauri/src/**` | CI (`npm run test:rust`) |
-| Vendored web tests | The web's tests for the libraries the desktop vendors (data hub, portable format, pipelines, preprocessing, experiments, deploy, builder shapes, Kaggle), minus `known-failures.json` | `src/studio/vendor/__tests__` | CI (`npm run studio:test`) |
+| Vendored web tests | The web's tests for the libraries the desktop vendors (data hub, portable format, preprocessing, experiments, builder, Kaggle; deploy left out for now), run in place from `../DLWAY/__tests__` against the vendored code and overrides, minus `scripts/studio-test-known-failures.json` (each with a reason) | `scripts/studio-test.mjs`, `scripts/studio-test.config.mjs` | Locally (`npm run studio:test`): 2,652 pass, 42 known failures on 4 Dec. Not in CI yet |
 | Desktop Studio tests | Override contracts (type-level), the File System Access polyfill on a temp folder, the API router, the kernel-backed worker against a stub kernel, host smoke render of every view | `src/studio/desktop/__tests__` | CI (`npm run studio:test`, `studio:typecheck`) |
 | Vendor integrity | Vendored files equal `VENDOR.json` | `npm run studio:check` | CI |
 | Bundle discipline | No Studio code in the IDE's start-up chunk | `scripts/check-studio-chunks.mjs` (02 H-15) | CI after `npm run build` |
@@ -65,12 +65,14 @@ Rehearse twice before any presentation; keep a recorded video as a fallback.
 
 | Measure | Budget | Baseline (G-7) | MVS |
 |---|---|---|---|
-| IDE cold start to interactive | ≤ baseline + 10% | | Not measured |
-| First Studio tab interactive (warm / cold) | ≤ 2.5 s / 5 s | — | Data Hub 0.27 s (3 Dec, `tauri dev`); cold not measured |
-| Idle memory, Data Hub open with Iris | ≤ baseline + 350 MB | | Not measured |
-| Data Hub: import 1M-row CSV | ≤ 15 s | — | Not measured |
+| IDE cold start to interactive | ≤ baseline + 10% | | 2.7–3.0 s (release build, 4 Dec, 3 runs: process start to the workbench) |
+| First Studio tab interactive (warm / cold) | ≤ 2.5 s / 5 s | — | Data Hub 0.27 s warm (3 Dec, `tauri dev`); 0.54–0.83 s as the first module after start (release, 4 Dec) ✓ |
+| Idle memory, Data Hub open with Iris | ≤ baseline + 350 MB | | 0.84–0.92 GB, one run 1.48 GB (working set of the app and all its WebView processes, 5 s after the Data Hub opened) |
+| Data Hub: import 1M-row CSV | ≤ 15 s | — | 1.1–4.1 s (35.7 MB, 6 columns, to "ready"; memory after it 0.93–1.0 GB) ✓ |
 | 2 GB Parquet `count(*)` (if S-2 passed) | ≤ 5 s, memory ≤ +500 MB | — | Not measured |
-| Installer size | report the delta; target ≤ baseline + 150 MB | | Not measured |
+| Installer size | report the delta; target ≤ baseline + 150 MB | | 83.2 MB (NSIS, 4 Dec) |
+
+Measured with `node scripts/bench/startup.mjs <dlway.exe> <empty DLWAY_HOME> <csv>` on the RTX 3050 laptop (a test instance; it closes the app after each run). The baseline column needs G-7 (the same script runs against a pre-MVS build for the first and third rows).
 
 ## 6. Release (Q-5 … Q-8)
 

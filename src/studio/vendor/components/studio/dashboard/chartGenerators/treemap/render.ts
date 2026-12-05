@@ -1,4 +1,4 @@
-import { paletteSnippet, categoryColorsSnippet, fmtSnippet, tooltipDiv, titleSnippet, crossFilterEmitSnippet, TEXT_BRIGHT, BORDER } from "../shared/theme";
+import { paletteSnippet, categoryColorsSnippet, fmtSnippet, chartTextSnippet, titleSnippet, crossFilterEmitSnippet, TEXT_BRIGHT } from "../shared/theme";
 import { applySortOrder } from "../shared/dataOps";
 import type { ChartDataRow } from "../types";
 import type { TreemapChartConfig } from "./types";
@@ -18,7 +18,7 @@ export function buildTreemapCode(data: ChartDataRow[], cfg: TreemapChartConfig):
 ${paletteSnippet(cfg.palette)}
 ${categoryColorsSnippet(cfg.categoryColors)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const data = ${JSON.stringify(data)};
 const key = ${JSON.stringify(key)};
@@ -67,9 +67,9 @@ nodes
   .on("mouseover", function(event, d) {
     d3.select(this).select("rect").attr("opacity", 1).attr("stroke", "${TEXT_BRIGHT}");
     nodes.filter(function() { return this !== event.currentTarget; }).select("rect").attr("opacity", 0.35);
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${d.data.name}</div><span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(d.value)}</span> (\${((d.value / total) * 100).toFixed(1)}%)\`, event);
+    showTip({ title: d.data.name, rows: [{ label: measureName(key), value: d.value }, { label: "Share", value: ((d.value / total) * 100).toFixed(1) + "%" }] }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     nodes.select("rect").attr("opacity", ${op}).attr("stroke", "#0f1117");
     hideTip();

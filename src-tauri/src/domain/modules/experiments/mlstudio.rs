@@ -1,11 +1,8 @@
-//! ML Studio (plan 02) runs surfaced as a zero-setup Experiment Tracker
-//! backend — reads `.dlway/ml/runs/<run_id>/` with the exact same file
-//! names AND live-vs-final precedence `ai::ml_studio` itself uses
-//! (`ml_studio_get_run_metrics` prefers `live_metrics.json` over
-//! `metrics.json` when both exist), so this view never disagrees with ML
-//! Studio's own run list. `config_snapshot.json`'s fields are the real,
-//! verified `MlStudioConfig` shape (`domain::ai::ml_studio`); `experiment
-//! .json`'s exact shape isn't relied on here beyond what's read generically.
+//! Runs the retired PyTorch ML Studio (plan 02, removed by decision D-23)
+//! left in `.dlway/ml/runs/<run_id>/`, kept readable so they are not lost.
+//! Same file names and live-vs-final precedence the Studio used
+//! (`live_metrics.json` over `metrics.json` when both exist).
+//! `config_snapshot.json` is read generically; nothing writes these now.
 
 use super::{ArtifactEntry, Experiment, MetricHistory, MetricPoint, Run, TrackerBackend};
 use serde::Deserialize;

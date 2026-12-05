@@ -18,7 +18,7 @@ export interface LayoutSlice {
     isDebugToolbarOpen: boolean;
     contextMenuPosition: { x: number; y: number };
     commandPaletteQuery: string;
-    layoutMode: 'editor' | 'ml-studio' | 'browser-preview';
+    layoutMode: 'editor' | 'browser-preview';
     /** True while the external stealth-Firefox OS window is (expected to be) running. */
     externalBrowserActive: boolean;
     isComposerOpen: boolean;
@@ -38,7 +38,7 @@ export interface LayoutSlice {
     setContextMenuOpen: (open: boolean, x?: number, y?: number) => void;
     setDebugToolbarOpen: (open: boolean) => void;
     setCommandPaletteQuery: (query: string) => void;
-    setLayoutMode: (mode: 'editor' | 'ml-studio' | 'browser-preview' | 'browser' | 'browser-ml') => void;
+    setLayoutMode: (mode: 'editor' | 'browser-preview' | 'browser' | 'browser-ml') => void;
     setExternalBrowserActive: (active: boolean) => void;
     toggleComposer: (open?: boolean) => void;
     toggleChatPanel: () => void;

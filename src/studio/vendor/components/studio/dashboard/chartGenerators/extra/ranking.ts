@@ -38,7 +38,7 @@ const rows = data.map(d => {
 const g = svg_.append("g").attr("class", "slope");
 keys.forEach(k => {
   g.append("text").attr("class", "slope-header").attr("x", x(k)).attr("y", top - 16).attr("text-anchor", "middle")
-    .style("font-size", fontSize + "px").style("font-weight", "600").style("fill", "${TEXT_MED}").text(k);
+    .style("font-size", fontSize + "px").style("font-weight", "600").style("fill", "${TEXT_MED}").text(measureName(k));
   g.append("line").attr("x1", x(k)).attr("x2", x(k)).attr("y1", top - 8).attr("y2", bottom + 4).style("stroke", "${GRID_DASH}");
 });
 const line = d3.line().x((v, i) => x(keys[i])).y(v => y(v));
@@ -67,7 +67,7 @@ g.selectAll(".slope-label-right").data(rightLabels).join("text").attr("class", "
 hover(lines, d => tipHtml(d.name, keys.map((k, i) => [k, fmt(d.vals[i])]).concat([["Change", (d.change >= 0 ? "+" : "") + fmt(d.change)]])));
 select(lines, d => d.name, true);
 ${exportSnippet("slope-chart.svg", `"name", ...keys`, "data.map(d => [d.name, ...keys.map(k => d[k])])")}
-svg_.attr("role", "img").attr("aria-label", "Slope chart of " + data.length + " categories from " + keys[0] + " to " + keys[keys.length - 1]);
+svg_.attr("role", "img").attr("aria-label", "Slope chart of " + data.length + " categories from " + measureName(keys[0]) + " to " + measureName(keys[keys.length - 1]));
 `.trim();
 }
 
@@ -104,13 +104,13 @@ dots.append("text").attr("class", "bump-rank").attr("text-anchor", "middle").att
 const lastX = x(data[data.length - 1].name), firstX = x(data[0].name);
 g.selectAll(".bump-label-left").data(series).join("text").attr("class", "bump-label bump-label-left")
   .attr("x", firstX - 18).attr("y", s => y(s.points[0].rank)).attr("dy", "0.32em").attr("text-anchor", "end")
-  .style("font-size", fontSize + "px").style("fill", s => s.color).text(s => s.key);
+  .style("font-size", fontSize + "px").style("fill", s => s.color).text(s => measureName(s.key));
 g.selectAll(".bump-label-right").data(series).join("text").attr("class", "bump-label bump-label-right")
   .attr("x", lastX + 18).attr("y", s => y(s.points[s.points.length - 1].rank)).attr("dy", "0.32em")
-  .style("font-size", fontSize + "px").style("fill", s => s.color).text(s => s.key);
+  .style("font-size", fontSize + "px").style("fill", s => s.color).text(s => measureName(s.key));
 hover(dots, p => tipHtml(p.name, [[p.key, fmt(p.v)], ["Rank", "#" + p.rank]]));
 select(lines, s => s.key, true);
-${exportSnippet("bump-chart.svg", `"name", ...keys.map(k => k + " (rank)")`, "data.map((d, j) => [d.name, ...keys.map(k => ranks[j][k])])")}
+${exportSnippet("bump-chart.svg", `"name", ...keys.map(k => measureName(k) + " (rank)")`, "data.map((d, j) => [d.name, ...keys.map(k => ranks[j][k])])")}
 svg_.attr("role", "img").attr("aria-label", "Bump chart of the rank of " + keys.length + " series across " + data.length + " periods");
 `.trim();
 }
@@ -143,9 +143,9 @@ g.append("g").attr("class", "axis axis-left").attr("transform", "translate(0," +
   .call(a => { a.select(".domain").remove(); a.selectAll("text").style("font-size", fontSize + "px").style("fill", "${TEXT_DIM}"); });
 g.append("line").attr("x1", mid).attr("x2", mid).attr("y1", marginTop).attr("y2", marginTop + plotH).style("stroke", "${GRID_DASH}");
 g.append("text").attr("class", "butterfly-side").attr("x", mid - 8).attr("y", marginTop - 10).attr("text-anchor", "end")
-  .style("font-size", fontSize + "px").style("font-weight", "600").style("fill", COLORS[0]).text(keys[0]);
+  .style("font-size", fontSize + "px").style("font-weight", "600").style("fill", COLORS[0]).text(measureName(keys[0]));
 g.append("text").attr("class", "butterfly-side").attr("x", mid + 8).attr("y", marginTop - 10)
-  .style("font-size", fontSize + "px").style("font-weight", "600").style("fill", COLORS[1]).text(keys[1]);
+  .style("font-size", fontSize + "px").style("font-weight", "600").style("fill", COLORS[1]).text(measureName(keys[1]));
 g.selectAll(".butterfly-label").data(data).join("text").attr("class", "butterfly-label")
   .attr("x", left - 8).attr("y", d => y(d.name) + y.bandwidth() / 2).attr("dy", "0.32em").attr("text-anchor", "end")
   .style("font-size", fontSize + "px").style("fill", "${TEXT_DIM}").text(d => d.name);
@@ -166,7 +166,7 @@ g.selectAll(".butterfly-value-right").data(rows).join("text").attr("class", "but
   .attr("x", d => xr(d.r) + 4).attr("y", d => y(d.name) + y.bandwidth() / 2).attr("dy", "0.32em")
   .style("font-size", (fontSize - 1) + "px").style("fill", "${TEXT_DIM}").text(d => fmt(d.r));` : ""}
 ${exportSnippet("butterfly-chart.svg", `"name", ...keys`, "data.map(d => [d.name, ...keys.map(k => d[k])])")}
-svg_.attr("role", "img").attr("aria-label", "Butterfly chart of " + keys[0] + " against " + keys[1] + " across " + data.length + " categories");
+svg_.attr("role", "img").attr("aria-label", "Butterfly chart of " + measureName(keys[0]) + " against " + measureName(keys[1]) + " across " + data.length + " categories");
 `.trim();
 }
 

@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, tooltipDiv, titleSnippet, crossFilterEmitSnippet, TEXT_BRIGHT, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, chartTextSnippet, titleSnippet, crossFilterEmitSnippet, BORDER } from "../shared/theme";
 import type { ChartDataRow } from "../types";
 import type { NetworkDiagramChartConfig } from "./types";
 
@@ -17,7 +17,7 @@ export function buildNetworkDiagramCode(data: ChartDataRow[], cfg: NetworkDiagra
   return `
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const data = ${JSON.stringify(data)};
 const targetKeys = ${JSON.stringify(targetKeys)};
@@ -97,12 +97,12 @@ nodeG
     const related = connectedIds.get(d.id);
     nodeG.attr("opacity", n => related.has(n.id) ? 1 : 0.2);
     link.attr("opacity", e => (e.source.id === d.id || e.target.id === d.id) ? 1 : 0.08);
-    const edgeLines = edges.filter(e => e.source.id === d.id || e.target.id === d.id)
+    const edgeRows = edges.filter(e => e.source.id === d.id || e.target.id === d.id)
       .sort((a, b) => b.weight - a.weight).slice(0, 6)
-      .map(e => \`<br/><span style="color:${TEXT_BRIGHT}">\${e.source.id === d.id ? e.target.id : e.source.id}</span>: \${fmt(e.weight)}\`).join("");
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${d.id}</div>Total: <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(d.degree)}</span>\${edgeLines}\`, event);
+      .map(e => ({ label: e.source.id === d.id ? e.target.id : e.source.id, value: e.weight }));
+    showTip({ title: d.id, rows: [{ label: "Total", value: d.degree }].concat(edgeRows) }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     nodeG.attr("opacity", 1);
     link.attr("opacity", 1);

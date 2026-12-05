@@ -96,9 +96,21 @@ struct ModuleRegistry {
     modules: Vec<InstalledModule>,
 }
 
-/// Bumped when phantom `hades-module-*` git entries convert to `component`
-/// (see `migrate_registry`). Keep in sync with the catalog's own `version`.
-const CURRENT_REGISTRY_VERSION: u32 = 2;
+/// Bumped when phantom `hades-module-*` git entries convert to `component` (2) and when retired modules are
+/// uninstalled (3: ml-training-ui; 4: pytorch-studio) (see `migrate_registry`).
+const CURRENT_REGISTRY_VERSION: u32 = 4;
+
+/// Modules the Studio replaced (docs/mvs/30-consolidation.md X-1, X-4; decision D-23): taken out of the catalog and
+/// uninstalled for people who had them.
+const RETIRED_MODULES: &[&str] = &["ml-training-ui", "pytorch-studio"];
+
+/// The registry without retired modules, and whether one was removed.
+fn without_retired(mut reg: ModuleRegistry) -> (ModuleRegistry, bool) {
+    let before = reg.modules.len();
+    reg.modules.retain(|m| !RETIRED_MODULES.contains(&m.id.as_str()));
+    let changed = reg.modules.len() != before;
+    (reg, changed)
+}
 
 pub fn modules_home() -> PathBuf {
     ide_shell::dlway_home().join("modules")
@@ -152,10 +164,21 @@ fn load_registry() -> ModuleRegistry {
 /// native `kind: "component"` panels. Best-effort removes their dead clone
 /// dirs. Idempotent — a registry already at `CURRENT_REGISTRY_VERSION` is
 /// returned unchanged.
-fn migrate_registry(mut reg: ModuleRegistry) -> ModuleRegistry {
+fn migrate_registry(reg: ModuleRegistry) -> ModuleRegistry {
     if reg.version >= CURRENT_REGISTRY_VERSION {
         return reg;
     }
+    let (mut reg, retired) = without_retired(reg);
+    if retired {
+        reg.version = CURRENT_REGISTRY_VERSION;
+        let _ = save_registry(&reg);
+        return migrate_components(reg);
+    }
+    migrate_components(reg)
+}
+
+/// Version 2: phantom git modules that now ship as components.
+fn migrate_components(mut reg: ModuleRegistry) -> ModuleRegistry {
     if let Ok(catalog) = load_bundled_catalog() {
         let mut changed = false;
         for m in reg.modules.iter_mut() {
@@ -602,7 +625,7 @@ mod tests {
         let cat = load_bundled_catalog().expect("catalog");
         assert!(!cat.modules.is_empty());
         assert!(cat.modules.iter().any(|m| m.id == "architecture-visualizer"));
-        assert!(cat.modules.iter().any(|m| m.id == "pytorch-studio"));
+        assert!(cat.modules.iter().any(|m| m.id == "portable-projects"));
         assert!(cat.modules.iter().any(|m| m.id == "dependency-check-sca"));
     }
 
@@ -648,6 +671,32 @@ mod tests {
                 m.id,
                 m.category
             );
+        }
+    }
+
+    #[test]
+    fn retired_modules_are_uninstalled_and_left_out_of_the_catalog() {
+        let keep = InstalledModule {
+            id: "dvc-integration".to_string(),
+            name: "DVC".to_string(),
+            kind: "component".to_string(),
+            category: "ai-ml".to_string(),
+            enabled: true,
+            installed_at: "0".to_string(),
+            version: "1.0.0".to_string(),
+            install_dir: None,
+            component_id: Some("dvc-integration".to_string()),
+            launch_url: None,
+            launch_command: None,
+        };
+        let retired = InstalledModule { id: "ml-training-ui".to_string(), name: "Visual Model Builder".to_string(), ..keep.clone() };
+        let reg = ModuleRegistry { version: 2, catalog_url: DEFAULT_CATALOG_URL.to_string(), modules: vec![keep, retired] };
+        let (after, changed) = without_retired(reg);
+        assert!(changed);
+        assert_eq!(after.modules.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["dvc-integration"]);
+        let catalog = load_bundled_catalog().expect("catalog");
+        for id in RETIRED_MODULES {
+            assert!(catalog.modules.iter().all(|m| m.id != *id), "{id} is still in the catalog");
         }
     }
 

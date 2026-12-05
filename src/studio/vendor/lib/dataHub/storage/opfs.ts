@@ -194,9 +194,18 @@ export async function putBlob(
   const existing = await idbGet<BlobRow>(db, "blobs", [projectId, hash]);
 
   if (existing) {
-    await blobsDir.removeEntry(opfsKey).catch(() => {});
-    await idbPut(db, "blobs", { ...existing, refCount: existing.refCount + 1 });
-    return { hash, opfsKey: existing.opfsKey, size: existing.size, deduped: true };
+    // The same bytes are stored already, unless their file is gone while the row stayed: the browser cleared this
+    // site's files but not its database, or on the desktop the project folder was deleted while the app kept its
+    // records. Then the file just written takes the row's place, so importing the dataset again mends it.
+    const present =
+      existing.legacy || (await blobsDir.getFileHandle(existing.opfsKey).then(() => true, () => false));
+    if (present) {
+      await blobsDir.removeEntry(opfsKey).catch(() => {});
+      await idbPut(db, "blobs", { ...existing, refCount: existing.refCount + 1 });
+      return { hash, opfsKey: existing.opfsKey, size: existing.size, deduped: true };
+    }
+    await idbPut(db, "blobs", { ...existing, opfsKey, size: bytes, refCount: existing.refCount + 1 });
+    return { hash, opfsKey, size: bytes, deduped: false };
   }
 
   const row: BlobRow = { projectId, hash, opfsKey, size: bytes, refCount: 1, createdAt: Date.now() };

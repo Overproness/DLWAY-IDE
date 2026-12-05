@@ -1,5 +1,5 @@
 import { cartesianFrameSnippet, bandPaddingFromBarSize } from "../shared/cartesian";
-import { TEXT_BRIGHT, TEXT_DIM, BORDER } from "../shared/theme";
+import { TEXT_BRIGHT, TEXT_DIM } from "../shared/theme";
 import { applySortOrder } from "../shared/dataOps";
 import type { ChartDataRow } from "../types";
 import type { WaterfallChartConfig } from "./types";
@@ -33,6 +33,7 @@ export function buildWaterfallCode(data: ChartDataRow[], cfg: WaterfallChartConf
   const withTotalLabels: ChartDataRow[] = [...data, { name: "Total" } as ChartDataRow];
 
   const frame = cartesianFrameSnippet(withTotalLabels, [key], cfg.palette, {
+    measureLabels: cfg.measureLabels,
     orientation: "vertical",
     catScaleType: "band",
     bandPadding: bandPaddingFromBarSize(cfg.barSize),
@@ -97,10 +98,10 @@ rects
   .on("mouseover", function(event, d) {
     d3.select(this).attr("opacity", 1).attr("stroke", "${TEXT_BRIGHT}").attr("stroke-width", 1);
     rects.filter(function() { return this !== event.currentTarget; }).attr("opacity", 0.3);
-    const label = d.kind === "total" ? "Total" : (d.delta >= 0 ? "+" + fmt(d.delta) : fmt(d.delta));
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${d.name}</div><span style="color:${TEXT_DIM}">Change</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">\${label}</span><br/><span style="color:${TEXT_DIM}">Running total</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(d.end)}</span>\`, event);
+    const change = d.kind === "total" ? "Total" : (d.delta >= 0 ? "+" + fmt(d.delta) : fmt(d.delta));
+    showTip({ title: d.name, rows: [{ label: "Change", value: change }, { label: "Running total", value: d.end }] }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     rects.attr("opacity", ${op}).attr("stroke", "none");
     hideTip();
@@ -129,6 +130,6 @@ window.addEventListener("message", function(e) {
   }
 });
 
-svg_.attr("role", "img").attr("aria-label", \`Waterfall chart of ${key} across \${data.length} steps, ending total \${running}\`);
+svg_.attr("role", "img").attr("aria-label", \`Waterfall chart of \${measureName(${JSON.stringify(key)})} across \${data.length} steps, ending total \${running}\`);
 `.trim();
 }

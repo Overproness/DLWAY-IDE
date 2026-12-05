@@ -225,11 +225,6 @@ pub fn automl_write_script(root: String, run_id: String, code: String) -> Result
 }
 
 #[tauri::command]
-pub fn automl_read_native_hpo_results(root: String) -> Result<Vec<LeaderboardEntry>, String> {
-    automl::read_native_hpo_results(&root)
-}
-
-#[tauri::command]
 pub fn automl_read_generic_leaderboard(path: String) -> Result<Vec<LeaderboardEntry>, String> {
     automl::read_generic_leaderboard(&path)
 }

@@ -1,11 +1,18 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
+import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
-import { studioDefines, studioResolver } from './scripts/vite-studio.mjs';
+import { oneIdPerFile, studioDefines, studioResolver } from './scripts/vite-studio.mjs';
 
 const DEV_OLLAMA_DEFAULT = 'https://example.invalid';
+
+// Windows: a folder can be opened as `d:\...` (Git Bash's `cd /d/...` does it). Until `net use` returns, Vite keeps that
+// spelling and afterwards uses the disk's, so one file gets two ids, React is bundled twice and the window stays blank.
+// So work from the folders as the disk spells them.
+const HERE = realpathSync.native(import.meta.dirname);
+if (process.platform === 'win32') process.chdir(realpathSync.native(process.cwd()));
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -15,6 +22,7 @@ export default defineConfig(({ mode }) => {
     root: './src',
     plugins: [
       studioResolver(),
+      oneIdPerFile(),
       // Only the Studio frame's stylesheet imports Tailwind.
       tailwindcss(),
       react(),
@@ -26,14 +34,14 @@ export default defineConfig(({ mode }) => {
     define: studioDefines(),
     worker: {
       format: 'es' as const,
-      plugins: () => [studioResolver(), nodePolyfills({ protocolImports: true, include: ['path', 'buffer', 'stream', 'util'] })],
+      plugins: () => [studioResolver(), oneIdPerFile(), nodePolyfills({ protocolImports: true, include: ['path', 'buffer', 'stream', 'util'] })],
     },
     resolve: {
       alias: {
-        'fs/promises': resolve(import.meta.dirname, 'src/shims/node-builtins.ts'),
-        fs: resolve(import.meta.dirname, 'src/shims/node-builtins.ts'),
-        child_process: resolve(import.meta.dirname, 'src/shims/node-builtins.ts'),
-        ollama: resolve(import.meta.dirname, 'node_modules/ollama/dist/browser.mjs'),
+        'fs/promises': resolve(HERE, 'src/shims/node-builtins.ts'),
+        fs: resolve(HERE, 'src/shims/node-builtins.ts'),
+        child_process: resolve(HERE, 'src/shims/node-builtins.ts'),
+        ollama: resolve(HERE, 'node_modules/ollama/dist/browser.mjs'),
       },
     },
     build: {
@@ -46,8 +54,8 @@ export default defineConfig(({ mode }) => {
       chunkSizeWarningLimit: 1500,
       rollupOptions: {
         input: {
-          main: resolve(import.meta.dirname, 'src/index.html'),
-          studio: resolve(import.meta.dirname, 'src/studio.html'),
+          main: resolve(HERE, 'src/index.html'),
+          studio: resolve(HERE, 'src/studio.html'),
         },
         output: {
           manualChunks: {

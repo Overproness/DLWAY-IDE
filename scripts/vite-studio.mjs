@@ -78,6 +78,61 @@ const NEWLINE = String.fromCharCode(10);
 // patches changes, so a sync never leaves a patch silently missing.
 const PATCHES = [
     {
+        file: ['hooks', 'use-tfjs.tsx'],
+        find: 'new Worker(runtimeWorkerUrl("/tfjs-worker.js"))',
+        replace: 'new Worker(runtimeWorkerUrl("/studio-tfjs-worker.js"))',
+        why: "the TF.js worker reads image datasets from the project's store, not the origin-private file system (src/public/studio-tfjs-worker.js)",
+    },
+    {
+        file: ['lib', 'runtime', 'tfjsClient.ts'],
+        find: 'new Worker(runtimeWorkerUrl("/tfjs-worker.js"))',
+        replace: 'new Worker(runtimeWorkerUrl("/studio-tfjs-worker.js"))',
+        why: "the TF.js worker reads image datasets from the project's store, not the origin-private file system (src/public/studio-tfjs-worker.js)",
+    },
+    {
+        file: ['components', 'studio', 'PrepFlowPanel', 'index.tsx'],
+        find: 'import { usePrepFlowStore } from "../../../lib/ml/preprocessing/prepFlowStore";',
+        replace: [
+            'import { usePrepFlowStore } from "../../../lib/ml/preprocessing/prepFlowStore";',
+            'import { usePrepFlowDefaultTarget } from "@/lib/desktop/prepflowRuntime";',
+            'import { PrepFlowInstallOffer } from "@/lib/desktop/PrepFlowInstallOffer";',
+        ].join(NEWLINE),
+        why: "PrepFlow runs on the project's Python by default only when it has the packages the generated code needs (docs/native-port/04 step 3)",
+    },
+    {
+        file: ['components', 'studio', 'PrepFlowPanel', 'index.tsx'],
+        find: ['  const runtimeTarget: "browser" | "remote" =', '    runtimePreference === "browser" || !remoteAttached ? "browser" : "remote";'].join(NEWLINE),
+        replace: [
+            '  const desktopTarget = usePrepFlowDefaultTarget();',
+            '  const runtimeTarget: "browser" | "remote" =',
+            '    (runtimePreference ?? desktopTarget) === "browser" || !remoteAttached ? "browser" : "remote";',
+        ].join(NEWLINE),
+        why: "PrepFlow runs on the project's Python by default only when it has the packages the generated code needs (docs/native-port/04 step 3)",
+    },
+    {
+        file: ['components', 'studio', 'PrepFlowPanel', 'index.tsx'],
+        find: '      {activeDataset?.queryBacked && (',
+        replace: [
+            '      <PrepFlowInstallOffer chosen={runtimePreference} keepBrowser={() => setRuntimePreference("browser")} />',
+            '',
+            '      {activeDataset?.queryBacked && (',
+        ].join(NEWLINE),
+        why: "PrepFlow asks to install the packages its Python lacks into the project's environment, or keeps the browser (docs/native-port/04 step 3)",
+    },
+    {
+        file: ['components', 'studio', 'builder', 'MemoryCheck.tsx'],
+        find: '              : "This is the figure you entered. A browser does not report GPU memory itself."}',
+        replace:
+            '              : (budget as { card?: string }).card ? `What ${(budget as { card?: string }).card} has free now, less the share the desktop keeps spare. Enter a figure to hold runs to less.` : "This is the figure you entered. A browser does not report GPU memory itself."}',
+        why: "on the desktop the budget for a PyTorch run on CUDA is the card's free memory (overrides/components/studio/builder/memoryBudget.ts), not a figure the person entered",
+    },
+    {
+        file: ['components', 'studio', 'builder', 'MemoryCheck.tsx'],
+        find: '          {!budget.assumed && (',
+        replace: '          {!budget.assumed && !(budget as { card?: string }).card && (',
+        why: "the card's budget was not entered, so there is nothing to remove",
+    },
+    {
         file: ['lib', 'portable', 'desktop.ts'],
         find: 'export function launchDesktop(url: string, environment?: Partial<LaunchEnvironment>): Promise<LaunchResult> {',
         replace: [
@@ -107,6 +162,16 @@ const PATCHES = [
         find: 'runtimePreference === "browser" || !remoteAttached ? "browser" : "remote";',
         replace: '(runtimePreference ?? desktopPreferredTarget()) === "browser" || !remoteAttached ? "browser" : "remote";',
         why: 'the local Python attached as "This computer" does not make Keras the default (docs/native-port/02 A)',
+    },
+    {
+        file: ['components', 'studio', 'DataHub.tsx'],
+        find: ['      const { file, folder, archiveDepth, parseOverrides } = rawInput;', '      const detection = await detectFileFormat(file);'].join(NEWLINE),
+        replace: [
+            '      const { folder, archiveDepth, parseOverrides } = rawInput;',
+            '      const file = await (await import("@/lib/desktop/largeTables")).asNativeTable(rawInput.file, ctx.report);',
+            '      const detection = await detectFileFormat(file);',
+        ].join(NEWLINE),
+        why: 'a very large CSV, TSV or JSON-lines file from the disk is imported as Parquet made natively (docs/native-port/03 step 2)',
     },
     {
         file: ['components', 'studio', 'builder', 'BuilderCanvas.tsx'],
@@ -146,7 +211,17 @@ const PATCHES = [
         ].join(NEWLINE),
         why: 'a file on disk is copied and hashed by Rust, not streamed through the page (docs/native-port/03 steps 2 and 9)',
     },
+    {
+        file: ['lib', 'cloudDrive', 'config.ts'],
+        find: "if (!configured) return { ok: false, reason: `${PROVIDER_NAME[provider]} is not set up on this copy of DLWAY (its app registration has not been added to the site's settings).` };",
+        replace:
+            'if (!configured) return { ok: false, reason: `${PROVIDER_NAME[provider]} is not in DLWAY Desktop yet. Download the files from ${PROVIDER_NAME[provider]} and add them from your computer, or use the website.` };',
+        why: 'the drives have no app registration in the desktop build: say so (docs/native-port/14 step 5)',
+    },
 ];
+
+/** The vendored files the build edits (studio-sync.mjs asks for a review when one of them changes in the web). */
+export const PATCHED_FILES = [...new Set([...PATCHES.map((p) => p.file.join('/')), 'lib/dataHub/engine/duckdb.ts'])];
 
 export function studioResolver() {
     return {
@@ -197,6 +272,84 @@ ${DUCKDB_LOCAL_EXTENSIONS}`);
             }
             const found = resolveFile(base);
             return found ? id(found, query) : null;
+        },
+    };
+}
+
+/**
+ * Windows: no file may be bundled under two spellings of its path (React twice is a blank window). When the tool was
+ * started under another spelling than the disk's (`d:\...`), Vite and its plugins name some files that way and others as
+ * the disk does, so every file is then named as the disk does. Any build that still holds one file twice is stopped.
+ */
+export function oneIdPerFile() {
+    if (process.platform !== 'win32') return null;
+    const misspelt = [resolve(ROOT), process.argv[1]].some((path) => path && canon(path) !== path);
+    return {
+        name: 'dlway-one-id-per-file',
+        enforce: 'pre',
+        // Builds only: the dev server recognises its own client files by the spelling it started with.
+        apply: 'build',
+        async resolveId(source, importer, options) {
+            if (!misspelt) return null;
+            const found = await this.resolve(source, importer, { ...options, skipSelf: true });
+            if (!found || found.external || !/^[a-zA-Z]:/.test(found.id)) return null;
+            const [file, ...rest] = found.id.split('?');
+            const spelt = id(file, rest.length ? `?${rest.join('?')}` : '');
+            return spelt === found.id ? null : { ...found, id: spelt };
+        },
+        buildEnd(error) {
+            if (error) return;
+            const seen = new Map();
+            for (const moduleId of this.getModuleIds()) {
+                const other = seen.get(fold(moduleId));
+                if (other) this.error(`One file is bundled under two ids: ${other} and ${moduleId}`);
+                seen.set(fold(moduleId), moduleId);
+            }
+        },
+    };
+}
+
+/**
+ * For running the web repository's own tests against the code the desktop ships (scripts/studio-test.mjs): from a test
+ * file in `<web>/__tests__`, `@/x` and a relative import of the web's source resolve to the desktop's override of that
+ * file, else to its vendored copy, exactly as inside the Studio. A file the desktop does not vendor stays unresolved,
+ * so its test fails on import (listed in scripts/studio-test-known-failures.json).
+ */
+export function webTestResolver(web) {
+    const WEB = resolve(web);
+    const TESTS = join(WEB, '__tests__');
+    const studioFile = (rel) => resolveFile(join(OVERRIDES, rel)) ?? resolveFile(join(VENDOR, rel));
+    return {
+        name: 'dlway-web-tests',
+        enforce: 'pre',
+        async resolveId(source, importer, options) {
+            if (!importer) return null;
+            const from = resolve(importer.split('?')[0]);
+            if (!inside(from, TESTS)) return null;
+            const [spec, ...rest] = source.split('?');
+            const query = rest.length ? `?${rest.join('?')}` : '';
+            // A web file the desktop does not vendor fails the test that needs it, rather than loading the web's own copy
+            // next to the vendored ones (two step registries, two stores).
+            const notVendored = (what) => {
+                throw new Error(`${what} is not vendored in the desktop (src/studio/manifest.json)`);
+            };
+            if (spec.startsWith('@/')) {
+                const found = studioFile(spec.slice(2));
+                return found ? id(found, query) : notVendored(spec);
+            }
+            if (!spec.startsWith('.') && !spec.startsWith('/') && !/^[a-zA-Z]:/.test(spec) && !spec.startsWith('node:')) {
+                // A package: the copy the Studio code uses (this repository's), so a test and the code it tests share
+                // one React and one TensorFlow.js. One this repository does not have comes from the web's.
+                return (await this.resolve(source, join(VENDOR, 'package.json'), { ...options, skipSelf: true })) ?? null;
+            }
+            if (!spec.startsWith('.')) return null;
+            const base = resolve(dirname(from), spec);
+            if (inside(base, TESTS) || !inside(base, WEB)) return null;
+            const rel = relative(WEB, base);
+            // The web's public/ and scripts/ are read as files, not vendored code.
+            if (!/^(lib|components|app|hooks)[\\/]/.test(rel)) return null;
+            const found = studioFile(rel);
+            return found ? id(found, query) : notVendored(rel.split(sep).join('/'));
         },
     };
 }

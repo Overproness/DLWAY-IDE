@@ -18,6 +18,7 @@ import { STUDIO_VIEW_TITLES, hostIde, isStudioViewName, type StudioViewName, typ
 import { startStudioServices } from './host/services';
 import { bindProject, loadProjectRecords } from './host/project';
 import { installEditorRole } from './host/editorRole';
+import { installAiSwitchSync, useEdaMode } from './host/sharedSettings';
 import { installKeyForwarding } from './host/keys';
 import { applyIdeColours } from './host/theme';
 import { Runner, PYTHON_CHANGED_EVENT } from './host/Runner';
@@ -84,6 +85,13 @@ function ThemeSync({ kind, version }: { kind: ThemeKind; version: number }) {
     return null;
 }
 
+/** Asks the Shell to open a module on a dataset that an import from the IDE is about to add. */
+const OPEN_AFTER_IMPORT_EVENT = 'dlway:open-after-import';
+interface OpenAfterImport {
+    names: string[];
+    view: StudioViewName;
+}
+
 function Shell({ view, workspaceRoot, navigate }: { view: StudioViewName; workspaceRoot: string | null; navigate: (v: StudioViewName) => void }) {
     const [ready, setReady] = useState(false);
     const firstRoot = useRef(workspaceRoot);
@@ -91,6 +99,33 @@ function Shell({ view, workspaceRoot, navigate }: { view: StudioViewName; worksp
     const [visited, setVisited] = useState<Set<StudioViewName>>(() => new Set([view]));
     const [dataRegistry, setDataRegistry] = useState<DataRegistry>({ sources: [], activeId: null });
     const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+    const edaMode = useEdaMode();
+    const registryNow = useRef(dataRegistry);
+    registryNow.current = dataRegistry;
+    // "Prepare with PrepFlow" and the like from the IDE's Explorer: once the imported file is a dataset of the project,
+    // it becomes the active one and the module opens on it.
+    const openAfterImport = useRef<{ names: Set<string>; before: Set<string>; view: StudioViewName; until: number } | null>(null);
+    useEffect(() => {
+        const onRequest = (event: Event) => {
+            const { names, view: next } = (event as CustomEvent<OpenAfterImport>).detail;
+            openAfterImport.current = { names: new Set(names), before: new Set(registryNow.current.sources.map((s) => s.id)), view: next, until: Date.now() + 10 * 60_000 };
+        };
+        window.addEventListener(OPEN_AFTER_IMPORT_EVENT, onRequest);
+        return () => window.removeEventListener(OPEN_AFTER_IMPORT_EVENT, onRequest);
+    }, []);
+    useEffect(() => {
+        const pending = openAfterImport.current;
+        if (!pending) return;
+        if (Date.now() > pending.until) {
+            openAfterImport.current = null;
+            return;
+        }
+        const added = dataRegistry.sources.find((s) => !pending.before.has(s.id) && pending.names.has(s.name));
+        if (!added) return;
+        openAfterImport.current = null;
+        setDataRegistry((previous) => ({ ...previous, activeId: added.id }));
+        navigate(pending.view);
+    }, [dataRegistry, navigate]);
 
     useEffect(() => {
         signInLocalUser();
@@ -230,8 +265,11 @@ function Shell({ view, workspaceRoot, navigate }: { view: StudioViewName; worksp
         });
     }, []);
 
+    // The builder hands its code over after every edit of the design and again on Train. It is written to the
+    // folder, as on the web, and not opened: opening it covered the Model Builder with the editor each time.
+    // The builder's Code tab shows it, and the file is in the Explorer.
     const handleGenerateCode = useCallback((code: string, filename = 'generated_model.js') => {
-        void hostIde()?.writeFiles({ [filename]: code }, []).then(() => hostIde()?.openFile(filename));
+        void hostIde()?.writeFiles({ [filename]: code }, []);
     }, []);
 
     if (!ready) return <Loading />;
@@ -267,7 +305,7 @@ function Shell({ view, workspaceRoot, navigate }: { view: StudioViewName; worksp
                     <DataHubView
                         dataRegistry={dataRegistry}
                         onDataRegistryChange={setDataRegistry}
-                        edaMode="quick"
+                        edaMode={edaMode}
                         commandPaletteOpen={commandPaletteOpen}
                         onCommandPaletteOpenChange={setCommandPaletteOpen}
                         connectionsView={view === 'connections'}
@@ -370,11 +408,46 @@ export function StudioApp() {
             setThemeKind: (kind) => setTheme((previous) => ({ kind, version: previous.version + 1 })),
             pythonChanged: () => window.dispatchEvent(new Event(PYTHON_CHANGED_EVENT)),
             aiChanged: () => void import('./host/aiSettings').then(({ syncAiFromIde }) => syncAiFromIde()),
-            importFiles: async (paths) => {
+            importFiles: async (paths, then) => {
                 setView('data');
                 setActive(true);
-                const { importPathsIntoDataHub } = await import('./platform/fs/importPaths');
+                const { dataHubInput, importPathsIntoDataHub } = await import('./platform/fs/importPaths');
+                if (then && then !== 'data') {
+                    // Once the Data Hub is there, the project's datasets are known, so the new one can be told apart.
+                    await dataHubInput();
+                    const names = paths.map((p) => p.split(/[\\/]/).pop() ?? p);
+                    window.dispatchEvent(new CustomEvent<OpenAfterImport>(OPEN_AFTER_IMPORT_EVENT, { detail: { names, view: then } }));
+                }
                 await importPathsIntoDataHub(paths);
+            },
+            jobs: async () => {
+                const { useJobStore } = await import('@/lib/jobs/jobStore');
+                const { jobs, jobOrder } = useJobStore.getState();
+                return jobOrder
+                    .map((id) => jobs[id])
+                    .filter((job) => job && (job.state === 'queued' || job.state === 'running'))
+                    .map((job) => ({ id: job.id, title: job.title, state: job.state as 'queued' | 'running', percent: typeof job.progress.pct === 'number' ? Math.round(job.progress.pct) : null, stage: job.progress.stage ?? null }));
+            },
+            cancelJob: async (id) => {
+                const { cancelJob } = await import('@/lib/jobs/runner');
+                cancelJob(id);
+            },
+            agentCapabilities: async () => (await import('./host/agentCapabilities')).describeAgentCapabilities(),
+            runAgentCapability: async (id, input) => (await import('./host/agentCapabilities')).runAgentCapability(id, input),
+            lastRun: async () => {
+                const { getRunConsole } = await import('@/lib/studio/runConsole');
+                const run = getRunConsole();
+                return {
+                    runId: run.runId,
+                    running: run.running,
+                    runner: run.runner,
+                    command: run.command,
+                    startedAt: run.startedAt,
+                    finishedAt: run.finishedAt,
+                    epochs: run.epochs.map((e) => ({ ...e })),
+                    runInfo: run.runInfo ? { ...run.runInfo } : null,
+                    tail: run.lines.slice(-8),
+                };
             },
         };
         const onHash = () => setView(initialView());
@@ -382,9 +455,11 @@ export function StudioApp() {
         // A module may have been opened between the first render and now.
         if (hostIde()?.isStudioOpen()) setActive(true);
         const stopKeys = installKeyForwarding();
+        const stopAiSync = installAiSwitchSync();
         return () => {
             window.removeEventListener('hashchange', onHash);
             stopKeys();
+            stopAiSync();
             delete window.__dlwayStudio;
         };
     }, []);

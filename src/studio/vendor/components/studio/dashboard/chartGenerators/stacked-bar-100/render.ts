@@ -1,6 +1,6 @@
 import { cartesianFrameSnippet, legendSnippet, bandPaddingFromBarSize } from "../shared/cartesian";
 import { applySortOrder } from "../shared/dataOps";
-import { TEXT_BRIGHT, TEXT_DIM, BORDER, crossFilterEmitSnippet } from "../shared/theme";
+import { TEXT_BRIGHT, crossFilterEmitSnippet } from "../shared/theme";
 import type { ChartDataRow } from "../types";
 import type { StackedBar100ChartConfig } from "./types";
 
@@ -17,6 +17,7 @@ export function buildStackedBar100Code(data: ChartDataRow[], cfg: StackedBar100C
   const labelFontSize = Math.max(7, (cfg.fontSize ?? 10) - 2);
 
   const frame = cartesianFrameSnippet(data, keys, cfg.palette, {
+    measureLabels: cfg.measureLabels,
     orientation: "horizontal",
     catScaleType: "band",
     bandPadding: bandPaddingFromBarSize(cfg.barSize),
@@ -76,9 +77,9 @@ segs
     d3.select(this).attr("opacity", 1).attr("stroke", "${TEXT_BRIGHT}").attr("stroke-width", 1);
     segs.filter(function() { return this !== event.currentTarget; }).attr("opacity", 0.2);
     const orig = data.find(r => r.name === seg.data.name);
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${seg.data.name}</div><span style="color:${TEXT_DIM}">\${seg.key}</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">\${(seg[1]-seg[0]).toFixed(1)}%</span> <span style="color:${TEXT_DIM}">(\${fmt(+orig[seg.key]||0)})</span>\`, event);
+    showTip({ title: seg.data.name, rows: [{ label: measureName(seg.key), value: (seg[1] - seg[0]).toFixed(1) + "%", color: COLORS[keys.indexOf(seg.key) % COLORS.length], swatch: "square" }], note: fmt(+orig[seg.key] || 0) + " of " + fmt(d3.sum(keys, k => +orig[k] || 0)) }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     segs.attr("opacity", ${op}).attr("stroke", "none");
     hideTip();
@@ -121,7 +122,7 @@ window.addEventListener("message", function(e) {
   if (e.data === "export-csv") {
     const headers = ["name", ...keys];
     const rows = data.map(d => headers.map(h => d[h] ?? '').join(","));
-    navigator.clipboard.writeText([headers.join(","), ...rows].join("\\n")).catch(() => {});
+    navigator.clipboard.writeText([headers.map(csvName).join(","), ...rows].join("\\n")).catch(() => {});
   }
 });
 

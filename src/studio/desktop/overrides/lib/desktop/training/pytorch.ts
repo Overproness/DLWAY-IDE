@@ -8,13 +8,15 @@ import { toast } from 'sonner';
 import { resolveMediaRef } from '@/lib/dataHub/mediaStore';
 import { buildPortableProject, type ExportDesign } from '@/lib/portable/export';
 import { fromBuilderGraph } from '@/lib/portable/ir/fromBuilderGraph';
-import { planWrite, readProjectIndex, writePortableProject, type FileDecision } from '@/lib/portable/write';
+import { readProjectIndex, writePortableProject } from '@/lib/portable/write';
 import { accessProjectFolder } from '@/lib/pipelines/portability/projectFolder';
 import { getActiveProject, noteActivity } from '@/lib/project-store';
 import { STOP_RUN_EVENT, beginRun, getRunConsole, publishRunConsole, reportRunInfo, reportRunMetrics } from '@/lib/studio/runConsole';
 import type { SharedDataset } from '@/components/studio/builder/types';
 import { currentFolder } from '../../../../host/project';
-import { checkPyTorch, effectiveEngine } from './engine';
+import { hostIde } from '../../../../bridge';
+import { checkPyTorch, effectiveEngine, takeDebugNextRun, takeMeasureNextRun } from './engine';
+import { adviceFromProbe, adviceFromRun, applyBatchSize, type Advice, type ProbeResult } from './memory';
 
 interface StartedRun {
     run: { runId: string; designSlug: string; runPath: string; trainScript: string; reused: boolean };
@@ -87,6 +89,8 @@ export async function trainHere(request: TrainRequest): Promise<boolean> {
         const access = await accessProjectFolder(project.id, { prompt: false });
         if (!access.ok) throw new Error(access.reason);
         const previous = await readProjectIndex(access.root);
+        const began = performance.now();
+        const seconds = (from: number) => ((performance.now() - from) / 1000).toFixed(1);
         const built = await buildPortableProject({
             projectId: project.id,
             projectName: project.name,
@@ -101,16 +105,46 @@ export async function trainHere(request: TrainRequest): Promise<boolean> {
             },
         });
         if (!built.ok) throw new Error(built.diagnostics.map((d) => d.message).join(' '));
-        // Files the person edited in the folder (the runner, its requirements) are kept as they are.
-        const plan = await planWrite(access.root, built, previous);
-        const decisions: Record<string, FileDecision> = Object.fromEntries(plan.conflicts.map((c) => [c.path, 'keep' as FileDecision]));
-        if (plan.conflicts.length > 0) say(`Kept your edits to ${plan.conflicts.map((c) => c.path).join(', ')}.`);
-        await writePortableProject(access.root, built, previous, decisions);
+        say(`Prepared ${built.files.length.toLocaleString()} files in ${seconds(began)} s.`);
+        const writing = performance.now();
+        // Files the person edited in the folder (the runner, its requirements) are kept as they are: the writer keeps
+        // every file with no decision, so it is not asked twice (each plan reads every file back).
+        const report = await writePortableProject(access.root, built, previous, {});
+        if (report.kept.length > 0) say(`Kept your edits to ${report.kept.join(', ')}.`);
+        say(`Wrote ${report.written.length.toLocaleString()} files (${report.unchanged.length.toLocaleString()} unchanged) in ${seconds(writing)} s.`);
         if (!built.run) throw new Error('The run could not be prepared.');
 
         const designId = built.project.designs.find((d) => d.slug === built.designSlug)?.id ?? null;
+        if (takeMeasureNextRun()) {
+            // "Measure GPU memory on the next Train" (docs/native-port/16 step 4): one real step at several batch sizes, no training.
+            say('Measuring GPU memory: one training step at several batch sizes…');
+            const result = await invoke<ProbeResult>('portable_probe_memory', { path: root, designId, runId: built.run.id, sizes: null });
+            offerAdvice(adviceFromProbe(result), say);
+            publishRunConsole({ running: false });
+            return true;
+        }
+        if (takeDebugNextRun()) {
+            // "Debug the next run in the IDE" (docs/native-port/16 step 4): the same run, started by the IDE's debugger.
+            const ide = hostIde();
+            if (!ide) throw new Error('The IDE could not be reached to start its debugger.');
+            const prepared = await invoke<{ run: StartedRun['run']; args: string[] }>('portable_run_prepare', { path: root, designId, runId: built.run.id });
+            ide.openFile(prepared.run.trainScript);
+            if (!(await ide.debugPython(prepared.run.trainScript, prepared.args, `Train ${design.name}`))) {
+                say('The debugger did not start; nothing was run.');
+                publishRunConsole({ running: false });
+                return true;
+            }
+            active = { root, runId: prepared.run.runId };
+            runBatch.set(`${root}::${prepared.run.runId}`, { batchSize: Number(design.training?.batchSize) || 0, rows: dataset.records.length });
+            reportRunInfo({ backend: 'PyTorch (IDE debugger)', engine: 'pytorch', runId: prepared.run.runId });
+            say(`$ python ${prepared.run.trainScript} ${prepared.args.join(' ')}  (in the IDE's debugger: breakpoints in train.py stop it)`);
+            noteActivity(project.id, 'train', `Started a PyTorch run of ${design.name} in the IDE's debugger`);
+            void follow(root, prepared.run.runId, project.id, say, { alive: () => ide.isDebugging(), record: true });
+            return true;
+        }
         const started = await invoke<StartedRun>('portable_run_start', { path: root, designId, runId: built.run.id, device: 'auto', resume: false, python: null });
         active = { root, runId: started.run.runId };
+        runBatch.set(`${root}::${started.run.runId}`, { batchSize: Number(design.training?.batchSize) || 0, rows: dataset.records.length });
         reportRunInfo({ backend: `PyTorch (${started.device})`, engine: 'pytorch', runId: started.run.runId });
         say(`$ ${started.command}`);
         noteActivity(project.id, 'train', `Started a PyTorch run of ${design.name} on ${started.device}`);
@@ -125,8 +159,32 @@ export async function trainHere(request: TrainRequest): Promise<boolean> {
     }
 }
 
-/** Reads the run's events until it ends, feeding the console; then imports the run. */
-async function follow(root: string, runId: string, projectId: string, say: (line: string) => void): Promise<void> {
+/** The batch size each started run trains with and its dataset's rows, for reading its memory event. */
+const runBatch = new Map<string, { batchSize: number; rows: number }>();
+const batchOf = (root: string, runId: string) => runBatch.get(`${root}::${runId}`) ?? { batchSize: 0, rows: 0 };
+
+/** Says the advice in the run console and, when it suggests another batch size, offers to use it for the next run. */
+function offerAdvice(advice: Advice, say: (line: string) => void): void {
+    advice.lines.forEach(say);
+    const suggestion = advice.suggestion;
+    if (!suggestion) return;
+    toast.message(`Batch size ${suggestion.batchSize} would suit this card better`, {
+        description: `${suggestion.reason[0].toUpperCase()}${suggestion.reason.slice(1)}.`,
+        duration: 20000,
+        action: {
+            label: `Use ${suggestion.batchSize}`,
+            onClick: () => {
+                void applyBatchSize(suggestion.batchSize).then((done) =>
+                    done ? toast.success(`Batch size set to ${suggestion.batchSize} for the next run.`) : toast.error('The batch size could not be changed: set it in Training.'),
+                );
+            },
+        },
+    });
+}
+
+/** Reads the run's events until it ends, feeding the console; then imports the run. A run under the IDE's debugger
+ *  is alive while the debug session is, and is recorded here (no process of this app saw it end). */
+async function follow(root: string, runId: string, projectId: string, say: (line: string) => void, debug?: { alive: () => boolean; record: boolean }): Promise<void> {
     let offset = 0;
     let finished: 'completed' | 'failed' | 'stopped' | null = null;
     let exitSeen = false;
@@ -151,20 +209,25 @@ async function follow(root: string, runId: string, projectId: string, say: (line
                         say(`Started on ${String(event.device ?? 'cpu')}${name ? ` (${name})` : ''}, seed ${String(event.seed ?? '?')}.`);
                         reportRunInfo({ device: event.device, hardware: event.hardware, seed: event.seed, runner: event.runner });
                     } else if (event.kind === 'warning') {
-                        say(`Warning: ${String(event.message ?? '')}`);
+                        // The runner marks a line that is only information (the score on the test rows) with level "info".
+                        say(`${event.level === 'info' ? '' : 'Warning: '}${String(event.message ?? '')}`);
                     } else if (event.kind === 'completed') {
                         finished = 'completed';
                     } else if (event.kind === 'failed') {
                         finished = 'failed';
                         say(`Failed: ${String(event.message ?? event.code ?? 'the run failed')}`);
+                    } else if (event.kind === 'memory' && event.step === 1) {
+                        // What the first step held on the card (the out-of-memory guard's event): said, with a batch size to suggest when there is much room.
+                        const { batchSize, rows } = batchOf(root, runId);
+                        const advice = adviceFromRun(event as never, batchSize, rows || undefined);
+                        if (advice) offerAdvice(advice, say);
                     } else if (event.kind === 'xray') {
                         reportRunMetrics({ ...event, kind: 'xray' });
                     }
                 }
             }
             if (finished) break;
-            const running = await invoke<string[]>('portable_running').catch(() => []);
-            const alive = running.some((key) => key.endsWith(`::${runId}`));
+            const alive = debug ? debug.alive() : (await invoke<string[]>('portable_running').catch(() => [])).some((key) => key.endsWith(`::${runId}`));
             if (!alive) {
                 // The process ended; read once more for the last lines it wrote.
                 if (exitSeen) {
@@ -183,6 +246,7 @@ async function follow(root: string, runId: string, projectId: string, say: (line
     say(finished === 'completed' ? 'Finished. Bringing the run into Runs and Experiments…' : finished === 'failed' ? 'The run failed; what it wrote is in the run folder (dlway/runs).' : 'Stopped.');
     publishRunConsole({ running: false });
     if (finished !== 'completed') return;
+    if (debug?.record) await invoke('portable_run_record', { path: root, runId }).catch(() => false);
     try {
         const { checkForNewRuns } = await import('@/lib/portable/importRuns');
         const result = await checkForNewRuns(projectId, { prompt: false });

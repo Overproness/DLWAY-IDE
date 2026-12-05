@@ -39,7 +39,7 @@ ${cfg.showLabels ? `seriesG.selectAll(".lollipop-label").data(items).join("text"
   .style("font-size", (fontSize - 1) + "px").style("fill", "${TEXT_DIM}").text(d => fmt(d.v));` : ""}
 ${legendSnippet("keys", keys.length > 1 && (cfg.showLegend ?? true))}
 ${exportSnippet("lollipop-chart.svg", `"name", ...keys`, "data.map(d => [d.name, ...keys.map(k => d[k])])")}
-svg_.attr("role", "img").attr("aria-label", "Lollipop chart of " + keys.join(", ") + " across " + data.length + " categories");
+svg_.attr("role", "img").attr("aria-label", "Lollipop chart of " + keys.map(measureName).join(", ") + " across " + data.length + " categories");
 `.trim();
 }
 
@@ -74,7 +74,7 @@ ${cfg.showLabels ? `seriesG.selectAll(".dumbbell-label").data(rows).join("text")
   .style("font-size", (fontSize - 1) + "px").style("fill", "${TEXT_DIM}").text(d => (d.b - d.a >= 0 ? "+" : "") + fmt(d.b - d.a));` : ""}
 ${legendSnippet("keys", cfg.showLegend ?? true)}
 ${exportSnippet("dumbbell-chart.svg", `"name", ...keys`, "data.map(d => [d.name, ...keys.map(k => d[k])])")}
-svg_.attr("role", "img").attr("aria-label", "Dumbbell chart of " + keys[0] + " against " + keys[1] + " across " + data.length + " categories");
+svg_.attr("role", "img").attr("aria-label", "Dumbbell chart of " + measureName(keys[0]) + " against " + measureName(keys[1]) + " across " + data.length + " categories");
 `.trim();
 }
 

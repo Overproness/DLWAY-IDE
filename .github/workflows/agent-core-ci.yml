@@ -1,10 +1,10 @@
 name: Agent Core CI
 
+# Runs only when started by hand (Actions tab -> Agent Core CI -> Run workflow), never on a push or pull request: the
+# Actions minutes of a private repository run out fast, and a macOS minute costs many Linux ones. Before a release,
+# scripts/release.ps1 runs the type check and tests on your own PC.
 on:
-  push:
-    branches: [master, windows, main, macos]
-  pull_request:
-    branches: [master, windows, main]
+  workflow_dispatch:
 
 jobs:
   rust-backend-tests:
@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest]
     defaults:
       run:
         working-directory: src-tauri

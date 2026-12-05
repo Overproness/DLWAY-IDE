@@ -103,6 +103,30 @@ function registerCoreCommands() {
         { id: 'dlway.python.manage', label: 'DLWAY: Manage Python', run: () => openPythonView() },
         { id: 'dlway.python.setup', label: 'DLWAY: Set up Python for this project', run: () => { usePythonStore.getState().requestPython(); openPythonView(); } },
         { id: 'dlway.python.runFile', label: 'Python: Run Python File', run: () => void runActivePythonFile() },
+        // VS Code's Python and Jupyter command names, so the palette finds what people type (C-12).
+        { id: 'python.setInterpreter', label: 'Python: Select Interpreter', run: () => openPythonView() },
+        { id: 'python.createEnvironment', label: 'Python: Create Environment...', run: () => { usePythonStore.getState().requestPython(); openPythonView(); } },
+        { id: 'python.debugInTerminal', label: 'Python: Debug Python File', run: () => (window as any).executeCommand?.('workbench.action.debug.start') },
+        {
+            id: 'python.restartLanguageServer',
+            label: 'Python: Restart Language Server',
+            run: () => void import('./application/python/lspFollowsEnvironment').then((m) => m.restartPythonLanguageServer()).then((ok) => { if (!ok) showToast('Open a Python file to start its language server.', 'info'); }),
+        },
+        {
+            id: 'jupyter.createnewnotebook',
+            label: 'Create: New Jupyter Notebook',
+            run: () => void import('./application/notebook/notebookCommands').then((m) => m.newNotebook()).then((path) => { if (!path) showToast('Open a folder first: the notebook is made in it.', 'info'); }),
+        },
+        ...([
+            ['notebook.execute', 'Notebook: Run All', 'runAll'],
+            ['jupyter.interruptkernel', 'Notebook: Interrupt Kernel', 'interrupt'],
+            ['jupyter.restartkernel', 'Notebook: Restart Kernel', 'restart'],
+            ['notebook.clearAllCellsOutputs', 'Notebook: Clear All Outputs', 'clearOutputs'],
+        ] as const).map(([id, label, action]) => ({
+            id,
+            label,
+            run: () => void import('./application/notebook/notebookCommands').then((m) => { if (!m.notebookCommand(action)) showToast('Open a notebook first.', 'info'); }),
+        })),
         {
             id: 'dlway.help.checkForUpdates',
             label: 'Help: Check for Updates...',
@@ -112,6 +136,31 @@ function registerCoreCommands() {
             id: 'dlway.project.new',
             label: 'File: New Project…',
             run: () => void import('./application/workspace/newProject').then((m) => m.openNewProjectDialog()),
+        },
+        {
+            id: 'dlway.help.open',
+            label: 'Help: DLWAY Help (Documentation and Tutorials)',
+            run: () => void import('./application/help/openHelp').then((m) => m.openHelp()),
+        },
+        {
+            id: 'dlway.studio.importData',
+            label: 'DLWAY: Import Data into the Data Hub...',
+            run: () => void import('./application/studio/importData').then((m) => m.importDataWithDialog()).catch((e) => showToast(String(e), 'error')),
+        },
+        {
+            id: 'dlway.model.serve',
+            label: 'DLWAY: Serve an ONNX Model on This Computer...',
+            run: () => void import('./application/studio/serveModel').then((m) => m.serveOnThisComputer()).catch((e) => showToast(String(e), 'error')),
+        },
+        {
+            id: 'dlway.model.stopServing',
+            label: 'DLWAY: Stop Serving Models',
+            run: () => void import('./application/studio/serveModel').then((m) => m.stopServing()).then((n) => showToast(n ? `Stopped ${n} served model${n === 1 ? '' : 's'}.` : 'No model is being served.', 'info')),
+        },
+        {
+            id: 'dlway.studio.trainOnGpu',
+            label: 'DLWAY: Train on GPU (Model Builder)',
+            run: () => openStudioModule('model'),
         },
         {
             id: 'dlway.setup.firstRun',

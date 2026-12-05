@@ -1,6 +1,5 @@
 import { invoke } from '../../tauri_bridge';
 import { useStore } from '../../store';
-import { openPyTorchStudio } from '../pytorch/openPyTorchStudio';
 import { MODULE_PANELS } from '../../components/modules/modulePanels';
 
 type LaunchResult = {
@@ -21,12 +20,6 @@ export async function launchInstalledModule(moduleId: string): Promise<string> {
     const result = await invoke<LaunchResult>('modules_launch', { id: moduleId });
 
     if (result.mode === 'component' && result.component_id) {
-        // pytorch-studio is a full workbench layout mode, not an overlay
-        // panel, so it keeps its own launch path outside the registry.
-        if (result.component_id === 'pytorch-studio') {
-            openPyTorchStudio();
-            return 'Opened PyTorch Studio';
-        }
         const meta = MODULE_PANELS[result.component_id];
         if (meta) {
             useStore.getState().setActiveModulePanel?.(meta.id);

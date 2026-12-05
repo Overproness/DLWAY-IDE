@@ -9,6 +9,7 @@ import type { FileItem } from "@/components/studio/explorer/files";
 import { deleteBlob, listBlobs } from "@/lib/dataHub/storage";
 import {
   canUseIndexedDb,
+  get as idbGet,
   put as idbPut,
   bulkPut as idbBulkPut,
   del as idbDel,
@@ -520,6 +521,16 @@ export function initProjectStore(): Promise<void> {
 
 export function isProjectStoreReady(): boolean {
   return storeReady;
+}
+
+/** Reads one project again from IndexedDB, after something else replaced its rows (lib/projectFolder). */
+export async function reloadProjectFromDb(id: string): Promise<void> {
+  await initProjectStore();
+  const raw = await idbGet<Partial<StudioProject>>(await openStudioDb(), "projects", id);
+  if (!raw?.id) return;
+  pendingWrites.delete(id);
+  projectCache.set(id, normalizeProject(raw, id, raw.name || "Untitled project"));
+  notifyProjectsChanged();
 }
 
 function readManifest(projectId: string): StudioProject | null {

@@ -119,6 +119,12 @@ pub fn fsx_disk_free(host: State<'_, StudioHost>, path: String) -> Result<u64, S
 
 // ── Secrets ─────────────────────────────────────────────────────────────────
 
+/// Where secrets are kept on this computer: "keychain", or "file" on Linux without a Secret Service.
+#[tauri::command]
+pub fn secret_backend() -> &'static str {
+    crate::domain::studio::secrets::SystemStore::new().backend()
+}
+
 #[tauri::command]
 pub fn secret_set(host: State<'_, StudioHost>, name: String, value: String) -> Result<(), String> {
     host.secrets.set(&name, &value)
@@ -375,6 +381,21 @@ pub async fn engine_register(host: State<'_, StudioHost>, name: String) -> Resul
 }
 
 /// Registers a copy of a file, which must be one the Studio may read.
+/// A large CSV, TSV or JSON-lines file turned into Parquet before the Data Hub imports it (domain/studio/convert.rs).
+/// The Parquet file is made readable by the page like a file the person picked.
+#[tauri::command]
+pub async fn engine_convert_parquet(app: tauri::AppHandle, host: State<'_, StudioHost>, source: String, kind: String) -> Result<crate::domain::studio::convert::Converted, String> {
+    let source = host.fsx.resolve(&source)?;
+    let imports = crate::domain::studio::dlway_home().join("cache").join("imports");
+    let converted = on_a_worker(move || crate::domain::studio::convert::to_parquet(&source, &kind, &imports)).await?;
+    host.fsx.allow_file(&converted.path)?;
+    {
+        use tauri::Manager;
+        let _ = app.asset_protocol_scope().allow_file(&converted.path);
+    }
+    Ok(converted)
+}
+
 #[tauri::command]
 pub async fn engine_copy_in(host: State<'_, StudioHost>, name: String, source: String) -> Result<(), String> {
     let source = host.fsx.resolve(&source)?;

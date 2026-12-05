@@ -57,3 +57,20 @@ The demo script ([00-two-week-mvs.md](00-two-week-mvs.md) §6, steps 1–5) from
 ## Status (3 December 2026)
 
 The Rust modules the MVS adds (project files, secrets, network, PostgreSQL, managed Python and its kernel) compile and pass their tests on Ubuntu 24.04 (57 tests, run in WSL), and the PostgreSQL integration test passes against a real server there. `keyring` builds with the Secret Service backend (vendored D-Bus), so no extra system package is needed for it. **Not yet done on Linux**: running the desktop app on a Linux desktop (WebKitGTK; spike S-7), the AppImage/`.deb` build, and the one-time download of uv and Python on a clean machine. `.github/workflows/mvs.yml` runs the Rust tests, the TypeScript checks and (with a token for the web repository) the build and module smoke test on Ubuntu and Windows.
+
+## Status (4 December 2026, evening)
+
+- **Spike S-7, first part:** the desktop app builds for Linux with no change and runs on WebKitGTK 2.52.6 (WSLg): the
+  window, the Studio's Data Hub, the native engine's profile and a PTY terminal work (`spikes.md`, "Linux desktop,
+  first run"). TF.js WebGL, file dialogs, OPFS and GPU runs are still to check on a real Ubuntu desktop.
+- **Release:** `release.yml` has a `linux` job (Ubuntu 22.04): Tauri's packages, the Linux language servers and
+  ripgrep, the Rust tests, `tauri build --bundles appimage,deb`, artefact upload and the files added to the draft
+  release. Not run yet (it runs when a tag is pushed). The Linux job adds the AppImage (and its signature) to the
+  Windows job's `latest.json` (`scripts/updater-manifest.mjs --merge`), so an installed AppImage updates itself; a
+  `.deb` is updated by installing the new one.
+- **Secrets:** without a Secret Service, keys go to `<DLWAY home>/secrets.json` (mode 0600; `SystemStore` in
+  `domain/studio/secrets.rs`, test `the_file_store_keeps_secrets_for_the_user_only`), and Settings → DLWAY Studio →
+  Data Sources says so.
+- **Windows-only code:** the new code paths normalise both separators; unsaved-file backups no longer fold letter case
+  on Linux.
+

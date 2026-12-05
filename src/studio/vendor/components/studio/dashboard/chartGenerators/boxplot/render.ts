@@ -1,5 +1,5 @@
 import { cartesianFrameSnippet, bandPaddingFromBarSize } from "../shared/cartesian";
-import { TEXT_BRIGHT, TEXT_DIM, BORDER } from "../shared/theme";
+import { TEXT_BRIGHT, TEXT_DIM } from "../shared/theme";
 import { applySortOrder } from "../shared/dataOps";
 import type { ChartDataRow } from "../types";
 import type { BoxplotChartConfig } from "./types";
@@ -101,6 +101,7 @@ export function buildBoxplotCode(
   const valueDomain: [number, number] = [vMin, vMax + pad];
 
   const frame = cartesianFrameSnippet(data, [key], cfg.palette, {
+    measureLabels: cfg.measureLabels,
     orientation: "vertical",
     catScaleType: "band",
     bandPadding: bandPaddingFromBarSize(cfg.barSize),
@@ -184,10 +185,9 @@ boxG
   .on("mouseover", function(event, d) {
     d3.select(this).style("opacity", 1);
     boxG.filter(function() { return this !== event.currentTarget; }).style("opacity", 0.35);
-    const subLine = d.sub !== "__all__" ? \`<div style="opacity:.7">\${d.sub}</div>\` : "";
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${d.name}</div>\${subLine}Max: <b style="color:${TEXT_BRIGHT}">\${fmt(d.max)}</b><br/>Q3: \${fmt(d.q3)}<br/>Median: <b style="color:${TEXT_BRIGHT}">\${fmt(d.median)}</b><br/>Q1: \${fmt(d.q1)}<br/>Min: <b style="color:${TEXT_BRIGHT}">\${fmt(d.min)}</b>\${d.outliers.length ? '<br/><span style="color:${TEXT_DIM}">' + d.outliers.length + ' outlier(s)</span>' : ''}\`, event);
+    showTip({ title: d.sub !== "__all__" ? d.name + " · " + d.sub : d.name, rows: [{ label: "Max", value: d.max }, { label: "Q3", value: d.q3 }, { label: "Median", value: d.median }, { label: "Q1", value: d.q1 }, { label: "Min", value: d.min }], note: d.outliers.length ? d.outliers.length + (d.outliers.length === 1 ? " outlier" : " outliers") : undefined }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     boxG.style("opacity", 1);
     hideTip();
@@ -217,6 +217,6 @@ window.addEventListener("message", function(e) {
   }
 });
 
-svg_.attr("role", "img").attr("aria-label", \`Box plot of ${key} across \${stats.length} categories\`);
+svg_.attr("role", "img").attr("aria-label", \`Box plot of \${measureName(${JSON.stringify(key)})} across \${stats.length} categories\`);
 `.trim();
 }

@@ -22,7 +22,7 @@ import type { VerificationRecord } from "@/lib/repro/verify/verdict";
 import { emptyPaperFacts, loadPaperFacts, savePaperFacts } from "@/lib/research/paper/store";
 import { emptyAnswer, paperRows, sameExperimentRevisions } from "@/lib/research/paper/compare";
 import { DEFAULT_TRAINING, type PersistedModelGraph } from "@/components/studio/builder/types";
-import { createAssetId, getAsset as getProjectAsset, getProjectAssets, upsertAsset } from "@/lib/project-store";
+import { createAssetId, getActiveProjectId, getAsset as getProjectAsset, getProjectAssets, getProjectLockState, subscribeProjectLock, upsertAsset } from "@/lib/project-store";
 import { saveModelGraph } from "@/lib/ml/modelDesigns";
 import { runSeedGroup, DEFAULT_SEEDS } from "@/lib/research/execution/seeds";
 import type { PaperFacts, PaperProtocolAnswer, ReportedEntry } from "@/lib/research/types";
@@ -291,8 +291,18 @@ export function useResearch(projectId: string) {
   useEffect(() => {
     registerResearchJobs();
     const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Research could not be loaded.");
-    // Saved state is restored after mounting; a run left "running" by a closed tab is settled first.
-    void recoverInterruptedRuns(projectId).catch(fail).then(refresh).catch(fail);
+    // Saved state is restored after mounting; a run left "running" by a closed tab is settled first. Settling writes, so
+    // it waits for this tab to hold the project's write lock: Research opened just after the project (before the lock
+    // is taken) showed LOCK_LOST until it was opened again.
+    let recovered = false;
+    const recover = () => {
+      if (recovered || getProjectLockState() !== "leader" || getActiveProjectId() !== projectId) return false;
+      recovered = true;
+      void recoverInterruptedRuns(projectId).catch(fail).then(refresh).catch(fail);
+      return true;
+    };
+    if (!recover()) void refresh().catch(fail);
+    const stopLock = subscribeProjectLock(() => void recover());
     const changed = (event: Event) => {
       if ((event as CustomEvent).detail?.projectId === projectId) void refresh().catch(fail);
     };
@@ -300,6 +310,7 @@ export function useResearch(projectId: string) {
     window.addEventListener(RESEARCH_CHANGED, changed);
     window.addEventListener("studio:aiSettingsChanged", providerChanged);
     return () => {
+      stopLock();
       window.removeEventListener(RESEARCH_CHANGED, changed);
       window.removeEventListener("studio:aiSettingsChanged", providerChanged);
       controller.current?.abort();

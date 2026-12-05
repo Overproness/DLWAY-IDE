@@ -21,13 +21,10 @@ const WorkspaceTrustBanner: React.FC = () => {
     const name = useStore.getState().activeRootName || activeRoot;
 
     return (
+        // In the page flow, above the workbench: laid over it, the banner hid the top of every view.
         <div style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            zIndex: 50,
-            background: 'var(--vscode-inputValidation-warningBackground, #352a05)',
+            flexShrink: 0,
+            background:'var(--vscode-inputValidation-warningBackground, #352a05)',
             borderBottom: '1px solid var(--vscode-inputValidation-warningBorder, #b89500)',
             padding: '6px 12px',
             display: 'flex',
@@ -61,6 +58,8 @@ const trustBtn: React.CSSProperties = {
 const dismissBtn: React.CSSProperties = {
     ...trustBtn,
     background: 'transparent',
+    // The button text colour is for the filled button; on a transparent one it was hard to read.
+    color: 'var(--vscode-foreground)',
     border: '1px solid var(--vscode-panel-border)',
 };
 

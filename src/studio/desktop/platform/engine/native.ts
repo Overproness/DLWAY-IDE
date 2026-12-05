@@ -5,7 +5,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { tableFromIPC, type Table } from 'apache-arrow';
 import { coerceCell, coerceDecimal, decimalScaleOf, tableRows } from '@/lib/dataHub/engine/duckdb';
 import type { ArrowPage, ColumnVector, EngineHandle, EngineQueryResult } from '@/lib/dataHub/engine/types';
-import { diskOriginOf } from '../fs/handles';
+import { diskOriginSettled } from '../fs/handles';
 import { fsx } from '../fs/native';
 import { NATIVE_SESSION } from './session';
 
@@ -49,7 +49,7 @@ function column(table: Table, index: number): ColumnVector {
 
 /** True when the file on disk is still the one `file` was read from. */
 async function unchanged(file: Blob): Promise<string | null> {
-    const origin = diskOriginOf(file);
+    const origin = await diskOriginSettled(file);
     if (!origin) return null;
     const stat = await fsx.statOrNull(origin.path).catch(() => null);
     return stat && stat.size === origin.size && stat.modifiedMs === origin.modifiedMs ? origin.path : null;

@@ -3,6 +3,7 @@
 import { invoke } from '../../tauri_bridge';
 import { Channel, invoke as tauriInvoke } from '@tauri-apps/api/core';
 import { trustAware } from '../../infrastructure/workspace/trust';
+import { confirmed } from '../../infrastructure/tauri/confirm';
 import { listen } from '@tauri-apps/api/event';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { useStore } from '../../store';
@@ -35,6 +36,21 @@ function activeView(): StudioViewName {
     return tabs.find((t) => t.id === activeTabId)?.studioView ?? 'data';
 }
 
+// What the Studio last wrote to each project file. While a file still holds exactly that, nobody else
+// has touched it, so it is replaced without asking (the Model Builder rewrites generated_model.js after
+// every change to a design). A file somebody else changed, or one with no record here, is asked about.
+const fingerprint = (text: string) => {
+    let hash = 2166136261;
+    for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+    return `${text.length}:${(hash >>> 0).toString(16)}`;
+};
+function studioWrote(path: string, text: string): boolean {
+    try { return localStorage.getItem(`studio.wrote:${path}`) === fingerprint(text); } catch { return false; }
+}
+function rememberWrite(path: string, text: string): void {
+    try { localStorage.setItem(`studio.wrote:${path}`, fingerprint(text)); } catch { /* it asks next time */ }
+}
+
 export const ideBridge: IdeBridge = {
     getWorkspaceRoot: () => useStore.getState().activeRoot || null,
     getThemeKind: themeKind,
@@ -48,8 +64,24 @@ export const ideBridge: IdeBridge = {
     writeFiles: async (files, deletions) => {
         const root = useStore.getState().activeRoot;
         if (!root) throw new Error('Open a folder first.');
+        // A file the person has (perhaps edited) is replaced only when they say so (docs/native-port/16 step 2).
+        const replaced: string[] = [];
         for (const [relative, content] of Object.entries(files)) {
-            await invoke('write_file_content', { path: workspacePath(root, relative), content });
+            const path = workspacePath(root, relative);
+            if (!(await invoke<boolean>('path_exists', { path }).catch(() => false))) continue;
+            const current = await invoke<string>('read_file', { path }).catch(() => null);
+            if (current !== content && (current === null || !studioWrote(path, current))) replaced.push(relative);
+        }
+        if (replaced.length > 0) {
+            const list = replaced.slice(0, 8).join('\n') + (replaced.length > 8 ? `\n…and ${replaced.length - 8} more` : '');
+            if (!(await confirmed(`The Studio wants to replace ${replaced.length === 1 ? 'a file' : `${replaced.length} files`} in the project:\n\n${list}\n\nReplace ${replaced.length === 1 ? 'it' : 'them'}?`))) {
+                throw new Error('Nothing was written: the existing files were kept.');
+            }
+        }
+        for (const [relative, content] of Object.entries(files)) {
+            const path = workspacePath(root, relative);
+            await invoke('write_file_content', { path, content });
+            rememberWrite(path, content);
         }
         for (const relative of deletions) await invoke('delete_path', { path: workspacePath(root, relative) });
         await useStore.getState().refreshFileTree();
@@ -70,6 +102,13 @@ export const ideBridge: IdeBridge = {
         usePythonStore.getState().requestPython();
         openPythonView();
     },
+    debugPython: async (program, args, label) => {
+        const root = useStore.getState().activeRoot;
+        if (!root) return false;
+        const { debugPythonProgram } = await import('../debug/debugPython');
+        return debugPythonProgram(root, program, args, label);
+    },
+    isDebugging: () => useStore.getState().isDebugging,
 };
 
 /** Tell the frame about changes in the IDE. Returns an unsubscribe. */

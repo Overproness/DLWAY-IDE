@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
     resolveBudgetSeconds,
-    resolveNativeTrials,
-    nativeSweepCommandPreview,
     generateFlamlScript,
     generateAutoSklearnScript,
     generateH2oScript,
@@ -32,26 +30,6 @@ describe('resolveBudgetSeconds', () => {
 
     it('never returns less than 1 second', () => {
         expect(resolveBudgetSeconds({ kind: 'time', value: 0 })).toBe(1);
-    });
-});
-
-describe('resolveNativeTrials', () => {
-    it('passes a trials budget through unchanged', () => {
-        expect(resolveNativeTrials({ kind: 'trials', value: 24 })).toBe(24);
-    });
-
-    it('converts a time budget with the documented 5s-per-trial heuristic', () => {
-        expect(resolveNativeTrials({ kind: 'time', value: 100 })).toBe(20);
-    });
-
-    it('never returns less than 1 trial', () => {
-        expect(resolveNativeTrials({ kind: 'time', value: 0 })).toBe(1);
-    });
-});
-
-describe('nativeSweepCommandPreview', () => {
-    it('builds the exact real CLI invocation for transparency', () => {
-        expect(nativeSweepCommandPreview('/root', 'grid', 9)).toBe('python scripts/ml/ml_toolkit.py hpo --root /root --mode grid --trials 9');
     });
 });
 

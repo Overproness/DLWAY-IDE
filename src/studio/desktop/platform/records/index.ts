@@ -2,12 +2,26 @@
 import { invoke } from '@tauri-apps/api/core';
 import { toast } from 'sonner';
 import { openStudioDb, DB_NAME } from '@/lib/idb/schema';
+import { loadFolderRecords, readRecords, writeFolderRecords } from '@/lib/projectFolder/records';
+import { TauriDirectoryHandle } from '../fs/handles';
 import { ProjectRecords, type FolderState, type RecordsBackend, type StateStore, type WorkingCopy } from './sync';
 import type { Row } from './scope';
 
 const STATE_KEY = 'dlway.records.state';
 const QUIET_MS = 800;
 const LONGEST_MS = 5000;
+/**
+ * A save rereads the stores that changed and rewrites records.json whole, so it costs more as a project grows (13,000
+ * rows and a 9.6 MB records.json after part of a 10,000-picture import), and while it reads, the Studio's own writes to
+ * those stores wait. Saved every 5 seconds, that import read one picture a second. So the waits stretch with the cost
+ * of the last save: at least twice its time without writes, at most ten times its time while writes go on, keeping
+ * saving to about a tenth of the time. The records are in the Studio's database meanwhile; the folder gets them
+ * when the writes pause, at the latest after that wait, and when the window closes.
+ */
+const DUTY = 10;
+let lastCost = 0;
+let saving: Promise<void> | null = null;
+let again = false;
 
 const backend: RecordsBackend = {
     open: (root) => invoke('records_open', { root }),
@@ -103,22 +117,86 @@ export function projectRecords(): Promise<ProjectRecords> {
     return records;
 }
 
+/**
+ * The Web Studio cannot read `.dlway/project.db`, so the records are also written as `.dlway/records.json`
+ * (lib/projectFolder in the web code), which it loads when it opens the folder. The dataset files are in
+ * `.dlway/store/` already.
+ */
+const webFolder = (root: string) => new TauriDirectoryHandle(root) as unknown as FileSystemDirectoryHandle;
+
+async function saveForWeb(sync: ProjectRecords): Promise<void> {
+    const project = sync.current();
+    if (!project) return;
+    try {
+        const result = await writeFolderRecords(webFolder(project.root), project.projectId, 'desktop', { appBlobs: null });
+        if (result.status === 'changed-elsewhere') say('This folder was changed elsewhere while it was open here. Close the folder and open it again to load those changes.');
+    } catch (error) {
+        console.warn('[studio] the records for the Web Studio were not saved', error);
+    }
+}
+
+/**
+ * Before a folder is opened: loads what the Web Studio wrote into it, if this app has not seen that yet. Returns the
+ * project it belongs to when records were loaded.
+ */
+export async function loadWebRecords(root: string, projectId: string | null): Promise<string | null> {
+    const folder = webFolder(root);
+    try {
+        const file = await readRecords(folder);
+        if (!file) return null;
+        if (projectId && file.projectId !== projectId) {
+            say('This folder holds records of two different projects, so the ones the Web Studio wrote were not loaded.');
+            return null;
+        }
+        const result = await loadFolderRecords(folder, { appBlobs: null, from: ['web'] });
+        if (result.status !== 'loaded') return null;
+        if (result.notice) say(result.notice);
+        return result.projectId;
+    } catch (error) {
+        say(`The project records in this folder could not be read: ${error instanceof Error ? error.message : String(error)}`);
+        return null;
+    }
+}
+
 let quiet: ReturnType<typeof setTimeout> | undefined;
 let longest: ReturnType<typeof setTimeout> | undefined;
 
-function save(): void {
+export function save(): void {
     clearTimeout(quiet);
     clearTimeout(longest);
     longest = undefined;
-    if (records) void records.then((r) => r.flush());
+    if (!records) return;
+    if (saving) {
+        // One save at a time; the changes made meanwhile are saved right after it.
+        again = true;
+        return;
+    }
+    const pending = records;
+    saving = pending
+        .then(async (r) => {
+            const started = performance.now();
+            await r.flush();
+            await saveForWeb(r);
+            lastCost = performance.now() - started;
+        })
+        .finally(() => {
+            saving = null;
+            if (again) {
+                again = false;
+                save();
+            }
+        });
 }
+
+/** How long the last save took, in milliseconds (for measurements). */
+export const lastSaveCost = () => lastCost;
 
 function written(store: string): void {
     if (!records) return;
     void records.then((r) => r.markDirty(store));
     clearTimeout(quiet);
-    quiet = setTimeout(save, QUIET_MS);
-    longest ??= setTimeout(save, LONGEST_MS);
+    quiet = setTimeout(save, Math.max(QUIET_MS, 2 * lastCost));
+    longest ??= setTimeout(save, Math.max(LONGEST_MS, DUTY * lastCost));
 }
 
 /**

@@ -24,6 +24,13 @@ const NO_BODY = new Set([101, 204, 205, 304]);
 
 const isArrayBuffer = (value: unknown): value is ArrayBuffer => Object.prototype.toString.call(value) === '[object ArrayBuffer]';
 
+/** Base64 of bytes, a slice at a time (spreading a large array into one call overflows the stack). */
+function base64(bytes: Uint8Array): string {
+    let text = '';
+    for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+    return btoa(text);
+}
+
 function toArgs(url: string, init: EgressInit) {
     const body = init.body;
     return {
@@ -31,7 +38,7 @@ function toArgs(url: string, init: EgressInit) {
         url,
         headers: Object.entries(init.headers ?? {}),
         body: typeof body === 'string' ? body : undefined,
-        bodyBase64: body instanceof Uint8Array ? btoa(String.fromCharCode(...body)) : undefined,
+        bodyBase64: body instanceof Uint8Array ? base64(body) : undefined,
         secretHeaders: Object.entries(init.secretHeaders ?? {}),
         local: init.local ?? false,
         publicWeb: init.publicWeb ?? false,
@@ -77,10 +84,14 @@ export function egressFetch(url: string, init: EgressInit = {}): Promise<Respons
         });
         invoke('egress_stream', { args: toArgs(url, init), channel }).then(
             () => {
-                if (open && headReceived) {
-                    controller.close();
-                    open = false;
-                }
+                // Not the end of the body: the command can return before the channel's messages arrive (large chunks
+                // are fetched separately). The body ends with the `{done: true}` message, sent after the last chunk.
+                setTimeout(() => {
+                    if (!headReceived && open) {
+                        reject(new Error('The server sent no answer.'));
+                        open = false;
+                    }
+                }, 10_000);
             },
             (error: unknown) => {
                 if (!headReceived) reject(new Error(message(error)));

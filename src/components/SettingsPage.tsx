@@ -26,35 +26,19 @@ import AntigravityHooksPanel from './AntigravityHooksPanel';
 import WorkspaceSettingsPanel from './settings/WorkspaceSettingsPanel';
 import InferenceBackendPanel from './settings/InferenceBackendPanel';
 import PlatformHubPanel from './platform/PlatformHubPanel';
-import { openPyTorchStudio } from '../application/pytorch/openPyTorchStudio';
-import PyTorchLogo from './pytorch/PyTorchLogo';
 import SkillStorePanel from './skills/SkillStorePanel';
 import LspLanguagesPanel from './settings/LspLanguagesPanel';
 import ModuleInstallerPanel from './settings/ModuleInstallerPanel';
 import AneAccelerationPanel from './AneAccelerationPanel';
 import ModelSelectorPanel from './ModelSelectorPanel';
 import HardwarePanel from './settings/HardwarePanel';
+import { StudioAiPanel, StudioDataPanel, StudioDataSourcesPanel } from './settings/StudioPanels';
 import {
     ChatPanel, ModelsPanel, ProvidersPanel,
     ApexSettingsPanel, PrivacyPanel, WorkflowPanel, EditorPanel, ThemePanel, LayoutPanel,
     type VsCodeSettings,
 } from './settings/panels';
 import '../settings.css';
-
-const PyTorchLaunchCard: React.FC = () => (
-    <div style={{ maxWidth: 680 }}>
-        <div className="settings-card" style={{ textAlign: 'center', padding: 32 }}>
-            <PyTorchLogo size={48} />
-            <h3 style={{ margin: '16px 0 8px' }}>PyTorch ML Studio</h3>
-            <p style={{ opacity: 0.7, marginBottom: 16 }}>
-                Train, fine-tune, and monitor models with thermal awareness.
-            </p>
-            <button type="button" className="settings-button" onClick={openPyTorchStudio}>
-                Open ML Studio
-            </button>
-        </div>
-    </div>
-);
 
 /** panel key (registry) → component. `agent-view:<cat>` routes to AgentSettingsView. */
 function renderPanel(
@@ -89,8 +73,10 @@ function renderPanel(
         case 'hooks': return <HooksPanel />;
         case 'ag-hooks': return <AntigravityHooksPanel />;
         case 'lsp': return <LspLanguagesPanel />;
-        case 'pytorch': return <PyTorchLaunchCard />;
         case 'hardware': return <HardwarePanel />;
+        case 'studio-data-sources': return <StudioDataSourcesPanel />;
+        case 'studio-data': return <StudioDataPanel />;
+        case 'studio-ai': return <StudioAiPanel />;
         default: return <div style={{ opacity: 0.6, padding: 16 }}>Unknown panel: {key}</div>;
     }
 }

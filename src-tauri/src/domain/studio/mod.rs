@@ -2,6 +2,7 @@
 //! network access and databases. No `tauri::` imports here; the commands live in
 //! `application/commands/studio.rs`. See docs/mvs/03-native-seams.md.
 
+pub mod convert;
 #[cfg(feature = "module-db-optimizer")]
 pub mod db;
 pub mod egress;

@@ -1,5 +1,5 @@
 import { cartesianFrameSnippet, legendSnippet } from "../shared/cartesian";
-import { TEXT_BRIGHT, TEXT_DIM, BORDER } from "../shared/theme";
+import { TEXT_DIM } from "../shared/theme";
 import { applySortOrder } from "../shared/dataOps";
 import type { ChartDataRow } from "../types";
 import type { StackedAreaChartConfig } from "./types";
@@ -19,6 +19,7 @@ export function buildStackedAreaCode(data: ChartDataRow[], cfg: StackedAreaChart
   const valueDomain: [number, number] = [0, (Math.max(...posSums, 0) || 1) * 1.1];
 
   const frame = cartesianFrameSnippet(data, keys, cfg.palette, {
+    measureLabels: cfg.measureLabels,
     orientation: "vertical",
     catScaleType: "point",
     valueDomain,
@@ -75,7 +76,7 @@ layers.append("path")
 
 // vertical hover guide + per-category tooltip across all layers
 const crossV = g.append("line").attr("y1", 0).attr("y2", h)
-  .style("stroke", "rgba(255,255,255,0.25)").style("opacity", 0).style("pointer-events", "none");
+  .style("stroke", "${TEXT_DIM}").style("stroke-opacity", 0.5).style("opacity", 0).style("pointer-events", "none");
 
 ${showTooltip ? `
 g.append("rect").attr("width", w).attr("height", h).attr("fill", "none").style("pointer-events", "all")
@@ -88,10 +89,11 @@ g.append("rect").attr("width", w).attr("height", h).attr("fill", "none").style("
     const name = names[closestIdx];
     crossV.attr("x1", xs[closestIdx]).attr("x2", xs[closestIdx]).style("opacity", 1);
     const raw = rawRows[closestIdx];
-    const rowsHtml = keys.map((k, i) =>
-      \`<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:8px;height:8px;border-radius:2px;background:\${COLORS[i % COLORS.length]};display:inline-block"></span><span style="color:${TEXT_DIM}">\${k}</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(raw[k])}</span></span>\`
-    ).join("<br/>");
-    showTip(\`<div style="font-weight:600;margin-bottom:6px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${name}</div>\${rowsHtml}\`, event);
+    showTip({
+      title: name,
+      rows: keys.map((k, i) => ({ label: measureName(k), value: +raw[k] || 0, color: COLORS[i % COLORS.length], swatch: "square" })),
+      note: keys.length > 1 ? "Total " + fmt(d3.sum(keys, k => +raw[k] || 0)) : undefined,
+    }, event);
   })
   .on("mouseleave", () => { crossV.style("opacity", 0); hideTip(); });` : ""}
 
@@ -113,7 +115,7 @@ window.addEventListener("message", function(e) {
   if (e.data === "export-csv") {
     const headers = ["name", ...keys];
     const rows = data.map(d => headers.map(h => d[h] ?? '').join(","));
-    navigator.clipboard.writeText([headers.join(","), ...rows].join("\\n")).catch(() => {});
+    navigator.clipboard.writeText([headers.map(csvName).join(","), ...rows].join("\\n")).catch(() => {});
   }
 });
 

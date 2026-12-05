@@ -61,9 +61,47 @@ memory.
   through the asset protocol (scope extended with each allowed folder), not as bytes in page memory; the engine copies
   them by path. Not yet: an import command that writes the records without the page, the file picker and folder ingest
   by path.
+- **Step 2, a 2 GB file (5 December):** importing a 2 GB CSV ended the app: Tauri's asset protocol reads a request for
+  a whole file into one buffer in the app's process (Windows reported an out-of-memory exception, `0xe0000008`).
+  `platform/fs/handles.ts` now fetches files over 256 MB in byte ranges (the protocol answers at most ~1 MB per range;
+  the browser keeps the parts), so the app never holds more than one range. The 2 GB file then opened as a `File` in
+  48 s (about 43 MB/s) with the app still running. The Data Hub's own import of it then got through indexing (~50 s)
+  and parsing (~70 s) and stopped at "Storing…" with **"Invalid string length"**: the web keeps a large CSV's row
+  index as one JSON text (`JSON.stringify(index)` in `DataHub.tsx`), and 56 million offsets are longer than the
+  longest string JavaScript allows. The same happens in a browser, so a CSV of roughly 45 million rows or more cannot
+  be imported in the page at all. First native step, same day: such a file (a CSV, TSV or JSON-lines file over 512 MB
+  from the disk whose first megabyte says it has more than 40 million rows) is converted to Parquet by native DuckDB
+  (`engine_convert_parquet`, `domain/studio/convert.rs`, into `<DLWAY home>/cache/imports/`, cleared after a day) before
+  the Data Hub sees it, from "Open in Data Hub" and from the Data Hub's own file picker (build patch on `DataHub.tsx`,
+  `overrides/lib/desktop/largeTables.ts`). Real window: the 2 GB file was in the Data Hub in **15 s** as
+  `big56m.parquet` (138 MB) instead of failing after two minutes. The Data Hub imports a large Parquet file as its
+  first 100,000 rows and keeps the whole file, so files it can still index (fewer rows) are left as they are. Still
+  to do for this step: datasets that are engine-backed in full (step 7), so the page never holds the rows.
+- **Step 2b, drops and the file picker (5 December).** Not with Tauri's drag and drop: on Windows, turning it on turns
+  off the page's HTML drag and drop, which the IDE and the Studio use everywhere (tabs, the Builder's layers, the
+  Explorer). Instead, WebView2 tells the host the path of a `File` the page posts with
+  `chrome.webview.postMessageWithAdditionalObjects`, but only for a file that came from the disk, so the page cannot
+  make one up. The Studio frame watches every drop and file-input change (capture phase,
+  `platform/fs/pickedPaths.ts`) and posts the files; `src-tauri/src/application/picked_paths.rs` allows each one as a
+  file the person picked (fsx and the asset protocol) and answers with its path and stat. The drop or the input goes on
+  to the Studio unchanged; whatever needs the path first waits for the answer (`diskOriginSettled` in `handles.ts`:
+  the engine's copy, the store's hashed copy, the large-table conversion). Two catches found on the way: Vite does not
+  see edits made from WSL (restart it), and WebView2 calls no further message handler once one fails, which wry's IPC
+  handler does for any message that is not a string, so the request is a string shaped as a Tauri request with an
+  invoke key that is not Tauri's (Tauri drops it). Real window (drag through CDP's `Input.dispatchDragEvent` with
+  files from disk, and `DOM.setFileInputFiles` for the picker): a dropped 37 MB CSV and a chosen CSV went into the
+  store by Rust's hashed copy (`fsx_copy_hashed`) instead of the page's write; a dropped **659 MB CSV of 45 million
+  rows** was converted to Parquet natively and was in the Data Hub in **4 s**, where the page's own import stops at
+  "Invalid string length". Only files of 1 MB or more are asked about (500 at most per drop or choice): a path saves
+  little for a small file, and every file asked about joins the files the Studio may open. Folders dropped as
+  folders still go through the page; Linux and macOS keep the page's read (their WebViews do not give the host a
+  path).
 - **Step 3:** the shim now hands the IDE window a view of the frame's buffer (no copy). Measured in the debug dev
   build: 37–39 MB/s either way, so the copy was not the cost there (the dev build uses the postMessage IPC); the
   release-build number is still to measure (step 1).
+- **Step 1:** measured on a release build (`docs/mvs/spikes.md`, "Release build: IPC and the native engine"): IPC writes
+  ≈ 50 MB/s and reads ≈ 87 MB/s through the custom protocol; the 1M-row engine suite runs in tens of milliseconds per
+  query. Step 3 needs nothing more: large files go by path (step 2), not through IPC.
 - **Step 5:** `engine_profile` runs the web's profiling SQL in Rust in one call; `overrides/lib/dataHub/engine/profile.ts`
   builds the same `ColumnProfile[]` (labels in TypeScript, so they match). Real window: identical to the web's result
   on iris and a 400,000-row CSV except the order of top values with equal counts, which DuckDB returns in any order;

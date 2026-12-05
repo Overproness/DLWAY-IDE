@@ -2,12 +2,15 @@
 //! See docs/overhaul/CONVENTIONS.md §1.
 
 pub mod ai;
+pub mod analytics;
 pub mod tools;
 pub mod compat;
 pub mod editor;
 pub mod extensions;
 pub mod indexing;
+pub mod infer;
 pub mod memory;
+pub mod ml;
 pub mod modules;
 pub mod portable;
 pub mod pyenv;

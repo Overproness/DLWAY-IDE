@@ -1,4 +1,5 @@
 "use client";
+import { useTheme } from "next-themes";
 import { NodeActionsContext } from "./NodeActionsContext";
 import {
   memo,
@@ -110,6 +111,8 @@ function CanvasInner({ onOpenNodeConfig }: PrepFlowCanvasProps) {
   const attachDataset = usePrepFlowStore((s) => s.attachDataset);
   const attachedDatasetIds = usePrepFlowStore((s) => s.attachedDatasetIds);
   const { fitView, screenToFlowPosition } = useReactFlow();
+  // Without this React Flow keeps its light colours in dark theme, where the zoom buttons cannot be seen.
+  const { resolvedTheme } = useTheme();
   // Select or hand (components/studio/canvas): what dragging on empty canvas does.
   const tool = useCanvasTool();
   const narrowSelection = useNarrowSelectionOnClick();
@@ -514,6 +517,7 @@ function CanvasInner({ onOpenNodeConfig }: PrepFlowCanvasProps) {
         elevateNodesOnSelect={false}
         {...canvasToolProps(tool)}
         onlyRenderVisibleElements
+        colorMode={resolvedTheme === "dark" ? "dark" : "light"}
         className="bg-studio-bg"
       >
         <Background gap={16} />

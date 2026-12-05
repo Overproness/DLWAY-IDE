@@ -43,6 +43,11 @@ project's Python can use it (`portable_env_check`), and what each part will use 
 the real window with the RTX 3050 and a CPU build of PyTorch; `portable_run_start` trains on `cpu` when "CPU only" is
 chosen, whatever the page asks. The Model Builder's own device label comes with plan 02 A.
 
+**Step 3 checked in a real run, 4 December:** the training benchmark (`scripts/bench/train-engines.mjs`) switches to
+"CPU only" for its CPU runs and presses Train with the PyTorch engine, which asks for `auto`: all five runs trained on
+the CPU (`run.json` hardware `cpu`, Intel64), the CUDA runs with the setting back on Automatic used the RTX 3050. The
+`dlway` command line follows the setting when no `--device` is given.
+
 ## Risks
 
 - **GPU results differ slightly from CPU** (floating point). Say so next to "Prefer GPU"; parity tests state

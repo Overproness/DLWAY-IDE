@@ -20,9 +20,11 @@ const PILL = "flex h-8 min-w-0 shrink items-center gap-2 rounded-[9px] border bo
 interface DesignMenuProps {
   /** The canvas is locked (a run is going from it): the open model can't be swapped under the run. */
   locked: boolean;
+  /** "pill" shows the open model's name; "chevron" is a small button beside a name shown elsewhere (the header's). */
+  trigger?: "pill" | "chevron";
 }
 
-export function DesignMenu({ locked }: DesignMenuProps) {
+export function DesignMenu({ locked, trigger = "pill" }: DesignMenuProps) {
   const { projectId, graphId, stamp } = useActiveDesign();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -63,11 +65,23 @@ export function DesignMenu({ locked }: DesignMenuProps) {
   return (
     <Popover open={open} onOpenChange={(next) => (next ? setOpen(true) : close())}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={active ? `Model: ${active.name}` : "Model: none yet"} title="This project's models" disabled={!projectId} className={cn(PILL, "max-w-[260px] disabled:opacity-50")}>
-          <span className="truncate text-[12.5px] font-semibold text-foreground">{active?.name ?? "No model yet"}</span>
-          {designs.length > 1 && <span className="hidden shrink-0 font-mono text-[10.5px] text-muted-foreground @5xl:inline">{designs.length} models</span>}
-          <ChevronDown aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        </button>
+        {trigger === "chevron" ? (
+          <button
+            type="button"
+            aria-label={designs.length > 1 ? `This project's models (${designs.length})` : "This project's models"}
+            title={designs.length > 1 ? `This project's ${designs.length} models: open, copy or start another` : "Open, copy or start another model"}
+            disabled={!projectId}
+            className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground disabled:opacity-40 data-[state=open]:bg-foreground/[0.08] data-[state=open]:text-foreground"
+          >
+            <ChevronDown aria-hidden className="h-3.5 w-3.5" />
+          </button>
+        ) : (
+          <button type="button" aria-label={active ? `Model: ${active.name}` : "Model: none yet"} title="This project's models" disabled={!projectId} className={cn(PILL, "max-w-[260px] disabled:opacity-50")}>
+            <span className="truncate text-[12.5px] font-semibold text-foreground">{active?.name ?? "No model yet"}</span>
+            {designs.length > 1 && <span className="hidden shrink-0 font-mono text-[10.5px] text-muted-foreground @5xl:inline">{designs.length} models</span>}
+            <ChevronDown aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          </button>
+        )}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[340px] p-0">
         <div className="px-3.5 pb-2 pt-3">

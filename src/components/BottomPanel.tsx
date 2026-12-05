@@ -7,6 +7,7 @@ import {
 } from '../application/terminal/refreshTerminalTheme';
 import { listen } from '@tauri-apps/api/event';
 import { invoke } from '../tauri_bridge';
+import { cancelStudioJob, listStudioJobs } from '../application/studio/studioJobs';
 
 const TerminalView = lazy(() => import('./terminal/TerminalView'));
 const DebugConsolePanel = lazy(() => import('./debug/DebugConsolePanel'));
@@ -59,9 +60,13 @@ const BottomPanel: React.FC = () => {
         let interval: NodeJS.Timeout;
         if (activeTab === 'JOBS') {
             const fetchJobs = () => {
-                invoke<any[]>('get_background_jobs').then(jobs => {
-                    setBackgroundJobs(jobs);
-                }).catch(() => {});
+                // The IDE's own jobs, then the Studio's (imports, profiling, pipeline runs), which can be stopped from here.
+                Promise.all([invoke<any[]>('get_background_jobs').catch(() => []), listStudioJobs()]).then(([jobs, studio]) => {
+                    setBackgroundJobs([
+                        ...(jobs ?? []),
+                        ...studio.map((job) => ({ id: `studio:${job.id}`, name: `Studio: ${job.title}`, status: job.stage ?? job.state, progress: job.percent ?? 0, studioId: job.id })),
+                    ]);
+                });
             };
             fetchJobs();
             interval = setInterval(fetchJobs, 1000);
@@ -411,7 +416,12 @@ const BottomPanel: React.FC = () => {
                                         <div style={{ fontWeight: 500 }}>{job.name}</div>
                                         <div style={{ opacity: 0.5, fontSize: '10px' }}>{job.status}... {job.progress}%</div>
                                     </div>
-                                    <i className="codicon codicon-stop" style={{ cursor: 'pointer', color: '#f87171' }} title="Stop Job"></i>
+                                    <i
+                                        className="codicon codicon-stop"
+                                        style={{ cursor: job.studioId ? 'pointer' : 'default', color: '#f87171', opacity: job.studioId ? 1 : 0.4 }}
+                                        title={job.studioId ? 'Stop Job' : 'This job cannot be stopped from here'}
+                                        onClick={() => job.studioId && void cancelStudioJob(job.studioId)}
+                                    ></i>
                                 </div>
                             ))}
                         </div>

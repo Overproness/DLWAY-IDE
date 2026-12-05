@@ -7,10 +7,10 @@ name: MVS (Windows and Linux)
 # `npm run studio:assets`; the full build job below needs that repository. Set the secret WEB_REPO_TOKEN
 # (read access to the web repository) to run it; without the secret that job is skipped.
 
+# Runs only when started by hand (Actions tab -> MVS -> Run workflow), never on a push or pull request: the Actions
+# minutes of a private repository run out fast.
 on:
-  push:
-    branches: [master, main, windows, linux]
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   rust:
@@ -43,8 +43,8 @@ jobs:
         shell: bash
         run: mkdir -p ../dist && echo "<html></html>" > ../dist/index.html
 
-      - name: Unit tests (files, secrets, network, databases, Python, workspace trust, AI keys)
-        run: cargo test --lib -- domain::studio domain::pyenv domain::workspace::trust domain::services::ai_keys
+      - name: Unit tests (files, secrets, network, databases, Python, workspace trust, AI keys, analytics against the web's outputs)
+        run: cargo test --lib -- domain::studio domain::pyenv domain::workspace::trust domain::services::ai_keys domain::analytics application::picked_paths
 
       - name: Python manager against the internet (creates a real venv)
         run: cargo test --lib domain::pyenv -- --ignored --test-threads=1
@@ -63,6 +63,7 @@ jobs:
       - run: npm test
       # The vendored Studio is type-checked on its own; three errors in the web's own research/execution/browser.ts are known.
       - run: npm run studio:check
+      - run: npm run studio:typecheck
 
   # A job's `if` cannot read secrets, so this job says whether the token exists.
   web-token:

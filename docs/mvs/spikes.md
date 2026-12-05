@@ -154,3 +154,207 @@ driven over CDP on 9333. Machine: Windows 11, RTX 3050 6 GB laptop, Python 3.11.
 
 Rust: `cargo test --lib -- domain::pyenv domain::studio domain::workspace::trust domain::services::ai_keys` 90 passed, 6
 ignored (debug build, Windows). `npm test` 711 passed.
+
+## Release build: IPC and the native engine (4 December 2026)
+
+Release build with the test identifier (`cargo build --release --features tauri/custom-protocol`, `npm run build`),
+own `DLWAY_HOME`, same machine. Scripts: `scripts/bench/real-ipc.mjs`, `scripts/bench/real-engine-native.mjs` (new: it
+imports no source module, so it runs against a packaged build too).
+
+| Measure | Release | Debug dev build (3–4 Dec) |
+|---|---|---|
+| IPC transport | custom protocol (`http://ipc.localhost`) | postMessage |
+| Write 32 MB (4 × 8 MB `fsx_write`) | 642 ms (≈ 50 MB/s) | 37–39 MB/s |
+| Read 32 MB (`fsx_read`) | 368 ms (≈ 87 MB/s) | — |
+| 1M-row CSV (36 MB) written into the engine folder | 714 ms | — |
+| Load into a table / group by / sort / join | 144 / 64 / 10 / 36 ms | 3 Dec suite: same order of size |
+| 100,000 rows back to the page (4.3 MB Arrow) | 80 ms | — |
+| Parquet write of the table | 98 ms | — |
+
+Decision for plan 03 step 3: the realm copy is not the cost, and IPC tops out near 50 MB/s for writes even in release.
+Removing the copy or a `dlway-data://` stream would not change the outcome for large files; reading them **by path in
+Rust** (step 2: the hashed copy into the store, the engine reading the file itself) does, and is the way forward. Step 3
+stays closed at "a view, no copy".
+
+## Linux desktop, first run (spike S-7, 4 December 2026)
+
+The app built for Linux in WSL (Ubuntu, `cargo build --features tauri/custom-protocol`, front end embedded; 16.5 min
+from clean, no compile error) and ran on WSLg with WebKitGTK 2.52.6.
+
+| Check | Result |
+|---|---|
+| Window paints (DMA-BUF and compositing switched off in `main.rs` on Linux) | Yes: title bar, activity bar, explorer, chat panel |
+| First-run setup, restricted-mode banner for an untrusted folder | Shown as on Windows |
+| Studio frame (scoped styles, module workers) | Data Hub renders; the Iris sample imports and previews |
+| Native DuckDB engine | "Profile dataset" profiled Iris (histograms, statistics, correlations, a duplicate-rows finding) |
+| PTY terminal | Bash prompt in the bottom panel |
+| Clipboard | Wayland data-control missing in WSLg; falls back to X11 (log warning only) |
+| Not checked | TF.js WebGL training, GTK file dialogs, OPFS, a GPU run |
+
+## Start-up and import budgets (Q-4, 4 December 2026)
+
+Release build of 4 December, RTX 3050 laptop, `scripts/bench/startup.mjs`, three runs in a row (each a new process):
+
+| Run | Start to workbench | First module (Data Hub) | Memory, Data Hub open | 1M-row CSV import | Memory after import |
+|---|---|---|---|---|---|
+| 1 | 3.00 s | 0.55 s | 841 MB | 1.10 s | 1,004 MB |
+| 2 | 2.69 s | 0.83 s | 1,481 MB | 3.34 s | 929 MB |
+| 3 | 2.82 s | 0.54 s | 921 MB | 4.09 s | 957 MB |
+
+Memory is the working set of `dlway.exe` and every WebView2 process under it. The import grows slower with each run
+because every run adds another 1M-row dataset to the same WebView storage (the Studio's datasets live there, not under
+`DLWAY_HOME`). The first attempts timed out because the script looked for the file's name, which an earlier run's
+row already showed; each run now imports a copy with a name of its own.
+
+## Training engines: TF.js in the window, PyTorch CUDA, PyTorch CPU (4 December 2026)
+
+`scripts/bench/train-engines.mjs`, five runs of each, in the dev test instance on the RTX 3050 laptop: Model Builder's
+iris MLP (4 → 16 relu → 3 softmax, 131 parameters, 10 epochs, 150 rows) trained with Train on each engine. Per epoch is
+the time between the first and the last epoch report (start-up left out); wall is from Train to the end of the run;
+"runner" is `durationMs` from the run's `run.json`. Medians:
+
+| Engine | Per epoch | Wall | Runner | Val accuracy |
+|---|---|---|---|---|
+| TF.js in the window (it chose **WebGPU**, not WebGL) | 36 ms | 0.50 s | — | 0.33 |
+| PyTorch, CUDA (RTX 3050 6 GB Laptop) | 25 ms | 7.1 s | 2.2 s | 0.50 |
+| PyTorch, CPU | 9 ms | 6.3 s | 1.5 s | 0.33 |
+
+CUDA ÷ TF.js: **0.70 per epoch** (the proposal's target is ≤ 0.70) but **14× on wall-clock**: for a model this small the
+PyTorch run is all overhead (writing the project, starting Python and CUDA: about 5 s before the first epoch), and the
+CPU beats the GPU. The wall time of the PyTorch runs grew from run to run (5.9 → 11.5 s for CUDA), as each Train writes
+the project again and imports the run. The comparison the proposal means needs a workload where the arithmetic
+dominates: the MNIST CNN template (plan 02 step 6) is not built yet. Validation accuracy after 10 epochs varies a lot
+with the seed (each run takes a new one), so it says nothing about the engines here. The Builder's data check asked
+before each run (one validation row also in training); the script answers "Train anyway".
+
+## Training on MNIST: TF.js in the window, PyTorch CUDA, PyTorch CPU (5 December 2026)
+
+The workload the comparison needs (the iris run above is all start-up): Model Builder's "Simple CNN (MNIST)" template
+(two conv layers, 421,642 parameters) on 10,000 MNIST pictures (28 × 28, imported as one image dataset from a zip made
+by `scripts/bench/mnist-images.py`), 5 epochs, batch 64, three runs of each engine with `scripts/bench/train-engines.mjs`
+in the dev test instance. Medians:
+
+| Engine | Per epoch | Wall (Train to the end) | Runner |
+|---|---|---|---|
+| TF.js in the window (WebGPU, on the laptop's **Intel Iris Xe**: the browser picks the low-power adapter) | 41.5 s | 211 s | — |
+| PyTorch, CUDA (RTX 3050 6 GB Laptop) | **0.80 s** | 122 s | 11.6 s |
+| PyTorch, CPU | 2.3 s | 128 s | 18.7 s |
+
+CUDA ÷ TF.js: **0.019 per epoch** (52 times faster) and **0.58 on wall-clock**, both under the proposal's 0.70. Training
+accuracy of the PyTorch runs after 5 epochs about 0.97. The PyTorch wall time is mostly writing the design and its 10,000 pictures into
+the project folder through the page (about 106 s of the 122 s); the runner itself takes 12 s. Found on the way:
+
+- TF.js could not train on an image dataset in DLWAY at all ("NotFoundError: A requested file or directory could not
+  be found"): the web's TF.js worker reads pictures from the browser's private file system, and the desktop keeps a
+  project's files in its folder. Fixed with a desktop worker (`src/public/studio-tfjs-worker.js`) that reads the
+  project's store through the asset protocol, told where it is by the frame (`host/workerStore.ts`, a BroadcastChannel).
+- Writing the run took 389 s before (planning the write twice, and Rust asked about every folder on the way to each of
+  10,000 files); 120 s after (a short-lived cache of folders seen in `handles.ts`, the store folder prepared once, one
+  write plan). A native export of an image dataset (Rust copying the store's files) would take the rest away.
+- Importing the 10,000 pictures took 5 min 20 s (before the folder cache; see "Importing 10,000 small pictures").
+
+## Deployment bundle of a 100 MB model in the page (plan 10 step 3, 4 December 2026)
+
+Real window (dev test instance), the Deployment code's own functions on 25 million float32 weights (100 MB): SHA-256
+(`bundle/files.ts`) **85 ms**; zipping it with an index page (`bundle/zip.ts`) **210 ms** (95 MB); turning the weights
+into the artifact's base64 **2.3 s**; quantising to float16 **2.5 s**, to uint8 **1.2 s** (`quantize.ts`). Everything
+stays far under the plan's 10 s threshold, so bundle building is not ported to Rust.
+
+## A 2 GB CSV in the Data Hub (plan 03 step 2, 5 December 2026)
+
+56 million rows (the 1M-row test file 56 times), dev test instance. Before the fix the app itself ended (Tauri's asset
+protocol read the whole file into one buffer; Windows: out of memory, `0xe0000008`). After it (byte ranges):
+`getFile()` 48 s; the Data Hub's import: indexing ~50 s, parsing ~70 s, then "Invalid string length" while storing:
+the row index of 56 million offsets as one JSON text is longer than JavaScript allows. The in-page import has a hard
+ceiling near 45 million rows; only a native import removes it. With the native conversion to Parquet
+(`engine_convert_parquet`) the same file was in the Data Hub in 15 s (138 MB of Parquet; the Data Hub shows its
+first 100,000 rows and keeps the whole file).
+
+Dropped files (plan 03 step 2b, same day): with the path asked of WebView2 for each dropped or chosen file, a dropped
+659 MB CSV of 45 million rows was converted natively and in the Data Hub in 4 s; a dropped 37 MB CSV went into the
+project store by Rust's hashed copy, not the page's write.
+
+## Importing 10,000 small pictures (5 December 2026)
+
+MNIST: a zip of 10,000 PNGs of 28 × 28 pixels (3.4 MB, folders `0` to `9`) opened in the Data Hub from the IDE (dev
+test instance): one image dataset of 10,000 rows in **5 min 20 s**, about 30 pictures a second, slower towards the
+end (the last 350 took 70 s). Each picture is stored and its size read one by one from the page. A native import of
+an archive of pictures (Rust unpacks, hashes and writes the store records in one call) would remove this; not built.
+
+A second zip of 10,000 other pictures into the same project, after a restart, ran at **3 pictures a second** (570 in
+4.5 minutes; stopped there). IPC answered in 1.6 ms, so not the cause. The cause: while anything is being written,
+the desktop saves the project's records for the Web Studio (`.dlway/records.json`, `platform/records/index.ts`
+`saveForWeb`, through the web's `lib/projectFolder/records.ts` `writeFolderRecords`) at least every 5 seconds, and
+with 13,047 rows (12,793 of them stored files from the first zip) one save took **19–20 s** of the page's time
+(read every row back from IndexedDB, encode and hash each one in turn, sort, write 9 MB). So the saves run back to
+back, and every project with many stored files gets slower the more it holds. The page's heap was 1.2 GB before a
+collection, 129 MB after. This is the web ⇄ desktop folder sync that is still being written (plan 16 step 1, the
+web's `lib/projectFolder` is uncommitted there), so it is reported, not changed: a save of only the rows that changed,
+or saving for the Web Studio when the folder is closed or the app is idle, would remove it.
+
+**Changed, same day (afternoon).** The waits between saves now stretch with the cost of the last save
+(`platform/records/index.ts`): at least twice its time without writes, at most ten times its time while writes go on,
+and one save at a time, so saving takes about a tenth of the time whatever the project holds. The folder still gets
+every change when writes pause, at the latest after that wait, and when the window closes. Same machine, same project
+(13,092 rows, a save took 3.6 s this time): the 10,000-picture zip went from **about 1 picture a second** (520 in
+5 minutes, then stopped) to **10,000 in 2 min 46 s to 3 min 56 s** (two imports, about 45–60 a second). Saving only
+the rows that changed would still be better; that is the web's `writeFolderRecords` (now changeable, not done).
+
+**A re-import that stored nothing.** That project folder had been deleted and made again while the app kept the
+project's records, so the store's rows named files that were gone; importing the same pictures matched them by hash
+and stored nothing, and training said "The image … is not in this project's storage any more" for ever. Fixed in the
+web (`lib/dataHub/storage/opfs.ts` `putBlob`): when a matching row's file is missing, the file just written takes its
+place (web test in `__tests__/dataHub/storage/opfs.test.ts`). The same happens in a browser that cleared the site's
+files but not its database. After the fix the import wrote 10,003 files and the MNIST CNN trained.
+
+## GPU memory before and during a run (5 December 2026)
+
+The user's VRAM check (docs/native-port/02, "VRAM check"). RTX 3050 6 GB laptop GPU, "Simple CNN (MNIST)" design with
+an Output layer on `label`, 10,000 pictures, dev test instance.
+
+- **The Builder's budget** is the card's: nvidia-smi said 5.56 GB free of 6.0 GB, so a run may use 5.28 GB (the
+  out-of-memory guard's 95 %), where the web assumed half of what the browser reports for the device.
+- **Measure GPU memory** (Train menu, then Train): one unmeasured step, then one step at each size. Design at 64:
+  batch 16 73 MB, 32 83 MB, 64 96 MB, 128 123 MB, 256 175 MB, 512 282 MB. Offered "Use 512"; pressing it set the
+  design's batch size to 512. With the design at 512: 512 283 MB (23 ms a step), 1,024 494 MB (39 ms), 2,048 915 MB
+  (78 ms), 4,096 1.7 GB (130–144 ms): all fit, but 1,024 and up leave fewer than ten steps an epoch on 10,000 rows, so
+  it said "keep 512" and offered nothing. The probe itself took about 10 s; preparing and writing the run's files
+  before it took about 2 minutes (the same as Train: 10,020 files, nearly all unchanged).
+- **A normal run** at batch 64 reported 70 MB at its first step of 4.8 GB and offered "Use 512" (the largest power of
+  two leaving ten steps an epoch); 5 epochs, accuracy 0.97.
+- Before the probe took its unmeasured first step, the first size measured included CUDA's start-up (1,079 ms for
+  batch 16), and `time.monotonic` on Windows counts in 15.6 ms steps (steps read 15, 31, 32 ms); both fixed.
+
+## The agent and the Studio's AI on a local Ollama (5 December 2026)
+
+Ollama from `D:\dlway-scratch\ollama` (qwen2.5:7b, 4.7 GB, and qwen3.5:9b, 6.6 GB), RTX 3050 6 GB laptop GPU, dev test
+instance on the test project (23 datasets, 177 assets).
+
+- **The agent had no tools.** `autonomous_loop` had become a single completion: the IDE sent its tool schemas and Rust
+  dropped them, so qwen3.5:9b wrote a call as JSON text and qwen2.5:7b said it had run tools it never saw. Now a local
+  Ollama model gets a tool loop (`engine/tool_loop.rs`, decision D-22): 14 `dlway_*` and the essential IDE tools,
+  `num_ctx` set from the request's size (7.9k prompt tokens at the first turn, a 16K or 24K window).
+- **qwen2.5:7b**, "List this DLWAY project's datasets by name, then tell me how many rows and columns mnist10k has":
+  `dlway_inventory`, then `dlway_profile_dataset` on mnist10k; right answer (10,000 rows, 8 columns, each column
+  described) in 51 s. "What is on this project's dashboard?": `dlway_open`, `dlway_read_dashboard`, a correct list of
+  the widgets in 50 s.
+- **qwen3.5:9b** (does not fit the card, partly on the CPU), the same question: the inventory, three profiles (one
+  failed: a picture dataset has no DuckDB reader) and two `bash` calls that only printed its notes; a correct table of
+  all 23 datasets in 236 s.
+- **Approvals.** Ask mode (YOLO off): `file_write` brought up the tool-permission dialog ("caution"); Deny left no file
+  and the model was told; Allow wrote it, 14 s in all. Planning mode refused the write without asking and the model
+  said what it would do instead.
+- **Found on the way and fixed:** the inventory was empty for a minute after start (the Studio frame remembers the
+  last project id before the folder's records are loaded; the tools now wait for the folder); 177 assets as JSON did
+  not fit a local window (now lines grouped by kind, a third of the size); models gave `dlway_profile_dataset` a
+  version id or a dataset's name (both are read now); a call wrapped twice (`{"tool", "arguments"}` as the
+  arguments) and `path` for `file_path` (fitted to the schema); the same call written twice as text; the "Loading the
+  model" note stayed in front of short replies; the reply's last token appeared twice.
+- **Research** with qwen2.5:7b on a one-page PDF (an Iris MLP paper written for the test): 6 requests, 6,323 tokens,
+  about 25 s; one experiment, Iris, Dense 16 → ReLU → Dense → softmax, the three reported numbers (96.7 %, 93.3 %,
+  0.966) each with its quote; three values were left out because the quoted line did not hold them. Two desktop bugs
+  stopped it first: Research opened right after start said `LOCK_LOST` (it settled old runs before the tab held the
+  project's write lock; web fix in `useResearch.ts`), and every PDF waited forever (the IDE bundles pdf.js 6.5.438 but
+  served only the web's 6.3.289 worker; `studio-assets.mjs` now copies the IDE's own).
+- The Model Builder's AI bar answered through Ollama earlier the same day ("QWEN3.5:9B PROPOSES … Dense 1: units 128 →
+  64 · Dropout: rate 0.5 → 0.3").

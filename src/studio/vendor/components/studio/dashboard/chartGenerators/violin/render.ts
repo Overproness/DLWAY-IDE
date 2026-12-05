@@ -1,5 +1,5 @@
 import { cartesianFrameSnippet, bandPaddingFromBarSize } from "../shared/cartesian";
-import { TEXT_BRIGHT, TEXT_DIM, BORDER } from "../shared/theme";
+import { TEXT_BRIGHT, TEXT_DIM } from "../shared/theme";
 import { applySortOrder } from "../shared/dataOps";
 import type { ChartDataRow } from "../types";
 import type { ViolinChartConfig } from "./types";
@@ -81,6 +81,7 @@ export function buildViolinCode(
   });
 
   const frame = cartesianFrameSnippet(data, [key], cfg.palette, {
+    measureLabels: cfg.measureLabels,
     orientation: "vertical",
     catScaleType: "band",
     bandPadding: bandPaddingFromBarSize(cfg.barSize),
@@ -139,9 +140,9 @@ violinG
   .on("mouseover", function(event, d) {
     d3.select(this).style("opacity", 1);
     violinG.filter(function() { return this !== event.currentTarget; }).style("opacity", 0.35);
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${d.name}</div>Median: <b style="color:${TEXT_BRIGHT}">\${fmt(d.median)}</b><br/><span style="color:${TEXT_DIM}">\${d.count} values</span>\`, event);
+    showTip({ title: d.name, rows: [{ label: "Median", value: d.median }, { label: "Values", value: d.count }] }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     violinG.style("opacity", 1);
     hideTip();
@@ -161,6 +162,6 @@ window.addEventListener("message", function(e) {
   }
 });
 
-svg_.attr("role", "img").attr("aria-label", \`Violin plot of ${key} across \${series.length} categories\`);
+svg_.attr("role", "img").attr("aria-label", \`Violin plot of \${measureName(${JSON.stringify(key)})} across \${series.length} categories\`);
 `.trim();
 }

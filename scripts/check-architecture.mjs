@@ -55,6 +55,39 @@ for (const dir of CHECKED_DIRS) {
     }
 }
 
+// ── The Studio boundary (docs/native-port/16 step 6) ──────────────────────────────────────────────────────────────
+// The Studio runs in its own frame, built separately (scripts/vite-studio.mjs, the `@/` alias for the web's code).
+// The IDE reaches it only through the typed bridge (and the web's help content, which is plain data); the frame's
+// host reaches the IDE's code only through infrastructure adapters. No baseline: this holds today.
+const STUDIO = 'src/studio/';
+const IDE_MAY_IMPORT_FROM_STUDIO = [/^src\/studio\/desktop\/bridge(\.ts)?$/, /^src\/studio\/vendor\/lib\/content\//];
+const HOST_MAY_IMPORT_FROM_IDE = [/^src\/infrastructure\//];
+const IMPORT = /(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g;
+
+const boundary = [];
+for (const file of walk(join(ROOT, 'src'))) {
+    const from = relative(ROOT, file).split('\\').join('/');
+    const inStudio = from.startsWith(STUDIO);
+    // The vendored copy is checked against the web repository instead (npm run studio:check).
+    if (from.startsWith(`${STUDIO}vendor/`)) continue;
+    const src = readFileSync(file, 'utf8');
+    for (const match of src.matchAll(IMPORT)) {
+        const target = relative(ROOT, join(file, '..', match[1])).split('\\').join('/');
+        if (!target.startsWith('src/')) continue;
+        const targetInStudio = target.startsWith(STUDIO);
+        if (!inStudio && targetInStudio && !IDE_MAY_IMPORT_FROM_STUDIO.some((re) => re.test(target))) {
+            boundary.push(`${from} imports ${match[1]}: the IDE reaches the Studio only through studio/desktop/bridge`);
+        }
+        if (inStudio && !targetInStudio && !HOST_MAY_IMPORT_FROM_IDE.some((re) => re.test(target))) {
+            boundary.push(`${from} imports ${match[1]}: the Studio frame uses the IDE's code only through src/infrastructure adapters`);
+        }
+    }
+}
+if (boundary.length > 0) {
+    console.error(`check-architecture: FAIL — Studio boundary:\n  ${boundary.join('\n  ')}`);
+    process.exit(1);
+}
+
 const baselineSet = new Set(baseline);
 const newViolations = violations.filter((v) => !baselineSet.has(v));
 const fixed = baseline.filter((b) => !violations.includes(b));

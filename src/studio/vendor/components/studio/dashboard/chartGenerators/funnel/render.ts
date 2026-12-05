@@ -1,4 +1,4 @@
-import { paletteSnippet, categoryColorsSnippet, fmtSnippet, tooltipDiv, titleSnippet, crossFilterEmitSnippet, TEXT_DIM, TEXT_BRIGHT, BORDER } from "../shared/theme";
+import { paletteSnippet, categoryColorsSnippet, fmtSnippet, chartTextSnippet, titleSnippet, crossFilterEmitSnippet, TEXT_BRIGHT } from "../shared/theme";
 import { applySortOrder } from "../shared/dataOps";
 import type { ChartDataRow } from "../types";
 import type { FunnelChartConfig } from "./types";
@@ -22,7 +22,7 @@ export function buildFunnelCode(data: ChartDataRow[], cfg: FunnelChartConfig): s
 ${paletteSnippet(cfg.palette)}
 ${categoryColorsSnippet(cfg.categoryColors)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const data = ${JSON.stringify(data)};
 const key = ${JSON.stringify(key)};
@@ -83,9 +83,9 @@ stageG
     d3.select(this).select("path").attr("opacity", 1).attr("stroke", "${TEXT_BRIGHT}");
     stageG.filter(function() { return this !== event.currentTarget; }).select("path").attr("opacity", 0.4);
     const pct = ((d.v / first) * 100).toFixed(1);
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${d.name}</div><span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(d.v)}</span> <span style="color:${TEXT_DIM}">(\${pct}% of first stage)</span>\`, event);
+    showTip({ title: d.name, rows: [{ label: measureName(key), value: d.v }, { label: "Of the first stage", value: pct + "%" }] }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     stageG.select("path").attr("opacity", ${op}).attr("stroke", "#0f1117");
     hideTip();
@@ -123,6 +123,6 @@ window.addEventListener("message", function(e) {
   }
 });
 
-svg_.attr("role", "img").attr("aria-label", \`Funnel chart of ${key} across \${stages.length} stages\`);
+svg_.attr("role", "img").attr("aria-label", \`Funnel chart of \${measureName(${JSON.stringify(key)})} across \${stages.length} stages\`);
 `.trim();
 }

@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, tooltipDiv, TEXT_DIM, TEXT_BRIGHT, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, chartTextSnippet, TEXT_DIM, TEXT_BRIGHT } from "../shared/theme";
 import { applySortOrder } from "../shared/dataOps";
 import { geoTopologySnippet } from "../shared/geo";
 import type { ChartDataRow } from "../types";
@@ -31,7 +31,7 @@ export function buildSymbolMapCode(data: ChartDataRow[], cfg: SymbolMapChartConf
   return `
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 ${geoScope ? geoTopologySnippet(geoScope) : ""}
 
 const data = ${JSON.stringify(data)};
@@ -115,10 +115,9 @@ dots
   .on("mouseover", function(event, d) {
     d3.select(this).raise().attr("stroke", "${TEXT_BRIGHT}").attr("stroke-width", 2);
     dots.filter(function() { return this !== event.currentTarget; }).attr("fill-opacity", 0.2);
-    const sizeLine = keySize ? \`<br/>\${keySize}: \${fmt(d.size)}\` : "";
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${d.name}</div>\${keyLon}: \${fmt(d.lon)}\${keyLat ? '<br/>' + keyLat + ': ' + fmt(d.lat) : ''}\${sizeLine}\`, event);
+    showTip({ title: d.name, rows: [{ label: measureName(keyLon), value: d.lon }].concat(keyLat ? [{ label: measureName(keyLat), value: d.lat }] : [], keySize ? [{ label: measureName(keySize), value: d.size }] : []) }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     dots.attr("stroke", "#0f1117").attr("stroke-width", 1).attr("fill-opacity", ${op});
     hideTip();

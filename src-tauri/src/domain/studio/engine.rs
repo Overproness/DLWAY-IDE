@@ -140,6 +140,18 @@ impl Engine {
         outcome.map_err(|error| database.hide_paths(&error, rewritten != sql))
     }
 
+    /// Runs `work` on a session's connection in Rust, with the function that turns the Studio's registered file
+    /// names into their paths: for work on the engine's data that is not one SQL statement, such as scoring rows
+    /// with a model (domain/infer). Errors have the engine folder's paths hidden, as `query`'s do.
+    pub fn with_session<R>(&self, id: u64, work: impl FnOnce(&Connection, &dyn Fn(&str) -> String) -> Result<R, String>) -> Result<R, String> {
+        let database = self.database()?;
+        let session = lock(&self.sessions).get(&id).cloned().ok_or("That connection to the data engine is closed.")?;
+        let connection = lock(&session);
+        let _shared = database.sampling.read().unwrap_or_else(|p| p.into_inner());
+        let rewrite = |sql: &str| database.rewrite(sql);
+        work(&connection, &rewrite).map_err(|error| database.hide_paths(&error, true))
+    }
+
     /// The Data Hub's column profile in one call (docs/native-port/03 step 5): the same SQL as
     /// `lib/dataHub/engine/profile.ts` (one aggregate for every column, then a histogram or the top values per
     /// column), run here instead of one round trip per query. Returns raw numbers; the page builds its labels.
@@ -781,6 +793,107 @@ mod tests {
         let closed = f.engine.open_session().unwrap();
         f.engine.close_session(closed);
         assert!(f.engine.query(closed, "SELECT 1").is_err());
+    }
+
+    /// A cell as `scripts/parity/prep-sql.mjs` writes it: null, or text (numbers compared as numbers).
+    fn cell(value: duckdb::types::ValueRef<'_>) -> Option<String> {
+        use duckdb::types::ValueRef as V;
+        Some(match value {
+            V::Null => return None,
+            V::Boolean(b) => b.to_string(),
+            V::TinyInt(n) => n.to_string(),
+            V::SmallInt(n) => n.to_string(),
+            V::Int(n) => n.to_string(),
+            V::BigInt(n) => n.to_string(),
+            V::HugeInt(n) => n.to_string(),
+            V::UTinyInt(n) => n.to_string(),
+            V::USmallInt(n) => n.to_string(),
+            V::UInt(n) => n.to_string(),
+            V::UBigInt(n) => n.to_string(),
+            V::Float(n) => n.to_string(),
+            V::Double(n) => n.to_string(),
+            V::Decimal(n) => n.to_string(),
+            V::Text(bytes) => String::from_utf8_lossy(bytes).to_string(),
+            other => format!("{other:?}"),
+        })
+    }
+
+    fn same_cell(a: &Option<String>, b: &Option<String>) -> bool {
+        match (a, b) {
+            (None, None) => true,
+            (Some(a), Some(b)) => match (a.trim().parse::<f64>(), b.trim().parse::<f64>()) {
+                (Ok(x), Ok(y)) if !a.trim().is_empty() && !b.trim().is_empty() => (x - y).abs() <= 1e-9 * 1f64.max(x.abs()).max(y.abs()),
+                _ => a == b,
+            },
+            _ => false,
+        }
+    }
+
+    /// docs/native-port/04 step 2: every PrepFlow / Transform case of `scripts/parity/prep-sql.mjs` (the step's folded
+    /// SQL, with what DuckDB-WASM and the JavaScript step gave on the same table) gives the same rows on the native
+    /// engine. Regenerate the file with that script after a change to the Transform folder.
+    #[test]
+    fn prep_steps_fold_to_the_same_rows_natively() {
+        let cases: serde_json::Value = serde_json::from_str(include_str!("../../../tests/fixtures/prep_sql_cases.json")).unwrap();
+        let f = fixture("prep-sql");
+        let csv = f.source("fixture.csv", cases["fixtureCsv"].as_str().unwrap());
+        f.engine.copy_in("fixture.csv", &csv).unwrap();
+        let mut failures = Vec::new();
+        let list = cases["cases"].as_array().unwrap();
+        assert!(list.len() >= 30, "the case file has {} cases", list.len());
+        for case in list {
+            let name = case["name"].as_str().unwrap();
+            let sql = case["sql"].as_str().unwrap().replace("{fixture}", "fixture.csv");
+            let outcome = f.engine.with_session(f.session, |connection, rewrite| {
+                let mut statement = connection.prepare(&rewrite(&sql)).map_err(|e| e.to_string())?;
+                let mut rows = statement.query([]).map_err(|e| e.to_string())?;
+                let mut out: Vec<Vec<Option<String>>> = Vec::new();
+                let mut columns: Vec<String> = Vec::new();
+                while let Some(row) = rows.next().map_err(|e| e.to_string())? {
+                    let stmt = row.as_ref();
+                    if columns.is_empty() {
+                        columns = (0..stmt.column_count()).map(|i| stmt.column_name(i).map(|n| n.to_string()).unwrap_or_default()).collect();
+                    }
+                    out.push((0..stmt.column_count()).map(|i| cell(row.get_ref_unwrap(i))).collect());
+                }
+                if columns.is_empty() {
+                    columns = statement.column_names();
+                }
+                Ok((columns, out))
+            });
+            let (columns, mut rows) = match outcome {
+                Ok(result) => result,
+                Err(error) => {
+                    failures.push(format!("{name}: {error}"));
+                    continue;
+                }
+            };
+            let wasm = &case["wasm"];
+            let want_columns: Vec<String> = wasm["columns"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect();
+            let mut want: Vec<Vec<Option<String>>> = wasm["rows"].as_array().unwrap().iter().map(|r| r.as_array().unwrap().iter().map(|c| c.as_str().map(str::to_string)).collect()).collect();
+            if columns != want_columns {
+                failures.push(format!("{name}: columns {columns:?}, DuckDB-WASM {want_columns:?}"));
+                continue;
+            }
+            if rows.len() != want.len() {
+                failures.push(format!("{name}: {} rows, DuckDB-WASM {}", rows.len(), want.len()));
+                continue;
+            }
+            if !case["ordered"].as_bool().unwrap_or(true) {
+                let key = |r: &Vec<Option<String>>| format!("{r:?}");
+                rows.sort_by_key(key);
+                want.sort_by_key(key);
+            }
+            'rows: for (i, (got, expected)) in rows.iter().zip(&want).enumerate() {
+                for (c, (a, b)) in got.iter().zip(expected).enumerate() {
+                    if !same_cell(a, b) {
+                        failures.push(format!("{name}: row {i} {}: native {a:?}, DuckDB-WASM {b:?}", columns[c]));
+                        break 'rows;
+                    }
+                }
+            }
+        }
+        assert!(failures.is_empty(), "native results differ:\n{}", failures.join("\n"));
     }
 
     #[test]

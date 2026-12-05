@@ -3,11 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MODULE_PANELS } from '../modulePanels';
 
-// pytorch-studio is a full workbench layout mode, not an overlay panel — it
-// is intentionally handled outside the MODULE_PANELS registry (see
-// moduleLauncher.ts). Every other catalog `component` entry must register
-// a panel here or moduleLauncher throws by design when launched.
-const SPECIAL_CASED_COMPONENTS = new Set(['pytorch-studio']);
+// Every catalog `component` entry must register a panel here, or moduleLauncher throws by design when it is launched.
+// (pytorch-studio, a workbench layout outside this registry, was retired: decision D-23.)
 
 function loadCatalog(): { modules: Array<{ id: string; kind: string }> } {
     const path = join(__dirname, '../../../../catalog/dlway-modules.json');
@@ -28,10 +25,10 @@ describe('MODULE_PANELS registry', () => {
         }
     });
 
-    it('every catalog component (except special-cased ones) has a registry entry', () => {
+    it('every catalog component has a registry entry', () => {
         const catalog = loadCatalog();
         const missing = catalog.modules
-            .filter((m) => m.kind === 'component' && !SPECIAL_CASED_COMPONENTS.has(m.id))
+            .filter((m) => m.kind === 'component')
             .filter((m) => !MODULE_PANELS[m.id])
             .map((m) => m.id);
         expect(missing).toEqual([]);

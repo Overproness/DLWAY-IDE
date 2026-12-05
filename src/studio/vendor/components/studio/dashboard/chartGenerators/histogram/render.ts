@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, tooltipDiv, titleSnippet, TEXT_DIM, TEXT_BRIGHT, GRID_DASH, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, chartTextSnippet, titleSnippet, TEXT_DIM, TEXT_BRIGHT, GRID_DASH } from "../shared/theme";
 import { resolveReferenceMarks, referenceMarksSnippet } from "../shared/referenceLines";
 import { gaussianKde } from "../shared/kde";
 import type { HistogramChartConfig } from "./types";
@@ -39,7 +39,7 @@ export function buildHistogramCode(rawRecords: Record<string, unknown>[], cfg: H
   return `
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const key = ${JSON.stringify(key)};
 const values = ${JSON.stringify(values)};
@@ -57,7 +57,7 @@ ${titleSnippet(cfg.title, cfg.fontSize, cfg.titleColor)}
 
 if (values.length === 0) {
   svg_.append("text").attr("x", svgWidth / 2).attr("y", svgHeight / 2).attr("text-anchor", "middle")
-    .style("fill", "${TEXT_DIM}").style("font-size", "12px").text("No numeric values for " + key);
+    .style("fill", "${TEXT_DIM}").style("font-size", "12px").text("No numeric values for " + measureName(key));
 } else {
   const g = svg_.append("g").attr("transform", \`translate(\${marginLeft},\${marginTop})\`);
 
@@ -143,9 +143,9 @@ if (values.length === 0) {
       d3.select(this).attr("opacity", 1).attr("stroke", "${TEXT_BRIGHT}").attr("stroke-width", 1);
       bars.filter(function() { return this !== event.currentTarget; }).attr("opacity", 0.25);
       const pct = ((b.length / values.length) * 100).toFixed(1);
-      showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${fmt(b.x0)}, \${fmt(b.x1)}</div><span style="color:${TEXT_BRIGHT};font-weight:600">\${b.length}</span> <span style="color:${TEXT_DIM}">rows (\${pct}%)</span>\`, event);
+      showTip({ title: fmt(b.x0) + " – " + fmt(b.x1), rows: [{ label: "Rows", value: b.length }, { label: "Share", value: pct + "%" }] }, event);
     })
-    .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+    .on("mousemove", event => placeTip(event))
     .on("mouseout", function() {
       bars.attr("opacity", ${op}).attr("stroke", "none");
       hideTip();
@@ -174,7 +174,7 @@ if (values.length === 0) {
     }
   });
 
-  svg_.attr("role", "img").attr("aria-label", \`Histogram of ${key} across \${values.length} values, \${bins.length} bins\`);
+  svg_.attr("role", "img").attr("aria-label", \`Histogram of \${measureName(${JSON.stringify(key)})} across \${values.length} values, \${bins.length} bins\`);
 }
 `.trim();
 }

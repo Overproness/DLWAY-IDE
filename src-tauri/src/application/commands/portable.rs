@@ -203,6 +203,13 @@ fn python_for(root: &Path, chosen: Option<&str>) -> Result<String, String> {
     // Everything that asks for a Python here runs the project's own files (the runner, its requirements, a probe
     // started in the folder), so the folder must be trusted (docs/native-port/13 step 2).
     crate::domain::workspace::trust::require(root)?;
+    project_python(root, chosen)
+}
+
+/// The Python that trains a project: the one chosen, the project's environment, `DLWAY_PYTHON`, a `.venv`/`venv` in the
+/// folder, or one on PATH. Asks nothing about trust: `python_for` does for the app; the command line is the person's
+/// own act on a folder they named (`application/portable_cli.rs`).
+pub fn project_python(root: &Path, chosen: Option<&str>) -> Result<String, String> {
     if let Some(chosen) = chosen.filter(|c| !c.trim().is_empty()) {
         return Ok(chosen.to_string());
     }
@@ -394,6 +401,83 @@ pub async fn portable_run_start(app: AppHandle, path: String, design_id: Option<
 
     let command_line = format!("{python} {}", args.join(" "));
     Ok(StartedRun { run: prepared, pid, device, command: command_line })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DebugRun {
+    pub run: PreparedRun,
+    /// What `train.py` is given: `--run <folder> --device <device>`.
+    pub args: Vec<String>,
+}
+
+/// Prepares a run without starting it, for the IDE's debugger to start `train.py` with these arguments (Model
+/// Builder's "Debug the next run in the IDE", docs/native-port/16 step 4). The device follows Settings → Hardware
+/// acceleration as `portable_run_start`'s does; `portable_run_record` records the run when it has ended.
+#[tauri::command]
+pub fn portable_run_prepare(path: String, design_id: Option<String>, run_id: Option<String>) -> Result<DebugRun, String> {
+    let root = project_root(&path)?;
+    let cpu_only = crate::domain::pyenv::accel::read_choice(&crate::domain::studio::dlway_home()) == crate::domain::pyenv::accel::Acceleration::CpuOnly;
+    let prepared = portable::prepare_run(&root, design_id.as_deref(), run_id.as_deref(), now_ms())?;
+    let args = vec!["--run".to_string(), prepared.run_path.clone(), "--device".to_string(), if cpu_only { "cpu" } else { "auto" }.to_string()];
+    Ok(DebugRun { run: prepared, args })
+}
+
+/// Measures the GPU memory a prepared run's design takes at several batch sizes (`runner/probe_memory.py`), for Model
+/// Builder's "Measure GPU memory" (docs/native-port/16 step 4, the user's VRAM check). The run is prepared for the probe
+/// only and never trained: its folder is removed afterwards when it holds nothing but what preparing it wrote.
+#[tauri::command]
+pub async fn portable_probe_memory(path: String, design_id: Option<String>, run_id: String, sizes: Option<Vec<u32>>) -> Result<Value, String> {
+    if !portable::is_safe_id(&run_id) {
+        return Err("That run id is not safe to use.".to_string());
+    }
+    let root = project_root(&path)?;
+    let python = python_for(&root, None)?;
+    let prepared = portable::prepare_run(&root, design_id.as_deref(), Some(&run_id), now_ms())?;
+    let probe = prepared.train_script.replace("train.py", "probe_memory.py");
+    if !root.join(&probe).is_file() {
+        return Err("This project's runner has no memory probe yet: train once with this version of DLWAY to update it.".to_string());
+    }
+    let cpu_only = crate::domain::pyenv::accel::read_choice(&crate::domain::studio::dlway_home()) == crate::domain::pyenv::accel::Acceleration::CpuOnly;
+    let mut args = vec![probe, "--run".to_string(), prepared.run_path.clone(), "--device".to_string(), if cpu_only { "cpu" } else { "auto" }.to_string()];
+    if let Some(sizes) = sizes.filter(|s| !s.is_empty()) {
+        args.push("--sizes".to_string());
+        args.push(sizes.iter().map(|s| s.to_string()).collect::<Vec<_>>().join(","));
+    }
+    let mut command = tokio::process::Command::new(&python);
+    command.args(&args).current_dir(&root).env("PYTHONUNBUFFERED", "1").env("PYTHONIOENCODING", "utf-8");
+    command.stdin(std::process::Stdio::null());
+    command.hidden_sidecar();
+    command.kill_on_drop(true);
+    let output = tokio::time::timeout(std::time::Duration::from_secs(600), command.output())
+        .await
+        .map_err(|_| "The memory probe took more than ten minutes and was stopped.".to_string())?
+        .map_err(|e| format!("Could not start {python}: {e}"))?;
+    // Preparing the run wrote its config only; a probe never starts it, so nothing else should be there.
+    let run_dir = root.join("dlway").join("runs").join(&prepared.run_id);
+    let only_config = std::fs::read_dir(&run_dir).map(|entries| entries.flatten().all(|e| e.file_name() == "config.json")).unwrap_or(false);
+    if only_config {
+        let _ = std::fs::remove_dir_all(&run_dir);
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let last = stdout.lines().rev().find(|line| line.trim_start().starts_with('{'));
+    match (output.status.success(), last) {
+        (true, Some(line)) => serde_json::from_str(line).map_err(|e| format!("The memory probe's answer could not be read: {e}")),
+        _ => {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let reason = stderr.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("it ended without an answer");
+            Err(format!("The memory probe failed: {reason}"))
+        }
+    }
+}
+
+/// Records a run that ended outside `portable_run_start` (under the IDE's debugger) in `dlway.json`.
+#[tauri::command]
+pub fn portable_run_record(path: String, run_id: String) -> Result<bool, String> {
+    if !portable::is_safe_id(&run_id) {
+        return Err("That run id is not safe to use.".to_string());
+    }
+    portable::record_run(&project_root(&path)?, &run_id, now_ms())
 }
 
 /// Asks a run to stop at its next batch: the runner finishes the batch, writes the weights after the last whole epoch and `run.json` with `status: "stopped"`.

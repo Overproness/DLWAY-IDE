@@ -60,6 +60,22 @@ for (const item of items) {
 }
 console.log(`[studio-assets] copied ${copied} of ${items.length} items from ${FROM}`);
 
+// pdf.js: the Studio's code is bundled with this repository's pdfjs-dist, and pdf.js only works with a worker of its own
+// version (it asks for /pdfjs/<version>/pdf.worker.mjs). The web's copy above is the web's version; when this
+// repository has another, parsing a PDF (Research's sources) waited for a worker that was never served. Copy this
+// repository's as the web's scripts/postinstall-pdf.mjs does.
+const pdfjsDist = join(ROOT, 'node_modules', 'pdfjs-dist');
+if (existsSync(join(pdfjsDist, 'package.json'))) {
+    const { version } = JSON.parse(readFileSync(join(pdfjsDist, 'package.json'), 'utf8'));
+    const out = join(TO, 'pdfjs', version);
+    mkdirSync(out, { recursive: true });
+    cpSync(join(pdfjsDist, 'legacy', 'build', 'pdf.worker.mjs'), join(out, 'pdf.worker.mjs'));
+    for (const directory of ['standard_fonts', 'cmaps', 'wasm']) {
+        if (existsSync(join(pdfjsDist, directory))) cpSync(join(pdfjsDist, directory), join(out, directory), { recursive: true });
+    }
+    console.log(`[studio-assets] pdf.js ${version} worker, fonts and decoders`);
+} else warn('pdfjs-dist is not installed: PDFs cannot be read');
+
 // Tell the workers which CDN libraries are served locally: only the ones actually copied, so a
 // library we do not ship is not redirected to a missing file.
 const webList = join(FROM, 'runtime-assets', 'own-copies.json');

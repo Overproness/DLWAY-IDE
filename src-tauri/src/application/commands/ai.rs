@@ -45,18 +45,26 @@ pub async fn set_ai_status(
     Ok(())
 }
 
+/// The window's result for a tool the agent's loop asked it to run (engine/tool_loop.rs).
 #[tauri::command]
 pub async fn ai_tool_result(
-    _state: State<'_, EditorState>,
+    state: State<'_, EditorState>,
     call_id: String,
     result: String,
 ) -> Result<(), String> {
-    eprintln!(
-        "[Tool Result] call_id={}, result_len={}",
-        call_id,
-        result.len()
-    );
+    let sender = state.ai.engine.tool_results.lock().map_err(|e| e.to_string())?.remove(&call_id);
+    if let Some(sender) = sender {
+        let _ = sender.send(result);
+    }
     Ok(())
+}
+
+/// The tools the agent's loop wants run in the window: `{callId, name, arguments, level, readOnly}`. The IDE polls
+/// this while the agent runs (the event stream does not reach the webview).
+#[tauri::command]
+pub async fn ai_tool_requests_drain(state: State<'_, EditorState>) -> Result<Vec<Value>, String> {
+    let mut queue = state.ai.engine.tool_requests.lock().map_err(|e| e.to_string())?;
+    Ok(std::mem::take(&mut *queue))
 }
 
 #[tauri::command]

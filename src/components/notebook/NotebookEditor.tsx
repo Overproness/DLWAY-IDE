@@ -9,6 +9,7 @@ import type { EditorTab } from '../../store/types';
 import { applyMessage, emptyCell, parseNotebook, serializeNotebook, stripAnsi, type CellType, type Notebook, type NotebookCell, type NotebookOutput } from '../../domain/notebook/nbformat';
 import { kernelFor, existingKernel } from '../../application/notebook/notebookKernels';
 import type { KernelState } from '../../application/notebook/kernelSession';
+import { NOTEBOOK_COMMAND_EVENT, type NotebookCommandDetail } from '../../application/notebook/notebookCommands';
 import { parseMarkdown } from '../../lib/markdown';
 import { saveActiveFile } from '../../application/editor/saveFile';
 
@@ -243,6 +244,22 @@ const NotebookEditor: React.FC<{ tab: EditorTab }> = ({ tab }) => {
         const current = notebookRef.current;
         if (current) commit({ ...current, cells: current.cells.map((c) => ({ ...c, outputs: [], execution_count: null })) });
     };
+
+    // The palette's notebook commands (application/notebook/notebookCommands.ts) for this tab.
+    const actions = useRef({ runAll, clearOutputs });
+    actions.current = { runAll, clearOutputs };
+    useEffect(() => {
+        const onCommand = (event: Event) => {
+            const { path, action } = (event as CustomEvent<NotebookCommandDetail>).detail;
+            if (path !== tab.path) return;
+            if (action === 'runAll') void actions.current.runAll();
+            else if (action === 'clearOutputs') actions.current.clearOutputs();
+            else if (action === 'interrupt') void existingKernel(tab.path)?.interrupt();
+            else if (action === 'restart') void existingKernel(tab.path)?.restart();
+        };
+        window.addEventListener(NOTEBOOK_COMMAND_EVENT, onCommand);
+        return () => window.removeEventListener(NOTEBOOK_COMMAND_EVENT, onCommand);
+    }, [tab.path]);
 
     if (error) return <div style={{ padding: 24, fontSize: 13 }}>This notebook could not be read: {error}</div>;
     if (!notebook) return <div style={{ padding: 24, fontSize: 13, opacity: 0.7 }}>Reading…</div>;

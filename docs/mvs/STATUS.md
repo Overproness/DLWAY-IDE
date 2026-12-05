@@ -131,7 +131,9 @@ All five were read from the code. None was reproduced in the running app. Plans:
 | Linux: Rust modules | Done | Tests passed in WSL on 3 December |
 | Linux: window fix for NVIDIA drivers | Done | `main.rs` sets `WEBKIT_DISABLE_DMABUF_RENDERER` |
 | Linux: app on a desktop, AppImage or `.deb`, release job, Windows-only code audit, QA | Not built | Never run on a Linux desktop |
-| Five round-trip projects, training benchmark, signed installers, `dlway` CLI | Not built | |
+| Five round-trip projects, signed installers | Not built | |
+| Training benchmark | Script built (4 Dec) | `scripts/bench/train-engines.mjs`; iris MLP measured (`spikes.md`); the fixed workload needs the MNIST template |
+| `dlway` CLI | Built (4 Dec) | `dlway train <project> --device cuda:0` trained the iris design on the RTX 3050 from PowerShell and recorded the run; `dlway` resolves in DLWAY's terminals |
 | Proposal's "native DuckDB" | Done | D-11 (the table in plan 07 predates it) |
 
 ## Modules (10 to 22): what is not built

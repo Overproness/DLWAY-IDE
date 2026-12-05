@@ -1,6 +1,6 @@
 import { cartesianFrameSnippet, bandPaddingFromBarSize } from "../shared/cartesian";
 import { applySortOrder } from "../shared/dataOps";
-import { TEXT_BRIGHT, TEXT_DIM, BORDER, categoryColorsSnippet, crossFilterEmitSnippet } from "../shared/theme";
+import { TEXT_BRIGHT, TEXT_DIM, categoryColorsSnippet, crossFilterEmitSnippet } from "../shared/theme";
 import type { ChartDataRow } from "../types";
 import type { BarChartConfig } from "./types";
 
@@ -23,6 +23,7 @@ export function buildBarCode(data: ChartDataRow[], cfg: BarChartConfig): string 
   const valueDomain: [number, number] = [vMin, vMax + pad];
 
   const frame = cartesianFrameSnippet(data, [key], cfg.palette, {
+    measureLabels: cfg.measureLabels,
     orientation: "horizontal",
     catScaleType: "band",
     bandPadding: bandPaddingFromBarSize(cfg.barSize),
@@ -76,9 +77,9 @@ bars
   .on("mouseover", function(event, d) {
     d3.select(this).attr("opacity", 1).attr("stroke", "${TEXT_BRIGHT}").attr("stroke-width", 1);
     bars.filter(function() { return this !== event.currentTarget; }).attr("opacity", 0.25);
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${d.name}</div><span style="color:${TEXT_DIM}">\${keyLabel}</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(d.v)}</span>\`, event);
+    showTip({ title: d.name, rows: [{ label: keyLabel, value: d.v }] }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     bars.attr("opacity", ${op}).attr("stroke", "none");
     hideTip();

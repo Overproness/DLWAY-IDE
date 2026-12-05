@@ -43,11 +43,32 @@ const MAX_GET_FILE_BYTES = 512 * 1024 * 1024;
 const BLOB_FROM = 8 * 1024 * 1024;
 const MAX_BLOB_BYTES = 4 * 1024 * 1024 * 1024;
 
-async function assetBlob(path: string): Promise<Blob | null> {
+/** Up to this size the file is fetched in one request. Tauri's asset protocol reads a whole-file request into one
+ *  buffer in the app's process; a 2 GB file there ended the app (4 December 2026). */
+const ONE_REQUEST_MAX = 256 * 1024 * 1024;
+
+async function assetBlob(path: string, size: number): Promise<Blob | null> {
     try {
         const { convertFileSrc } = await import('@tauri-apps/api/core');
-        const response = await fetch(convertFileSrc(path));
-        return response.ok ? await response.blob() : null;
+        const url = convertFileSrc(path);
+        if (size <= ONE_REQUEST_MAX) {
+            const response = await fetch(url);
+            return response.ok ? await response.blob() : null;
+        }
+        // Larger files in byte ranges (the protocol answers at most about 1 MB per range): the browser keeps the parts,
+        // and the app never holds more than one range.
+        const parts: Blob[] = [];
+        let at = 0;
+        while (at < size) {
+            const end = Math.min(size, at + 64 * 1024 * 1024) - 1;
+            const response = await fetch(url, { headers: { Range: `bytes=${at}-${end}` } });
+            if (response.status !== 206) return null;
+            const part = await response.blob();
+            if (part.size === 0) return null;
+            parts.push(part);
+            at += part.size;
+        }
+        return new Blob(parts);
     } catch {
         return null;
     }
@@ -69,10 +90,25 @@ const recentOrigins = new Map<string, { path: string; size: number; modifiedMs: 
 const originKey = (name: string, size: number, modified: number) => `${name}\u0000${size}\u0000${modified}`;
 export const diskOriginOf = (blob: Blob) =>
     diskOrigins.get(blob) ?? (blob instanceof File ? recentOrigins.get(originKey(blob.name, blob.size, blob.lastModified)) : undefined);
-function rememberOrigin(file: File, origin: { path: string; size: number; modifiedMs: number }): void {
+export function rememberOrigin(file: File, origin: { path: string; size: number; modifiedMs: number }): void {
     diskOrigins.set(file, origin);
     recentOrigins.set(originKey(file.name, file.size, file.lastModified), origin);
     if (recentOrigins.size > 200) recentOrigins.delete(recentOrigins.keys().next().value as string);
+}
+/** Files whose path the window is still being asked for (a drop, a file input: pickedPaths.ts), by name, size and time. */
+const pendingOrigins = new Map<string, Promise<unknown>>();
+export function expectOrigin(file: File, lookup: Promise<unknown>): void {
+    const key = originKey(file.name, file.size, file.lastModified);
+    pendingOrigins.set(key, lookup);
+    void lookup.finally(() => {
+        if (pendingOrigins.get(key) === lookup) pendingOrigins.delete(key);
+    });
+}
+/** diskOriginOf, once the path of a just-dropped or just-chosen file is known (or known to be missing). */
+export async function diskOriginSettled(blob: Blob) {
+    const pending = blob instanceof File ? pendingOrigins.get(originKey(blob.name, blob.size, blob.lastModified)) : undefined;
+    if (pending) await pending.catch(() => {});
+    return diskOriginOf(blob);
 }
 
 abstract class TauriHandle {
@@ -161,7 +197,7 @@ export class TauriFileHandle extends TauriHandle {
     async getFile(): Promise<File> {
         const stat = await fsx.stat(this.path);
         if (stat.kind !== 'file') throw new DOMException('That is a folder, not a file.', 'TypeMismatchError');
-        const blob = stat.size > BLOB_FROM && stat.size <= MAX_BLOB_BYTES ? await assetBlob(this.path) : null;
+        const blob = stat.size > BLOB_FROM && stat.size <= MAX_BLOB_BYTES ? await assetBlob(this.path, stat.size) : null;
         if (!blob && stat.size > MAX_GET_FILE_BYTES) {
             throw new DOMException(`${this.name} is larger than ${MAX_GET_FILE_BYTES / 1024 / 1024} MB, which is too large to open in the browser engine. Open it with Python instead.`, 'NotReadableError');
         }
@@ -177,12 +213,35 @@ export class TauriFileHandle extends TauriHandle {
     }
 }
 
+/**
+ * Folders seen to exist a moment ago. The web walks to a file one folder at a time (`dlway/datasets/<name>/v1/images/
+ * 000123.png` is five folders), and does so for each of thousands of files in a row; asking Rust about every folder
+ * every time made writing a 10,000-picture dataset for a PyTorch run take minutes. A folder removed outside the app in
+ * that moment shows up one step later, as the file in it not being found. Any removal through these handles forgets
+ * them all.
+ */
+const KNOWN_FOLDER_MS = 3000;
+const knownFolders = new Map<string, number>();
+const folderKey = (path: string) => path.replace(/\\/g, '/').toLowerCase();
+export function folderKnown(path: string): boolean {
+    const seen = knownFolders.get(folderKey(path));
+    return seen !== undefined && Date.now() - seen < KNOWN_FOLDER_MS;
+}
+export function noteFolder(path: string): void {
+    if (knownFolders.size > 5000) knownFolders.clear();
+    knownFolders.set(folderKey(path), Date.now());
+}
+export function forgetFolders(): void {
+    knownFolders.clear();
+}
+
 export class TauriDirectoryHandle extends TauriHandle {
     readonly kind = 'directory' as const;
 
     async getDirectoryHandle(name: string, options?: { create?: boolean }): Promise<TauriDirectoryHandle> {
         checkName(name);
         const path = joinPath(this.path, name);
+        if (folderKnown(path)) return new TauriDirectoryHandle(path);
         const stat = await fsx.statOrNull(path);
         if (!stat) {
             if (!options?.create) throw new DOMException(`${name} was not found.`, 'NotFoundError');
@@ -190,6 +249,7 @@ export class TauriDirectoryHandle extends TauriHandle {
         } else if (stat.kind !== 'directory') {
             throw new DOMException(`${name} is a file, not a folder.`, 'TypeMismatchError');
         }
+        noteFolder(path);
         return new TauriDirectoryHandle(path);
     }
 
@@ -209,6 +269,7 @@ export class TauriDirectoryHandle extends TauriHandle {
 
     async removeEntry(name: string, options?: { recursive?: boolean }): Promise<void> {
         checkName(name);
+        forgetFolders();
         await fsx.remove(joinPath(this.path, name), options?.recursive === true);
     }
 

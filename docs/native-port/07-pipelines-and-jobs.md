@@ -45,6 +45,21 @@
 | 5 | Native adapters, in the order their services land: read dataset, SQL, save files (→ engine/fsx), train/evaluate/predict (→ plan 02), PrepFlow recipe (→ plan 04), refresh dashboard (→ plan 05) | Each adapter's run gives the same outputs as the frame adapter on the pipeline templates |
 | 6 | Headless runner | The "Export a cleaned dataset" template runs from a terminal |
 
+## State on 4 December (evening)
+
+- **Step 3, the clock, done.** Rust owns when the scheduler looks (`src-tauri/src/application/commands/pipelines.rs`):
+  a pass every 30 seconds, one at the next due time the frame asks for (`pipelines_wake_at`, the earliest
+  `nextDueAt` of the enabled timed triggers, worked out after every pass), and one when a file appears or changes in
+  the project folder (`pipelines_watch`, the `notify` crate, debounced 400 ms; `.git`, `.dlway`, `node_modules` and the
+  IDE's own folders ignored). The frame runs the web's own decision (`schedulerTick` with its real dependencies) on
+  those events (`src/studio/desktop/host/pipelineClock.ts`), also shortly after a project change or a pipeline
+  published; the web's timer-driven `startPipelineScheduler` is no longer started. Still only in a trusted folder.
+  Real window: a file dropped into a watched `incoming/` folder started its pipeline **0.44 s** later (the web polled
+  every 30 s); an interval schedule started **0.1 s** after its due time. The last passes are kept in
+  `window.__dlwayPipelinePasses` in the frame for diagnosis.
+- Not yet: runs persisted by Rust (step 2), native adapters (step 5), the headless runner (step 6). The Studio's jobs
+  already show in the IDE's Jobs panel with Stop (plan 16 step 2), which covers most of step 4.
+
 ## Risks
 
 - **Two schedulers firing** during the switch. The override in step 3 must disable the frame's scheduler before the

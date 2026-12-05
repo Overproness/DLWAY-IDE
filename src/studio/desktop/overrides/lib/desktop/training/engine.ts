@@ -38,6 +38,12 @@ let checking: Promise<PyTorchReadiness | null> | null = null;
 let checkedFor: string | null = null;
 let version = 0;
 
+/** Called when the engine, the readiness or the debug choice changes. */
+export function onTrainingChange(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+}
+
 const notify = () => {
     version += 1;
     listeners.forEach((listener) => listener());
@@ -60,6 +66,39 @@ export function chooseEngine(engine: DesktopEngine): void {
         // Kept for this session only.
     }
     notify();
+}
+
+let debugNext = false;
+
+/** "Debug the next run in the IDE" (docs/native-port/16 step 4): the next PyTorch Train starts in the IDE's debugger. */
+export function setDebugNextRun(on: boolean): void {
+    debugNext = on;
+    notify();
+}
+
+export function debugNextRun(): boolean {
+    return debugNext;
+}
+
+/** Whether the run being started should go to the debugger; asking clears it (it is for one run). */
+export function takeDebugNextRun(): boolean {
+    const was = debugNext;
+    if (was) setDebugNextRun(false);
+    return was;
+}
+
+let measureNext = false;
+
+/** "Measure GPU memory on the next Train": that Train measures the design at several batch sizes instead of training. */
+export function setMeasureNextRun(on: boolean): void {
+    measureNext = on;
+    notify();
+}
+
+export function takeMeasureNextRun(): boolean {
+    const was = measureNext;
+    if (was) setMeasureNextRun(false);
+    return was;
 }
 
 /** The engine Train uses now. */
@@ -114,7 +153,7 @@ export function currentReadiness(): PyTorchReadiness | null {
 }
 
 /** For screens: the engine, what PyTorch can do here, and a way to choose. */
-export function useDesktopTraining(): { engine: DesktopEngine; readiness: PyTorchReadiness | null; choose: (engine: DesktopEngine) => void } {
+export function useDesktopTraining(): { engine: DesktopEngine; readiness: PyTorchReadiness | null; choose: (engine: DesktopEngine) => void; debugNext: boolean; measureNext: boolean } {
     useSyncExternalStore(
         (listener) => {
             listeners.add(listener);
@@ -128,5 +167,5 @@ export function useDesktopTraining(): { engine: DesktopEngine; readiness: PyTorc
         window.addEventListener('dlway:python-changed', again);
         return () => window.removeEventListener('dlway:python-changed', again);
     }, []);
-    return { engine: effectiveEngine(), readiness: currentReadiness(), choose: chooseEngine };
+    return { engine: effectiveEngine(), readiness: currentReadiness(), choose: chooseEngine, debugNext, measureNext };
 }

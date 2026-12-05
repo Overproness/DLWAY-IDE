@@ -4877,6 +4877,51 @@ button, input, textarea, select,
     font-weight: 600;
     color: var(--vscode-testing-iconPassed, #49d3a1);
 }
+/* DLWAY Help articles (src/components/help/HelpView.tsx): the website's docs typography at editor scale. */
+.dlway-help-article h2 {
+    font-size: 19px;
+    font-weight: 650;
+    margin: 28px 0 8px;
+    line-height: 1.3;
+}
+
+.dlway-help-article h3 {
+    font-size: 15.5px;
+    font-weight: 650;
+    margin: 20px 0 6px;
+}
+
+.dlway-help-article p,
+.dlway-help-article ul,
+.dlway-help-article ol {
+    margin: 0 0 12px;
+}
+
+.dlway-help-article li {
+    margin: 3px 0;
+}
+
+.dlway-help-article :not(pre) > code {
+    font-family: var(--vscode-editor-font-family, monospace);
+    font-size: 0.9em;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.15));
+}
+
+.dlway-help-article table {
+    border-collapse: collapse;
+    margin: 0 0 14px;
+    font-size: 13px;
+}
+
+.dlway-help-article th,
+.dlway-help-article td {
+    border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.25));
+    padding: 5px 9px;
+    text-align: left;
+}
+
 /* First-run setup (src/components/onboarding/FirstRunSetup.tsx): the step list under the title. */
 .first-run-steps {
     display: flex;

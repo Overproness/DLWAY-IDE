@@ -5,16 +5,26 @@
 // `lib/dataHub/storage/opfs.ts` calls this in place of `navigator.storage.getDirectory()` (patched in at
 // build time by scripts/vite-studio.mjs, which fails the build if the code it patches ever changes).
 import { invoke } from '@tauri-apps/api/core';
-import { TauriDirectoryHandle, diskOriginOf, joinPath } from '../../../platform/fs/handles';
+import { TauriDirectoryHandle, diskOriginSettled, folderKnown, joinPath, noteFolder } from '../../../platform/fs/handles';
 import { fsx } from '../../../platform/fs/native';
 import { currentFolder } from '../../../host/project';
+
+/** Folders already allowed in fsx this session (an allowed folder stays allowed). */
+const allowed = new Set<string>();
 
 export async function blobsRoot(fallbackName: string): Promise<FileSystemDirectoryHandle> {
     const folder = currentFolder();
     if (folder) {
         const store = joinPath(folder, '.dlway/store');
-        await fsx.allow(folder);
-        await fsx.mkdir(store);
+        // Called for every stored file the Studio reads or writes: thousands in a row for a dataset of pictures.
+        if (!allowed.has(folder)) {
+            await fsx.allow(folder);
+            allowed.add(folder);
+        }
+        if (!folderKnown(store)) {
+            await fsx.mkdir(store);
+            noteFolder(store);
+        }
         return new TauriDirectoryHandle(store) as unknown as FileSystemDirectoryHandle;
     }
     const root = await navigator.storage.getDirectory();
@@ -28,7 +38,7 @@ export async function blobsRoot(fallbackName: string): Promise<FileSystemDirecto
  */
 export async function copyFromDisk(source: unknown, blobsDir: FileSystemDirectoryHandle, key: string): Promise<{ hash: string; size: number } | null> {
     if (!(source instanceof Blob)) return null;
-    const origin = diskOriginOf(source);
+    const origin = await diskOriginSettled(source);
     if (!origin || origin.size !== source.size || !(blobsDir instanceof TauriDirectoryHandle)) return null;
     try {
         // Only while the file on disk is still what the page was handed.

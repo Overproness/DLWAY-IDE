@@ -6,7 +6,8 @@ import { TauriFileHandle } from './handles';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function dataHubInput(timeoutMs = 20000): Promise<HTMLInputElement> {
+/** The Data Hub's file input, once the Data Hub is on the page. */
+export async function dataHubInput(timeoutMs = 20000): Promise<HTMLInputElement> {
     const started = Date.now();
     for (;;) {
         const input = document.querySelector<HTMLInputElement>('[data-studio-view="data"] input[type="file"]:not([webkitdirectory])');
@@ -18,9 +19,13 @@ async function dataHubInput(timeoutMs = 20000): Promise<HTMLInputElement> {
 
 export async function importPathsIntoDataHub(paths: string[]): Promise<void> {
     const files: File[] = [];
+    const { convertOnDisk } = await import('../../overrides/lib/desktop/largeTables');
     for (const path of paths) {
         await fsx.allowFile(path);
-        files.push(await new TauriFileHandle(path).getFile());
+        // A very large text table is converted to Parquet first, without reading it into the page (largeTables.ts).
+        const stat = await fsx.stat(path);
+        const converted = await convertOnDisk(path, path.split(/[\\/]/).pop() ?? path, stat.size);
+        files.push(await new TauriFileHandle(converted?.path ?? path).getFile());
     }
     const input = await dataHubInput();
     const transfer = new DataTransfer();

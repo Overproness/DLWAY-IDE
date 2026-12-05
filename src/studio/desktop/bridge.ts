@@ -36,6 +36,10 @@ export interface IdeBridge {
     forwardKey(init: KeyboardEventInit): void;
     /** Something needs Python and the project has none: show the Python view's setup form. */
     requestPython(): void;
+    /** Starts the IDE's debugger on a Python program of the project (relative path), in its environment. True when it started. */
+    debugPython(program: string, args: string[], label: string): Promise<boolean>;
+    /** A debug session is running in the IDE. */
+    isDebugging(): boolean;
 }
 
 export interface StudioFrameApi {
@@ -48,8 +52,60 @@ export interface StudioFrameApi {
     pythonChanged(): void;
     /** The IDE's AI provider, model or keys changed. */
     aiChanged(): void;
-    /** "Open in Data Hub" on files in the IDE: show the Data Hub and import them. */
-    importFiles(paths: string[]): Promise<void>;
+    /** "Open in Data Hub" on files in the IDE: show the Data Hub and import them; with `then`, open that module on the
+     *  imported dataset once it is in the project ("Prepare with PrepFlow", "Open in Model Builder", "Open in Dashboard"). */
+    importFiles(paths: string[], then?: StudioViewName): Promise<void>;
+    /** The Studio's jobs that are queued or running, for the IDE's Jobs panel (docs/native-port/16 step 2). */
+    jobs(): Promise<StudioJobSummary[]>;
+    cancelJob(id: string): Promise<void>;
+    /** The last training run as the run console holds it, for the training benchmark (scripts/bench/train-engines.mjs). */
+    lastRun(): Promise<StudioRunSummary>;
+    /** The Studio capabilities the IDE's agent can call, with their input schemas (docs/native-port/14 step 4). */
+    agentCapabilities(): Promise<AgentCapabilityInfo[]>;
+    /** Runs one of them on the open project. */
+    runAgentCapability(id: string, input: unknown): Promise<AgentCapabilityResult>;
+}
+
+/** A Studio capability as the IDE's agent sees it (`host/agentCapabilities.ts`). */
+export interface AgentCapabilityInfo {
+    id: string;
+    title: string;
+    description: string;
+    effects: 'read' | 'artifact' | 'execution' | 'external' | 'code';
+    /** JSON Schema of the input. */
+    inputSchema: Record<string, unknown>;
+    /** Why it cannot run now (an AI switch is off), or null. */
+    unavailable: string | null;
+}
+
+export interface AgentCapabilityResult {
+    summary: string;
+    outputs: Record<string, unknown>;
+    artifacts: { label: string; module: string; assetId?: string; path?: string }[];
+}
+
+export interface StudioRunSummary {
+    /** Advances with each run. */
+    runId: number;
+    running: boolean;
+    runner: 'tfjs' | 'python' | null;
+    command: string | null;
+    startedAt: number | null;
+    finishedAt: number | null;
+    epochs: { epoch: number; totalEpochs?: number; loss?: number; valLoss?: number; accuracy?: number; valAccuracy?: number; at?: number }[];
+    /** What the run ran on (backend, engine, the portable run's id). */
+    runInfo: Record<string, unknown> | null;
+    /** The console's last lines, for an error. */
+    tail: string[];
+}
+
+export interface StudioJobSummary {
+    id: string;
+    title: string;
+    state: 'queued' | 'running';
+    /** 0–100, or null when the job cannot say. */
+    percent: number | null;
+    stage: string | null;
 }
 
 /** The IDE's AI set-up, as the Studio needs it. Keys are never part of it: they stay in the system keychain. */

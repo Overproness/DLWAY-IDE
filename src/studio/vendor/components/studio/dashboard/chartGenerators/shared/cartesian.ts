@@ -1,7 +1,7 @@
 // Shared cartesian frame builder — margins, scales, grid, axes, clip-path.
 // Used by every bar/column/area-family generator so each chart file only has
 // to describe its marks + interactions, not re-derive layout math.
-import { paletteSnippet, fmtSnippet, tooltipDiv, TEXT_DIM, TEXT_BRIGHT, GRID_DASH } from "./theme";
+import { paletteSnippet, fmtSnippet, chartTextSnippet, TEXT_DIM, TEXT_BRIGHT, GRID_DASH } from "./theme";
 import { buildFmtSnippet, isDefaultFormat, type DisplayUnit, type NumberFormatKind } from "./format";
 import { resolveReferenceMarks, referenceMarksSnippet, type ReferenceLineSpec } from "./referenceLines";
 import { resolveAnnotations, annotationsSnippet, type AnnotationSpec } from "./annotations";
@@ -20,6 +20,8 @@ export interface CartesianFrameOptions {
   percent?: boolean;
   minCategoryPx?: number;
   showTooltip?: boolean;
+  /** What each measure is called on the shelves, by its key: the frame's `measureName` (theme.ts chartTextSnippet) reads it for legends and tooltips. */
+  measureLabels?: Record<string, string>;
   /** Extra px reserved on the margin opposite the category-label margin (e.g. for a legend row). */
   extraTopMargin?: number;
   /** Chart title, rendered centered above the plot. */
@@ -113,7 +115,7 @@ export function cartesianFrameSnippet(
   return `
 ${paletteSnippet(palette)}
 ${useCustomFmt ? buildFmtSnippet(opts.displayUnit, opts.numberFormat) : fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, opts.measureLabels)}
 
 const data = ${JSON.stringify(data)};
 const keys = ${JSON.stringify(keys)};
@@ -122,6 +124,7 @@ const percentAxis = ${!!opts.percent};
 const fontSize = ${fontSize};
 
 const marginTop = ${marginTop};
+const titleBand = ${titleHeight};
 const marginRight = ${marginRight};
 const marginBottom = ${marginBottom};
 const marginLeft = ${marginLeft};
@@ -273,18 +276,14 @@ const seriesG = g.append("g").attr("clip-path", "url(#plot-clip)");
 `.trim();
 }
 
-/** Reusable swatch-style legend rendered above the plot; pass `show=false` (or a single series) to skip it. */
+/** The series legend above the plot, under the title, in the room `extraTopMargin` keeps for it: one row that never runs past the visible width (theme.ts
+ *  legendRow). Pass `show=false` (or a single series) to skip it. */
 export function legendSnippet(keysVar = "keys", show = true, topOffset = -12): string {
   if (!show) return "";
   return `
 if (${keysVar}.length > 1) {
-  const leg = svg_.append("g").attr("transform", \`translate(\${marginLeft}, ${topOffset < 0 ? 10 : topOffset})\`);
-  ${keysVar}.forEach((k, i) => {
-    const lg = leg.append("g").attr("transform", \`translate(\${i * 110}, 0)\`);
-    lg.append("rect").attr("width", 10).attr("height", 10).attr("y", -8).attr("rx", 2)
-      .attr("fill", COLORS[i % COLORS.length]);
-    lg.append("text").attr("x", 15).attr("y", 1)
-      .style("font-size", fontSize + "px").style("fill", "${TEXT_DIM}").text(k);
-  });
+  legendRow(svg_.append("g").attr("transform", "translate(" + marginLeft + "," + (${topOffset < 0 ? "titleBand + 12" : topOffset}) + ")"),
+    ${keysVar}.map((k, i) => ({ label: measureName(k), color: COLORS[i % COLORS.length], swatch: "square" })),
+    { maxWidth: Math.min(svgWidth, width) - marginLeft - 8 });
 }`.trim();
 }

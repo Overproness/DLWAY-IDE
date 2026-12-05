@@ -46,11 +46,16 @@ export function startStudioServices(): () => void {
         return undefined;
     });
     cleanups.push(startScheduler());
-    // Schedules start a project's own work: only in a trusted folder (docs/native-port/13 step 2).
-    cleanups.push(whileTrusted(async () => (await import('@/lib/pipelines/runtime/scheduler')).startPipelineScheduler(), { currentFolder, onFolderChange, trustStatus, onTrustChanged }));
+    // Schedules start a project's own work: only in a trusted folder (docs/native-port/13 step 2). Rust drives the
+    // passes and watches the folder (docs/native-port/07 step 3); the web's own timer-driven scheduler is not started.
+    cleanups.push(whileTrusted(async () => (await import('./pipelineClock')).startNativePipelineScheduler(), { currentFolder, onFolderChange, trustStatus, onTrustChanged }));
     later(async () => (await import('@/lib/pipelines/portability/folderMirror')).startPipelineMirror());
     later(async () => (await import('@/lib/pipelines/runtime/runNotify')).startRunNotifier());
     cleanups.push(startJobNotifier());
+    // Dropped and chosen files are read by path where the window can tell it (docs/native-port/03 step 2b).
+    later(async () => (await import('../platform/fs/pickedPaths')).watchPickedFiles());
+    // The TF.js worker reads image datasets from the project's store (src/public/studio-tfjs-worker.js).
+    later(async () => (await import('./workerStore')).answerWorkersAboutTheStore());
     warmEngineInBackground();
     watchForModelsToCompare();
 

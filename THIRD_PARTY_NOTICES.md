@@ -676,7 +676,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | zustand | 5.0.11 | MIT |
 | zwitch | 2.0.4 | MIT |
 
-## Rust crates (977)
+## Rust crates (1011)
 
 | Package | Version | Licence |
 | --- | --- | --- |
@@ -730,6 +730,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | axum | 0.7.9 | MIT |
 | axum-core | 0.4.5 | MIT |
 | backon | 1.6.0 | Apache-2.0 |
+| base64 | 0.13.1 | MIT/Apache-2.0 |
 | base64 | 0.21.7 | MIT OR Apache-2.0 |
 | base64 | 0.22.1 | MIT OR Apache-2.0 |
 | base64ct | 1.8.3 | Apache-2.0 OR MIT |
@@ -774,6 +775,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | cargo_toml | 0.22.3 | Apache-2.0 OR MIT |
 | cargo-platform | 0.1.9 | MIT OR Apache-2.0 |
 | cast | 0.3.0 | MIT OR Apache-2.0 |
+| castaway | 0.2.4 | MIT |
 | cbc | 0.1.2 | MIT OR Apache-2.0 |
 | cc | 1.2.56 | MIT OR Apache-2.0 |
 | cesu8 | 1.1.0 | Apache-2.0/MIT |
@@ -794,6 +796,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | color_quant | 1.1.0 | MIT |
 | combine | 4.6.7 | MIT |
 | comfy-table | 7.1.4 | MIT |
+| compact_str | 0.9.1 | MIT |
 | concurrent-queue | 2.5.0 | Apache-2.0 OR MIT |
 | const-random | 0.1.20 | MIT OR Apache-2.0 |
 | const-random-macro | 0.1.18 | MIT OR Apache-2.0 |
@@ -826,15 +829,23 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | csv | 1.4.0 | Unlicense/MIT |
 | csv-core | 0.1.13 | Unlicense/MIT |
 | ctor | 0.2.9 | Apache-2.0 OR MIT |
+| daachorse | 3.0.3 | MIT OR Apache-2.0 |
+| darling | 0.20.11 | MIT |
 | darling | 0.21.3 | MIT |
+| darling_core | 0.20.11 | MIT |
 | darling_core | 0.21.3 | MIT |
+| darling_macro | 0.20.11 | MIT |
 | darling_macro | 0.21.3 | MIT |
+| dary_heap | 0.3.9 | MIT OR Apache-2.0 |
 | dashmap | 6.2.1 | MIT |
 | data-encoding | 2.10.0 | MIT |
 | dbus | 0.9.12 | Apache-2.0/MIT |
 | dbus-secret-service | 4.1.0 | MIT OR Apache-2.0 |
 | deranged | 0.5.5 | MIT OR Apache-2.0 |
 | derive_arbitrary | 1.4.2 | MIT OR Apache-2.0 |
+| derive_builder | 0.20.2 | MIT OR Apache-2.0 |
+| derive_builder_core | 0.20.2 | MIT OR Apache-2.0 |
+| derive_builder_macro | 0.20.2 | MIT OR Apache-2.0 |
 | derive_more | 0.99.20 | MIT |
 | diffy | 0.3.0 | MIT OR Apache-2.0 |
 | digest | 0.10.7 | MIT OR Apache-2.0 |
@@ -872,6 +883,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | erased-serde | 0.4.9 | MIT OR Apache-2.0 |
 | errno | 0.3.14 | MIT OR Apache-2.0 |
 | error-code | 3.3.2 | BSL-1.0 |
+| esaxx-rs | 0.1.10 | Apache-2.0 |
 | etcetera | 0.8.0 | MIT OR Apache-2.0 |
 | event-listener | 5.4.1 | Apache-2.0 OR MIT |
 | event-listener-strategy | 0.5.4 | Apache-2.0 OR MIT |
@@ -1022,6 +1034,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | itertools | 0.10.5 | MIT/Apache-2.0 |
 | itertools | 0.12.1 | MIT OR Apache-2.0 |
 | itertools | 0.13.0 | MIT OR Apache-2.0 |
+| itertools | 0.14.0 | MIT OR Apache-2.0 |
 | itoa | 1.0.17 | MIT OR Apache-2.0 |
 | javascriptcore-rs | 1.1.2 | MIT |
 | javascriptcore-rs-sys | 1.1.1 | MIT |
@@ -1051,6 +1064,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | libduckdb-sys | 1.10504.0 | MIT |
 | libfuzzer-sys | 0.4.13 | (MIT OR Apache-2.0) AND NCSA |
 | libloading | 0.7.4 | ISC |
+| libloading | 0.9.1 | ISC |
 | libm | 0.2.16 | MIT |
 | libredox | 0.1.12 | MIT |
 | libsqlite3-sys | 0.37.0 | MIT |
@@ -1067,11 +1081,14 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | lz4_flex | 0.11.6 | MIT |
 | mac | 0.1.1 | MIT/Apache-2.0 |
 | mac-notification-sys | 0.6.12 | MIT/Apache-2.0 |
+| macro_rules_attribute | 0.2.3 | Apache-2.0 OR MIT OR Zlib |
+| macro_rules_attribute-proc_macro | 0.2.3 | Apache-2.0 OR MIT OR Zlib |
 | markup5ever | 0.14.1 | MIT OR Apache-2.0 |
 | match_token | 0.1.0 | MIT OR Apache-2.0 |
 | matchers | 0.2.0 | MIT |
 | matches | 0.1.10 | MIT |
 | matchit | 0.7.3 | MIT AND BSD-3-Clause |
+| matrixmultiply | 0.3.11 | MIT/Apache-2.0 |
 | maybe-rayon | 0.1.1 | MIT |
 | md-5 | 0.10.6 | MIT OR Apache-2.0 |
 | memchr | 2.7.6 | Unlicense OR MIT |
@@ -1080,12 +1097,16 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | memoffset | 0.9.1 | MIT |
 | mime | 0.3.17 | MIT OR Apache-2.0 |
 | mime_guess | 2.0.5 | MIT |
+| minimal-lexical | 0.2.1 | MIT/Apache-2.0 |
 | minisign-verify | 0.2.5 | MIT |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
 | mio | 0.8.11 | MIT |
 | mio | 1.2.0 | MIT |
+| monostate | 0.1.18 | MIT OR Apache-2.0 |
+| monostate-impl | 0.1.18 | MIT OR Apache-2.0 |
 | muda | 0.17.1 | Apache-2.0 OR MIT |
 | native-tls | 0.2.14 | MIT OR Apache-2.0 |
+| ndarray | 0.17.2 | MIT OR Apache-2.0 |
 | ndk | 0.9.0 | MIT OR Apache-2.0 |
 | ndk-context | 0.1.1 | MIT OR Apache-2.0 |
 | ndk-sys | 0.6.0+11769913 | MIT OR Apache-2.0 |
@@ -1094,6 +1115,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | nix | 0.29.0 | MIT |
 | nix | 0.30.1 | MIT |
 | nodrop | 0.1.14 | MIT/Apache-2.0 |
+| nom | 7.1.3 | MIT |
 | nom | 8.0.0 | MIT |
 | noop_proc_macro | 0.3.0 | MIT |
 | notify | 6.1.1 | CC0-1.0 |
@@ -1137,6 +1159,8 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | objc2-user-notifications | 0.3.1 | Zlib OR Apache-2.0 OR MIT |
 | objc2-web-kit | 0.3.1 | Zlib OR Apache-2.0 OR MIT |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 |
+| onig | 6.5.3 | MIT |
+| onig_sys | 69.9.3 | MIT |
 | oorandom | 11.1.5 | MIT |
 | open | 5.3.3 | MIT |
 | openssl | 0.10.75 | Apache-2.0 |
@@ -1148,6 +1172,8 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | option-ext | 0.2.0 | MPL-2.0 |
 | ordered-multimap | 0.7.3 | MIT |
 | ordered-stream | 0.2.0 | MIT OR Apache-2.0 |
+| ort | 2.0.0-rc.13 | MIT OR Apache-2.0 |
+| ort-sys | 2.0.0-rc.13 | MIT OR Apache-2.0 |
 | os_info | 3.14.0 | MIT |
 | os_pipe | 1.2.3 | MIT |
 | osakit | 0.3.1 | MIT OR Apache-2.0 |
@@ -1159,6 +1185,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 |
 | password-hash | 0.4.2 | MIT OR Apache-2.0 |
 | paste | 1.0.15 | MIT OR Apache-2.0 |
+| pastey | 0.2.3 | MIT OR Apache-2.0 |
 | pathdiff | 0.2.3 | MIT/Apache-2.0 |
 | pbkdf2 | 0.11.0 | MIT OR Apache-2.0 |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
@@ -1188,6 +1215,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | polling | 3.11.0 | Apache-2.0 OR MIT |
 | pollster | 0.4.0 | Apache-2.0/MIT |
 | portable-atomic | 1.13.1 | Apache-2.0 OR MIT |
+| portable-atomic-util | 0.2.8 | Apache-2.0 OR MIT |
 | portable-pty | 0.8.1 | MIT |
 | potential_utf | 0.1.4 | Unicode-3.0 |
 | powerfmt | 0.2.0 | MIT OR Apache-2.0 |
@@ -1237,7 +1265,9 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | ravif | 0.11.20 | BSD-3-Clause |
 | raw-cpuid | 10.7.0 | MIT |
 | raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib |
+| rawpointer | 0.2.1 | MIT/Apache-2.0 |
 | rayon | 1.11.0 | MIT OR Apache-2.0 |
+| rayon-cond | 0.4.0 | Apache-2.0/MIT |
 | rayon-core | 1.13.0 | MIT OR Apache-2.0 |
 | reborrow | 0.5.5 | MIT |
 | redis | 0.27.6 | BSD-3-Clause |
@@ -1343,6 +1373,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | softbuffer | 0.4.6 | MIT OR Apache-2.0 |
 | soup3 | 0.5.0 | MIT |
 | soup3-sys | 0.5.0 | MIT |
+| spm_precompiled | 0.1.4 | Apache-2.0 |
 | sptr | 0.3.2 | MIT OR Apache-2.0 |
 | sqlite-wasm-rs | 0.5.2 | MIT |
 | sqlparser | 0.52.0 | Apache-2.0 |
@@ -1422,6 +1453,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | tinyvec | 1.11.0 | Zlib OR Apache-2.0 OR MIT |
 | tinyvec_macros | 0.1.1 | MIT OR Apache-2.0 OR Zlib |
 | tl | 0.7.8 | MIT |
+| tokenizers | 0.23.2 | Apache-2.0 |
 | tokio | 1.51.0 | MIT |
 | tokio-macros | 2.7.0 | MIT |
 | tokio-native-tls | 0.3.1 | MIT |
@@ -1473,9 +1505,11 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | unic-ucd-ident | 0.9.0 | MIT/Apache-2.0 |
 | unic-ucd-version | 0.9.0 | MIT/Apache-2.0 |
 | unicase | 2.9.0 | MIT OR Apache-2.0 |
+| unicode_categories | 0.1.1 | MIT OR Apache-2.0 |
 | unicode-bidi | 0.3.18 | MIT OR Apache-2.0 |
 | unicode-ident | 1.0.22 | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | unicode-normalization | 0.1.25 | MIT OR Apache-2.0 |
+| unicode-normalization-alignments | 0.1.12 | MIT/Apache-2.0 |
 | unicode-properties | 0.1.4 | MIT/Apache-2.0 |
 | unicode-segmentation | 1.12.0 | MIT OR Apache-2.0 |
 | unicode-width | 0.2.3 | MIT OR Apache-2.0 |

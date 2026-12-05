@@ -1,5 +1,5 @@
 //! Experiment Tracker (plan 26): browse MLflow (local filesystem store or
-//! a SQLite backend) and the IDE's own ML Studio runs (plan 02) from one
+//! a SQLite backend) and the runs the retired ML Studio left (D-23) from one
 //! panel. **MLflow's tracking-server REST API and Weights & Biases are
 //! not implemented in this version** — both require a live, reachable
 //! service (a running `mlflow server` / a real W&B account+key) this

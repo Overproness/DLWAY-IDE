@@ -288,3 +288,65 @@ impl GitManager {
         Ok(String::from_utf8_lossy(&output.stdout).to_string())
     }
 }
+
+/// What a run records about the project's repository (docs/mvs/modules/22-code-search-git.md M-CD-1): the commit,
+/// the branch, and whether anything is uncommitted. The app's own state in the folder does not count (`APP_STATE`:
+/// DLWAY's records change during every run). Read-only and safe in a folder that is not trusted: no fsmonitor, no hooks, no locks taken.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct ProjectGitState {
+    pub head: String,
+    pub branch: Option<String>,
+    pub dirty: bool,
+}
+
+fn git_read(repo: &Path, args: &[&str]) -> Option<String> {
+    let output = Command::new("git")
+        .hidden()
+        .args(["-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "--no-optional-locks"])
+        .args(args)
+        .current_dir(repo)
+        .output()
+        .ok()?;
+    output.status.success().then(|| String::from_utf8_lossy(&output.stdout).to_string())
+}
+
+pub fn project_state(repo: &Path) -> Option<ProjectGitState> {
+    let head = git_read(repo, &["rev-parse", "--verify", "HEAD"])?.trim().to_string();
+    if head.is_empty() {
+        return None;
+    }
+    let branch = git_read(repo, &["branch", "--show-current"]).map(|b| b.trim().to_string()).filter(|b| !b.is_empty());
+    let status = git_read(repo, &["status", "--porcelain=v1", "--untracked-files=normal"]).unwrap_or_default();
+    Some(ProjectGitState { head, branch, dirty: porcelain_dirty(&status) })
+}
+
+/// Folders and files the app itself keeps in a project while it is open: DLWAY's records, and the IDE's own state
+/// (the `.aim` and `.kortex` stores, Cursor-compatibility's debug log). A change there is not a change to the project.
+const APP_STATE: [&str; 4] = [".dlway", ".aim", ".kortex", ".cursor/debug.log"];
+
+/// True when a `git status --porcelain` listing names a change outside the app's own state.
+pub fn porcelain_dirty(status: &str) -> bool {
+    status.lines().filter(|l| l.len() > 3).any(|line| {
+        let path = line[3..].trim().trim_matches('"');
+        // A rename is "old -> new": the new name decides.
+        let path = path.rsplit(" -> ").next().unwrap_or(path);
+        !APP_STATE.iter().any(|own| path == *own || path.starts_with(&format!("{own}/")))
+    })
+}
+
+#[cfg(test)]
+mod project_state_tests {
+    use super::*;
+
+    #[test]
+    fn dlway_records_alone_do_not_make_a_project_dirty() {
+        assert!(!porcelain_dirty(""));
+        assert!(!porcelain_dirty(" M .dlway/project.db\n?? .dlway/store/x.bin\n"));
+        assert!(porcelain_dirty(" M .dlway/project.db\n M train.py\n"));
+        assert!(porcelain_dirty("?? data/new.csv\n"));
+        assert!(porcelain_dirty("R  old.py -> new.py\n"));
+        assert!(!porcelain_dirty("R  notes.txt -> .dlway/notes.txt\n"));
+        assert!(!porcelain_dirty(" M .aim/memory.aim\n M .cursor/debug.log\n?? .kortex/knowledge/a\n"));
+        assert!(porcelain_dirty(" M .cursor/rules/style.mdc\n"));
+    }
+}

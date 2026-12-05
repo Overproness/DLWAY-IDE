@@ -1,5 +1,5 @@
-// A project asked for from outside the Code editor: a new one from a template, or a saved one, from
-// the Projects view. The editor is what creates and opens projects, and it is loaded on first need,
+// A project asked for from outside the Code editor: a new one from a template, a saved one, or the one
+// in a folder, from the Projects view. The editor is what creates and opens projects, and it is loaded on first need,
 // so it may not be there to hear the request. The request waits here until the editor takes it, and
 // an event covers the editor that is already mounted (the same shape as lib/studioNavigation.ts).
 //
@@ -11,7 +11,8 @@ import { useSyncExternalStore } from "react";
 
 export const PROJECT_REQUEST_EVENT = "studio:projectRequest";
 
-export type ProjectRequest = { kind: "new"; template: string; projectName: string } | { kind: "open"; projectId: string; filePath?: string };
+/** A folder is already picked when it is asked for: the browser only shows its picker from the click itself. */
+export type ProjectRequest = { kind: "new"; template: string; projectName: string } | { kind: "open"; projectId: string; filePath?: string } | { kind: "folder"; directory: FileSystemDirectoryHandle };
 
 /** A request nobody takes is dropped after this long, so the shell is not left waiting on it. */
 const UNHEARD_AFTER_MS = 30_000;

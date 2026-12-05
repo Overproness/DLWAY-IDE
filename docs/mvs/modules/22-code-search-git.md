@@ -45,6 +45,6 @@
 
 | Check | Result |
 |---|---|
-| A run's capsule shows the project's real git commit; dirty when there are uncommitted changes | Not built |
-| Research "Open code" and Model Builder "Generate code" open files in the IDE editor | Not checked (writing and opening files is built) |
+| A run's capsule shows the project's real git commit; dirty when there are uncommitted changes | Done (4 Dec, real window; app state folders do not count as changes) |
+| Research "Open code" and Model Builder "Generate code" open files in the IDE editor | Partly checked (4 Dec): PrepFlow's "Python" wrote and opened its file in the IDE; the Builder writes `generated_model.js` without opening it (on purpose: it rewrote the editor on every change). Research not checked |
 | No module tries to load Pyodide or isomorphic-git (network log and memory check) | Not checked |

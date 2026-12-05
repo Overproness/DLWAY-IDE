@@ -1,6 +1,6 @@
 import { cartesianFrameSnippet, legendSnippet, bandPaddingFromBarSize } from "../shared/cartesian";
 import { applySortOrder } from "../shared/dataOps";
-import { TEXT_BRIGHT, TEXT_DIM, BORDER, crossFilterEmitSnippet } from "../shared/theme";
+import { TEXT_BRIGHT, crossFilterEmitSnippet } from "../shared/theme";
 import type { ChartDataRow } from "../types";
 import type { StackedColumnChartConfig } from "./types";
 
@@ -29,6 +29,7 @@ export function buildStackedColumnCode(
   const segLabelExpr = percent ? `fmt(seg[1] - seg[0]) + "%"` : `fmt(seg[1] - seg[0])`;
 
   const frame = cartesianFrameSnippet(data, keys, cfg.palette, {
+    measureLabels: cfg.measureLabels,
     orientation: "vertical",
     catScaleType: "band",
     bandPadding: bandPaddingFromBarSize(cfg.barSize),
@@ -92,9 +93,9 @@ segs
     segs.filter(function() { return this !== event.currentTarget; }).attr("opacity", 0.2);
     const raw = rawRows.find(r => r.name === seg.data.name);
     const val = raw[seg.key];
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${seg.data.name}</div><span style="color:${TEXT_DIM}">\${seg.key}</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">\${${valueDisplayExpr}}</span>\`, event);
+    showTip({ title: seg.data.name, rows: [{ label: measureName(seg.key), value: ${valueDisplayExpr}, color: COLORS[keys.indexOf(seg.key) % COLORS.length], swatch: "square" }], note: keys.length > 1 ? "Total " + ${percent ? `"100%"` : `fmt(d3.sum(keys, k => +raw[k] || 0))`} : undefined }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     segs.attr("opacity", ${op}).attr("stroke", "none");
     hideTip();
@@ -137,7 +138,7 @@ window.addEventListener("message", function(e) {
   if (e.data === "export-csv") {
     const headers = ["name", ...keys];
     const rows = data.map(d => headers.map(h => d[h] ?? '').join(","));
-    navigator.clipboard.writeText([headers.join(","), ...rows].join("\\n")).catch(() => {});
+    navigator.clipboard.writeText([headers.map(csvName).join(","), ...rows].join("\\n")).catch(() => {});
   }
 });
 

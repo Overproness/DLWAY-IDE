@@ -48,6 +48,7 @@ Settings are stored the IDE's way (user settings, workspace settings for per-pro
 
 | Check | Result |
 |---|---|
-| Changing the large-file threshold changes how the Data Hub imports a 300 MB file | Not built |
-| Attaching a remote Jupyter server instead of the local one routes Studio Python there | Not built |
-| Kaggle key entered in Settings works in the Data Hub without re-entering | Not built (a key entered in the Data Hub works) |
+| Changing the large-file threshold changes how the Data Hub imports a 300 MB file | Not built: comes with linked imports (native-port plan 03 step 2); the Data Hub has no threshold to set yet |
+| Attaching a remote Jupyter server instead of the local one routes Studio Python there | Not checked. The Studio's own "Connect compute" dialog (Model Builder, Research) works as on the web, for the window's session; not repeated in Settings |
+| Kaggle key entered in Settings works in the Data Hub without re-entering | Done (4 Dec, real window; Settings → DLWAY Studio → Data Sources) |
+| Data Hub overview (EDA) mode and Studio AI switches set in Settings reach an open Studio | Done (4 Dec, real window: the Data Hub's `edaMode` followed Off/Complete/Quick without a reload; turning All Studio AI off reached the frame's AI gates and its settings route) |

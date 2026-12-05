@@ -339,6 +339,16 @@ pub async fn spawn_terminal(
             cmd.env_remove("PYTHONHOME");
         }
     }
+    // `dlway train <project>`: the command line, first on PATH (application/portable_cli.rs).
+    if let Some(bin) = crate::application::portable_cli::terminal_bin_dir() {
+        let path_key = cmd.iter_full_env_as_str().find(|(k, _)| k.eq_ignore_ascii_case("PATH")).map(|(k, _)| k.to_string()).unwrap_or_else(|| "PATH".to_string());
+        let current = cmd.get_env(&path_key).map(|v| v.to_owned()).unwrap_or_default();
+        let mut parts = vec![bin];
+        parts.extend(std::env::split_paths(&current));
+        if let Ok(joined) = std::env::join_paths(parts) {
+            cmd.env(path_key, joined);
+        }
+    }
 
     let child_result = pair.slave.spawn_command(cmd);
 

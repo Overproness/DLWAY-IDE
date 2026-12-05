@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, rowLabelSnippet, crossFilterEmitSnippet, TEXT_DIM, TEXT_BRIGHT, PANEL_BG, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, rowLabelSnippet, chartTextSnippet, crossFilterEmitSnippet, TEXT_DIM, TEXT_BRIGHT, PANEL_BG, BORDER } from "../shared/theme";
 import { htmlRootSnippet } from "../shared/html";
 import type { ChartDataRow } from "../types";
 import type { AzureMapsChartConfig } from "./types";
@@ -46,6 +46,7 @@ export function buildAzureMapsCode(data: ChartDataRow[], cfg: AzureMapsChartConf
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
 ${rowLabelSnippet}
+${chartTextSnippet(false, cfg.measureLabels)}
 ${htmlRootSnippet}
 
 if (typeof L === "undefined") {
@@ -181,15 +182,13 @@ if (${JSON.stringify(layer)} === "heatmap" && typeof L.heatLayer === "function")
     // discarding an HTML string it may never display. With thousands of points this was real,
     // avoidable synchronous work happening up front for no visible benefit.
     marker.bindTooltip(() => {
-      const sizeLine = keySize ? \`<br/>\${keySize}: \${fmt(p.size)}\` : "";
-      const colorLine = keyColor ? \`<br/>\${keyColor}: \${p.color}\` : "";
-      const locLine = keyLat ? \`\${keyLon}: \${fmt(p.lon)}<br/>\${keyLat}: \${fmt(p.lat)}\` : \`\${keyLon}: \${fmt(p.lon)}\`;
-      const extraLines = tooltipKeys.map(k => {
-        const v = p.raw[k];
-        return \`<br/>\${k}: \${typeof v === "number" ? fmt(v) : v}\`;
-      }).join("");
-      const nameLine = rowLabel(p.name) ? \`<div style="font-weight:600;margin-bottom:2px">\${rowLabel(p.name)}</div>\` : "";
-      return \`\${nameLine}\${locLine}\${sizeLine}\${colorLine}\${extraLines}\`;
+      // the same card as every other chart's tooltip, inside the map's own tooltip box
+      const rows = [{ label: measureName(keyLon), value: p.lon }];
+      if (keyLat) rows.push({ label: measureName(keyLat), value: p.lat });
+      if (keySize) rows.push({ label: measureName(keySize), value: p.size });
+      if (keyColor) rows.push({ label: measureName(keyColor), value: p.color });
+      tooltipKeys.forEach(k => rows.push({ label: measureName(k), value: p.raw[k] }));
+      return tipCard({ title: rowLabel(p.name), rows });
     }, { direction: "top", offset: [0, -6], opacity: 0.95 });
     ` : ""}
     marker.on("click", function() {

@@ -159,7 +159,7 @@ hover(matched, f => tipHtml(f.name, [[key, fmt(valueByName.get(normalize(f.name)
 select(matched, f => f.name);
 ${shapes.simplified ? `svg_.append("text").attr("class", "map-note").attr("x", 10).attr("y", svgHeight - 4).style("font-size", "9px").style("fill", "${TEXT_DIM}").text(${JSON.stringify(`${shapes.simplified} points left out to keep the map light`)});` : ""}
 ${exportSnippet("shape-map.svg", `"name", key`, "data.map(d => [d.name, d[key]])")}
-svg_.attr("role", "img").attr("aria-label", "Shape map of " + key + " over " + shapes.length + " shapes");
+svg_.attr("role", "img").attr("aria-label", "Shape map of " + measureName(key) + " over " + shapes.length + " shapes");
 `.trim();
 }
 

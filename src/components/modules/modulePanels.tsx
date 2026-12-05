@@ -151,12 +151,8 @@ export const MODULE_PANELS: Record<string, ModulePanelMeta> = {
         codicon: 'dashboard',
         Component: lazy(() => import('./perf-hub/PerfHubPanel')),
     },
-    'ml-training-ui': {
-        id: 'ml-training-ui',
-        title: 'Model Builder',
-        codicon: 'circuit-board',
-        Component: lazy(() => import('./model-builder/ModelBuilderPanel')),
-    },
+    // 'ml-training-ui' (the IDE's own visual model builder) is retired: the Studio's Model Builder replaces it
+    // (docs/mvs/30-consolidation.md X-4). Its files stay in ./model-builder until they are deleted.
     'dvc-integration': {
         id: 'dvc-integration',
         title: 'DVC',

@@ -106,7 +106,15 @@ export async function recordImportedRun(projectId: string, imported: ImportedRun
         hyperparams: { ...imported.settings, ...(imported.startFrom ? { startFrom: imported.startFrom } : {}) },
         epochsCompleted: imported.epochsCompleted,
         totalEpochs: imported.totalEpochs,
-        metrics: { loss: pick("loss"), accuracy: pick("accuracy"), valLoss: pick("valLoss"), valAccuracy: pick("valAccuracy") },
+        metrics: {
+          loss: pick("loss"),
+          accuracy: pick("accuracy"),
+          valLoss: pick("valLoss"),
+          valAccuracy: pick("valAccuracy"),
+          // The runner also scores the test rows; absent when the data has none.
+          ...(pick("testLoss") !== undefined ? { testLoss: pick("testLoss") } : {}),
+          ...(pick("testAccuracy") !== undefined ? { testAccuracy: pick("testAccuracy") } : {}),
+        },
         history: imported.history,
         durationMs: imported.durationMs,
         ranAt: imported.finishedAt,

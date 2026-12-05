@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, tooltipDiv, TEXT_DIM, TEXT_BRIGHT, GRID_DASH, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, chartTextSnippet, TEXT_DIM, TEXT_BRIGHT, GRID_DASH } from "../shared/theme";
 import { applySortOrder } from "../shared/dataOps";
 import type { ChartDataRow } from "../types";
 import type { DualLineChartConfig } from "./types";
@@ -28,7 +28,7 @@ export function buildDualLineCode(data: ChartDataRow[], cfg: DualLineChartConfig
   return `
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const data = ${JSON.stringify(data)};
 const keyA = ${JSON.stringify(keyA)};
@@ -117,17 +117,17 @@ ${showTooltip ? `
 function showRowTip(event, name) {
   const rowA = ptsA.find(p => p.name === name);
   const rowB = ptsB.find(p => p.name === name);
-  const html = \`<div style="font-weight:600;margin-bottom:6px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${name}</div>\` +
-    \`<span style="color:\${COLORS[0]}">●</span> <span style="color:${TEXT_DIM}">\${keyA}</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(rowA.v)}</span>\` +
-    (sameKey ? "" : \`<br/><span style="color:\${COLORS[1 % COLORS.length]}">●</span> <span style="color:${TEXT_DIM}">\${keyB}</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(rowB.v)}</span>\`);
-  showTip(html, event);
+  showTip({
+    title: name,
+    rows: [{ label: measureName(keyA), value: rowA.v, color: COLORS[0] }].concat(sameKey ? [] : [{ label: measureName(keyB), value: rowB.v, color: COLORS[1 % COLORS.length] }]),
+  }, event);
 }
 [dotsA, dotsB].forEach(sel => sel
   .on("mouseover", function(event, d) {
     d3.select(this).raise().attr("r", 6);
     showRowTip(event, d.name);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() { d3.select(this).attr("r", 3.5); hideTip(); }));` : ""}
 
 // crosshair
@@ -144,14 +144,10 @@ g.append("rect").attr("width", w).attr("height", h).attr("fill", "none").style("
 
 // legend
 if (${showLegend}) {
-  const leg = svg_.append("g").attr("transform", \`translate(\${marginLeft}, 10)\`);
-  leg.append("line").attr("x1", 0).attr("y1", 5).attr("x2", 16).attr("y2", 5).attr("stroke", COLORS[0]).attr("stroke-width", 2);
-  leg.append("text").attr("x", 20).attr("y", 9).style("font-size", "${fontSize}px").style("fill", "${TEXT_DIM}").text(keyA + " (left axis)");
-  if (!sameKey) {
-    const leg2 = leg.append("g").attr("transform", \`translate(\${(keyA.length + 14) * 6}, 0)\`);
-    leg2.append("line").attr("x1", 0).attr("y1", 5).attr("x2", 16).attr("y2", 5).attr("stroke", COLORS[1 % COLORS.length]).attr("stroke-width", 2).attr("stroke-dasharray", "5,3");
-    leg2.append("text").attr("x", 20).attr("y", 9).style("font-size", "${fontSize}px").style("fill", "${TEXT_DIM}").text(keyB + " (right axis)");
-  }
+  legendRow(svg_.append("g").attr("transform", "translate(" + marginLeft + "," + (${title ? 22 : 0} + 12) + ")"),
+    [{ label: measureName(keyA) + (sameKey ? "" : " (left axis)"), color: COLORS[0], swatch: "line" }]
+      .concat(sameKey ? [] : [{ label: measureName(keyB) + " (right axis)", color: COLORS[1 % COLORS.length], swatch: "line", dashed: true }]),
+    { maxWidth: Math.min(svgWidth, width) - marginLeft - 8 });
 }
 
 window.addEventListener("message", function(e) {
@@ -168,6 +164,6 @@ window.addEventListener("message", function(e) {
   }
 });
 
-svg_.attr("role", "img").attr("aria-label", \`Dual axis line chart comparing \${keyA} and \${keyB}\`);
+svg_.attr("role", "img").attr("aria-label", \`Dual axis line chart comparing \${measureName(keyA)} and \${measureName(keyB)}\`);
 `.trim();
 }

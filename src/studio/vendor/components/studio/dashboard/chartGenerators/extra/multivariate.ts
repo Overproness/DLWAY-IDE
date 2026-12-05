@@ -64,7 +64,7 @@ keys.forEach((rowKey, i) => keys.forEach((colKey, j) => {
     cellG.selectAll(".matrix-bin").data(bins).join("rect").attr("class", "matrix-bin")
       .attr("x", b => scales[i](b.x0)).attr("width", b => Math.max(1, scales[i](b.x1) - scales[i](b.x0) - 1))
       .attr("y", b => cell - pad - bh(b.length)).attr("height", b => bh(b.length)).attr("fill", COLORS[0]).attr("opacity", 0.55);
-    cellG.append("text").attr("class", "matrix-name").attr("x", 4).attr("y", 12).style("font-size", fontSize + "px").style("font-weight", "600").style("fill", "${TEXT_MED}").text(rowKey);
+    cellG.append("text").attr("class", "matrix-name").attr("x", 4).attr("y", 12).style("font-size", fontSize + "px").style("font-weight", "600").style("fill", "${TEXT_MED}").text(measureName(rowKey));
   } else if (i > j) {
     data.forEach(d => dots.push({ d, i, j, x: j * cell + scales[j](+d[colKey]), y: i * cell + cell - scales[i](+d[rowKey]) }));
   } else {
@@ -82,7 +82,7 @@ keys.forEach((k, j) => {
     .style("font-size", (fontSize - 1) + "px").style("fill", "${TEXT_DIM}").text(fmt(scales[j].domain()[0]) + " – " + fmt(scales[j].domain()[1]));
 });
 ${exportSnippet("scatter-matrix.svg", `"name", ...keys`, "data.map(d => [d.name, ...keys.map(k => d[k])])")}
-svg_.attr("role", "img").attr("aria-label", "Scatter plot matrix of " + keys.join(", "));
+svg_.attr("role", "img").attr("aria-label", "Scatter plot matrix of " + keys.map(measureName).join(", "));
 `.trim();
 }
 
@@ -117,7 +117,7 @@ const lines = g.selectAll(".parallel-line").data(data).join("path").attr("class"
 const axisG = g.selectAll(".parallel-axis").data(keys).join("g").attr("class", "parallel-axis").attr("transform", k => "translate(" + x(k) + ",0)");
 axisG.append("line").attr("y1", top).attr("y2", bottom).style("stroke", "${GRID_DASH}").attr("stroke-width", 2);
 const title = axisG.append("text").attr("class", "parallel-title").attr("y", top - 18).attr("text-anchor", "middle").style("cursor", "pointer")
-  .style("font-size", fontSize + "px").style("font-weight", "600").style("fill", "${TEXT_MED}").text(k => k);
+  .style("font-size", fontSize + "px").style("font-weight", "600").style("fill", "${TEXT_MED}").text(k => measureName(k));
 title.attr("data-hint", "Click to flip this axis");
 const hiLabels = axisG.append("text").attr("class", "parallel-max").attr("y", top - 5).attr("text-anchor", "middle").style("font-size", (fontSize - 1) + "px").style("fill", "${TEXT_DIM}");
 const loLabels = axisG.append("text").attr("class", "parallel-min").attr("y", bottom + 13).attr("text-anchor", "middle").style("font-size", (fontSize - 1) + "px").style("fill", "${TEXT_DIM}");
@@ -138,6 +138,6 @@ lines.on("mouseover.hi", function () { lines.attr("opacity", ${op} * 0.12); d3.s
 hover(lines, d => tipHtml(d.name, keys.map(k => [k, fmt(+d[k])])));
 select(lines, d => d.name, true);
 ${exportSnippet("parallel-coordinates.svg", `"name", ...keys`, "data.map(d => [d.name, ...keys.map(k => d[k])])")}
-svg_.attr("role", "img").attr("aria-label", "Parallel coordinates of " + keys.join(", ") + " for " + data.length + " rows");
+svg_.attr("role", "img").attr("aria-label", "Parallel coordinates of " + keys.map(measureName).join(", ") + " for " + data.length + " rows");
 `.trim();
 }

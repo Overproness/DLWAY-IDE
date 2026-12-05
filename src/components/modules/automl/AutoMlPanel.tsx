@@ -1,18 +1,15 @@
-// AutoML panel — native sweep (reuses ML Studio's own hpo command) plus
-// FLAML/auto-sklearn/H2O (generated scripts via the shared job runner).
+// AutoML panel — FLAML/auto-sklearn/H2O (generated scripts via the shared
+// job runner).
 // See catalog/plans/30-automl.md.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from '../../../store';
 import { automlRepository } from '../../../infrastructure/modules/automl';
 import { useModuleJob } from '../../../application/modules/useModuleJob';
-import { runMlHpo } from '../../../application/ml/mlStudio';
 import {
     buildRunScriptJobSpec,
     generateScriptForEngine,
-    nativeSweepCommandPreview,
     resolveBudgetSeconds,
-    resolveNativeTrials,
     validateConfig,
 } from '../../../application/modules/automl/service';
 import type { AutoMlCapabilities, AutoMlConfig, AutoMlRun, LeaderboardEntry } from '../../../domain/modules/automl';
@@ -27,7 +24,7 @@ const MODULE_ID = 'automl';
 type ViewId = 'setup' | 'leaderboard' | 'model' | 'script';
 
 const DEFAULT_CONFIG: AutoMlConfig = {
-    engine: 'native',
+    engine: 'flaml',
     datasetPath: '',
     task: 'classification',
     target: '',
@@ -39,12 +36,10 @@ const DEFAULT_CONFIG: AutoMlConfig = {
 const AutoMlPanel: React.FC = () => {
     const activeModulePanel = useStore((s) => s.activeModulePanel);
     const activeRoot = useStore((s) => s.activeRoot);
-    const setLayoutMode = useStore((s) => s.setLayoutMode);
     const open = activeModulePanel === MODULE_ID;
 
     const [capabilities, setCapabilities] = useState<AutoMlCapabilities | null>(null);
     const [config, setConfig] = useState<AutoMlConfig>(DEFAULT_CONFIG);
-    const [nativeMode, setNativeMode] = useState<'grid' | 'random' | 'optuna'>('random');
     const [currentRun, setCurrentRun] = useState<AutoMlRun | null>(null);
     const [selectedEntry, setSelectedEntry] = useState<LeaderboardEntry | null>(null);
     const [scriptCode, setScriptCode] = useState('');
@@ -70,36 +65,25 @@ const AutoMlPanel: React.FC = () => {
         setMessage(null);
         try {
             const run = await automlRepository.createRun(activeRoot, config);
-            if (config.engine === 'native') {
-                const trials = resolveNativeTrials(config.budget);
-                setScriptCode(nativeSweepCommandPreview(activeRoot, nativeMode, trials));
-                await runMlHpo(activeRoot, nativeMode, trials);
-                const leaderboard = await automlRepository.readNativeHpoResults(activeRoot);
-                const updated = await automlRepository.saveLeaderboard(activeRoot, run.id, leaderboard);
-                setCurrentRun(updated);
-                setView('leaderboard');
-            } else {
-                const leaderboardPath = `${activeRoot}/.dlway/modules/automl/runs/${run.id}/leaderboard.json`;
-                const code = generateScriptForEngine(config.engine, {
-                    datasetPath: config.datasetPath,
-                    task: config.task,
-                    target: config.target,
-                    budgetSeconds: resolveBudgetSeconds(config.budget),
-                    metric: config.metric,
-                    leaderboardPath,
-                });
-                setScriptCode(code);
-                const scriptPath = await automlRepository.writeScript(activeRoot, run.id, code);
-                pendingRunRef.current = { runId: run.id, leaderboardPath };
-                setCurrentRun(run);
-                await job.start(buildRunScriptJobSpec(capabilities?.pythonExecutable ?? 'python3', activeRoot, scriptPath));
-            }
+            const leaderboardPath = `${activeRoot}/.dlway/modules/automl/runs/${run.id}/leaderboard.json`;
+            const code = generateScriptForEngine(config.engine, {
+                datasetPath: config.datasetPath,
+                task: config.task,
+                target: config.target,
+                budgetSeconds: resolveBudgetSeconds(config.budget),
+                metric: config.metric,
+                leaderboardPath,
+            });
+            setScriptCode(code);
+            const scriptPath = await automlRepository.writeScript(activeRoot, run.id, code);
+            pendingRunRef.current = { runId: run.id, leaderboardPath };
+            setCurrentRun(run);
+            await job.start(buildRunScriptJobSpec(capabilities?.pythonExecutable ?? 'python3', activeRoot, scriptPath));
         } catch (e) {
             setError(String(e));
-        } finally {
-            if (config.engine === 'native') setBusy(false);
+            setBusy(false);
         }
-    }, [activeRoot, config, nativeMode, errors.length, job, capabilities]);
+    }, [activeRoot, config, errors.length, job, capabilities]);
 
     useEffect(() => {
         if (!activeRoot || job.state !== 'succeeded' || !pendingRunRef.current) return;
@@ -128,13 +112,10 @@ const AutoMlPanel: React.FC = () => {
             if (!activeRoot || !currentRun) return;
             automlRepository
                 .promote(activeRoot, currentRun.id, entry.modelId)
-                .then((result) => {
-                    setMessage(result.message);
-                    if (result.promoted) setLayoutMode('ml-studio');
-                })
+                .then((result) => setMessage(result.message))
                 .catch((e) => setError(String(e)));
         },
-        [activeRoot, currentRun, setLayoutMode],
+        [activeRoot, currentRun],
     );
 
     const status = currentRun
@@ -171,8 +152,6 @@ const AutoMlPanel: React.FC = () => {
                                 capabilities={capabilities}
                                 config={config}
                                 onChange={setConfig}
-                                nativeMode={nativeMode}
-                                onNativeModeChange={setNativeMode}
                                 errors={errors}
                                 onRun={runSearch}
                                 busy={busy || job.busy}

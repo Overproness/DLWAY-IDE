@@ -5,6 +5,7 @@
 //   npm run studio:sync               copy and write src/studio/VENDOR.json
 //   npm run studio:sync -- --dry-run  report only
 //   npm run studio:check              fail if a vendored file was edited by hand
+//   npm run studio:sync -- --accept   take web changes to files the desktop overrides or patches, once reviewed
 //
 // The web repository is ../DLWAY, or set DLWAY_WEB_DIR.
 
@@ -14,6 +15,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { PATCHED_FILES } from './vite-studio.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const STUDIO = join(ROOT, 'src', 'studio');
@@ -87,10 +89,12 @@ function overrideOf(webFile) {
 /** The files reached from the entries, the npm packages they import, and server-only imports.
  *  A web file that has a desktop override is not copied and its own imports are not followed: the
  *  desktop never loads it, so its server-only imports (databases, auth) never enter the build. The
- *  override's imports are followed instead. */
+ *  override's imports are followed instead. The exception is an override that builds on the web file
+ *  by importing it from vendor/: that file is copied and followed like any other. */
 function closure() {
     const files = new Set();
     const overridden = new Set();
+    const originals = []; // web files an override imports from vendor/
     const packages = new Map(); // name -> first importer
     const server = []; // [importer, specifier]
     const unresolved = [];
@@ -99,10 +103,11 @@ function closure() {
         if (!found) throw new Error(`studio:sync: entry not found: ${entry}`);
         return found;
     });
-    while (stack.length) {
-        const file = stack.pop();
-        if (files.has(file) || overridden.has(file)) continue;
-        const override = overrideOf(file);
+    while (stack.length || originals.length) {
+        const wantsOriginal = !stack.length;
+        const file = wantsOriginal ? originals.pop() : stack.pop();
+        if (files.has(file) || (!wantsOriginal && overridden.has(file))) continue;
+        const override = wantsOriginal ? null : overrideOf(file);
         if (override) overridden.add(file);
         else files.add(file);
         if (!/\.(ts|tsx|js|mjs|jsx)$/.test(file)) continue;
@@ -118,7 +123,12 @@ function closure() {
                 base = resolve(dirname(sourceFile), spec);
                 // An override reaching a sibling that only exists in the web repository.
                 if (override && base.startsWith(OVERRIDES)) base = join(WEB, relative(OVERRIDES, base));
-                else if (override) continue; // the desktop's own code
+                else if (override && base.startsWith(VENDOR)) {
+                    const original = resolveFile(join(WEB, relative(VENDOR, base)));
+                    if (original) originals.push(original);
+                    else unresolved.push([importer, spec]);
+                    continue;
+                } else if (override) continue; // the desktop's own code
             }
             if (base === null) {
                 // Import-shaped text inside generated-code templates is not a package.
@@ -133,10 +143,10 @@ function closure() {
             else unresolved.push([importer, spec]);
         }
     }
-    return { files: [...files].map((f) => posix(relative(WEB, f))).sort(), packages, server, unresolved };
+    return { files: [...files].map((f) => posix(relative(WEB, f))).sort(), overridden: [...overridden].map((f) => posix(relative(WEB, f))).sort(), packages, server, unresolved };
 }
 
-const { files, packages, server, unresolved } = closure();
+const { files, overridden, packages, server, unresolved } = closure();
 const lines = files.filter((f) => /\.(ts|tsx)$/.test(f)).reduce((n, f) => n + readFileSync(join(WEB, f), 'utf8').split('\n').length, 0);
 console.log(`studio:sync: ${files.length} files (${lines} lines of TypeScript) from ${WEB}`);
 
@@ -151,6 +161,77 @@ if (unknown.length) console.log(`\nimported, but in neither package.json: ${unkn
 const uncovered = server.filter(([importer]) => !existsSync(join(OVERRIDES, importer)));
 if (uncovered.length) console.log(`\nserver-only imports with no desktop override (${uncovered.length}):\n  ${uncovered.map(([f, s]) => `${f} -> ${s}`).slice(0, 30).join('\n  ')}`);
 if (unresolved.length) console.log(`\nunresolved (${unresolved.length}): ${unresolved.slice(0, 8).map(([f, s]) => `${f} -> ${s}`).join('; ')}`);
+
+// ── web changes under an override or a build patch (docs/native-port/16 step 6) ────────────────
+// The desktop replaces some web files (src/studio/desktop/overrides) and edits others while building
+// (PATCHED_FILES). When the web changes one of them, the override or patch may now be wrong even though
+// everything still builds: the sync stops and names them, until they are reviewed and --accept is given.
+const webBytes = (rel) => {
+    const bytes = readFileSync(join(WEB, rel));
+    return /\.(ts|tsx|js|mjs|jsx|css|json|md)$/.test(rel) && bytes.includes(13) ? Buffer.from(bytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8') : bytes;
+};
+const previous = existsSync(join(STUDIO, 'VENDOR.json')) ? JSON.parse(readFileSync(join(STUDIO, 'VENDOR.json'), 'utf8')) : null;
+const overriddenHashes = Object.fromEntries(overridden.map((rel) => [rel, sha256(webBytes(rel))]));
+const review = [];
+for (const [rel, hash] of Object.entries(overriddenHashes)) {
+    const before = previous?.overridden?.[rel];
+    if (before && before !== hash) review.push(`overridden: ${rel} (review src/studio/desktop/overrides/${rel.replace(/\.(ts|tsx|js|mjs|jsx)$/, '')}.*)`);
+}
+for (const rel of PATCHED_FILES) {
+    const before = previous?.files?.[rel];
+    if (before && existsSync(join(WEB, rel)) && before !== sha256(webBytes(rel))) review.push(`patched: ${rel} (review its patch in scripts/vite-studio.mjs)`);
+}
+// The override contract (docs/mvs/02-studio-host.md H-6): an override exports every name the web file exports, so no
+// importer of the web file finds a name missing at run time.
+function exportNames(file) {
+    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    const names = new Set();
+    for (const statement of source.statements) {
+        const exported = ts.canHaveModifiers(statement) && ts.getModifiers(statement)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+        if (ts.isExportDeclaration(statement) && !statement.exportClause && statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier)) {
+            // `export * from "…"`: everything that module exports.
+            const target = resolveFile(resolve(dirname(file), statement.moduleSpecifier.text));
+            if (target && target !== file) for (const name of exportNames(target)) names.add(name);
+        } else if (ts.isExportDeclaration(statement) && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
+            for (const element of statement.exportClause.elements) names.add(element.name.text);
+        } else if (exported && ts.isVariableStatement(statement)) {
+            for (const declaration of statement.declarationList.declarations) if (ts.isIdentifier(declaration.name)) names.add(declaration.name.text);
+        } else if (exported && 'name' in statement && statement.name && ts.isIdentifier(statement.name)) {
+            const isDefault = ts.getModifiers(statement)?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
+            names.add(isDefault ? 'default' : statement.name.text);
+        } else if (ts.isExportAssignment(statement)) names.add('default');
+    }
+    return names;
+}
+// Only names something in the Studio imports count: a server-only web file (lib/models.ts) is replaced by a stub that
+// exports what the browser side uses.
+const vendoredText = files.filter((f) => /\.(ts|tsx)$/.test(f)).map((f) => readFileSync(join(WEB, f), 'utf8'));
+const importedFrom = (rel, name) => {
+    const module = rel.replace(/\.(ts|tsx)$/, '').split('/').pop();
+    const pattern = new RegExp(`import\\s*(?:type\\s*)?\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*["'][^"']*\\b${module}["']`);
+    return vendoredText.some((text) => pattern.test(text));
+};
+const contract = [];
+for (const rel of overridden) {
+    const web = join(WEB, rel);
+    const override = overrideOf(web);
+    if (!override || !/\.(ts|tsx)$/.test(rel)) continue;
+    const have = exportNames(override);
+    const missingNames = [...exportNames(web)].filter((name) => !have.has(name) && importedFrom(rel, name));
+    if (missingNames.length) contract.push(`${rel}: the override does not export ${missingNames.join(', ')}, which the Studio imports`);
+}
+if (contract.length) {
+    console.error(`\noverrides that break the web file's contract:\n  ${contract.join('\n  ')}`);
+    if (!args.has('--dry-run')) process.exit(1);
+}
+
+if (review.length) {
+    console.log(`\nthe web changed ${review.length} file(s) the desktop replaces or edits:\n  ${review.join('\n  ')}`);
+    if (!args.has('--accept') && !args.has('--dry-run')) {
+        console.error('\nstudio:sync stopped. Review the overrides and patches above, then run it again with --accept.');
+        process.exit(1);
+    }
+}
 
 if (args.has('--dry-run')) process.exit(0);
 
@@ -196,6 +277,8 @@ const git = (...a) => execFileSync('git', a, { cwd: WEB, encoding: 'utf8' }).tri
 const lock = {
     web: { commit: git('rev-parse', 'HEAD'), dirty: git('status', '--porcelain', '--', 'app/globals.css', 'lib', 'components', 'hooks') !== '' },
     files: hashes,
+    /** The web files the desktop overrides, as they were when last reviewed. */
+    overridden: overriddenHashes,
 };
 writeFileSync(join(STUDIO, 'VENDOR.json'), `${JSON.stringify(lock, null, 1)}\n`);
 console.log(`\ncopied ${files.length} files${removed ? `, removed ${removed}` : ''}; wrote src/studio/VENDOR.json (web ${lock.web.commit.slice(0, 8)}${lock.web.dirty ? ', dirty' : ''})`);

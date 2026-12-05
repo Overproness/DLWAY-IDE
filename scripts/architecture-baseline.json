@@ -42,7 +42,6 @@
   "src/components/agent/ResearchCenter.tsx",
   "src/components/agent/TrajectoryPanel.tsx",
   "src/components/editor/MonacoProviders.ts",
-  "src/components/onboarding/AgentSetupWizard.tsx",
   "src/components/onboarding/OllamaFirstLaunchWizard.tsx",
   "src/components/platform/CanvasArtifactPanel.tsx",
   "src/components/platform/HermesGatewayPanel.tsx",

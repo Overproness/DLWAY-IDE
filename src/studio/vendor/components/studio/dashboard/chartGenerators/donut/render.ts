@@ -1,4 +1,4 @@
-import { paletteSnippet, categoryColorsSnippet, fmtSnippet, tooltipDiv, titleSnippet, crossFilterEmitSnippet, TEXT_DIM, TEXT_BRIGHT, BORDER } from "../shared/theme";
+import { paletteSnippet, categoryColorsSnippet, fmtSnippet, chartTextSnippet, titleSnippet, crossFilterEmitSnippet, TEXT_DIM, TEXT_BRIGHT } from "../shared/theme";
 import { applySortOrder } from "../shared/dataOps";
 import type { ChartDataRow } from "../types";
 import type { DonutChartConfig } from "./types";
@@ -21,7 +21,7 @@ export function buildDonutCode(data: ChartDataRow[], cfg: DonutChartConfig): str
 ${paletteSnippet(cfg.palette)}
 ${categoryColorsSnippet(cfg.categoryColors)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const data = ${JSON.stringify(data)};
 const key = ${JSON.stringify(key)};
@@ -80,7 +80,7 @@ const centerLabel = g.append("text").attr("text-anchor", "middle").attr("dy", "-
   .style("font-size", "18px").style("font-weight", "700").style("fill", "${TEXT_BRIGHT}")
   .text(fmt(total));
 g.append("text").attr("text-anchor", "middle").attr("dy", "1.3em")
-  .style("font-size", "${fontSize}px").style("fill", "${TEXT_DIM}").text("${key.replace(/"/g, '\\"')} total");` : ""}
+  .style("font-size", "${fontSize}px").style("fill", "${TEXT_DIM}").text(measureName(${JSON.stringify(key)}) + " total");` : ""}
 
 ${showTooltip ? `
 paths
@@ -88,10 +88,9 @@ paths
     d3.select(this).transition().duration(120).attr("d", arcHover);
     paths.filter(function() { return this !== event.currentTarget; }).attr("opacity", 0.25);
     const pct = ((d.data.v / total) * 100).toFixed(1);
-    const suffix = d.data.__other ? "<br/><span style=\\"color:${TEXT_DIM}\\">smallest categories, grouped</span>" : "";
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${d.data.name}</div><span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(d.data.v)}</span> <span style="color:${TEXT_DIM}">(\${pct}%)</span>\${suffix}\`, event);
+    showTip({ title: d.data.name, rows: [{ label: measureName(key), value: d.data.v }, { label: "Share", value: pct + "%" }], note: d.data.__other ? "The smallest categories, grouped" : undefined }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function(event, d) {
     if (selectedName !== d.data.name) d3.select(this).transition().duration(120).attr("d", arcGen);
     paths.attr("opacity", d2 => !selectedName || d2.data.name === selectedName ? (d2.data.__other ? ${op} * 0.7 : ${op}) : 0.25);
@@ -186,6 +185,6 @@ window.addEventListener("message", function(e) {
   }
 });
 
-svg_.attr("role", "img").attr("aria-label", \`Donut chart of ${key} across \${slices.length} categories, total \${total}\`);
+svg_.attr("role", "img").attr("aria-label", \`Donut chart of \${measureName(${JSON.stringify(key)})} across \${slices.length} categories, total \${total}\`);
 `.trim();
 }

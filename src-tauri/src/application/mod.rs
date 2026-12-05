@@ -3,3 +3,5 @@
 
 pub mod commands;
 pub mod jobs;
+pub mod picked_paths;
+pub mod portable_cli;

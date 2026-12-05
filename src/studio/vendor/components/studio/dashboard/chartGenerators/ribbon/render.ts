@@ -1,4 +1,4 @@
-import { paletteSnippet, fmtSnippet, tooltipDiv, titleSnippet, TEXT_DIM, TEXT_BRIGHT, BORDER } from "../shared/theme";
+import { paletteSnippet, fmtSnippet, chartTextSnippet, titleSnippet, TEXT_DIM } from "../shared/theme";
 import type { ChartDataRow } from "../types";
 import type { RibbonChartConfig } from "./types";
 
@@ -13,7 +13,7 @@ export function buildRibbonCode(data: ChartDataRow[], cfg: RibbonChartConfig): s
   return `
 ${paletteSnippet(cfg.palette)}
 ${fmtSnippet}
-${showTooltip ? tooltipDiv : "const showTip=()=>{}; const hideTip=()=>{}; const tip={style:()=>tip};"}
+${chartTextSnippet(showTooltip, cfg.measureLabels)}
 
 const data = ${JSON.stringify(data)};
 const key = ${JSON.stringify(key)};
@@ -64,9 +64,9 @@ for (let i = 0; i < nodes.length - 1; i++) {
       d3.select(this).attr("opacity", 0.9);
       ${showTooltip ? `
       const pct = d.from.v > 0 ? ((d.to.v / d.from.v) * 100).toFixed(0) : "0";
-      showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${d.from.name} → \${d.to.name}</div><span style="color:${TEXT_DIM}">\${d.from.name}</span>: \${fmt(d.from.v)}<br/><span style="color:${TEXT_DIM}">\${d.to.name}</span>: \${fmt(d.to.v)} <span style="color:${TEXT_DIM}">(\${pct}%)</span>\`, event);` : ""}
+      showTip({ title: d.from.name + " → " + d.to.name, rows: [{ label: d.from.name, value: d.from.v }, { label: d.to.name, value: fmt(d.to.v) + " (" + pct + "%)" }] }, event);` : ""}
     })
-    .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+    .on("mousemove", event => placeTip(event))
     .on("mouseout", function() { d3.select(this).attr("opacity", ${op} * 0.55); hideTip(); });
 }
 
@@ -93,9 +93,9 @@ nodeG.append("text")
 ${showTooltip ? `
 nodeG
   .on("mouseover", function(event, n) {
-    showTip(\`<div style="font-weight:600;color:${TEXT_BRIGHT}">\${n.name}</div>\${fmt(n.v)}\`, event);
+    showTip({ title: n.name, rows: [{ label: measureName(key), value: n.v }] }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", hideTip);` : ""}
 
 window.addEventListener("message", function(e) {

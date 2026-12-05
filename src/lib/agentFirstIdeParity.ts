@@ -120,12 +120,12 @@ export const AGENT_FIRST_IDE_FEATURES: AgentFirstIdeFeature[] = [
         dlwayPath: 'streaming_tool_executor.rs, ai_engine.rs',
     },
     {
-        id: 'pytorch-ml-studio',
-        name: 'PyTorch ML Studio',
-        description: 'Datasets, Optuna HPO, remote SSH workers, Netron ONNX, TorchStudio-class',
+        id: 'model-builder',
+        name: 'Model Builder (Studio)',
+        description: 'Design a model on a canvas, check its GPU memory, train with PyTorch on your GPU, export ONNX',
         tier: 'dlway-advantage',
-        sources: ['pytorch.org', 'torchstudio.ai'],
-        dlwayPath: 'ml_studio.rs, PyTorchStudioPanel.tsx, scripts/ml/',
+        sources: ['pytorch.org'],
+        dlwayPath: 'studio/desktop/overrides/lib/desktop/training/, domain/pyenv/',
     },
     {
         id: 'hermes-gateway',

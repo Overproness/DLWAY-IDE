@@ -20,11 +20,11 @@ Once the Studio modules are in, several things the IDE built on its own overlap 
 
 ## 2. Catalog and UI changes
 
-- [ ] **X-1** `catalog/dlway-modules.json`: drop `ml-training-ui`; rename `pytorch-studio`, `mlops-pipelines` and `mlflow-tracker` as above; add a category "DLWAY Studio" listing the built-in Studio modules as non-installable entries (they ship with the app) so the catalog explains what is built in versus optional. Bump the catalog version; extend `module_registry.rs`'s migration and its catalog test.
-- [ ] **X-2** `ActivityBar.tsx`: remove the PyTorch Studio icon; the DLWAY icon (02 H-13) is the single entry for ML work.
+- [x] **X-1** (4 Dec, except the "DLWAY Studio" category of built-in entries, which the catalog's `kind` values cannot express yet) `catalog/dlway-modules.json`: drop `ml-training-ui`; rename `pytorch-studio`, `mlops-pipelines` and `mlflow-tracker` as above; add a category "DLWAY Studio" listing the built-in Studio modules as non-installable entries (they ship with the app) so the catalog explains what is built in versus optional. Bump the catalog version; extend `module_registry.rs`'s migration and its catalog test.
+- [x] **X-2** (4 Dec; "DLWAY: Open Python Training Studio" in the palette opens it) `ActivityBar.tsx`: remove the PyTorch Studio icon; the DLWAY icon (02 H-13) is the single entry for ML work.
 - [ ] **X-3** Deep links: `dlway://open` handler (`commands/portable.rs` `portable_take_link`, the frontend that consumes it) routes to project binding + Runs tab.
-- [ ] **X-4** Retire `ml-training-ui`: check no other module imports it (on 2026-12-01 only its own layers do), remove it from `MODULE_PANELS` (`src/components/modules/modulePanels.tsx`), remove its commands from `lib.rs`; keep the files until after the MVS demo, then delete.
-- [ ] **X-5** Update `PROJECT_GUIDE.md`, `RUN_GUIDE.md` and `catalog/MODULE_SOURCES.md` to describe the Studio modules and the add-ons.
+- [x] **X-4** (4 Dec: out of the catalog (version 6), uninstalled by the registry migration (version 3, test `retired_modules_are_uninstalled_and_left_out_of_the_catalog`), out of `MODULE_PANELS`; files and Rust commands kept) Retire `ml-training-ui`: check no other module imports it (on 2026-12-01 only its own layers do), remove it from `MODULE_PANELS` (`src/components/modules/modulePanels.tsx`), remove its commands from `lib.rs`; keep the files until after the MVS demo, then delete.
+- [x] **X-5** (4 Dec) Update `PROJECT_GUIDE.md`, `RUN_GUIDE.md` and `catalog/MODULE_SOURCES.md` to describe the Studio modules and the add-ons.
 
 ## 3. Acceptance
 

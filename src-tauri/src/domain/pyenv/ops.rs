@@ -467,7 +467,64 @@ pub async fn torch_index(mode: &str) -> Result<(String, bool), String> {
     }
 }
 
+/// PyTorch's ROCm indexes for Linux, newest first (the first one the server has is used).
+const TORCH_ROCM_TAGS: &[&str] = &["rocm7.2", "rocm7.1", "rocm7.0", "rocm6.4", "rocm6.3", "rocm6.2"];
+
+/// AMD's ROCm build of PyTorch for Windows (Radeon RX 7000/9000 and Ryzen AI; Python 3.12 only), as AMD's guide installs
+/// it: the ROCm SDK wheels, then torch, torchvision and torchaudio built against them.
+/// https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/install/installrad/windows/install-pytorch.html
+const ROCM_WINDOWS: &str = "https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1";
+const ROCM_WINDOWS_SDK: &[&str] = &[
+    "rocm_sdk_core-7.2.1-py3-none-win_amd64.whl",
+    "rocm_sdk_devel-7.2.1-py3-none-win_amd64.whl",
+    "rocm_sdk_libraries_custom-7.2.1-py3-none-win_amd64.whl",
+    "rocm-7.2.1.tar.gz",
+];
+const ROCM_WINDOWS_TORCH: &[&str] = &[
+    "torch-2.9.1%2Brocm7.2.1-cp312-cp312-win_amd64.whl",
+    "torchaudio-2.9.1%2Brocm7.2.1-cp312-cp312-win_amd64.whl",
+    "torchvision-0.24.1%2Brocm7.2.1-cp312-cp312-win_amd64.whl",
+];
+
+/// PyTorch for an AMD GPU (ROCm): AMD's Windows wheels, or PyTorch's ROCm index on Linux.
+async fn install_torch_rocm(ctx: &Ctx, env: &Env) -> Result<(), String> {
+    if cfg!(target_os = "macos") {
+        return Err("PyTorch has no ROCm build for macOS; it uses the GPU through Metal (MPS) in the ordinary build.".to_string());
+    }
+    let uv = ensure_uv(ctx).await?;
+    if cfg!(windows) {
+        let version = probe_version(&env.python).unwrap_or_default();
+        if !version.starts_with("3.12.") {
+            return Err(format!(
+                "AMD's ROCm build of PyTorch for Windows needs Python 3.12, and this environment has {}. Create a Python 3.12 environment (Python view, New environment) and install it there.",
+                if version.is_empty() { "another version".to_string() } else { format!("Python {version}") }
+            ));
+        }
+        for (what, files) in [("the ROCm SDK", ROCM_WINDOWS_SDK), ("PyTorch for ROCm", ROCM_WINDOWS_TORCH)] {
+            ctx.status(&format!("Installing {what} from AMD (repo.radeon.com)"));
+            let urls: Vec<String> = files.iter().map(|f| format!("{ROCM_WINDOWS}/{f}")).collect();
+            let output = run(ctx, pip_command(ctx, &uv, env, &["install"], &urls), true).await?;
+            if output.code != Some(0) {
+                return Err(failure(&format!("Installing {what}"), &output));
+            }
+        }
+        return Ok(());
+    }
+    for tag in TORCH_ROCM_TAGS {
+        let index = format!("https://download.pytorch.org/whl/{tag}");
+        if index_exists(&format!("{index}/torch/")).await {
+            ctx.status(&format!("Installing PyTorch for ROCm ({tag})"));
+            return install_packages(ctx, env, &["torch".to_string(), "torchvision".to_string()], Some(&index)).await;
+        }
+    }
+    Err("PyTorch's ROCm builds could not be reached. Check the connection, or install PyTorch for ROCm by hand (pytorch.org).".to_string())
+}
+
 pub async fn install_torch(ctx: &Ctx, env: &Env, mode: &str) -> Result<bool, String> {
+    if mode == "rocm" {
+        install_torch_rocm(ctx, env).await?;
+        return Ok(true);
+    }
     let (index, cuda) = torch_index(mode).await?;
     ctx.status(if cuda { "Installing PyTorch with CUDA (no CUDA toolkit is needed, only the NVIDIA driver)" } else { "Installing PyTorch (CPU)" });
     install_packages(ctx, env, &["torch".to_string(), "torchvision".to_string()], Some(&index)).await?;

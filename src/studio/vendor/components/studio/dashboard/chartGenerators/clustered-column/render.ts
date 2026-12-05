@@ -1,6 +1,6 @@
 import { cartesianFrameSnippet, legendSnippet, bandPaddingFromBarSize } from "../shared/cartesian";
 import { applySortOrder } from "../shared/dataOps";
-import { TEXT_BRIGHT, TEXT_DIM, BORDER, crossFilterEmitSnippet } from "../shared/theme";
+import { TEXT_BRIGHT, TEXT_DIM, crossFilterEmitSnippet } from "../shared/theme";
 import type { ChartDataRow } from "../types";
 import type { ClusteredColumnChartConfig } from "./types";
 
@@ -23,6 +23,7 @@ export function buildClusteredColumnCode(data: ChartDataRow[], cfg: ClusteredCol
   const valueDomain: [number, number] = [vMin, vMax + pad];
 
   const frame = cartesianFrameSnippet(data, keys, cfg.palette, {
+    measureLabels: cfg.measureLabels,
     orientation: "vertical",
     catScaleType: "band",
     bandPadding: bandPaddingFromBarSize(cfg.barSize),
@@ -72,9 +73,9 @@ bars
   .on("mouseover", function(event, f) {
     d3.select(this).attr("opacity", 1).attr("stroke", "${TEXT_BRIGHT}").attr("stroke-width", 1);
     bars.filter(function() { return this !== event.currentTarget; }).attr("opacity", 0.2);
-    showTip(\`<div style="font-weight:600;margin-bottom:4px;color:${TEXT_BRIGHT};border-bottom:1px solid ${BORDER};padding-bottom:4px">\${f.cat}</div><span style="color:${TEXT_DIM}">\${f.key}</span>: <span style="color:${TEXT_BRIGHT};font-weight:600">\${fmt(f.v)}</span>\`, event);
+    showTip({ title: f.cat, rows: [{ label: measureName(f.key), value: f.v, color: COLORS[f.i % COLORS.length], swatch: "square" }] }, event);
   })
-  .on("mousemove", event => tip.style("left", (event.clientX + 14) + "px").style("top", (event.clientY - 32) + "px"))
+  .on("mousemove", event => placeTip(event))
   .on("mouseout", function() {
     bars.attr("opacity", ${op}).attr("stroke", "none");
     hideTip();
@@ -116,7 +117,7 @@ window.addEventListener("message", function(e) {
   if (e.data === "export-csv") {
     const headers = ["name", ...keys];
     const rows = data.map(d => headers.map(h => d[h] ?? '').join(","));
-    navigator.clipboard.writeText([headers.join(","), ...rows].join("\\n")).catch(() => {});
+    navigator.clipboard.writeText([headers.map(csvName).join(","), ...rows].join("\\n")).catch(() => {});
   }
 });
 

@@ -49,7 +49,7 @@ interface PythonState {
     install: (specs: string[], indexUrl?: string) => Promise<boolean>;
     uninstall: (names: string[]) => Promise<boolean>;
     installRequirements: (file: string) => Promise<boolean>;
-    installTorch: (mode: 'auto' | 'cuda' | 'cpu') => Promise<boolean>;
+    installTorch: (mode: 'auto' | 'cuda' | 'cpu' | 'rocm') => Promise<boolean>;
     checkUpdates: () => Promise<void>;
     loadBuilds: () => Promise<void>;
     cancel: () => void;
@@ -195,7 +195,7 @@ export const usePythonStore = create<PythonState>((set, get) => {
 
         installTorch: async (mode) => {
             const { root } = get();
-            const ok = await job('Installing PyTorch', 'torch', (jobId) => pyenv.installTorch(jobId, { root }, mode).then(() => true));
+            const ok = await job(mode === 'rocm' ? 'Installing PyTorch for AMD (ROCm)' : 'Installing PyTorch', 'torch', (jobId) => pyenv.installTorch(jobId, { root }, mode).then(() => true));
             if (ok) await get().refreshPackages();
             return !!ok;
         },

@@ -411,7 +411,7 @@ export function useBuilderGraph({ dataset, runtimeTarget, onGenerateCode, runLoc
   const shapeReport = useMemo<ShapeReport>(() => inferGraphShapes(graph, shapeContextFor(dataset, graph.nodes)), [graph, dataset]);
 
   const problems = useMemo<GraphProblem[]>(() => {
-    const found = validateGraph(graph, dataset, { dimension: headDimension, encoder: support === undefined ? undefined : support ? { usable: support.usable, reason: support.reason, kind: support.kind } : null }, shapeReport);
+    const found = validateGraph(graph, dataset, { dimension: headDimension, encoder: support === undefined ? undefined : support ? { usable: support.usable, reason: support.reason, kind: support.kind } : null }, shapeReport, runtimeTarget);
     // A Hugging Face graph says what is wrong itself, in the list below.
     if (code && !code.ok && (!hubGraph || (headGraph && encoderRef))) found.unshift({ id: "codegen", severity: "error", message: `Training code cannot be generated: ${code.error}` });
     for (const [index, warning] of (estimate?.warnings ?? []).entries()) found.push({ id: `resource:${index}`, severity: "warning", message: warning });
