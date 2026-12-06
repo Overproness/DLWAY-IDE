@@ -5,7 +5,7 @@
 // not, so schedules fire on time and file-arrival pipelines start within a second or two.
 //
 // Until this scheduler runs (no Studio module opened since DLWAY started), Rust runs the pipelines that have a native
-// plan on their schedule itself (docs/native-port/17 step J5). Each pass first tells Rust it runs (`pipelines_frame`),
+// plan on their schedule itself (docs/mvs/decisions.md D-26). Each pass first tells Rust it runs (`pipelines_frame`),
 // waits for a plan Rust is running, and adopts what Rust ran (nativeSchedule.ts), so a time is never run twice.
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -52,11 +52,17 @@ export async function startNativePipelineScheduler(): Promise<() => void> {
             const folder = currentFolder();
             const projectId = getActiveProjectId();
             if (folder && projectId) {
-                const adopted = await (await import('./nativeSchedule')).adoptNativeRuns(folder, projectId).catch((error) => {
+                const adoption = await import('./nativeSchedule');
+                const adopted = await adoption.adoptNativeRuns(folder, projectId).catch((error) => {
                     console.warn('[pipelines] what ran without the Studio was not taken over:', error);
                     return 0;
                 });
                 if (adopted > 0) console.info(`[pipelines] took over ${adopted} schedule(s) run without the Studio.`);
+                const files = await adoption.adoptNativeFiles(folder, projectId).catch((error) => {
+                    console.warn('[pipelines] the files seen without the Studio were not taken over:', error);
+                    return 0;
+                });
+                if (files > 0) console.info(`[pipelines] took over what ${files} file trigger(s) saw without the Studio.`);
             }
             await import('@/lib/pipelines/adapters');
             const result = await scheduler.schedulerTick(deps);

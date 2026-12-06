@@ -1,15 +1,25 @@
 import type { Transform, DataFrame, TransformResult, CellValue, SortKey } from "../../types";
 import { registerTransform } from "../../registry";
+import { compareKeyed, sortKey } from "../../../../text/compareText";
 
 interface Params { columns: SortKey[]; }
 type State = object;
 
-function compareValues(a: CellValue, b: CellValue): number {
+/** A sort column's values, with the lower-case key of each text worked out the first time it is compared (once for each row, not at every comparison). */
+interface KeyValues {
+  values: CellValue[];
+  keys: (string | undefined)[];
+}
+
+/** Numbers by size; anything else as text, ignoring case first and then exactly, by code point (lib/text/compareText.ts: the same order SQL and pandas give). A null comes first. */
+function compareValues(column: KeyValues, ia: number, ib: number): number {
+  const a = column.values[ia];
+  const b = column.values[ib];
   if (a == null && b == null) return 0;
   if (a == null) return -1;
   if (b == null) return 1;
   if (typeof a === "number" && typeof b === "number") return a - b;
-  return String(a).localeCompare(String(b));
+  return compareKeyed((column.keys[ia] ??= sortKey(String(a))), String(a), (column.keys[ib] ??= sortKey(String(b))), String(b));
 }
 
 /** The place of a value in a custom order, or Infinity when it is not in the list. */
@@ -45,7 +55,7 @@ const sortRows: Transform<Params, State> = {
 
   transform(df: DataFrame, params: Params): TransformResult {
     const keys = params.columns ?? [];
-    const colByName = new Map(df.columns.map((c) => [c.name, c]));
+    const colByName = new Map(df.columns.map((c) => [c.name, { values: c.values, keys: new Array<string | undefined>(c.values.length) }]));
     const indices = Array.from({ length: df.rowCount }, (_, i) => i);
     indices.sort((ia, ib) => {
       for (const key of keys) {
@@ -60,7 +70,7 @@ const sortRows: Transform<Params, State> = {
           const rb = rankIn(key.order, b);
           if (ra !== rb) cmp = ra === Infinity ? 1 : rb === Infinity ? -1 : ra - rb;
         }
-        if (cmp === 0) cmp = compareValues(a, b);
+        if (cmp === 0) cmp = compareValues(col, ia, ib);
         if (cmp !== 0) return key.direction === "desc" ? -cmp : cmp;
       }
       return 0;

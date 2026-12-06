@@ -1,5 +1,5 @@
 {
- "fixtureCsv": "id,name,city,amount,qty,flag,note,code\n1,Alice,Lahore,10.5,3,true,  hello ,A-1\n2,bob,lahore,,5,false,world,B-2\n3,Çelik,Karachi,7.25,,true,,C-3\n4,Alice,Lahore,10.5,3,true,  hello ,A-1\n5,Dana,Islamabad,-2,0,false,x,D-4\n6,,Karachi,100,7,,Ünïcode text,E-5\n7,eve,KARACHI,0.1,2,true,\"comma, inside\",F-6\n8,Frank,Lahore,3.333333,1,false,end ,G-7\n",
+ "fixtureCsv": "id,name,city,amount,qty,flag,note,code\n1,Alice,Lahore,10.5,3,true,  hello ,A-1\n2,bob,lahore,,5,false,world,B-2\n3,Çelik,Karachi,7.25,,true,,C-3\n4,Alice,Lahore,10.5,3,true,  hello ,A-1\n5,Dana,Islamabad,-2,0,false,x,D-4\n6,,Karachi,100,7,,Ünïcode text,E-5\n7,eve,KARACHI,0.1,2,true,\"comma, inside\",F-6\n8,Frank,Lahore,3.333333,1,false,end ,G-7\n9,İstanbul,Zurich,1,1,true,x,H-8\n10,istanbul,zurich,2,2,false,Z10,I-9\n11,Éclair,Eclair,3,3,true,z9,J-10\n12,zebra,Z10,4,4,false,a b,K-11\n13,Zebra,z9,5,5,true,A  B,L-12\n",
  "cases": [
   {
    "name": "keep two columns",
@@ -43,6 +43,26 @@
      [
       "Frank",
       "3.333333"
+     ],
+     [
+      "İstanbul",
+      "1"
+     ],
+     [
+      "istanbul",
+      "2"
+     ],
+     [
+      "Éclair",
+      "3"
+     ],
+     [
+      "zebra",
+      "4"
+     ],
+     [
+      "Zebra",
+      "5"
      ]
     ]
    },
@@ -83,6 +103,26 @@
      [
       "Frank",
       "3.333333"
+     ],
+     [
+      "İstanbul",
+      "1"
+     ],
+     [
+      "istanbul",
+      "2"
+     ],
+     [
+      "Éclair",
+      "3"
+     ],
+     [
+      "zebra",
+      "4"
+     ],
+     [
+      "Zebra",
+      "5"
      ]
     ]
    },
@@ -175,6 +215,51 @@
       "1",
       "false",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "L-12"
      ]
     ]
    },
@@ -260,6 +345,51 @@
       "1",
       "false",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "L-12"
      ]
     ]
    },
@@ -361,6 +491,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -455,6 +635,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -556,6 +786,56 @@
       "1",
       "false",
       "end "
+     ],
+     [
+      "H-8",
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x"
+     ],
+     [
+      "I-9",
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10"
+     ],
+     [
+      "J-10",
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9"
+     ],
+     [
+      "K-11",
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b"
+     ],
+     [
+      "L-12",
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B"
      ]
     ]
    },
@@ -650,6 +930,56 @@
       "1",
       "false",
       "end "
+     ],
+     [
+      "H-8",
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x"
+     ],
+     [
+      "I-9",
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10"
+     ],
+     [
+      "J-10",
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9"
+     ],
+     [
+      "K-11",
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b"
+     ],
+     [
+      "L-12",
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B"
      ]
     ]
    },
@@ -961,6 +1291,26 @@
       null,
       "Ünïcode text",
       "E-5"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -1015,6 +1365,26 @@
       null,
       "Ünïcode text",
       "E-5"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -1158,7 +1528,7 @@
   {
    "name": "sort descending",
    "step": "sort-rows",
-   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) ORDER BY \"amount\" DESC NULLS LAST",
+   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) ORDER BY (CASE WHEN typeof(\"amount\") = 'VARCHAR' THEN lower(CAST(\"amount\" AS VARCHAR)) END) DESC NULLS LAST, \"amount\" DESC NULLS LAST",
    "ordered": true,
    "expected": {
     "columns": [
@@ -1213,6 +1583,26 @@
       "C-3"
      ],
      [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
       "8",
       "Frank",
       "Lahore",
@@ -1221,6 +1611,36 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
      ],
      [
       "7",
@@ -1307,6 +1727,26 @@
       "C-3"
      ],
      [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
       "8",
       "Frank",
       "Lahore",
@@ -1315,6 +1755,36 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
      ],
      [
       "7",
@@ -1353,7 +1823,7 @@
   {
    "name": "sort by two keys",
    "step": "sort-rows",
-   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) ORDER BY \"city\" ASC NULLS FIRST, \"id\" DESC NULLS LAST",
+   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) ORDER BY (CASE WHEN typeof(\"city\") = 'VARCHAR' THEN lower(CAST(\"city\" AS VARCHAR)) END) ASC NULLS FIRST, \"city\" ASC NULLS FIRST, (CASE WHEN typeof(\"id\") = 'VARCHAR' THEN lower(CAST(\"id\" AS VARCHAR)) END) DESC NULLS LAST, \"id\" DESC NULLS LAST",
    "ordered": true,
    "expected": {
     "columns": [
@@ -1368,6 +1838,16 @@
     ],
     "rows": [
      [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
       "5",
       "Dana",
       "Islamabad",
@@ -1376,6 +1856,16 @@
       "false",
       "x",
       "D-4"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
      ],
      [
       "6",
@@ -1396,26 +1886,6 @@
       "true",
       null,
       "C-3"
-     ],
-     [
-      "7",
-      "eve",
-      "KARACHI",
-      "0.1",
-      "2",
-      "true",
-      "comma, inside",
-      "F-6"
-     ],
-     [
-      "2",
-      "bob",
-      "lahore",
-      null,
-      "5",
-      "false",
-      "world",
-      "B-2"
      ],
      [
       "8",
@@ -1446,6 +1916,56 @@
       "true",
       "  hello ",
       "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
      ]
     ]
    },
@@ -1462,6 +1982,16 @@
     ],
     "rows": [
      [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
       "5",
       "Dana",
       "Islamabad",
@@ -1540,10 +2070,50 @@
       "false",
       "world",
       "B-2"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
      ]
     ]
    },
-   "wasmMatches": false
+   "wasmMatches": true
   },
   {
    "name": "drop rows missing any",
@@ -1621,6 +2191,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -1695,6 +2315,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -1786,6 +2456,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -1870,6 +2590,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -1971,6 +2741,56 @@
       "false",
       "end",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -2065,6 +2885,56 @@
       "false",
       "end",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -2166,6 +3036,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -2260,6 +3180,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -2361,6 +3331,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İSTANBUL",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "ISTANBUL",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "ÉCLAIR",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "ZEBRA",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "ZEBRA",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -2455,6 +3475,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İSTANBUL",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "ISTANBUL",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "ÉCLAIR",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "ZEBRA",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "ZEBRA",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -2556,6 +3626,56 @@
       "false",
       "end ",
       null
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      null
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      null
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      null
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      null
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      null
      ]
     ]
    },
@@ -2649,6 +3769,56 @@
       "1",
       "false",
       "end ",
+      null
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      null
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      null
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      null
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      null
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
       null
      ]
     ]
@@ -2751,6 +3921,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -2845,6 +4065,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -2936,6 +4206,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -3020,6 +4340,1713 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "sort names, then number",
+   "step": "sort-rows",
+   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) ORDER BY (CASE WHEN typeof(\"name\") = 'VARCHAR' THEN lower(CAST(\"name\" AS VARCHAR)) END) ASC NULLS FIRST, \"name\" ASC NULLS FIRST, (CASE WHEN typeof(\"id\") = 'VARCHAR' THEN lower(CAST(\"id\" AS VARCHAR)) END) ASC NULLS FIRST, \"id\" ASC NULLS FIRST",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ],
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "sort names descending, then number",
+   "step": "sort-rows",
+   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) ORDER BY (CASE WHEN typeof(\"name\") = 'VARCHAR' THEN lower(CAST(\"name\" AS VARCHAR)) END) DESC NULLS LAST, \"name\" DESC NULLS LAST, (CASE WHEN typeof(\"id\") = 'VARCHAR' THEN lower(CAST(\"id\" AS VARCHAR)) END) ASC NULLS FIRST, \"id\" ASC NULLS FIRST",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "sort notes with digits and spaces",
+   "step": "sort-rows",
+   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) ORDER BY (CASE WHEN typeof(\"note\") = 'VARCHAR' THEN lower(CAST(\"note\" AS VARCHAR)) END) ASC NULLS FIRST, \"note\" ASC NULLS FIRST, (CASE WHEN typeof(\"id\") = 'VARCHAR' THEN lower(CAST(\"id\" AS VARCHAR)) END) ASC NULLS FIRST, \"id\" ASC NULLS FIRST",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ],
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "sort a number, then names",
+   "step": "sort-rows",
+   "sql": "SELECT * FROM (SELECT * FROM read_csv_auto('{fixture}')) ORDER BY (CASE WHEN typeof(\"amount\") = 'VARCHAR' THEN lower(CAST(\"amount\" AS VARCHAR)) END) ASC NULLS FIRST, \"amount\" ASC NULLS FIRST, (CASE WHEN typeof(\"name\") = 'VARCHAR' THEN lower(CAST(\"name\" AS VARCHAR)) END) DESC NULLS LAST, \"name\" DESC NULLS LAST, (CASE WHEN typeof(\"id\") = 'VARCHAR' THEN lower(CAST(\"id\" AS VARCHAR)) END) ASC NULLS FIRST, \"id\" ASC NULLS FIRST",
+   "ordered": true,
+   "expected": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "id",
+     "name",
+     "city",
+     "amount",
+     "qty",
+     "flag",
+     "note",
+     "code"
+    ],
+    "rows": [
+     [
+      "2",
+      "bob",
+      "lahore",
+      null,
+      "5",
+      "false",
+      "world",
+      "B-2"
+     ],
+     [
+      "5",
+      "Dana",
+      "Islamabad",
+      "-2",
+      "0",
+      "false",
+      "x",
+      "D-4"
+     ],
+     [
+      "7",
+      "eve",
+      "KARACHI",
+      "0.1",
+      "2",
+      "true",
+      "comma, inside",
+      "F-6"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "8",
+      "Frank",
+      "Lahore",
+      "3.333333",
+      "1",
+      "false",
+      "end ",
+      "G-7"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
+     ],
+     [
+      "3",
+      "Çelik",
+      "Karachi",
+      "7.25",
+      null,
+      "true",
+      null,
+      "C-3"
+     ],
+     [
+      "1",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "4",
+      "Alice",
+      "Lahore",
+      "10.5",
+      "3",
+      "true",
+      "  hello ",
+      "A-1"
+     ],
+     [
+      "6",
+      null,
+      "Karachi",
+      "100",
+      "7",
+      null,
+      "Ünïcode text",
+      "E-5"
+     ]
+    ]
+   },
+   "wasmMatches": true
+  },
+  {
+   "name": "every calculation by city, with a group of empty cells",
+   "step": "aggregate-group-by",
+   "sql": "SELECT \"city\", count(\"amount\") AS \"a_count\", count(*) AS \"a_count_all\", count(*) - count(\"amount\") AS \"a_count_null\", count(DISTINCT \"amount\") AS \"a_count_distinct\", COALESCE(sum(\"amount\"), 0) AS \"a_sum\", avg(\"amount\") AS \"a_avg\", min(\"amount\") AS \"a_min\", max(\"amount\") AS \"a_max\", median(\"amount\") AS \"a_median\", COALESCE(stddev_samp(\"amount\"), 0) AS \"a_std_dev\", stddev_pop(\"amount\") AS \"a_std_dev_pop\", var_samp(\"amount\") AS \"a_var\", var_pop(\"amount\") AS \"a_var_pop\", product(\"amount\") AS \"a_product\", (max(\"amount\") - min(\"amount\")) AS \"a_range\", first(\"amount\") FILTER (WHERE \"amount\" IS NOT NULL) AS \"a_first\", last(\"amount\") FILTER (WHERE \"amount\" IS NOT NULL) AS \"a_last\", quantile_cont(\"amount\", 0.5) AS \"a_percentile\" FROM (SELECT * FROM read_csv_auto('{fixture}')) GROUP BY \"city\"",
+   "ordered": false,
+   "expected": {
+    "columns": [
+     "city",
+     "a_count",
+     "a_count_all",
+     "a_count_null",
+     "a_count_distinct",
+     "a_sum",
+     "a_avg",
+     "a_min",
+     "a_max",
+     "a_median",
+     "a_std_dev",
+     "a_std_dev_pop",
+     "a_var",
+     "a_var_pop",
+     "a_product",
+     "a_range",
+     "a_first",
+     "a_last",
+     "a_percentile"
+    ],
+    "rows": [
+     [
+      "Lahore",
+      "3",
+      "3",
+      "0",
+      "2",
+      "24.333333",
+      "8.111111",
+      "3.333333",
+      "10.5",
+      "10.5",
+      "4.137677121642408",
+      "3.378399222803901",
+      "17.120371962963002",
+      "11.413581308642001",
+      "367.49996325",
+      "7.166667",
+      "10.5",
+      "3.333333",
+      "10.5"
+     ],
+     [
+      "lahore",
+      "0",
+      "1",
+      "1",
+      "0",
+      "0",
+      null,
+      null,
+      null,
+      null,
+      "0",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      "Karachi",
+      "2",
+      "2",
+      "0",
+      "2",
+      "107.25",
+      "53.625",
+      "7.25",
+      "100",
+      "53.625",
+      "65.58415395505229",
+      "46.375",
+      "4301.28125",
+      "2150.640625",
+      "725",
+      "92.75",
+      "7.25",
+      "100",
+      "53.625"
+     ],
+     [
+      "Islamabad",
+      "1",
+      "1",
+      "0",
+      "1",
+      "-2",
+      "-2",
+      "-2",
+      "-2",
+      "-2",
+      "0",
+      "0",
+      null,
+      "0",
+      "-2",
+      "0",
+      "-2",
+      "-2",
+      "-2"
+     ],
+     [
+      "KARACHI",
+      "1",
+      "1",
+      "0",
+      "1",
+      "0.1",
+      "0.1",
+      "0.1",
+      "0.1",
+      "0.1",
+      "0",
+      "0",
+      null,
+      "0",
+      "0.1",
+      "0",
+      "0.1",
+      "0.1",
+      "0.1"
+     ],
+     [
+      "Zurich",
+      "1",
+      "1",
+      "0",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "0",
+      "0",
+      null,
+      "0",
+      "1",
+      "0",
+      "1",
+      "1",
+      "1"
+     ],
+     [
+      "zurich",
+      "1",
+      "1",
+      "0",
+      "1",
+      "2",
+      "2",
+      "2",
+      "2",
+      "2",
+      "0",
+      "0",
+      null,
+      "0",
+      "2",
+      "0",
+      "2",
+      "2",
+      "2"
+     ],
+     [
+      "Eclair",
+      "1",
+      "1",
+      "0",
+      "1",
+      "3",
+      "3",
+      "3",
+      "3",
+      "3",
+      "0",
+      "0",
+      null,
+      "0",
+      "3",
+      "0",
+      "3",
+      "3",
+      "3"
+     ],
+     [
+      "Z10",
+      "1",
+      "1",
+      "0",
+      "1",
+      "4",
+      "4",
+      "4",
+      "4",
+      "4",
+      "0",
+      "0",
+      null,
+      "0",
+      "4",
+      "0",
+      "4",
+      "4",
+      "4"
+     ],
+     [
+      "z9",
+      "1",
+      "1",
+      "0",
+      "1",
+      "5",
+      "5",
+      "5",
+      "5",
+      "5",
+      "0",
+      "0",
+      null,
+      "0",
+      "5",
+      "0",
+      "5",
+      "5",
+      "5"
+     ]
+    ]
+   },
+   "wasm": {
+    "columns": [
+     "city",
+     "a_count",
+     "a_count_all",
+     "a_count_null",
+     "a_count_distinct",
+     "a_sum",
+     "a_avg",
+     "a_min",
+     "a_max",
+     "a_median",
+     "a_std_dev",
+     "a_std_dev_pop",
+     "a_var",
+     "a_var_pop",
+     "a_product",
+     "a_range",
+     "a_first",
+     "a_last",
+     "a_percentile"
+    ],
+    "rows": [
+     [
+      "Lahore",
+      "3",
+      "3",
+      "0",
+      "2",
+      "24.333333",
+      "8.111111",
+      "3.333333",
+      "10.5",
+      "10.5",
+      "4.137677121642407",
+      "3.3783992228039006",
+      "17.120371962963",
+      "11.413581308642",
+      "367.49996325",
+      "7.166667",
+      "10.5",
+      "3.333333",
+      "10.5"
+     ],
+     [
+      "lahore",
+      "0",
+      "1",
+      "1",
+      "0",
+      "0",
+      null,
+      null,
+      null,
+      null,
+      "0",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      "Karachi",
+      "2",
+      "2",
+      "0",
+      "2",
+      "107.25",
+      "53.625",
+      "7.25",
+      "100",
+      "53.625",
+      "65.58415395505229",
+      "46.375",
+      "4301.28125",
+      "2150.640625",
+      "725",
+      "92.75",
+      "7.25",
+      "100",
+      "53.625"
+     ],
+     [
+      "Islamabad",
+      "1",
+      "1",
+      "0",
+      "1",
+      "-2",
+      "-2",
+      "-2",
+      "-2",
+      "-2",
+      "0",
+      "0",
+      null,
+      "0",
+      "-2",
+      "0",
+      "-2",
+      "-2",
+      "-2"
+     ],
+     [
+      "KARACHI",
+      "1",
+      "1",
+      "0",
+      "1",
+      "0.1",
+      "0.1",
+      "0.1",
+      "0.1",
+      "0.1",
+      "0",
+      "0",
+      null,
+      "0",
+      "0.1",
+      "0",
+      "0.1",
+      "0.1",
+      "0.1"
+     ],
+     [
+      "Zurich",
+      "1",
+      "1",
+      "0",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "0",
+      "0",
+      null,
+      "0",
+      "1",
+      "0",
+      "1",
+      "1",
+      "1"
+     ],
+     [
+      "zurich",
+      "1",
+      "1",
+      "0",
+      "1",
+      "2",
+      "2",
+      "2",
+      "2",
+      "2",
+      "0",
+      "0",
+      null,
+      "0",
+      "2",
+      "0",
+      "2",
+      "2",
+      "2"
+     ],
+     [
+      "Eclair",
+      "1",
+      "1",
+      "0",
+      "1",
+      "3",
+      "3",
+      "3",
+      "3",
+      "3",
+      "0",
+      "0",
+      null,
+      "0",
+      "3",
+      "0",
+      "3",
+      "3",
+      "3"
+     ],
+     [
+      "Z10",
+      "1",
+      "1",
+      "0",
+      "1",
+      "4",
+      "4",
+      "4",
+      "4",
+      "4",
+      "0",
+      "0",
+      null,
+      "0",
+      "4",
+      "0",
+      "4",
+      "4",
+      "4"
+     ],
+     [
+      "z9",
+      "1",
+      "1",
+      "0",
+      "1",
+      "5",
+      "5",
+      "5",
+      "5",
+      "5",
+      "0",
+      "0",
+      null,
+      "0",
+      "5",
+      "0",
+      "5",
+      "5",
+      "5"
      ]
     ]
    },
@@ -3028,7 +6055,7 @@
   {
    "name": "sum and count by city",
    "step": "aggregate-group-by",
-   "sql": "SELECT \"city\", sum(\"amount\") AS \"total\", count(\"id\") AS \"n\" FROM (SELECT * FROM read_csv_auto('{fixture}')) GROUP BY \"city\"",
+   "sql": "SELECT \"city\", COALESCE(sum(\"amount\"), 0) AS \"total\", count(\"id\") AS \"n\" FROM (SELECT * FROM read_csv_auto('{fixture}')) GROUP BY \"city\"",
    "ordered": false,
    "expected": {
     "columns": [
@@ -3061,6 +6088,31 @@
       "KARACHI",
       "0.1",
       "1"
+     ],
+     [
+      "Zurich",
+      "1",
+      "1"
+     ],
+     [
+      "zurich",
+      "2",
+      "1"
+     ],
+     [
+      "Eclair",
+      "3",
+      "1"
+     ],
+     [
+      "Z10",
+      "4",
+      "1"
+     ],
+     [
+      "z9",
+      "5",
+      "1"
      ]
     ]
    },
@@ -3078,7 +6130,7 @@
      ],
      [
       "lahore",
-      null,
+      "0",
       "1"
      ],
      [
@@ -3095,10 +6147,35 @@
       "KARACHI",
       "0.1",
       "1"
+     ],
+     [
+      "Zurich",
+      "1",
+      "1"
+     ],
+     [
+      "zurich",
+      "2",
+      "1"
+     ],
+     [
+      "Eclair",
+      "3",
+      "1"
+     ],
+     [
+      "Z10",
+      "4",
+      "1"
+     ],
+     [
+      "z9",
+      "5",
+      "1"
      ]
     ]
    },
-   "wasmMatches": false
+   "wasmMatches": true
   },
   {
    "name": "standardize values",
@@ -3196,6 +6273,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -3290,6 +6417,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -3391,6 +6568,56 @@
       "false",
       "end ",
       "5eb9e63ce792bf4f92fb5cc20c24cd64764be23f19add6105151e76e79a367c8"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "d261ba907ca5cbf3947e808878eca2749fafb1bb527e150a81fa469c77ca67b9"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "8f514a07dfefdc24505187dec802fca2783495e39abc53be51c0a473d0ae6e42"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "4aaae842b1bbbbbd6bc7962540104f36b73a3ac5523d44df0cb98852e9f42dc0"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "4156fa58a8393899bb9b437bf2e29e7e9840bd7cabee1b249e9281d189d61e92"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "792e0af5b5e210c4b14bd23bb59a3414d7477468336124a7692a54167703e47f"
      ]
     ]
    },
@@ -3485,6 +6712,56 @@
       "false",
       "end ",
       "5eb9e63ce792bf4f92fb5cc20c24cd64764be23f19add6105151e76e79a367c8"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "d261ba907ca5cbf3947e808878eca2749fafb1bb527e150a81fa469c77ca67b9"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "8f514a07dfefdc24505187dec802fca2783495e39abc53be51c0a473d0ae6e42"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "4aaae842b1bbbbbd6bc7962540104f36b73a3ac5523d44df0cb98852e9f42dc0"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "4156fa58a8393899bb9b437bf2e29e7e9840bd7cabee1b249e9281d189d61e92"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "792e0af5b5e210c4b14bd23bb59a3414d7477468336124a7692a54167703e47f"
      ]
     ]
    },
@@ -3603,6 +6880,56 @@
     ],
     "rows": [
      [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
       "8",
       "Frank",
       "Lahore",
@@ -3696,6 +7023,56 @@
      "code"
     ],
     "rows": [
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
      [
       "8",
       "Frank",
@@ -3791,7 +7168,7 @@
     ],
     "rows": [
      [
-      "8"
+      "13"
      ]
     ]
    },
@@ -3801,7 +7178,7 @@
     ],
     "rows": [
      [
-      "8"
+      "13"
      ]
     ]
    },
@@ -3912,6 +7289,61 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -4015,6 +7447,61 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -4125,6 +7612,61 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -4228,6 +7770,61 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -4329,6 +7926,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -4423,6 +8070,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -4524,6 +8221,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "2",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "4",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "6",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "8",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "10",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -4618,6 +8365,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "2",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "4",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "6",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "8",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "10",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -4719,6 +8516,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -4813,6 +8660,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -4923,6 +8820,61 @@
       "end ",
       "G-7",
       "Frank-Lahore"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "İstanbul-Zurich"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "istanbul-zurich"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "Éclair-Eclair"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "zebra-Z10"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
+      "Zebra-z9"
      ]
     ]
    },
@@ -5026,6 +8978,61 @@
       "end ",
       "G-7",
       "Frank-Lahore"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "İstanbul-Zurich"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "istanbul-zurich"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "Éclair-Eclair"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "zebra-Z10"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
+      "Zebra-z9"
      ]
     ]
    },
@@ -5118,6 +9125,51 @@
       "false",
       "G-7",
       "Frank/end "
+     ],
+     [
+      "9",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "H-8",
+      "İstanbul/x"
+     ],
+     [
+      "10",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "I-9",
+      "istanbul/Z10"
+     ],
+     [
+      "11",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "J-10",
+      "Éclair/z9"
+     ],
+     [
+      "12",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "K-11",
+      "zebra/a b"
+     ],
+     [
+      "13",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "L-12",
+      "Zebra/A  B"
      ]
     ]
    },
@@ -5203,6 +9255,51 @@
       "false",
       "G-7",
       "Frank/end "
+     ],
+     [
+      "9",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "H-8",
+      "İstanbul/x"
+     ],
+     [
+      "10",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "I-9",
+      "istanbul/Z10"
+     ],
+     [
+      "11",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "J-10",
+      "Éclair/z9"
+     ],
+     [
+      "12",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "K-11",
+      "zebra/a b"
+     ],
+     [
+      "13",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "L-12",
+      "Zebra/A  B"
      ]
     ]
    },
@@ -5322,6 +9419,66 @@
       "G-7",
       "G",
       "7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "H",
+      "8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "I",
+      "9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "J",
+      "10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "K",
+      "11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
+      "L",
+      "12"
      ]
     ]
    },
@@ -5434,6 +9591,66 @@
       "G-7",
       "G",
       "7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "H",
+      "8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "I",
+      "9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "J",
+      "10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "K",
+      "11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
+      "L",
+      "12"
      ]
     ]
    },
@@ -5535,6 +9752,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -5629,6 +9896,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -5739,6 +10056,61 @@
       "end ",
       "G-7",
       "21"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "22"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "24"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "27"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "31"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
+      "36"
      ]
     ]
    },
@@ -5842,6 +10214,61 @@
       "end ",
       "G-7",
       "21"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "22"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "24"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "27"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "31"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
+      "36"
      ]
     ]
    },
@@ -5918,7 +10345,7 @@
       "false",
       "x",
       "D-4",
-      "7"
+      "12"
      ],
      [
       "6",
@@ -5940,7 +10367,7 @@
       "true",
       "comma, inside",
       "F-6",
-      "6"
+      "11"
      ],
      [
       "8",
@@ -5951,6 +10378,61 @@
       "false",
       "end ",
       "G-7",
+      "7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "10"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "8"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "6"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
       "5"
      ]
     ]
@@ -6021,7 +10503,7 @@
       "false",
       "x",
       "D-4",
-      "7"
+      "12"
      ],
      [
       "6",
@@ -6043,7 +10525,7 @@
       "true",
       "comma, inside",
       "F-6",
-      "6"
+      "11"
      ],
      [
       "8",
@@ -6054,6 +10536,61 @@
       "false",
       "end ",
       "G-7",
+      "7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "10"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "8"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "6"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
       "5"
      ]
     ]
@@ -6087,7 +10624,7 @@
       "true",
       "  hello ",
       "A-1",
-      "8.096645696174388"
+      "7.257228446624186"
      ],
      [
       "2",
@@ -6109,7 +10646,7 @@
       "true",
       null,
       "C-3",
-      "5.590541075929934"
+      "5.01094345124051"
      ],
      [
       "4",
@@ -6120,7 +10657,7 @@
       "true",
       "  hello ",
       "A-1",
-      "8.096645696174388"
+      "7.257228446624186"
      ],
      [
       "5",
@@ -6131,7 +10668,7 @@
       "false",
       "x",
       "D-4",
-      "-1.5422182278427405"
+      "-1.3823292279284165"
      ],
      [
       "6",
@@ -6142,7 +10679,7 @@
       null,
       "Ünïcode text",
       "E-5",
-      "77.11091139213703"
+      "69.11646139642083"
      ],
      [
       "7",
@@ -6153,7 +10690,7 @@
       "true",
       "comma, inside",
       "F-6",
-      "0.07711091139213704"
+      "0.06911646139642083"
      ],
      [
       "8",
@@ -6164,7 +10701,62 @@
       "false",
       "end ",
       "G-7",
-      "2.570363456034863"
+      "2.3038818161591563"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "0.6911646139642083"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "1.3823292279284165"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "2.073493841892625"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "2.764658455856833"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
+      "3.4558230698210415"
      ]
     ]
    },
@@ -6190,7 +10782,7 @@
       "true",
       "  hello ",
       "A-1",
-      "8.096645696174388"
+      "7.257228446624186"
      ],
      [
       "2",
@@ -6212,7 +10804,7 @@
       "true",
       null,
       "C-3",
-      "5.590541075929934"
+      "5.01094345124051"
      ],
      [
       "4",
@@ -6223,7 +10815,7 @@
       "true",
       "  hello ",
       "A-1",
-      "8.096645696174388"
+      "7.257228446624186"
      ],
      [
       "5",
@@ -6234,7 +10826,7 @@
       "false",
       "x",
       "D-4",
-      "-1.5422182278427405"
+      "-1.3823292279284165"
      ],
      [
       "6",
@@ -6245,7 +10837,7 @@
       null,
       "Ünïcode text",
       "E-5",
-      "77.11091139213703"
+      "69.11646139642083"
      ],
      [
       "7",
@@ -6256,7 +10848,7 @@
       "true",
       "comma, inside",
       "F-6",
-      "0.07711091139213704"
+      "0.06911646139642083"
      ],
      [
       "8",
@@ -6267,7 +10859,62 @@
       "false",
       "end ",
       "G-7",
-      "2.570363456034863"
+      "2.3038818161591563"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "0.6911646139642083"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "1.3823292279284165"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "2.073493841892625"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "2.764658455856833"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
+      "3.4558230698210415"
      ]
     ]
    },
@@ -6369,6 +11016,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -6463,6 +11160,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -6573,6 +11320,61 @@
       "end ",
       "G-7",
       "6.666666"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "2"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "4"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "6"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "8"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
+      "10"
      ]
     ]
    },
@@ -6676,6 +11478,61 @@
       "end ",
       "G-7",
       "6.666666"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "2"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "4"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "6"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "8"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
+      "10"
      ]
     ]
    },
@@ -6777,6 +11634,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -6871,6 +11778,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -7042,6 +11999,56 @@
       "8",
       "qty",
       "1"
+     ],
+     [
+      "9",
+      "amount",
+      "1"
+     ],
+     [
+      "9",
+      "qty",
+      "1"
+     ],
+     [
+      "10",
+      "amount",
+      "2"
+     ],
+     [
+      "10",
+      "qty",
+      "2"
+     ],
+     [
+      "11",
+      "amount",
+      "3"
+     ],
+     [
+      "11",
+      "qty",
+      "3"
+     ],
+     [
+      "12",
+      "amount",
+      "4"
+     ],
+     [
+      "12",
+      "qty",
+      "4"
+     ],
+     [
+      "13",
+      "amount",
+      "5"
+     ],
+     [
+      "13",
+      "qty",
+      "5"
      ]
     ]
    },
@@ -7131,6 +12138,56 @@
       "8",
       "qty",
       "1"
+     ],
+     [
+      "9",
+      "amount",
+      "1"
+     ],
+     [
+      "9",
+      "qty",
+      "1"
+     ],
+     [
+      "10",
+      "amount",
+      "2"
+     ],
+     [
+      "10",
+      "qty",
+      "2"
+     ],
+     [
+      "11",
+      "amount",
+      "3"
+     ],
+     [
+      "11",
+      "qty",
+      "3"
+     ],
+     [
+      "12",
+      "amount",
+      "4"
+     ],
+     [
+      "12",
+      "qty",
+      "4"
+     ],
+     [
+      "13",
+      "amount",
+      "5"
+     ],
+     [
+      "13",
+      "qty",
+      "5"
      ]
     ]
    },
@@ -7241,6 +12298,61 @@
       "end ",
       "G-7",
       "small"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "small"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "small"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "small"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "small"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
+      "small"
      ]
     ]
    },
@@ -7343,6 +12455,61 @@
       "false",
       "end ",
       "G-7",
+      "small"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "small"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "small"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "small"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "small"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
       "small"
      ]
     ]
@@ -7454,6 +12621,61 @@
       "end ",
       "G-7",
       "1"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "0"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "0"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "0"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "0"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
+      "0"
      ]
     ]
    },
@@ -7557,6 +12779,61 @@
       "end ",
       "G-7",
       "1"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "0"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "0"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "0"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "0"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
+      "0"
      ]
     ]
    },
@@ -7658,6 +12935,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -7752,6 +13079,56 @@
       "false",
       "end ",
       "G-7"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12"
      ]
     ]
    },
@@ -7895,6 +13272,61 @@
       "end ",
       "G-7",
       "0–9"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "0–9"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "0–9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "0–9"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "0–9"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
+      "0–9"
      ]
     ]
    },
@@ -7997,6 +13429,61 @@
       "false",
       "end ",
       "G-7",
+      "0–9"
+     ],
+     [
+      "9",
+      "İstanbul",
+      "Zurich",
+      "1",
+      "1",
+      "true",
+      "x",
+      "H-8",
+      "0–9"
+     ],
+     [
+      "10",
+      "istanbul",
+      "zurich",
+      "2",
+      "2",
+      "false",
+      "Z10",
+      "I-9",
+      "0–9"
+     ],
+     [
+      "11",
+      "Éclair",
+      "Eclair",
+      "3",
+      "3",
+      "true",
+      "z9",
+      "J-10",
+      "0–9"
+     ],
+     [
+      "12",
+      "zebra",
+      "Z10",
+      "4",
+      "4",
+      "false",
+      "a b",
+      "K-11",
+      "0–9"
+     ],
+     [
+      "13",
+      "Zebra",
+      "z9",
+      "5",
+      "5",
+      "true",
+      "A  B",
+      "L-12",
       "0–9"
      ]
     ]

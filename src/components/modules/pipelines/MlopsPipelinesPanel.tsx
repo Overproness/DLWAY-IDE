@@ -23,6 +23,7 @@ import PipelineDag from './PipelineDag';
 import StepInspector from './StepInspector';
 import GeneratedCodeView from './GeneratedCodeView';
 import RunsView from './RunsView';
+import { PythonNote } from '../PythonNote';
 
 const MODULE_ID = 'mlops-pipelines';
 type ViewId = 'editor' | 'code' | 'runs';
@@ -60,8 +61,8 @@ const MlopsPipelinesPanel: React.FC = () => {
 
     useEffect(() => {
         if (!open) return;
-        pipelinesRepository.detect().then(setCapabilities).catch((e) => setError(String(e)));
-    }, [open]);
+        pipelinesRepository.detect(activeRoot).then(setCapabilities).catch((e) => setError(String(e)));
+    }, [open, activeRoot]);
 
     const refreshPipelines = useCallback(() => {
         if (!activeRoot) return;
@@ -295,6 +296,7 @@ const MlopsPipelinesPanel: React.FC = () => {
                         <option value="kfp">KFP</option>
                         <option value="tfx">TFX</option>
                     </select>
+                    <PythonNote path={capabilities?.pythonExecutable} style={{ maxWidth: 260 }} />
                     <button
                         type="button"
                         className="settings-button success"

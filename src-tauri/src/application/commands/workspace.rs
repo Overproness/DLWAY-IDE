@@ -70,7 +70,7 @@ pub async fn workspace_dispatch_hooks(
 ) -> Result<Vec<HookDispatchResult>, String> {
     let root_path = resolve_root(&state, root).await?;
     // A folder's hooks can hand the agent a prompt (and so run commands): only in a trusted folder
-    // (docs/native-port/13 step 2).
+    // (docs/mvs/decisions.md D-15).
     if !crate::domain::workspace::trust::is_trusted(&root_path) {
         return Ok(Vec::new());
     }

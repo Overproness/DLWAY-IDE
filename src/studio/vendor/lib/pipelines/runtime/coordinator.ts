@@ -10,6 +10,7 @@ import { openStepEngine as openEngine, type PipelineStepJobInput } from "@/lib/j
 import { getActiveProjectId } from "@/lib/project-store";
 import { track } from "@/lib/analytics/track";
 import { emitPipelineEvent } from "../events";
+import { runGateMessage } from "./runGate";
 import { getOperationAdapter, portsOf } from "../adapters/registry";
 import { confirmStepAssets, rollBackStepAssets } from "../assets/commitProvenance";
 import { pinnedAssetIds, pinnedContentMap } from "../assets/pinnedContent";
@@ -166,6 +167,10 @@ export async function startRun(input: StartRunInput): Promise<StartRunResult> {
   if (stored.projectId !== input.projectId) {
     return { ok: false, issues: [{ severity: "error", message: `Revision "${input.revisionId}" belongs to a different project.` }] };
   }
+
+  // The host may know this pipeline is running somewhere else (the desktop: without the Studio), and a second run at the same time would write the same files.
+  const gated = await runGateMessage(input.projectId, stored.definitionId);
+  if (gated) return { ok: false, issues: [{ severity: "error", message: gated }] };
 
   // Parameters (§8.4) are resolved at admission, before anything else looks at the steps: the run
   // executes a copy of the revision whose bound settings hold this run's values, and records them.

@@ -95,6 +95,7 @@ export const ideBridge: IdeBridge = {
     },
     aiChoice: currentAiChoice,
     openView: openStudioModule,
+    openFolder: () => void (window as unknown as { executeCommand?: (id: string) => unknown }).executeCommand?.('explorer.openFolder'),
     forwardKey: (init) => {
         document.body.dispatchEvent(new KeyboardEvent('keydown', init));
     },

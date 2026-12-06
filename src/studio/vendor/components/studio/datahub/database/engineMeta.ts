@@ -28,18 +28,26 @@ export const ENGINE_META: Record<DatabaseEngine, EngineMeta> = {
 /** DLWAY Desktop sets this when it builds the Studio: it can open files on the computer, which the web cannot. */
 const IN_DESKTOP = process.env.NEXT_PUBLIC_DLWAY_DESKTOP === "1";
 
-export const ENGINE_ORDER: DatabaseEngine[] = [
-  "postgres",
-  "mysql",
-  "mongodb",
-  "redshift",
-  "snowflake",
-  "bigquery",
-  "mssql",
-  "http",
-  "vector",
-  ...(IN_DESKTOP ? (["sqlite"] as const) : []),
-];
+/** The engines DLWAY Desktop connects to itself (its own connector); the others need the website's server. */
+export const DESKTOP_ENGINES: readonly DatabaseEngine[] = ["postgres", "mysql", "redshift", "sqlite"];
+
+/** What the desktop catalog says of an engine it cannot connect to. */
+export const WEBSITE_ONLY = "On the website for now";
+
+/** Whether this build connects to the engine. */
+export function engineAvailable(engine: DatabaseEngine, desktop: boolean = IN_DESKTOP): boolean {
+  return !desktop || DESKTOP_ENGINES.includes(engine);
+}
+
+const WEBSITE_ORDER: DatabaseEngine[] = ["postgres", "mysql", "mongodb", "redshift", "snowflake", "bigquery", "mssql", "http", "vector"];
+
+/** The catalog's order: on the desktop the engines it connects to first, then the website's others (greyed out). */
+export function catalogOrder(desktop: boolean): DatabaseEngine[] {
+  if (!desktop) return WEBSITE_ORDER;
+  return [...WEBSITE_ORDER.filter((e) => DESKTOP_ENGINES.includes(e)), "sqlite", ...WEBSITE_ORDER.filter((e) => !DESKTOP_ENGINES.includes(e))];
+}
+
+export const ENGINE_ORDER: DatabaseEngine[] = catalogOrder(IN_DESKTOP);
 
 export function engineMeta(engine: DatabaseEngine): EngineMeta {
   return ENGINE_META[engine] ?? { label: engine, short: engine.slice(0, 2).toUpperCase(), badgeClass: "bg-muted text-muted-foreground", desc: engine };

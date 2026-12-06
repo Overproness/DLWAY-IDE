@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex};
 use serde::Serialize;
 
 /// A temporary file being written; the marker is hidden from listings.
-const TEMP_MARKER: &str = ".dlway-tmp-";
+pub(super) const TEMP_MARKER: &str = ".dlway-tmp-";
 /// The most a single read returns (larger files are read in slices).
 const MAX_READ: u64 = 1 << 30;
 
@@ -415,7 +415,7 @@ pub fn copy_hashed_paths(source: &Path, target: &Path) -> Result<(String, u64), 
     result
 }
 
-fn temp_beside(target: &Path) -> PathBuf {
+pub(super) fn temp_beside(target: &Path) -> PathBuf {
     let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     target.with_file_name(format!("{TEMP_MARKER}{}-{name}", std::process::id()))
 }

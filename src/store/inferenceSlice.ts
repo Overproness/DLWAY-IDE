@@ -158,7 +158,7 @@ export const createInferenceSlice: StateCreator<AppState, [], [], InferenceSlice
     vllmUrl: localStorage.getItem('provider.vllm.url') || 'http://localhost:8000',
     lmStudioUrl: localStorage.getItem('provider.lmstudio.url') || 'http://localhost:1234',
     liteLLMUrl: localStorage.getItem('provider.litellm.url') || '',
-    // Keys live in the system keychain (docs/native-port/13 step 3); the page keeps what was typed this session only.
+    // Keys live in the system keychain (docs/mvs/decisions.md D-16); the page keeps what was typed this session only.
     liteLLMApiKey: '',
     googleVertexProject: localStorage.getItem('provider.vertex.project') || '',
     googleVertexRegion: localStorage.getItem('provider.vertex.region') || 'us-west2',

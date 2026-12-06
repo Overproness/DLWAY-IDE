@@ -92,6 +92,13 @@ def _dh_str(v):
     return "" if pd.isna(v) else str(v)
 
 
+def _dh_text_key(v):
+    # What sorting text looks at first: each code point lower-cased on its own, İ as i (the browser's and SQL's order, docs/native-port/19 D1).
+    if not isinstance(v, str):
+        return v
+    return v.lower() if v.isascii() else "".join("i" if c == "İ" else c.lower() for c in v)
+
+
 def _dh_eq(v, raw):
     if _dh_is_num(v) and _dh_is_num(raw):
         return _dh_num(v) == _dh_num(raw)
@@ -396,12 +403,14 @@ function emitSortRows(step: PipelineStep): PandasStepResult | null {
   // a sequence of single-key *stable* sorts applied last-key-first, so each subsequent (more
   // significant) sort's ties fall back to the previous sort's order — the standard technique for
   // simulating a multi-key sort with per-key options from a single-key primitive.
-  const lines = [...keys].reverse().map((k) => {
+  // Text goes ignoring case first and then exactly, by code point (lib/text/compareText.ts): the exact order first, then a stable sort on the lower-cased text.
+  const lines = [...keys].reverse().flatMap((k) => {
     const asc = k.direction !== "desc";
     const naPos = asc ? "first" : "last";
-    return `df = df.sort_values(by=${pyList([k.column])}, ascending=[${asc ? "True" : "False"}], na_position=${pyStr(naPos)}, kind="mergesort")`;
+    const sort = `df = df.sort_values(by=${pyList([k.column])}, ascending=[${asc ? "True" : "False"}], na_position=${pyStr(naPos)}, kind="mergesort"`;
+    return [`${sort})`, `${sort}, key=lambda s: s.map(_dh_text_key) if pd.api.types.is_string_dtype(s) else s)`];
   });
-  return { lines };
+  return { lines, needs: { helpers: true } };
 }
 
 function emitDropMissingRows(step: PipelineStep): PandasStepResult | null {

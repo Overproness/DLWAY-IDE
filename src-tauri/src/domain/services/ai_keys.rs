@@ -1,4 +1,4 @@
-//! The AI providers' keys and addresses the person enters in Settings (docs/native-port/13 step 3, 14 step 1).
+//! The AI providers' keys and addresses the person enters in Settings (docs/mvs/decisions.md D-16, 14 step 1).
 //!
 //! Keys go to the system keychain as `dlway.ai.<name>` and never come back to the page whole: the page sees a mask
 //! ("••••••••abcd") that says one is saved. Addresses, voice ids and other values that are not secret stay in

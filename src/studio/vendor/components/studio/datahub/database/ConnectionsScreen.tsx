@@ -18,7 +18,7 @@ import type { DatabaseImportMode } from "@/lib/database/snapshotMode";
 import { cn } from "@/lib/utils";
 import { Callout, CenterMessage, Dot, FieldLabel, HubButton, HubScreen, HubTopBar, IconButton, LoadingMessage, Pill, SectionLabel, Spacer, Toggle, TypeBadge, hubInputClass } from "../ui/hub";
 import { formatCompact, formatRelativeTime } from "../ui/format";
-import { ENGINE_ORDER, engineMeta } from "./engineMeta";
+import { ENGINE_ORDER, engineAvailable, engineMeta, WEBSITE_ONLY } from "./engineMeta";
 import { WritePolicyDialog, type WriteLogRow } from "./WritePolicyDialog";
 import { useElementWidth } from "../../shell/PriorityBar";
 import { CloudStorageConnections } from "./CloudStorageConnections";
@@ -28,7 +28,9 @@ import { SqlPanel, type SqlRequestBody, type SqlResponse } from "./SqlPanel";
 import { canWriteTo, WRITE_MODE_INFO, type WritePolicy } from "@/lib/database/write/policy";
 import { DEFAULT_PRIVACY, PRIVACY_INFO, PRIVACY_LEVELS, parsePrivacy, type PrivacyLevel } from "@/lib/governance/privacy";
 
-const LATENCY_HINT = "Round trip from the DLWAY server to your database during the last test, not from this browser.";
+/** The website's server tests a connection; on the desktop there is no server, DLWAY itself on this computer does. */
+const IN_DESKTOP = process.env.NEXT_PUBLIC_DLWAY_DESKTOP === "1";
+const LATENCY_HINT = IN_DESKTOP ? "Round trip from DLWAY on this computer to your database during the last test." : "Round trip from the DLWAY server to your database during the last test, not from this browser.";
 import { connectionSummary, connectionTableCount, initialDatabaseForm, tableDisplayName, type DatabaseFormState, type HttpAuthMode, type VectorProvider } from "./connectionForm";
 
 const SQL_ENGINES = new Set<DatabaseEngine>(["postgres", "mysql", "mssql", "redshift", "snowflake", "mongodb"]);
@@ -211,14 +213,19 @@ export function ConnectionsScreen(props: ConnectionsScreenProps) {
                       <CardStat value={c.lastTestedAt ? formatRelativeTime(c.lastTestedAt) : "never"} label="last checked" />
                       <CardStat value={health === "ok" && c.lastTestLatencyMs != null ? `${c.lastTestLatencyMs.toLocaleString()} ms` : "-"} label="latency" title={LATENCY_HINT} />
                     </div>
-                    {health === "failed" && c.lastTestMessage && (
+                    {!engineAvailable(c.engine) && (
+                      <div className="border-t border-border/80 bg-muted/40 px-[17px] py-1.5 font-mono text-[10.5px] text-muted-foreground">
+                        {WEBSITE_ONLY}: DLWAY Desktop does not connect to {meta.label} yet.
+                      </div>
+                    )}
+                    {engineAvailable(c.engine) && health === "failed" && c.lastTestMessage && (
                       <div className="border-t border-hub-danger/30 bg-hub-danger/[0.06] px-[17px] py-1.5 font-mono text-[10.5px] text-hub-danger">{c.lastTestMessage}</div>
                     )}
                     <div className="flex items-center gap-3.5 border-t border-border/80 px-[17px] py-[11px]">
-                      <HubButton variant="text" onClick={() => browse(c)}>
+                      <HubButton variant="text" disabled={!engineAvailable(c.engine)} onClick={() => browse(c)}>
                         Browse tables →
                       </HubButton>
-                      <button type="button" disabled={busy} onClick={() => void props.onTest(c.id)} className="text-xs text-muted-foreground hover:text-foreground disabled:opacity-50">
+                      <button type="button" disabled={busy || !engineAvailable(c.engine)} onClick={() => void props.onTest(c.id)} className="text-xs text-muted-foreground hover:text-foreground disabled:opacity-50">
                         Test
                       </button>
                       {canWriteTo(c.engine) && (
@@ -253,13 +260,15 @@ export function ConnectionsScreen(props: ConnectionsScreenProps) {
           <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 lg:grid-cols-2">
             {ENGINE_ORDER.map((engine, i) => {
               const meta = engineMeta(engine);
+              const available = engineAvailable(engine);
               return (
                 <button
                   key={engine}
                   type="button"
+                  disabled={!available}
                   onClick={() => startNew(engine)}
                   className={cn(
-                    "group flex items-center gap-3 border-b border-border/60 px-1 py-3 text-left hover:bg-foreground/[0.02]",
+                    "group flex items-center gap-3 border-b border-border/60 px-1 py-3 text-left hover:bg-foreground/[0.02] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:bg-transparent",
                     newConnectionOpen && form.engine === engine && "bg-primary/[0.05]",
                   )}
                 >
@@ -268,7 +277,11 @@ export function ConnectionsScreen(props: ConnectionsScreenProps) {
                     <span className="text-[13px] font-semibold text-foreground/90">{meta.label}</span>
                     <span className="truncate font-mono text-[10px] text-muted-foreground">{meta.desc}</span>
                   </span>
-                  <span className="ml-auto shrink-0 text-[11.5px] font-semibold text-primary opacity-80 group-hover:opacity-100">connect →</span>
+                  {available ? (
+                    <span className="ml-auto shrink-0 text-[11.5px] font-semibold text-primary opacity-80 group-hover:opacity-100">connect →</span>
+                  ) : (
+                    <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{WEBSITE_ONLY}</span>
+                  )}
                 </button>
               );
             })}
@@ -569,7 +582,7 @@ export function ConnectionsScreen(props: ConnectionsScreenProps) {
                 {browsing.lastTestStatus === "ok" ? (
                   <Callout tone="success">
                     Connection OK{browsing.lastTestedAt ? ` · checked ${formatRelativeTime(browsing.lastTestedAt)}` : ""}
-                    {browsing.lastTestLatencyMs != null ? ` · ${browsing.lastTestLatencyMs.toLocaleString()} ms from the DLWAY server` : ""}
+                    {browsing.lastTestLatencyMs != null ? ` · ${browsing.lastTestLatencyMs.toLocaleString()} ms ${IN_DESKTOP ? (browsing.engine === "sqlite" ? "to open the file" : "from this computer") : "from the DLWAY server"}` : ""}
                   </Callout>
                 ) : (
                   <Callout tone="danger">{browsing.lastTestMessage ?? "The last connection test failed."}</Callout>

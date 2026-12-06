@@ -1,4 +1,4 @@
-// PrepFlow's picture steps on large pictures, run natively (docs/native-port/17 step A5). The page runs lib/vision on
+// PrepFlow's picture steps on large pictures, run natively (docs/mvs/decisions.md D-27). The page runs lib/vision on
 // every picture of a column; on a 3000 × 2000 photo a median blur takes 2.6 seconds there. Rust has the same operations
 // (src-tauri domain/analytics/vision, held to the web's pixels by the golden test) and runs a picture's rows in parallel;
 // the two slowest, on large pictures, are sent to it, the rest run in the page (see NATIVE_FROM_PIXELS).
@@ -11,6 +11,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { Raster } from '@/lib/vision/image';
 import { applyStep, stepProblem, type VisionStep } from '@/lib/vision/pipeline';
+import { nativeOff } from './nativeSwitch';
 
 /**
  * The operations that go to Rust, with the size from which a picture is sent. Rust has fourteen (src-tauri
@@ -99,7 +100,7 @@ function throughTheFrame(body: Uint8Array): Promise<Uint8Array> {
 /** `applyStep`, natively for a large picture. */
 export async function applyStepNative(image: Raster, step: VisionStep): Promise<Raster> {
     const from = NATIVE_FROM_PIXELS.get(step.op);
-    if (from === undefined || image.width * image.height < from || stepProblem(step)) return applyStep(image, step);
+    if (from === undefined || image.width * image.height < from || stepProblem(step) || nativeOff('vision')) return applyStep(image, step);
     const inWindow = typeof window !== 'undefined';
     if (!inWindow && (typeof BroadcastChannel === 'undefined' || !(await frameAnswers()))) return applyStep(image, step);
     try {

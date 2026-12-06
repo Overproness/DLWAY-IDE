@@ -25,7 +25,7 @@ pub struct ServingCapabilities {
     pub python: bool,
     pub python_version: Option<String>,
     /// The exact resolved python program (an absolute `sys.executable`
-    /// path, via `pytorch_commands::resolve_python`) — the frontend uses this
+    /// path, via `pyenv::project::module_python`: the project's) — the frontend uses this
     /// directly as a JobSpec `program`, rather than guessing "python3" vs
     /// "python" itself.
     pub python_executable: Option<String>,
@@ -74,8 +74,8 @@ pub struct LoadResult {
 
 // --- detection -----------------------------------------------------
 
-pub fn detect() -> ServingCapabilities {
-    let python_executable = crate::pytorch_commands::resolve_python();
+pub fn detect(root: Option<&str>) -> ServingCapabilities {
+    let python_executable = crate::domain::pyenv::project::module_python(root);
     let python_version = python_executable.as_deref().and_then(python_version_string);
     ServingCapabilities {
         python: python_executable.is_some(),
@@ -283,7 +283,7 @@ mod tests {
 
     #[test]
     fn detect_runs_without_panicking() {
-        let caps = detect();
+        let caps = detect(None);
         // Whatever the sandbox has installed, this must not panic — the
         // point of the test is the call itself, not the specific booleans.
         let _ = caps.python;

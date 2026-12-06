@@ -159,6 +159,37 @@ def _soundex(value):
     tail = re.sub(r"(.)\1+", r"\1", tail).replace(value[0].translate(table), "")
     return (value[0] + tail + "000")[:4]
 
+def _text_key(v):
+    # What sorting text looks at first: each code point lower-cased on its own, İ as i (the browser's and SQL's order).
+    if not isinstance(v, str):
+        return v
+    return v.lower() if v.isascii() else "".join("i" if c == "İ" else c.lower() for c in v)
+
+def _sort_one(df, name, ascending):
+    # Text ignoring case first, then exactly by code point; an empty cell first when ascending and last when descending, as the browser sorts.
+    na = "first" if ascending else "last"
+    df = df.sort_values(name, ascending=ascending, na_position=na, kind="stable")
+    return df.sort_values(name, ascending=ascending, na_position=na, kind="stable", key=lambda s: s.map(_text_key) if pd.api.types.is_string_dtype(s) else s)
+
+def _text_of(series):
+    # The cells as text, an empty cell as "" (the browser's String(value ?? "")).
+    return series.where(series.notna(), "").astype(str)
+
+def _in_values(value, values):
+    # One of the exact values: the same text, or, for a number, the same number (1 matches "1.0"), as the browser's filter reads a list.
+    if isinstance(value, (bool, np.bool_)):
+        return ("true" if value else "false") in values
+    if str(value) in values:
+        return True
+    if isinstance(value, (int, float, np.integer, np.floating)):
+        for item in values:
+            try:
+                if item.strip() != "" and float(item) == float(value):
+                    return True
+            except ValueError:
+                pass
+    return False
+
 def _filter_condition(series, condition):
     op = condition.get("operator", "equals")
     value = condition.get("value")
@@ -174,23 +205,28 @@ def _filter_condition(series, condition):
         return pd.to_numeric(series, errors="coerce") < float(value)
     if op in ("less_or_equal", "lte", "<="):
         return pd.to_numeric(series, errors="coerce") <= float(value)
+    # Text conditions ignore case, as the browser's do.
     if op == "contains":
-        return series.astype(str).str.contains(str(value), regex=False, na=False)
+        return _text_of(series).str.lower().str.contains(str(value or "").lower(), regex=False, na=False)
     if op == "not_contains":
-        return ~series.astype(str).str.contains(str(value), regex=False, na=False)
+        return ~_text_of(series).str.lower().str.contains(str(value or "").lower(), regex=False, na=False)
     if op == "starts_with":
-        return series.astype(str).str.startswith(str(value), na=False)
+        return _text_of(series).str.lower().str.startswith(str(value or "").lower(), na=False)
     if op == "ends_with":
-        return series.astype(str).str.endswith(str(value), na=False)
+        return _text_of(series).str.lower().str.endswith(str(value or "").lower(), na=False)
     if op in ("is_null", "is_missing"):
-        return series.isna()
+        return series.isna() | (_text_of(series) == "")
     if op in ("is_not_null", "not_missing"):
-        return series.notna()
+        return ~(series.isna() | (_text_of(series) == ""))
     if op == "regex":
         return series.astype(str).str.contains(str(value), regex=True, na=False)
     if op == "in_list":
+        listed = condition.get("values")
+        if listed is not None:
+            blank = series.isna() | (_text_of(series) == "")
+            return pd.Series([bool(condition.get("includeBlank")) if b else _in_values(v, listed) for v, b in zip(series, blank)], index=series.index)
         allowed = [item.strip().lower() for item in str(value or "").split(",") if item.strip()]
-        return series.astype(str).str.lower().isin(allowed)
+        return _text_of(series).str.lower().isin(allowed)
     if op == "between":
         numeric = pd.to_numeric(series, errors="coerce")
         return numeric.between(float(value), float(condition.get("valueTo")))
@@ -302,7 +338,7 @@ def _join_frames(left, right, params):
 
 def _dh_aggregate(fn, arg=None):
     """The calculation of an Aggregate step as something groupby().agg() takes: a pandas name, or a function of one group's values."""
-    named = {"avg": "mean", "count_distinct": "nunique", "count_all": "size", "var": "var", "product": "prod", "skewness": "skew", "kurtosis": "kurt"}
+    named = {"avg": "mean", "count_distinct": "nunique", "count_all": "size", "var": "var", "skewness": "skew", "kurtosis": "kurt"}
     if fn in named:
         return named[fn]
     separator = ", " if arg in (None, "") else str(arg)
@@ -312,6 +348,7 @@ def _dh_aggregate(fn, arg=None):
         "std_dev": lambda v: numbers(v).std(ddof=1) if len(numbers(v)) >= 2 else 0.0,
         "std_dev_pop": lambda v: numbers(v).std(ddof=0) if len(numbers(v)) else None,
         "var_pop": lambda v: numbers(v).var(ddof=0) if len(numbers(v)) else None,
+        "product": lambda v: numbers(v).prod() if len(numbers(v)) else None,
         "range": lambda v: numbers(v).max() - numbers(v).min() if len(numbers(v)) else None,
         "count_null": lambda v: int(v.isna().sum()),
         "mode": lambda v: v.dropna().value_counts(sort=False).idxmax() if v.notna().any() else None,
@@ -630,12 +667,14 @@ def _apply_step(step_id, frames, params, target_columns):
         for item in masks[1:]:
             logic = str(params.get("match", params.get("logic", "all"))).lower()
             mask = (mask | item) if logic in ("any", "or") else (mask & item)
+        if params.get("action") == "remove":
+            mask = ~mask
         return df.loc[mask].reset_index(drop=True), ["Filtered rows"]
     if step_id == "sort-rows":
         specs = params.get("columns", [])
-        names = [item.get("column") for item in specs]
-        ascending = [item.get("direction", "asc") != "desc" for item in specs]
-        return df.sort_values(names, ascending=ascending, kind="stable").reset_index(drop=True), ["Sorted rows"]
+        for item in reversed(specs):
+            df = _sort_one(df, item.get("column"), item.get("direction", "asc") != "desc")
+        return df.reset_index(drop=True), ["Sorted rows"]
     if step_id == "derive-column":
         # The formula was translated into helper calls (lib/formula/pandas.ts) when this script was generated; a formula it could not translate says why.
         name = params.get("outputName", "derived")

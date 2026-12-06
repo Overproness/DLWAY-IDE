@@ -13,6 +13,7 @@ pub mod jupyter;
 pub mod kernel;
 pub mod ops;
 pub mod parse;
+pub mod project;
 pub mod uv;
 
 use serde::{Deserialize, Serialize};

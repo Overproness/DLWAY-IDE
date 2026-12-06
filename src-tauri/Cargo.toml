@@ -167,12 +167,17 @@ name = "kortex-kvcache-cli"
 path = "src/bin/kortex_kvcache_cli.rs"
 
 
+# Dependencies at opt-level 2 and this crate at 1 (docs/mvs/spikes.md, "Debug build speed"): a million-row workbook is read in 4 s instead of 20 s,
+# and the build after a change to one file takes as long as it did unoptimised (16 s against 17 s). The first build of a clean target folder takes about
+# 1.8 times as long (once). The crates below it with their own opt-level keep it.
 # Less debug info keeps target/ small. Raise to `debug = true` to inspect variables
 # in a debugger.
 [profile.dev]
+opt-level = 1
 debug = "line-tables-only"
 
 [profile.dev.package."*"]
+opt-level = 2
 debug = false
 
 # The query engine is only usable optimised, also under `tauri dev`.
@@ -238,6 +243,9 @@ strip = true # smaller installer
 # which sqlx's MySQL driver needs, cannot compile against it. The registry
 # rand 0.8.5 is the same released code.)
 half = { git = "https://github.com/starkat99/half-rs", tag = "v2.3.1" }
+
+# calamine with Excel's compact .xlsb cell records read (vendor/README.md).
+calamine = { path = "vendor/calamine" }
 
 # Secrets (API keys, database passwords) live in the OS keychain, never in the WebView.
 # (The Studio's query engine is `duckdb` and `arrow`, listed under [dependencies].)

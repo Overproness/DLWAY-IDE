@@ -110,6 +110,48 @@ describe('lowering a pipeline to a native plan', () => {
         expect(await blockedBy({ ...exportCleaned(), parameterProblem: { step: '', operation: '', reason: 'The parameter "min" needs a number.' } })).toMatchObject({ reason: 'The parameter "min" needs a number.' });
     });
 
+    describe('Read File', () => {
+        /** "Read File" (a file of the project folder), then the recipe, then a save: the "new file" template. */
+        function arriving(read: object = {}, extra: Partial<LoweringInput> = {}, bindings: Record<string, string> | null = { path: 'file' }): LoweringInput {
+            const input = exportCleaned({ dataFormat: 'original' });
+            input.nodes[0] = { ...node('read', 'files.readFromFolder', { path: 'incoming/orders.csv', format: 'auto', ...read }), ...(bindings ? { parameterBindings: bindings } : {}) };
+            return { ...input, fileParameter: 'file', triggerFolder: 'incoming', ...extra };
+        }
+
+        it('reads the file that arrived: the plan holds the folder, the run is given the file, and what is saved is named for it', async () => {
+            const plan = await lowerPipeline(arriving(), deps());
+            expect(plan.blocked).toBeNull();
+            expect(plan.steps[0]).toEqual({ kind: 'read', id: 'read', title: 'Read the file that arrived', file: 'incoming', format: 'csv', reader: null, fromTrigger: true });
+            // The recipe's result is saved under the dataset's name, which for the arriving file is the file's own (Rust fills `{file}` in).
+            expect(plan.steps[2]).toMatchObject({ kind: 'save', name: '{file} (transformed).parquet' });
+            // A step that says the kind of file keeps its reader whatever the file is called.
+            const tsv = await lowerPipeline(arriving({ format: 'tsv' }), deps());
+            expect(tsv.steps[0]).toMatchObject({ format: 'tsv', reader: "read_csv_auto('@file', delim='\t')", fromTrigger: true });
+        });
+
+        it('reads a file at a fixed path as the step does, by its extension', async () => {
+            const plan = await lowerPipeline(arriving({ path: 'incoming\\data/orders.tsv' }, {}, null), deps());
+            expect(plan.blocked).toBeNull();
+            expect(plan.steps[0]).toEqual({ kind: 'read', id: 'read', title: 'Read incoming/data/orders.tsv', file: 'incoming/data/orders.tsv', format: 'tsv', reader: "read_csv_auto('@file', delim='\t')" });
+            expect((await lowerPipeline(arriving({ path: 'x/a.ndjson' }, {}, null), deps())).steps[0]).toMatchObject({ format: 'jsonl', reader: "read_json_auto('@file', format='newline_delimited')" });
+            expect((await lowerPipeline(arriving({ path: 'x/a.json' }, {}, null), deps())).steps[0]).toMatchObject({ format: 'json', reader: "read_json_auto('@file', format='array')" });
+            expect((await lowerPipeline(arriving({ path: 'x/a.parquet' }, {}, null), deps())).steps[0]).toMatchObject({ format: 'parquet', reader: "read_parquet('@file')" });
+            // Named for the dataset the step makes: the file without its extension, or the step's own output.
+            expect((await lowerPipeline(arriving({ path: 'x/a.csv' }, {}, null), deps())).steps[2]).toMatchObject({ name: 'a (transformed).parquet' });
+        });
+
+        it('stops where a native run could not do what the step does', async () => {
+            const blockedBy = async (input: LoweringInput) => (await lowerPipeline(input, deps())).blocked;
+            expect(await blockedBy(arriving({ path: 'x/a.xlsx' }, {}, null))).toMatchObject({ step: 'read', reason: expect.stringContaining('cannot tell the kind of file') });
+            expect(await blockedBy(arriving({ path: '../x/a.csv' }, {}, null))).toMatchObject({ step: 'read', reason: 'It must stay inside the project folder.' });
+            expect(await blockedBy(arriving({ path: '' }, {}, null))).toMatchObject({ step: 'read', reason: 'It has no file to read.' });
+            // Another setting of the step takes the arriving file's path: only the Studio knows what to do with that.
+            expect(await blockedBy(arriving({}, {}, { path: 'file', format: 'file' }))).toMatchObject({ step: 'read', reason: expect.stringContaining('other than the file') });
+            expect(await blockedBy(arriving({ format: 'xlsx' }))).toMatchObject({ step: 'read', reason: expect.stringContaining('XLSX') });
+            expect(await blockedBy(arriving({}, { triggerFolder: undefined }))).toMatchObject({ step: 'read', reason: expect.stringContaining('names no folder') });
+        });
+    });
+
     it('orders the steps by their edges and finds a loop', () => {
         const a = node('a', 'x');
         const b = node('b', 'x');

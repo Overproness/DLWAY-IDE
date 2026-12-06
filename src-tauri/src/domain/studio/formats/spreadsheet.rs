@@ -168,9 +168,6 @@ pub fn read(path: &Path, sheet: Option<&str>, dates: &Dates, sink: &mut dyn Sink
             (name, names, empty)
         }
         Kind::Xlsb => {
-            if binary::xlsb_has_short_cells(path)? {
-                return Err(SHORT_CELLS.into());
-            }
             let mut workbook: Xlsb<BufReader<File>> = open_workbook(path).map_err(open_error)?;
             let names = workbook.sheet_names();
             let name = choose(&names)?;
@@ -214,7 +211,6 @@ pub fn read(path: &Path, sheet: Option<&str>, dates: &Dates, sink: &mut dyn Sink
     Ok(Outcome { kind, sheet, sheet_names, empty })
 }
 
-const SHORT_CELLS: &str = "This .xlsb workbook stores its cells in a compact form the native reader does not read yet; the page's reader reads it.";
 
 /// An `.xls` file's bytes, mended where SheetJS wrote them loosely ([`binary::mended_xls`]).
 fn xls_bytes(path: &Path) -> Result<Vec<u8>, String> {

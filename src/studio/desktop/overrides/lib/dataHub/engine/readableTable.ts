@@ -1,4 +1,4 @@
-// The Data Hub's table readers on the desktop (docs/native-port/17 Part F, "Readers"). The page parses a workbook,
+// The Data Hub's table readers on the desktop (docs/mvs/decisions.md D-25, "Readers"). The page parses a workbook,
 // SQLite database, Arrow file or NumPy array in memory and refuses one past 16 MB or 200,000 rows ("Convert it to
 // Parquet"). On the desktop a dataset's file is on the disk (the project's store), so past those limits Rust reads it
 // into Parquet (`formats_convert`: the same table, cell for cell) and the engine reads that by path, so profiling,

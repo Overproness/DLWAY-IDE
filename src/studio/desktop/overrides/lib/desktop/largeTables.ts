@@ -7,8 +7,8 @@
 // Only then: the Data Hub imports a large Parquet file as its first 100,000 rows (with the whole file kept), so a CSV
 // it can still index is better imported as it is.
 //
-// Workbooks, SQLite databases, Arrow files and NumPy arrays (docs/native-port/17 Part F): the page parses these whole in
-// memory, and its readers stop at 16 MB and 200,000 rows (SQLite and Arrow at 100,000 when imported). Such a file from
+// Workbooks, SQLite databases, Arrow files and NumPy arrays (docs/mvs/decisions.md D-25): the page parses these whole in
+// memory, and its readers stop at 16 MB and 200,000 rows (SQLite and Arrow files are imported as 100,000). Such a file from
 // the disk past either limit is read natively into Parquet (`formats_convert`, the same table cell for cell), and so is
 // an OpenDocument sheet, which the page does not read at all. The first sheet or table, as the page takes. Where the
 // native reader cannot (a workbook locked with a password, an .xlsb with compact cells, an "xls" that is really a web
@@ -35,6 +35,13 @@ export const NATIVE_FORMATS = new Set([...WORKBOOKS, 'db', 'sqlite', 'sqlite3', 
 /** The page's limits for a table it parses (`PARSED_TABLE_MAX_BYTES`, `PARSED_TABLE_MAX_ROWS` in readableTable.ts). */
 export const PAGE_TABLE_BYTES = 16 * 1024 * 1024;
 export const PAGE_TABLE_ROWS = 200_000;
+/**
+ * SQLite and Arrow files are imported by the page as their first 100,000 rows (`DEFAULT_ROW_LIMIT` in lib/dataHub/parse/sqlite.ts and arrow.ts), though its
+ * readers take 200,000: between the two the import kept 100,000 rows while a native pipeline run read the whole table, so the two disagreed (plan 17, J2).
+ * Such a file with more rows than the import keeps goes to the native reader. (A NumPy array has no row limit at import, so it keeps the readers' 200,000.)
+ */
+export const PAGE_IMPORT_ROWS = 100_000;
+const IMPORT_LIMITED = new Set(['db', 'sqlite', 'sqlite3', 'arrow', 'feather']);
 
 /** A sheet of a workbook or a table of a SQLite database (`formats_tables`). */
 interface TableInfo {
@@ -65,7 +72,7 @@ export function nativeFormat(name: string, size: number, firstTableRows: number 
     const ext = extension(name);
     if (!NATIVE_FORMATS.has(ext)) return false;
     if (ext === 'ods' || size > PAGE_TABLE_BYTES) return true;
-    return (firstTableRows ?? 0) > PAGE_TABLE_ROWS + (WORKBOOKS.has(ext) ? 1 : 0);
+    return (firstTableRows ?? 0) > (IMPORT_LIMITED.has(ext) ? PAGE_IMPORT_ROWS : PAGE_TABLE_ROWS + (WORKBOOKS.has(ext) ? 1 : 0));
 }
 
 /** A workbook, SQLite database, Arrow file or NumPy array on disk as Parquet, or null when it stays with the page. */

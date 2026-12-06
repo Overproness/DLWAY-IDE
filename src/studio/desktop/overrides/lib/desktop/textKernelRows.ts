@@ -1,4 +1,4 @@
-// The plain parts of textKernels.ts (docs/native-port/17 step A3), apart so the IDE's tests can load them: how the
+// The plain parts of textKernels.ts (docs/mvs/decisions.md D-27), apart so the IDE's tests can load them: how the
 // texts go to Rust and the results come back, and how a step's call is matched to the result Rust worked out.
 
 /** "The page does this one", in both directions. */
@@ -47,6 +47,26 @@ const decoder = new TextDecoder();
 
 /** Whether Rust can be given the text as it is: UTF-8 (and JSON) cannot carry a lone surrogate. */
 export const sendable = (t: string): boolean => !LONE.test(t);
+
+/** A script whose words ICU's dictionaries or models split, where Rust's segmenter splits otherwise (`tokenize::page_only` in Rust, the same ranges). */
+const PAGE_ONLY = /[\u3040-\u30ff\u31f0-\u31ff\uff66-\uff9f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u{20000}-\u{2fa1f}\u0e00-\u0eff\u1780-\u17ff\u19e0-\u19ff\u1000-\u109f\ua9e0-\ua9ff\uaa60-\uaa7f]/u;
+
+/** Whether the page must split this text into words itself: it is in such a script, or Rust cannot be given it. */
+export const pageSplits = (t: string): boolean => PAGE_ONLY.test(t) || !sendable(t);
+
+/**
+ * The texts of a corpus call as Rust can take them: each text the page must split goes blank, with its words, split by the page's own function, beside it
+ * (`pageWords: [[number, words], …]`). The rest of the column is then still Rust's, whatever else is in it.
+ */
+export function withPageWords(texts: readonly string[], wordsOf: (text: string) => string[]): { texts: string[]; pageWords: [number, string[]][] } {
+    const pageWords: [number, string[]][] = [];
+    const sent = texts.map((t, i) => {
+        if (!pageSplits(t)) return t;
+        pageWords.push([i, wordsOf(t)]);
+        return '';
+    });
+    return { texts: sent, pageWords };
+}
 
 /** The texts as one body, NUL between them; a text that cannot go as it is goes as SKIP (Rust answers SKIP). */
 export function bodyOf(texts: readonly string[]): Uint8Array {
@@ -108,11 +128,16 @@ export class RowResults<T, O> {
     /** Calls answered from Rust's results. */
     native = 0;
 
+    /**
+     * `decode` reads one result (and is told the text's number); `pageResults` are the page's own results for the texts Rust answered SKIP (by number), where
+     * the step has worked them out already.
+     */
     constructor(
         private readonly texts: readonly string[],
         private readonly raw: readonly string[],
-        private readonly decode: (raw: string) => T,
+        private readonly decode: (raw: string, at: number) => T,
         private readonly same: (options: O) => boolean,
+        private readonly pageResults: ReadonlyMap<number, T> = new Map(),
     ) {}
 
     /** Rust's result for this call, or undefined: the page works it out. */
@@ -122,9 +147,10 @@ export class RowResults<T, O> {
             this.broken = true;
             return undefined;
         }
-        const raw = this.raw[this.cursor++];
-        if (raw === SKIP) return undefined;
+        const at = this.cursor++;
+        const raw = this.raw[at];
+        if (raw === SKIP) return this.pageResults.get(at);
         this.native++;
-        return this.decode(raw);
+        return this.decode(raw, at);
     }
 }

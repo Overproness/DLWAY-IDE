@@ -13,7 +13,7 @@ const WEB = resolve(ROOT, process.env.DLWAY_WEB_DIR || '../DLWAY');
 const FROM = join(WEB, 'public');
 const TO = join(ROOT, 'src', 'public');
 // A release build (DLWAY_RELEASE=1, set by .github/workflows/release.yml) must not ship without these files:
-// what only warns in a developer's install fails there (docs/native-port/13 step 5).
+// what only warns in a developer's install fails there (docs/mvs/decisions.md D-13).
 const STRICT = process.env.DLWAY_RELEASE === '1';
 const problems = [];
 const warn = (message) => {

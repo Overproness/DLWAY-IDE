@@ -70,8 +70,8 @@ pub fn exp_artifacts(root: String, backend: TrackerBackend, run_id: String, sqli
 }
 
 #[tauri::command]
-pub fn serve_detect() -> ServingCapabilities {
-    serving::detect()
+pub fn serve_detect(root: Option<String>) -> ServingCapabilities {
+    serving::detect(root.as_deref())
 }
 
 #[tauri::command]
@@ -178,8 +178,8 @@ pub fn mon_batches(root: String, monitor_id: String) -> Result<Vec<DriftReport>,
 }
 
 #[tauri::command]
-pub fn automl_detect() -> AutoMlCapabilities {
-    automl::detect()
+pub fn automl_detect(root: Option<String>) -> AutoMlCapabilities {
+    automl::detect(root.as_deref())
 }
 
 #[tauri::command]
@@ -218,8 +218,8 @@ pub fn automl_promote(root: String, run_id: String, model_id: String) -> Result<
 }
 
 #[tauri::command]
-pub fn pipe_detect() -> PipelinesCapabilities {
-    pipelines::detect()
+pub fn pipe_detect(root: Option<String>) -> PipelinesCapabilities {
+    pipelines::detect(root.as_deref())
 }
 
 #[tauri::command]

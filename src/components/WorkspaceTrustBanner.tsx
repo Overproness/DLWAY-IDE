@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { useWorkspaceTrust } from '../application/workspace/trust';
 
-// Restricted mode (docs/native-port/13 step 2): an untrusted folder's Python, scripts, kernels and pipeline
+// Restricted mode (docs/mvs/decisions.md D-15): an untrusted folder's Python, scripts, kernels and pipeline
 // schedules do not run. Rust enforces it; "Trust Folder" asks in Rust's own dialog.
 const WorkspaceTrustBanner: React.FC = () => {
     const activeRoot = useStore(s => s.activeRoot);

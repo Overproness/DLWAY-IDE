@@ -1,6 +1,6 @@
 // How alike texts are: TF-IDF vectors compared by cosine similarity (1 identical, 0 nothing in common), the nearest other text to each one, and groups of near-duplicates joined by a similarity threshold.
 
-import { cleanTokens } from "./tokenize";
+import { cleanTokensEach, type CleanOptions } from "./tokenize";
 import type { StopLanguage } from "./stopwords";
 
 export interface Vectors {
@@ -9,9 +9,13 @@ export interface Vectors {
   rows: [number, number][][];
 }
 
+/** How the texts are cleaned into words (the desktop splits the texts it cannot send to Rust the same way). */
+export const similarityCleaning = (language?: StopLanguage | null): CleanOptions => ({ stopwords: language ?? null, minLength: 1 });
+
 /** TF-IDF vectors (smooth idf, raw term counts, rows scaled to length 1 — scikit-learn's TfidfVectorizer defaults). */
 export function tfidfVectors(texts: readonly string[], options: { language?: StopLanguage | null } = {}): Vectors {
-  const docs = texts.map((t) => cleanTokens(t, { stopwords: options.language ?? null, minLength: 1 }));
+  const clean = similarityCleaning(options.language);
+  const docs = [...cleanTokensEach(texts, clean)];
   const df = new Map<string, number>();
   for (const d of docs) for (const w of new Set(d)) df.set(w, (df.get(w) ?? 0) + 1);
   const vocabulary = [...df.keys()].sort();

@@ -7,8 +7,8 @@ import { invoke } from '../../tauri_bridge';
 import type { AutoMlCapabilities, AutoMlConfig, AutoMlRun, IAutoMlRepository, LeaderboardEntry } from '../../domain/modules/automl';
 
 export const automlRepository: IAutoMlRepository = {
-    detect(): Promise<AutoMlCapabilities> {
-        return invoke<AutoMlCapabilities>('automl_detect');
+    detect(root?: string | null): Promise<AutoMlCapabilities> {
+        return invoke<AutoMlCapabilities>('automl_detect', { root: root ?? null });
     },
     createRun(root: string, config: AutoMlConfig): Promise<AutoMlRun> {
         return invoke<AutoMlRun>('automl_create_run', { root, config });

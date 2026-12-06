@@ -3,6 +3,7 @@
 
 import React from 'react';
 import type { AutoMlCapabilities, AutoMlConfig, AutoMlEngine } from '../../../domain/modules/automl';
+import { PythonNote } from '../PythonNote';
 
 export interface SetupViewProps {
     capabilities: AutoMlCapabilities | null;
@@ -36,6 +37,7 @@ const SetupView: React.FC<SetupViewProps> = ({ capabilities, config, onChange, e
                 })}
             </div>
 
+            {capabilities && <div style={{ marginBottom: 10 }}><PythonNote path={capabilities.pythonExecutable} /></div>}
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
                 <label style={{ flex: '1 1 220px' }}>
                     <div style={{ opacity: 0.6, marginBottom: 2 }}>Dataset (CSV path)</div>

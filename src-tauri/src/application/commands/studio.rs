@@ -112,6 +112,28 @@ pub async fn fsx_copy_hashed(host: State<'_, StudioHost>, from: String, to: Stri
     tauri::async_runtime::spawn_blocking(move || crate::domain::studio::fsx::copy_hashed_paths(&source, &target)).await.map_err(|e| e.to_string())?
 }
 
+/// What the page needs to know of each picture the store holds, without reading it: size, SHA-256, and what kind of picture it is (docs/native-port/18 X5).
+#[tauri::command]
+pub async fn fsx_probe_images(host: State<'_, StudioHost>, paths: Vec<String>) -> Result<Vec<Option<crate::domain::studio::sync::ImageFact>>, String> {
+    use crate::domain::studio::sync;
+    // The paths are checked here (once for each folder); the hashing runs on its own threads.
+    let resolved = sync::resolve_paths(&host.fsx, &paths);
+    tauri::async_runtime::spawn_blocking(move || sync::probe_images(resolved)).await.map_err(|e| e.to_string())
+}
+
+/// What writing a portable project's files would do to its folder, and the copying of the pictures that come from the store (docs/native-port/18 X5).
+#[tauri::command]
+pub async fn fsx_sync_files(
+    host: State<'_, StudioHost>,
+    root: String,
+    entries: Vec<crate::domain::studio::sync::SyncEntry>,
+    recorded: HashMap<String, String>,
+) -> Result<Vec<crate::domain::studio::sync::SyncOutcome>, String> {
+    use crate::domain::studio::sync;
+    let prepared = sync::prepare_sync(&host.fsx, &root, &entries)?;
+    tauri::async_runtime::spawn_blocking(move || sync::sync_files(&prepared, &entries, &recorded)).await.map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub fn fsx_disk_free(host: State<'_, StudioHost>, path: String) -> Result<u64, String> {
     host.fsx.disk_free(&path)
@@ -413,7 +435,7 @@ pub async fn engine_convert_parquet(
     let imports = crate::domain::studio::dlway_home().join("cache").join("imports");
     let jobs = jobs.inner().clone();
     let title = format!("Converting {} to Parquet", file_name(&source));
-    // A native job (docs/native-port/17 J1): shown in the Jobs panel, stopped by interrupting DuckDB.
+    // A native job (docs/mvs/decisions.md D-26): shown in the Jobs panel, stopped by interrupting DuckDB.
     let converted = on_a_worker(move || {
         jobs.run("convert-table", &title, None, move |ctx| {
             ctx.progress(None, "Converting…");
@@ -430,7 +452,7 @@ pub async fn engine_convert_parquet(
     Ok(converted)
 }
 
-/// A workbook, SQLite table, Arrow file or NumPy array converted to Parquet natively (docs/native-port/17 Part F): the
+/// A workbook, SQLite table, Arrow file or NumPy array converted to Parquet natively (docs/mvs/decisions.md D-25): the
 /// web parser's table, with no page limit.
 #[tauri::command]
 pub async fn formats_convert(
@@ -446,7 +468,7 @@ pub async fn formats_convert(
     let request = request.unwrap_or_default();
     let jobs = jobs.inner().clone();
     let title = format!("Reading {}", request.file_name.as_deref().filter(|n| !n.is_empty() && *n != "value.npy").map(str::to_string).unwrap_or_else(|| file_name(&source)));
-    // A native job (docs/native-port/17 J1): its rows as it reads, stopped between two batches of rows.
+    // A native job (docs/mvs/decisions.md D-26): its rows as it reads, stopped between two batches of rows.
     let converted = on_a_worker(move || {
         jobs.run("convert-file", &title, None, move |ctx| {
             ctx.progress(None, "Opening…");

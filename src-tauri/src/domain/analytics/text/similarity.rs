@@ -5,8 +5,8 @@ use std::collections::HashMap;
 
 use rayon::prelude::*;
 
-use super::js;
 use super::tokenize::{Clean, Cleaner};
+use super::{js, tokens_of, PageWords};
 
 /// `Vectors`: sparse rows of [term index, weight], sorted by term, each scaled to length 1.
 #[derive(Debug, Clone, PartialEq)]
@@ -16,10 +16,10 @@ pub struct Vectors {
 }
 
 /// TF-IDF vectors (smooth idf, raw term counts, rows scaled to length 1) (`tfidfVectors`).
-pub fn tfidf_vectors(texts: &[String], language: Option<&str>) -> Vectors {
+pub fn tfidf_vectors(texts: &[String], language: Option<&str>, page: &PageWords) -> Vectors {
     let options = Clean { stopwords: language.map(str::to_string), min_length: 1.0, ..Clean::default() };
     let cleaner = Cleaner::new(&options);
-    let docs: Vec<Vec<String>> = texts.par_iter().map(|t| cleaner.tokens(t)).collect();
+    let docs = tokens_of(&cleaner, texts, 0, page);
     let mut df: HashMap<&str, f64> = HashMap::new();
     for d in &docs {
         let mut seen = std::collections::HashSet::new();
@@ -90,8 +90,8 @@ pub struct Similarity {
 }
 
 /// `similarity`.
-pub fn similarity(texts: &[String], threshold: f64, language: Option<&str>) -> Similarity {
-    let rows = tfidf_vectors(texts, language).rows;
+pub fn similarity(texts: &[String], threshold: f64, language: Option<&str>, page: &PageWords) -> Similarity {
+    let rows = tfidf_vectors(texts, language, page).rows;
     let n = rows.len();
     let mut nearest = vec![-1i64; n];
     let mut best = vec![0.0f64; n];
@@ -142,7 +142,7 @@ mod tests {
     #[test]
     fn near_duplicates_share_a_group() {
         let texts: Vec<String> = ["the cat sat", "the cat sat down", "stock prices fell"].iter().map(|s| s.to_string()).collect();
-        let s = super::similarity(&texts, 0.5, None);
+        let s = super::similarity(&texts, 0.5, None, &super::PageWords::new());
         assert_eq!(s.nearest[0], 1);
         assert_eq!(s.group, [1, 1, 2]);
         assert_eq!(s.group_size, [2, 2, 1]);

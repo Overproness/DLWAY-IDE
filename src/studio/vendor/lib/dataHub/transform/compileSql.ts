@@ -166,8 +166,14 @@ function foldSortRows(fromSql: string, step: PipelineStep): FoldResult | null {
   // but the caller negates the comparator for "desc" keys — so a null sorts *first* for asc and
   // *last* for desc, not first unconditionally (found live: only a null row's position differed
   // between the JS and SQL results, everything else matched exactly).
+  // Text goes ignoring case first and then exactly (lib/text/compareText.ts, docs/native-port/19 D1): `lower(col)` and then `col`, whose bytes are in code-point order.
+  // A column that is not text keeps its own order: typeof() is the same for every row of a column, so the first key is a constant there and costs nothing.
   const list = keys
-    .map((k) => `${quoteIdent(k.column)} ${k.direction === "desc" ? "DESC NULLS LAST" : "ASC NULLS FIRST"}`)
+    .map((k) => {
+      const column = quoteIdent(k.column);
+      const direction = k.direction === "desc" ? "DESC NULLS LAST" : "ASC NULLS FIRST";
+      return `(CASE WHEN typeof(${column}) = 'VARCHAR' THEN lower(CAST(${column} AS VARCHAR)) END) ${direction}, ${column} ${direction}`;
+    })
     .join(", ");
   return { sql: `SELECT * FROM (${fromSql}) ORDER BY ${list}` };
 }
@@ -294,7 +300,8 @@ const AGG_FUNCTIONS: Record<string, (colSql: string, arg?: number | string) => s
   count_all: () => "count(*)",
   count_null: (c) => `count(*) - count(${c})`,
   count_distinct: (c) => `count(DISTINCT ${c})`,
-  sum: (c) => `sum(${c})`,
+  // A group whose values are all empty adds up to 0, as aggregateGroupBy.ts and pandas give (docs/native-port/19 D2); SQL's own answer is NULL.
+  sum: (c) => `COALESCE(sum(${c}), 0)`,
   avg: (c) => `avg(${c})`,
   min: (c) => `min(${c})`,
   max: (c) => `max(${c})`,

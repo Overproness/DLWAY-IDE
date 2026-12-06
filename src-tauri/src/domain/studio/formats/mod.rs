@@ -1,5 +1,5 @@
 //! Files the Data Hub's page parses itself (with a 16 MB and 200,000-row limit), read natively into Parquet the engine
-//! reads by path (docs/native-port/17 Part F). The table is the web parser's table, cell for cell: same header rule,
+//! reads by path (docs/mvs/decisions.md D-25). The table is the web parser's table, cell for cell: same header rule,
 //! same cells, same column types (`readableTable`), so SQL over the Parquet copy answers as SQL over the page's table
 //! did. The Parquet file goes to `<DLWAY home>/cache/imports/<id>/<name>.parquet`, as large text tables do
 //! ([`super::convert`]).
@@ -316,10 +316,14 @@ mod golden {
     }
 
     #[test]
-    fn an_xlsb_with_compact_cells_is_refused_not_read_with_cells_missing() {
+    fn an_xlsb_with_compact_cells_is_read_whole_and_a_workbook_is_sized() {
+        // The compact cell records (`BrtShort…`) are read by the vendored calamine: every cell of the compact file is in the table, as in the same workbook
+        // written with the long records (the golden holds both to the page's reader).
         let imports = std::env::temp_dir().join(format!("dlway-formats-xlsb-{}", uuid::Uuid::new_v4()));
-        let refused = convert(&fixture("types.xlsb"), &Request::default(), &imports).unwrap_err();
-        assert!(refused.contains("compact form"), "{refused}");
+        let compact = convert(&fixture("types.xlsb"), &Request::default(), &imports).unwrap();
+        let long = convert(&fixture("types-long.xlsb"), &Request::default(), &imports).unwrap();
+        assert_eq!((compact.rows, compact.headers.clone()), (long.rows, long.headers.clone()));
+        assert!(compact.rows > 5, "{} rows", compact.rows);
         let sheets = tables(&fixture("types.xls")).unwrap();
         assert_eq!(sheets.iter().map(|s| (s.name.as_str(), s.rows, s.columns)).collect::<Vec<_>>(), vec![("Types", Some(14), Some(13)), ("Second", Some(5), Some(4)), ("Hidden", Some(2), Some(1))]);
         let _ = std::fs::remove_dir_all(&imports);

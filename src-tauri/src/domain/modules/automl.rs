@@ -89,8 +89,9 @@ fn python_module_importable(executable: &str, module: &str) -> bool {
     crate::process_ext::hidden_command(executable).args(["-c", &format!("import {module}")]).output().map(|o| o.status.success()).unwrap_or(false)
 }
 
-pub fn detect() -> AutoMlCapabilities {
-    let python_executable = crate::pytorch_commands::resolve_python();
+/// What the module can use: the project's Python when a folder is open (the one every other Python path uses), else the machine's.
+pub fn detect(root: Option<&str>) -> AutoMlCapabilities {
+    let python_executable = crate::domain::pyenv::project::module_python(root);
     let python = python_executable.is_some();
     let (flaml, autosklearn, h2o) = match python_executable.as_deref() {
         Some(exe) => (python_module_importable(exe, "flaml"), python_module_importable(exe, "autosklearn"), python_module_importable(exe, "h2o")),
@@ -269,7 +270,7 @@ mod tests {
 
     #[test]
     fn detect_runs_without_panicking() {
-        let caps = detect();
+        let caps = detect(None);
         let _ = caps.python;
     }
 

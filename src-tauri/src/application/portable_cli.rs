@@ -26,7 +26,7 @@ Usage:
   dlway train <project folder> [--design <id or name>] [--device auto|cpu|cuda|cuda:<n>|mps] [--python <path>]
   dlway train <project folder> --resume <run id>
   dlway runs <project folder>
-  dlway run-pipeline <project folder> <pipeline name or id>
+  dlway run-pipeline <project folder> <pipeline name or id> [--file <file in the folder>]
   dlway pipelines <project folder>
   dlway --version
 
@@ -39,7 +39,7 @@ run-pipeline
         Runs a published pipeline of the folder without the app, from the plan DLWAY keeps of it
         (.dlway/pipelines/<id>/native.json): its steps are printed, the files it saves are listed, and the run shows
         in the app's Jobs panel. Exit code 1, with the reason, when the pipeline has no plan or a step needs the
-        Studio. Ctrl+C stops it.
+        Studio. Ctrl+C stops it. A pipeline that reads the file that arrived runs for the file given with --file.
 pipelines
         Lists the folder's pipelines that run-pipeline can run, and why the others cannot.
 ";
@@ -61,8 +61,9 @@ pub fn run(args: Vec<String>) -> i32 {
             _ => Err("Usage: dlway runs <project folder>".to_string()),
         },
         Some("run-pipeline") => match &args[1..] {
-            [folder, pipeline] => Ok(run_pipeline(Path::new(folder), pipeline)),
-            _ => Err("Usage: dlway run-pipeline <project folder> <pipeline name or id>".to_string()),
+            [folder, pipeline] => Ok(run_pipeline(Path::new(folder), pipeline, None)),
+            [folder, pipeline, flag, file] if flag == "--file" => Ok(run_pipeline(Path::new(folder), pipeline, Some(file))),
+            _ => Err("Usage: dlway run-pipeline <project folder> <pipeline name or id> [--file <file in the folder>]".to_string()),
         },
         Some("pipelines") => match &args[1..] {
             [folder] => Ok(pipelines(Path::new(folder))),
@@ -364,11 +365,23 @@ fn pipeline_folder(folder: &Path) -> Result<PathBuf, String> {
     Ok(PathBuf::from(full.to_string_lossy().trim_start_matches(r"\\?\").to_string()))
 }
 
+/// The file a person gives with `--file`, as the plan holds it: its path from the project folder, with `/` between the names. The folder's own
+/// full path is accepted too; a file outside the folder is refused (a plan reads and writes inside it).
+fn file_in_folder(root: &Path, file: &str) -> Result<String, String> {
+    let given = Path::new(file);
+    let relative = if given.is_absolute() {
+        given.strip_prefix(root).map_err(|_| format!("{file} is not inside {}. Give a file of the project folder.", root.display()))?.to_path_buf()
+    } else {
+        given.to_path_buf()
+    };
+    Ok(relative.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/"))
+}
+
 /// Set by Ctrl+C while a pipeline runs; a watcher stops the run's job.
 static STOP_ASKED: AtomicBool = AtomicBool::new(false);
 
 /// `dlway run-pipeline`: 0 when the run saved its files, 1 with a sentence otherwise.
-fn run_pipeline(folder: &Path, wanted: &str) -> i32 {
+fn run_pipeline(folder: &Path, wanted: &str, file: Option<&str>) -> i32 {
     use crate::domain::pipelines::{plan, run};
     let started = std::time::Instant::now();
     let outcome = (|| -> Result<run::Report, String> {
@@ -384,7 +397,9 @@ fn run_pipeline(folder: &Path, wanted: &str) -> i32 {
         let finished = Arc::new(AtomicBool::new(false));
         let watcher_jobs = jobs.clone();
         let watcher_finished = finished.clone();
-        let report = run::run_as_job(&jobs, &root, &plan.pipeline_id, &imports, |line| println!("{line}"), |id| {
+        // A file given as the folder names it (relative) or by its full path: the plan holds paths inside the folder.
+        let file = file.map(|f| file_in_folder(&root, f)).transpose()?;
+        let report = run::run_as_job_for(&jobs, &root, &plan.pipeline_id, &imports, file.as_deref(), |line| println!("{line}"), |id| {
             let id = id.to_owned();
             std::thread::spawn(move || {
                 while !watcher_finished.load(Ordering::SeqCst) {
@@ -411,7 +426,13 @@ fn run_pipeline(folder: &Path, wanted: &str) -> i32 {
     }
 }
 
-/// `dlway pipelines`: the folder's plans, those that run and those that cannot (with the step and the reason).
+/// When a plan was last written, as "2026-12-06 14:30 UTC" (its `loweredAt`, in milliseconds); empty when it has none.
+fn written_at(lowered_at: i64) -> String {
+    chrono::DateTime::from_timestamp_millis(lowered_at).filter(|_| lowered_at > 0).map(|t| t.format("%Y-%m-%d %H:%M UTC").to_string()).unwrap_or_default()
+}
+
+/// `dlway pipelines`: the folder's plans, those that run and those that cannot (with the step and the reason). Each line starts with the plan's id, the name
+/// is in quotes, and the time it was last written tells a stale plan from a live one when two share a name.
 fn pipelines(folder: &Path) -> i32 {
     use crate::domain::pipelines::{plan, run};
     let root = match pipeline_folder(folder) {
@@ -429,8 +450,14 @@ fn pipelines(folder: &Path) -> i32 {
     for entry in plans {
         match entry {
             Ok(plan) => match &plan.blocked {
-                None => println!("{}  \"{}\"  revision {}, {} steps", plan.pipeline_id, plan.name, plan.revision_number, plan.steps.len()),
-                Some(blocked) => println!("{}  \"{}\"  cannot run here: {}", plan.pipeline_id, plan.name, run::blocked_sentence(&plan, blocked).split_once(": ").map(|(_, why)| why.to_string()).unwrap_or_default()),
+                None => println!("{}  \"{}\"  revision {}, {} steps, written {}", plan.pipeline_id, plan.name, plan.revision_number, plan.steps.len(), written_at(plan.lowered_at)),
+                Some(blocked) => println!(
+                    "{}  \"{}\"  written {}, cannot run here: {}",
+                    plan.pipeline_id,
+                    plan.name,
+                    written_at(plan.lowered_at),
+                    run::blocked_sentence(&plan, blocked).split_once(": ").map(|(_, why)| why.to_string()).unwrap_or_default()
+                ),
             },
             Err(error) => println!("(unreadable) {error}"),
         }
@@ -564,5 +591,24 @@ mod tests {
         assert_eq!(run(args(&["run-pipeline", &root.path().to_string_lossy(), "Weekly export"])), 1);
         assert_eq!(run(args(&["run-pipeline", &root.path().join("missing").to_string_lossy(), "x"])), 1);
         assert_eq!(run(args(&["pipelines", &root.path().to_string_lossy()])), 0);
+    }
+
+    #[test]
+    fn a_file_given_to_run_pipeline_is_taken_from_the_project_folder() {
+        let root = Path::new(if cfg!(windows) { r"C:\proj" } else { "/proj" });
+        assert_eq!(file_in_folder(root, "incoming/a.csv").unwrap(), "incoming/a.csv");
+        assert_eq!(file_in_folder(root, r"incoming\a.csv").unwrap(), if cfg!(windows) { "incoming/a.csv" } else { r"incoming\a.csv" });
+        let inside = root.join("incoming").join("a.csv");
+        assert_eq!(file_in_folder(root, &inside.to_string_lossy()).unwrap(), "incoming/a.csv");
+        let outside = if cfg!(windows) { r"C:\elsewhere\a.csv" } else { "/elsewhere/a.csv" };
+        assert!(file_in_folder(root, outside).unwrap_err().contains("is not inside"));
+        // A usage line, not a run, for an unknown flag.
+        assert_eq!(run(args(&["run-pipeline", "folder", "name", "--files", "a.csv"])), 2);
+    }
+
+    #[test]
+    fn a_plan_says_when_it_was_written() {
+        assert_eq!(written_at(0), "");
+        assert_eq!(written_at(1_796_567_400_000), "2026-12-06 14:30 UTC");
     }
 }

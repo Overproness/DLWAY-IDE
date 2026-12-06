@@ -1,5 +1,5 @@
 //! Port of the web's `lib/vision` operations that PrepFlow's picture steps run on every picture
-//! (docs/native-port/17 step A5): the blurs, gradients, Canny, thresholds, morphology and contrast. Each is written step
+//! (docs/mvs/decisions.md D-27): the blurs, gradients, Canny, thresholds, morphology and contrast. Each is written step
 //! for step as the web's (itself OpenCV's arithmetic), with JavaScript's number rules where they decide a pixel:
 //! `Uint8ClampedArray` rounding, `Float32Array` storage, `Math.round`, `Math.fround` and V8's `Math.hypot`. Held to the
 //! web's outputs by the golden test (`super::golden`), pixel for pixel.

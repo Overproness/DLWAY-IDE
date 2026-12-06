@@ -103,8 +103,8 @@ fn python_module_importable(executable: &str, module: &str) -> bool {
     crate::process_ext::hidden_command(executable).args(["-c", &format!("import {module}")]).output().map(|o| o.status.success()).unwrap_or(false)
 }
 
-pub fn detect() -> PipelinesCapabilities {
-    let python_executable = crate::pytorch_commands::resolve_python();
+pub fn detect(root: Option<&str>) -> PipelinesCapabilities {
+    let python_executable = crate::domain::pyenv::project::module_python(root);
     let (kfp, tfx) = match python_executable.as_deref() {
         Some(exe) => (python_module_importable(exe, "kfp"), python_module_importable(exe, "tfx")),
         None => (false, false),
@@ -268,7 +268,7 @@ mod tests {
 
     #[test]
     fn detect_runs_without_panicking() {
-        let caps = detect();
+        let caps = detect(None);
         let _ = caps.python;
     }
 

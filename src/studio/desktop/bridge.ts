@@ -32,6 +32,8 @@ export interface IdeBridge {
     aiChoice(): Promise<IdeAiChoice>;
     /** The Studio asked to show another module. */
     openView(view: StudioViewName): void;
+    /** The Studio has no folder to work in: the IDE's own "Open Folder…" (a dialog, then the Studio binds the folder). */
+    openFolder(): void;
     /** A keyboard shortcut pressed inside the frame that belongs to the IDE. */
     forwardKey(init: KeyboardEventInit): void;
     /** Something needs Python and the project has none: show the Python view's setup form. */

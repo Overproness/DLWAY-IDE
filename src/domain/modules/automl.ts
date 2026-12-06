@@ -52,7 +52,8 @@ export interface AutoMlRun {
 }
 
 export interface IAutoMlRepository {
-    detect(): Promise<AutoMlCapabilities>;
+    /** What the module can use; `root` is the open folder, whose Python (the project's environment) is the one looked in. */
+    detect(root?: string | null): Promise<AutoMlCapabilities>;
     createRun(root: string, config: AutoMlConfig): Promise<AutoMlRun>;
     runs(root: string): Promise<AutoMlRun[]>;
     run(root: string, runId: string): Promise<AutoMlRun>;

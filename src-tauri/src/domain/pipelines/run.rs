@@ -1,4 +1,4 @@
-//! Running a plan (docs/native-port/17 step J3): each step's table is a DuckDB view (`"step_<id>"`) over the files it
+//! Running a plan (docs/mvs/decisions.md D-26): each step's table is a DuckDB view (`"step_<id>"`) over the files it
 //! reads or the views before it, and a save step writes one with `COPY` (or copies a stored file's bytes). Nothing is
 //! held in memory beyond what DuckDB streams.
 //!
@@ -142,6 +142,9 @@ pub fn lock(root: &Path, plan: &Plan) -> Result<Lock, String> {
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let path = folder.join("native.lock");
     let owner = crate::domain::jobs::this_owner();
+    if let Some(Busy { by: "studio", pid, .. }) = busy(root, &plan.pipeline_id)? {
+        return Err(format!("{} is being run by DLWAY now (process {pid}). Run it again when that one is done.", plan.name));
+    }
     for _ in 0..2 {
         match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(mut file) => {
@@ -162,12 +165,64 @@ pub fn lock(root: &Path, plan: &Plan) -> Result<Lock, String> {
     Err(format!("{} could not be locked for its run.", plan.name))
 }
 
+/// Who runs a pipeline of the project now, when someone does: the native run's lock, or the Studio's (`frame.lock`, kept by the window while
+/// one of its pipelines runs). A lock whose process has gone is not a run.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Busy {
+    /// `native` (a run without the Studio: the clock, a trigger, a terminal) or `studio`.
+    pub by: &'static str,
+    pub pid: String,
+    /// When it started, as far as the lock file says (epoch milliseconds).
+    pub since: i64,
+}
+
+pub fn busy(root: &Path, pipeline_id: &str) -> Result<Option<Busy>, String> {
+    let folder = plan::pipeline_folder(root, pipeline_id)?;
+    let mut system = sysinfo::System::new();
+    for (file, by) in [("native.lock", "native"), ("frame.lock", "studio")] {
+        let path = folder.join(file);
+        let Ok(holder) = fs::read_to_string(&path) else { continue };
+        if !crate::domain::jobs::owner_alive(holder.trim(), &mut system) {
+            continue;
+        }
+        let since = fs::metadata(&path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0);
+        return Ok(Some(Busy { by, pid: holder.split(':').next().unwrap_or("?").to_owned(), since }));
+    }
+    Ok(None)
+}
+
+/// The Studio's marks of the pipelines it is running: `frame.lock` for each id of `running`, none for the others that have one.
+/// Written by the window (the same process as the native clock, but a terminal's `dlway run-pipeline` is another one).
+pub fn mark_studio_runs(root: &Path, running: &[String]) -> Result<(), String> {
+    let owner = crate::domain::jobs::this_owner();
+    let folders = root.join(".dlway").join("pipelines");
+    if let Ok(entries) = fs::read_dir(&folders) {
+        for entry in entries.flatten() {
+            let id = entry.file_name().to_string_lossy().into_owned();
+            let path = entry.path().join("frame.lock");
+            if path.is_file() && !running.contains(&id) && fs::read_to_string(&path).map(|h| h.trim() == owner).unwrap_or(false) {
+                let _ = fs::remove_file(&path);
+            }
+        }
+    }
+    for id in running {
+        let folder = plan::pipeline_folder(root, id)?;
+        fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+        fs::write(folder.join("frame.lock"), &owner).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 /// Runs a plan of the project in `root`. `imports` is where a workbook, database, Arrow or NumPy file is read into
 /// Parquet first (the cache the Data Hub's native reads use).
 pub fn run(root: &Path, plan: &Plan, imports: &Path, hooks: Hooks) -> Result<Report, String> {
     let started = Instant::now();
     if let Some(blocked) = &plan.blocked {
         return Err(blocked_sentence(plan, blocked));
+    }
+    if plan.reads_trigger_file() {
+        return Err(format!("{} reads the file that arrives in a folder, so it runs for a file: when one arrives, or when one is given (dlway run-pipeline <folder> <pipeline> --file <path>).", plan.name));
     }
     plan.check()?;
 
@@ -306,13 +361,34 @@ pub fn run_as_job(
     echo: impl Fn(&str) + Send + 'static,
     submitted: impl FnOnce(&str),
 ) -> Result<Report, String> {
+    run_as_job_for(jobs, root, pipeline_id, imports, None, echo, submitted)
+}
+
+/// [`run_as_job`] for the file that made a trigger fire (a path inside the project folder): the plan's "file that arrived" steps read it.
+/// A plan that reads one cannot run without it.
+pub fn run_as_job_for(
+    jobs: &Arc<crate::domain::jobs::Jobs>,
+    root: &Path,
+    pipeline_id: &str,
+    imports: &Path,
+    trigger_file: Option<&str>,
+    echo: impl Fn(&str) + Send + 'static,
+    submitted: impl FnOnce(&str),
+) -> Result<Report, String> {
     let plan = plan::load(root, pipeline_id)?.ok_or_else(|| format!("The pipeline {pipeline_id} has no native plan. Open the project in DLWAY and publish the pipeline."))?;
     if let Some(blocked) = &plan.blocked {
         return Err(blocked_sentence(&plan, blocked));
     }
+    let (plan, title) = match trigger_file {
+        Some(file) => (plan.with_trigger_file(file)?, format!("Running {} for {file}", plan.name)),
+        None => {
+            let title = format!("Running {}", plan.name);
+            (plan, title)
+        }
+    };
     let (root, imports) = (root.to_path_buf(), imports.to_path_buf());
     let project = root.clone();
-    let (id, done) = jobs.submit("pipeline-run", &format!("Running {}", plan.name), Some(&project), move |ctx| {
+    let (id, done) = jobs.submit("pipeline-run", &title, Some(&project), move |ctx| {
         let say = |line: String| {
             echo(&line);
             ctx.log(line);
@@ -513,6 +589,69 @@ mod tests {
         plan::save(root.path(), &plan).unwrap();
         assert!(run_as_job(&jobs, root.path(), "p1", &imports, |_| {}, |_| {}).unwrap_err().ends_with("It trains."));
         drop(jobs);
+    }
+
+    fn arriving() -> Plan {
+        plan(serde_json::json!([
+            { "kind": "read", "id": "read", "title": "Read the new file", "file": "incoming", "format": "csv", "reader": null, "fromTrigger": true },
+            { "kind": "sql", "id": "clean", "title": "Keep the sales", "sql": "SELECT * FROM \"step_read\" WHERE amount > 0" },
+            { "kind": "save", "id": "save", "title": "Save {file}", "from": "clean", "folder": "out", "name": "{file} (cleaned).csv", "format": "csv", "onExisting": "rename" }
+        ]))
+    }
+
+    #[test]
+    fn a_plan_that_reads_the_file_that_arrived_runs_for_that_file_and_names_what_it_saves_after_it() {
+        let root = project();
+        let imports = root.path().join("cache");
+        fs::create_dir_all(root.path().join("incoming")).unwrap();
+        fs::write(root.path().join("incoming/orders_01.csv"), "id,amount\n1,10\n2,-5\n").unwrap();
+        fs::write(root.path().join("incoming/lines.tsv"), "id\tamount\n7\t3\n").unwrap();
+        fs::write(root.path().join("incoming/notes.xml"), "<a/>").unwrap();
+        let plan = arriving();
+        plan.check().unwrap();
+        // Without a file it cannot run; with one, the reader is the extension's.
+        let error = run(root.path(), &plan, &imports, Hooks { step: &mut |_, _, _| Ok(()), started: &mut |_| {} }).unwrap_err();
+        assert!(error.contains("runs for a file"), "{error}");
+        let report = run(root.path(), &plan.with_trigger_file("incoming/orders_01.csv").unwrap(), &imports, Hooks { step: &mut |_, _, _| Ok(()), started: &mut |_| {} }).unwrap();
+        assert_eq!((report.files[0].path.as_str(), report.files[0].rows), ("out/orders_01 (cleaned).csv", Some(1)));
+        assert_eq!(fs::read_to_string(root.path().join("out/orders_01 (cleaned).csv")).unwrap(), "id,amount\n1,10\n");
+        let tab = run(root.path(), &plan.with_trigger_file("incoming/lines.tsv").unwrap(), &imports, Hooks { step: &mut |_, _, _| Ok(()), started: &mut |_| {} }).unwrap();
+        assert_eq!(tab.files[0].path, "out/lines (cleaned).csv");
+        assert_eq!(fs::read_to_string(root.path().join("out/lines (cleaned).csv")).unwrap(), "id,amount\n7,3\n");
+        assert!(plan.with_trigger_file("incoming/notes.xml").unwrap_err().contains("is not a CSV, TSV, JSON"));
+        assert!(plan.with_trigger_file("../secret.csv").is_err());
+        // As a job: titled for the file, and the same plan saved on disk stays as lowered.
+        let jobs = crate::domain::jobs::Jobs::new(crate::domain::jobs::JobStore::open(&root.path().join("jobs.db")).unwrap());
+        plan::save(root.path(), &plan).unwrap();
+        run_as_job_for(&jobs, root.path(), "p1", &imports, Some("incoming/orders_01.csv"), |_| {}, |_| {}).unwrap();
+        assert_eq!(jobs.list(1).remove(0).title, "Running Export sales for incoming/orders_01.csv");
+        assert!(plan::load(root.path(), "p1").unwrap().unwrap().reads_trigger_file());
+        assert!(run_as_job(&jobs, root.path(), "p1", &imports, |_| {}, |_| {}).unwrap_err().contains("runs for a file"));
+        drop(jobs);
+    }
+
+    #[test]
+    fn who_is_running_a_pipeline_is_told_from_its_locks() {
+        let root = project();
+        let plan = export(serde_json::json!({ "kind": "save", "id": "save", "title": "Save", "from": "clean", "folder": "out", "name": "x.csv", "format": "csv", "onExisting": "rename" }));
+        assert_eq!(busy(root.path(), "p1").unwrap(), None);
+        let held = lock(root.path(), &plan).unwrap();
+        let native = busy(root.path(), "p1").unwrap().unwrap();
+        assert_eq!(native.by, "native");
+        assert!(native.since > 0);
+        drop(held);
+        assert_eq!(busy(root.path(), "p1").unwrap(), None);
+        // The window marks the pipelines it runs; a native run then refuses, with a sentence, and the mark goes when the run does.
+        mark_studio_runs(root.path(), &["p1".to_string()]).unwrap();
+        assert_eq!(busy(root.path(), "p1").unwrap().unwrap().by, "studio");
+        let refused = lock(root.path(), &plan).err().unwrap();
+        assert!(refused.starts_with("Export sales is being run by DLWAY now (process "), "{refused}");
+        mark_studio_runs(root.path(), &[]).unwrap();
+        assert_eq!(busy(root.path(), "p1").unwrap(), None);
+        lock(root.path(), &plan).unwrap();
+        // A mark left by a process that has gone is not a run.
+        fs::write(root.path().join(".dlway/pipelines/p1/frame.lock"), "4000000000:1").unwrap();
+        assert_eq!(busy(root.path(), "p1").unwrap(), None);
     }
 
     #[test]

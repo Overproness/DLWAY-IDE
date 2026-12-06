@@ -11,9 +11,10 @@ import { buildAggSql } from '@/lib/database/adapters/sql-shared';
 import { rowsToArrowIPC } from '@/lib/database/arrow';
 import { secrets } from '../platform/egress';
 import { json, registerRoute } from './router';
+import { SUPPORTED_ENGINES } from './databaseEngines';
 
 const KEY = 'dlway.desktop.db.connections';
-const SUPPORTED = new Set(['postgres', 'redshift', 'mysql', 'sqlite']);
+const SUPPORTED = new Set<string>(SUPPORTED_ENGINES);
 
 interface Profile {
     id: string;

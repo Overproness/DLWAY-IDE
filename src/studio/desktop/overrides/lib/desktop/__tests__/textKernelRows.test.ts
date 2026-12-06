@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyOf, decodeNumbers, languageOf, repliesOf, RowResults, sameClean, SKIP, splitFields, tokenOptions } from '../textKernelRows';
+import { bodyOf, decodeNumbers, languageOf, pageSplits, repliesOf, RowResults, sameClean, SKIP, splitFields, tokenOptions, withPageWords } from '../textKernelRows';
 
 const decode = (bytes: Uint8Array): string[] => new TextDecoder().decode(bytes).split('\u0000');
 
@@ -63,5 +63,34 @@ describe('a step calling for the results', () => {
             stem: true,
         });
         expect(tokenOptions({ locale: 'ja' })).toBeNull();
+    });
+});
+
+describe('the texts the page splits into words', () => {
+    it('are the scripts whose words a dictionary or model splits, and texts Rust cannot be given', () => {
+        for (const t of ['東京で買った', '这个产品', 'カタカナ', 'ｶﾀｶﾅ', 'สินค้าดี', 'ສິນຄ້າ', 'ទំនិញ', 'ကုန်ပစ္စည်း', '𠀀', 'Mixed English 東京', 'lone \ud83d']) expect(pageSplits(t)).toBe(true);
+        for (const t of ['', 'plain English', 'naïve café', 'Привет мир', 'مرحبا', 'नमस्ते', '😀 emoji', '한국어 텍스트']) expect(pageSplits(t)).toBe(false);
+    });
+
+    it('go to Rust blank, with the words the page split beside them', () => {
+        const words = (t: string) => t.split(' ');
+        const sent = withPageWords(['good product', '東京 の 天気', 'ok', 'x\ud83d y'], words);
+        expect(sent.texts).toEqual(['good product', '', 'ok', '']);
+        expect(sent.pageWords).toEqual([[1, ['東京', 'の', '天気']], [3, ['x\ud83d', 'y']]]);
+        expect(withPageWords(['a', 'b'], words)).toEqual({ texts: ['a', 'b'], pageWords: [] });
+    });
+
+    it('keep the page\'s own result for a text Rust answered SKIP', () => {
+        const page = new Map([[1, ['東京']]]);
+        const results = new RowResults(['one', '東京', 'three'], ['1', SKIP, '3'], (raw) => [raw], () => true, page);
+        expect(results.take('one', undefined)).toEqual(['1']);
+        expect(results.take('東京', undefined)).toEqual(['東京']);
+        expect(results.take('three', undefined)).toEqual(['3']);
+        expect(results.native).toBe(2);
+        // The number of the text is given to decode.
+        const lists = [['a'], ['b']];
+        const numbered = new RowResults(['x', 'y'], ['x', 'y'], (_, at) => lists[at], () => true);
+        expect(numbered.take('x', undefined)).toBe(lists[0]);
+        expect(numbered.take('y', undefined)).toBe(lists[1]);
     });
 });

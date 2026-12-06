@@ -68,7 +68,8 @@ export interface PipelinesCapabilities {
 }
 
 export interface IPipelinesRepository {
-    detect(): Promise<PipelinesCapabilities>;
+    /** What the module can use; `root` is the open folder, whose Python (the project's environment) is the one looked in. */
+    detect(root?: string | null): Promise<PipelinesCapabilities>;
     save(root: string, pipeline: Pipeline): Promise<void>;
     get(root: string, pipelineId: string): Promise<Pipeline>;
     list(root: string): Promise<Pipeline[]>;

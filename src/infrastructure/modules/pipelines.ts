@@ -7,8 +7,8 @@ import { invoke } from '../../tauri_bridge';
 import type { IPipelinesRepository, Pipeline, PipelineRun, PipelinesCapabilities } from '../../domain/modules/pipelines';
 
 export const pipelinesRepository: IPipelinesRepository = {
-    detect(): Promise<PipelinesCapabilities> {
-        return invoke<PipelinesCapabilities>('pipe_detect');
+    detect(root?: string | null): Promise<PipelinesCapabilities> {
+        return invoke<PipelinesCapabilities>('pipe_detect', { root: root ?? null });
     },
     save(root: string, pipeline: Pipeline): Promise<void> {
         return invoke<void>('pipe_save', { root, pipeline });

@@ -13,6 +13,7 @@ mod engine_parity;
 pub mod fsx;
 pub mod records;
 pub mod secrets;
+pub mod sync;
 
 use std::path::PathBuf;
 use std::sync::Arc;

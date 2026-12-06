@@ -1,4 +1,4 @@
-//! The text steps' work over a whole column at once (docs/native-port/17 step A3). The page runs a text step row by
+//! The text steps' work over a whole column at once (docs/mvs/decisions.md D-27). The page runs a text step row by
 //! row (Text Tokens took 35 seconds over a million short reviews, 6 December 2026); here the rows run in parallel,
 //! with the ported functions, so the step gets the very results the page's functions would give
 //! (`src/studio/desktop/overrides/lib/desktop/textKernels.ts` hands them to the web's own step).
@@ -78,7 +78,9 @@ pub fn rows(kernel: &str, options: &Map<String, Value>, count: usize, body: &[u8
 }
 
 /// Whether a call of a ported function would split words of a text the page must split itself
-/// (`tokenize::page_only`): the call is then left to the page.
+/// (`tokenize::page_only`): the call is then left to the page. Only the texts to split are looked at (the first argument:
+/// not the labels of chi-squared, nor `pageWords`, the words the page split itself and sends with a call, so that a
+/// column with a few such texts is not left to the page whole: the page sends those texts blank).
 pub fn needs_page(module: &str, name: &str, args: &[Value]) -> bool {
     fn any_text(v: &Value) -> bool {
         match v {
@@ -89,7 +91,7 @@ pub fn needs_page(module: &str, name: &str, args: &[Value]) -> bool {
         }
     }
     let splits = matches!((module, name), ("text/tokenize", "words" | "cleanTokens") | ("text/keywords", "topNgrams" | "chiSquareTerms") | ("text/similarity", _));
-    splits && args.iter().any(any_text)
+    splits && args.first().is_some_and(any_text)
 }
 
 #[cfg(test)]
@@ -107,5 +109,31 @@ mod tests {
         assert!(rows("detectLanguage", &Map::new(), 2, b"one").is_err());
         assert_eq!(rows("sentences", &Map::new(), 0, b"").unwrap(), b"");
         assert_eq!(rows("sentences", &Map::new(), 1, b"").unwrap(), b"");
+    }
+
+    #[test]
+    fn only_the_texts_decide_what_the_page_does() {
+        use serde_json::json;
+        // A page-only text in the texts: the page. In the labels, or in the words the page sends: not.
+        assert!(needs_page("text/keywords", "chiSquareTerms", &[json!(["good", "東京の天気"]), json!(["a", "b"]), json!({})]));
+        assert!(!needs_page("text/keywords", "chiSquareTerms", &[json!(["good", ""]), json!(["東京", "b"]), json!({ "pageWords": [[1, ["東京", "天気"]]] })]));
+        assert!(!needs_page("text/keywords", "rake", &[json!("東京")]));
+    }
+
+    /// The time of Text Tokens over a million reviews: `cargo test --lib a_million_reviews -- --ignored --nocapture` (the dev profile against release, plan 18 X11).
+    #[test]
+    #[ignore]
+    fn a_million_reviews() {
+        let words = ["the", "quick", "brown", "fox", "great", "product", "terrible", "service", "would", "buy", "again", "not", "happy", "delivery", "was", "late", "love", "it"];
+        let mut state = 7u64;
+        let mut next = move || {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (state >> 33) as usize
+        };
+        let texts: Vec<String> = (0..1_000_000).map(|_| (0..4 + next() % 10).map(|_| words[next() % words.len()]).collect::<Vec<_>>().join(" ") + ".").collect();
+        let body = texts.join("\0");
+        let started = std::time::Instant::now();
+        let out = rows("cleanTokens", &serde_json::json!({ "stopwords": "en" }).as_object().unwrap().clone(), texts.len(), body.as_bytes()).unwrap();
+        println!("text tokens over {} reviews: {} ms ({} bytes back)", texts.len(), started.elapsed().as_millis(), out.len());
     }
 }

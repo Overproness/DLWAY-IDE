@@ -35,8 +35,8 @@ between the page and Rust**: handing the engine a file held in the page's memory
 
 The screens, like VS Code's and Cursor's, are drawn by a web engine (WebView2 on Windows, WebKitGTK on Linux). Drawing
 screens is not where time goes; computing is. A native UI would mean rewriting the Studio's screens and the IDE (editor,
-terminal) in a Rust UI toolkit: a project of many months. It is a separate decision, set out in
-[09-native-ui.md](09-native-ui.md). **These plans keep the WebView for drawing only** and move everything else out of
+terminal) in a Rust UI toolkit: a project of many months. It was a separate decision (N-1 below; its
+plan, 09, was deleted when closed). **These plans keep the WebView for drawing only** and move everything else out of
 it.
 
 ## The target
@@ -77,7 +77,7 @@ to 4 days, **L** 1 to 2 weeks, **XL** more than 2 weeks. (The 15 December date d
 
 | # | Plan | Size | Why first |
 |---|---|---|---|
-| 13 | [Safety faults and release blockers](13-safety-and-release.md) | M | A project folder from someone else can run code; an installer would be missing files; CI does not run |
+| 13 | Safety faults and release blockers (done 4 December; plan deleted) | M | A project folder from someone else can run code; an installer would be missing files; CI does not run |
 | 14, step 1 | [The Studio's AI cannot be set up](14-studio-ai-and-settings.md) | S to M | Four modules' AI actions cannot work at all |
 | 11, section 1 | [Parity runner](11-verification.md) | S | Every port is checked against it; it was removed in the 4 December clean-up |
 
@@ -112,6 +112,10 @@ benchmark, signed installers, the `dlway` command).
 
 ### All plans
 
+Finished plans are deleted (the user, 6 December 2026): 09, 13 and 17 so far. Their text is in git history (for
+example `git show 1bf656e:docs/native-port/17-jobs-analytics-formats.md`); what they measured is in
+`../mvs/spikes.md` and what they decided in `../mvs/decisions.md`. Code comments that cite them point there.
+
 | # | Plan | Size | Depends on | State on 4 December |
 |---|---|---|---|---|
 | 01 | [Project records in the project folder](01-project-records-in-folder.md) | L | — | Steps 1–5 and 7 done; step 6 left; see 13 step 1 |
@@ -122,21 +126,23 @@ benchmark, signed installers, the `dlway` command).
 | 06 | [Local Python runtime ("This computer")](06-local-python-runtime.md) | M | — | Not started |
 | 07 | [Pipelines and jobs in Rust](07-pipelines-and-jobs.md) | L | 01 | Not started |
 | 08 | [Inference, AI, OCR and documents](08-inference-ai-documents.md) | L | 14 step 1 for the AI parts | Not started |
-| 09 | [A native UI (decided: no)](09-native-ui.md) | — | — | Closed |
+| 09 | A native UI (decided: no; plan deleted) | — | — | Closed |
 | 10 | [Deployment](10-deployment.md) | M | 02 | Not started |
 | 11 | [Verification and benchmarks](11-verification.md) | M, ongoing | — | Parity runner to recreate |
 | 12 | [Hardware acceleration setting](12-hardware-acceleration.md) | S, then grows with 02, 05, 08 | — | Not started |
-| 13 | [Safety faults and release blockers](13-safety-and-release.md) | M | — | Not started |
+| 13 | Safety faults and release blockers (plan deleted) | M | — | Done 4 December (D-15, D-16) |
 | 14 | [The Studio's AI, settings and agent tools](14-studio-ai-and-settings.md) | M to L | 13 step 3 | Not started |
 | 15 | [IDE features never built](15-ide-core.md) | XL | — | Not started |
 | 16 | [Fitting the Studio into the IDE](16-studio-integration.md) | XL | 13 step 1 | Not started |
-| 17 | [Jobs in Rust, the remaining analytics, native file formats](17-jobs-analytics-formats.md) (written 5 Dec) | XL | 03, 05, 07 | Started 5 Dec: Part F |
+| 17 | Jobs in Rust, the remaining analytics, native file formats (plan deleted) | XL | 03, 05, 07 | Done 6 December (D-25 to D-27); what it left is in 18 and 19 |
+| 18 | [The page's memory, and the fixes from the 6 December report](18-page-memory-and-fixes.md) (written 6 Dec) | M to L | — | Not started; do first |
+| 19 | [Web items, native triggers, tools for cloud AI providers](19-web-items-triggers-cloud-tools.md) (written 6 Dec) | XL | 18 | Not started |
 
 ## Decisions (answered by the user, 3 December 2026)
 
 | ID | Decision |
 |---|---|
-| N-1 | **Keep the WebView for drawing** ([09](09-native-ui.md)). |
+| N-1 | **Keep the WebView for drawing** (plan 09, deleted when closed). |
 | N-2 | **Analytics without a GPU: port the web's own algorithms to Rust** (same answers as the website, nothing to install). Python only where the library is the point (SHAP, Optuna, Hugging Face). **Plus a setting to use GPU / hardware acceleration** ([12](12-hardware-acceleration.md)). |
 | N-3 | **Project records in one SQLite file** (`.dlway/project.db`, [01](01-project-records-in-folder.md)). The user asked how VS Code does it and what separate files would mean: answered in 01, "SQLite or separate files". |
 | N-4 | **Logic both apps need goes to the web repository, but wherever possible port it properly to Rust in the desktop** for performance. Ask before changing the web repository. |

@@ -12,6 +12,12 @@ export const FIXTURE_CSV = [
     '6,,Karachi,100,7,,Ünïcode text,E-5',
     '7,eve,KARACHI,0.1,2,true,"comma, inside",F-6',
     '8,Frank,Lahore,3.333333,1,false,end ,G-7',
+    // Text that sorts differently by language, case and digits (docs/native-port/19 part S: ignoring case first, then exactly, by code point).
+    '9,İstanbul,Zurich,1,1,true,x,H-8',
+    '10,istanbul,zurich,2,2,false,Z10,I-9',
+    '11,Éclair,Eclair,3,3,true,z9,J-10',
+    '12,zebra,Z10,4,4,false,a b,K-11',
+    '13,Zebra,z9,5,5,true,A  B,L-12',
     '',
 ].join('\n');
 
@@ -34,6 +40,11 @@ export const CASES = [
     { name: 'cast to number', step: 'cast-type', params: { columns: { code: { targetType: 'float64', onFailure: 'null' }, qty: { targetType: 'string', onFailure: 'null' } } } },
     { name: 'cast to whole number and true/false', step: 'cast-type', params: { columns: { amount: { targetType: 'int64', onFailure: 'null' }, flag: { targetType: 'boolean', onFailure: 'null' } } } },
     { name: 'remove duplicates on two columns', step: 'deduplicate-rows', params: { columns: ['name', 'city'], keepFirst: true } },
+    { name: 'sort names, then number', step: 'sort-rows', params: { columns: [{ column: 'name', direction: 'asc' }, { column: 'id', direction: 'asc' }] } },
+    { name: 'sort names descending, then number', step: 'sort-rows', params: { columns: [{ column: 'name', direction: 'desc' }, { column: 'id', direction: 'asc' }] } },
+    { name: 'sort notes with digits and spaces', step: 'sort-rows', params: { columns: [{ column: 'note', direction: 'asc' }, { column: 'id', direction: 'asc' }] } },
+    { name: 'sort a number, then names', step: 'sort-rows', params: { columns: [{ column: 'amount', direction: 'asc' }, { column: 'name', direction: 'desc' }, { column: 'id', direction: 'asc' }] } },
+    { name: 'every calculation by city, with a group of empty cells', step: 'aggregate-group-by', params: { groupByColumns: ['city'], aggregations: ['count', 'count_all', 'count_null', 'count_distinct', 'sum', 'avg', 'min', 'max', 'median', 'std_dev', 'std_dev_pop', 'var', 'var_pop', 'product', 'range', 'first', 'last'].map((fn) => ({ column: 'amount', function: fn, outputName: `a_${fn}` })).concat([{ column: 'amount', function: 'percentile', arg: 0.5, outputName: 'a_percentile' }]) }, ordered: false },
     { name: 'sum and count by city', step: 'aggregate-group-by', params: { groupByColumns: ['city'], aggregations: [{ column: 'amount', function: 'sum', outputName: 'total' }, { column: 'id', function: 'count', outputName: 'n' }] }, ordered: false },
     { name: 'standardize values', step: 'standardize-values', params: { column: 'city', mappings: [{ fromValues: ['lahore', 'LAHORE'], toValue: 'Lahore' }], unmappedBehavior: 'leave_as_is' } },
     { name: 'hash a column', step: 'hash-column', params: { columns: ['code'] } },

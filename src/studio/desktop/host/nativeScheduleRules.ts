@@ -1,4 +1,4 @@
-// The rules of schedules run without the Studio (docs/native-port/17 step J5), with nothing of the page so they are
+// The rules of schedules run without the Studio (docs/mvs/decisions.md D-26), with nothing of the page so they are
 // tested on their own; nativeSchedule.ts gives them the web's own `nextTime` (time zones, business calendars, cron).
 import type { PlanSchedule } from './nativePlanLowering';
 
@@ -21,6 +21,36 @@ export interface ClockState {
     lastRunAt: number;
     lastStatus: string;
     lastMessage: string;
+}
+
+/** `domain::pipelines::files::FileState`: what the native clock saw and ran for a pipeline's file-arrival trigger. */
+export interface FileState {
+    folder: string;
+    pattern: string;
+    seen: string[] | null;
+    note: { at: number; status: string; message: string } | null;
+}
+
+/** The part of a file-arrival trigger these rules read (`PipelineTriggerConfig` of kind `fileArrival`). */
+export interface FileTriggerLike {
+    kind: string;
+    enabled?: boolean;
+    folder?: string;
+    pattern?: string;
+    seen?: string[];
+    lastTriggeredAt?: number;
+    lastMessage?: string;
+}
+
+/** Whether the state was made for the trigger as it is set now (another folder or pattern starts again). */
+export const stateFits = (trigger: FileTriggerLike, state: FileState): boolean => state.folder === (trigger.folder ?? '') && state.pattern === (trigger.pattern ?? '');
+
+/** The file-arrival trigger after what the native clock saw and ran, as the Studio's scheduler would have left it: the files seen then are seen now,
+ *  and a run it made is the trigger's last. Null when there is nothing to take over (no such trigger, off, or a state of another setting). */
+export function adoptedFileTrigger<T extends FileTriggerLike>(trigger: T | undefined | null, state: FileState | undefined): T | null {
+    if (!trigger || !state || trigger.kind !== 'fileArrival' || !trigger.enabled || !stateFits(trigger, state)) return null;
+    if (!state.seen && !state.note) return null;
+    return { ...trigger, ...(state.seen ? { seen: state.seen } : {}), ...(state.note ? { lastTriggeredAt: state.note.at, lastMessage: state.note.message } : {}) };
 }
 
 /** When a timed trigger comes due next after a time; null when it never will. */

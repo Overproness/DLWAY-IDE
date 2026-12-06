@@ -1,4 +1,4 @@
-// Lowering a published pipeline to a native plan (docs/native-port/17 step J2): SQL over files that Rust runs in
+// Lowering a published pipeline to a native plan (docs/mvs/decisions.md D-26): SQL over files that Rust runs in
 // DuckDB without the Studio frame (src-tauri/src/domain/pipelines). This file holds the rules and nothing of the
 // page; nativePlans.ts gives it the page's own dataset resolution, recipe compiler and file readers.
 //
@@ -16,7 +16,7 @@ export type SaveFormat = 'copy' | 'csv' | 'parquet' | 'ndjson';
 export type OnExisting = 'rename' | 'replace' | 'fail';
 
 export type PlanStep =
-    | { kind: 'read'; id: string; title: string; file: string; format: string; reader: string | null; timeZone?: string }
+    | { kind: 'read'; id: string; title: string; file: string; format: string; reader: string | null; timeZone?: string; fromTrigger?: boolean }
     | { kind: 'sql'; id: string; title: string; sql: string }
     | { kind: 'save'; id: string; title: string; from: string; folder: string; name: string; format: SaveFormat; onExisting: OnExisting; source?: string };
 
@@ -94,6 +94,9 @@ export interface LoweringDeps {
 }
 
 export interface LoweringInput {
+    /** The trigger's text parameter that receives the arriving file's path, and the folder it arrives in (a file-arrival trigger that is on). */
+    fileParameter?: string;
+    triggerFolder?: string;
     pipelineId: string;
     name: string;
     revisionId: string;
@@ -110,8 +113,31 @@ export interface LoweringInput {
 /** The view a step's table is known by in the SQL after it (`domain::pipelines::plan::view`). */
 export const viewOf = (stepId: string) => `"step_${stepId}"`;
 
+/** What the "Read File" step reads with, by kind of file (`READER` in lib/pipelines/adapters/readFolderFileAdapter.ts): the format as the plan names it and the reader. As `folder_reader` in plan.rs. */
+const FOLDER_READERS: Record<string, { format: string; reader: string }> = {
+    csv: { format: 'csv', reader: "read_csv_auto('@file')" },
+    tsv: { format: 'tsv', reader: "read_csv_auto('@file', delim='\t')" },
+    json: { format: 'json', reader: "read_json_auto('@file', format='array')" },
+    ndjson: { format: 'jsonl', reader: "read_json_auto('@file', format='newline_delimited')" },
+    parquet: { format: 'parquet', reader: "read_parquet('@file')" },
+};
+
+/** The kind of file a path is, as `formatOfPath` tells it (the step's own choice of format wins); null when it cannot be told. */
+export function folderFileKind(path: string, format: string): keyof typeof FOLDER_READERS | null {
+    if (format !== 'auto') return format in FOLDER_READERS ? format : null;
+    const extension = /\.([A-Za-z0-9]+)$/.exec(path)?.[1]?.toLowerCase();
+    if (extension === 'csv' || extension === 'txt') return 'csv';
+    if (extension === 'tsv') return 'tsv';
+    if (extension === 'json') return 'json';
+    if (extension === 'ndjson' || extension === 'jsonl') return 'ndjson';
+    return extension === 'parquet' ? 'parquet' : null;
+}
+
 /** The Data Hub's formats Rust reads itself (`NATIVE_FORMATS` in plan.rs). */
 const NATIVE_FORMATS = new Set(['xlsx', 'sqlite', 'arrow', 'npy']);
+
+/** In a save step's name, the name of the file that arrived without its extension (`TRIGGER_FILE_NAME` in plan.rs). */
+export const TRIGGER_FILE_NAME = '{file}';
 
 /** What a lowered step hands on: the plan step that holds its table, and what "Save files" names it by. */
 interface Output {
@@ -213,6 +239,37 @@ export async function lowerPipeline(input: LoweringInput, deps: LoweringDeps, no
 
             if (node.operationId === 'dataHub.readDataset') {
                 outputs.set(node.id, await read(node, node.id, config.datasetId, config.policy));
+            } else if (node.operationId === 'files.readFromFolder') {
+                // "Read File": a file of the project folder. With the "new file" trigger, the file that arrived (the trigger puts its path in a
+                // parameter this step's path is bound to). The run makes no Data Hub dataset version; what it saves is named by the dataset's name.
+                const arriving = input.fileParameter ? Object.entries(node.parameterBindings ?? {}).filter(([, name]) => name === input.fileParameter).map(([key]) => key) : [];
+                if (arriving.some((key) => key !== 'path')) stop(node, 'A setting of it other than the file comes from the file that arrived, which only the Studio does.');
+                const format = typeof config.format === 'string' ? config.format : 'auto';
+                const fromArrival = arriving.length > 0;
+                let step: PlanStep;
+                let defaultName: string;
+                if (fromArrival) {
+                    if (!input.triggerFolder) return stop(node, 'It reads the file that arrived, and the trigger names no folder.');
+                    const kind = format === 'auto' ? null : folderFileKind('', format);
+                    if (format !== 'auto' && !kind) return stop(node, `It reads the file as ${format.toUpperCase()}, which a native run does not read.`);
+                    // The kind of file comes with the file that arrives, unless the step says it.
+                    step = { kind: 'read', id: node.id, title: 'Read the file that arrived', file: input.triggerFolder, format: kind ? FOLDER_READERS[kind].format : 'csv', reader: kind ? FOLDER_READERS[kind].reader : null, fromTrigger: true };
+                    defaultName = TRIGGER_FILE_NAME;
+                } else {
+                    const parts = (typeof config.path === 'string' ? config.path : '').split(/[\\/]+/).filter(Boolean);
+                    const fileName = parts.pop();
+                    const folder = deps.folderPath(parts.join('/'));
+                    if (!fileName) return stop(node, 'It has no file to read.');
+                    if (!folder.ok) return stop(node, folder.message);
+                    const kind = folderFileKind(fileName, format);
+                    if (!kind) return stop(node, 'It cannot tell the kind of file from its name, and the step does not say.');
+                    const path = [...folder.segments, fileName].join('/');
+                    step = { kind: 'read', id: node.id, title: `Read ${path}`, file: path, format: FOLDER_READERS[kind].format, reader: FOLDER_READERS[kind].reader };
+                    defaultName = fileName.replace(/\.[^.]+$/, '') || 'File';
+                }
+                plan.steps.push(step);
+                const datasetName = await deps.outputName(node.id, config.output, defaultName);
+                outputs.set(node.id, { stepId: node.id, from: 'read', datasetName, versionNumber: null, stored: null, labels: [] });
             } else if (node.operationId === 'dataHub.applyRecipe') {
                 const primary = inputs.find((e) => e.targetPort === 'primary');
                 const upstream = primary ? outputs.get(primary.sourceNodeId) : await read(node, `${node.id}-input`, config.datasetId, config.primary);

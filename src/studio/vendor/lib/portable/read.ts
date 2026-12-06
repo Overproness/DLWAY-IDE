@@ -179,6 +179,8 @@ export interface ImportedRun {
   modelName: string;
   weightsPath: string | null;
   onnxPath: string | null;
+  /** What run.json hashed the ONNX file as ("sha256:…"), so the file is only used when it is still the one the run wrote. */
+  onnxSha256?: string | null;
   error: { code: string; message: string } | null;
   /** The IR the run was made from, when it could be read and is the design's. */
   ir: Ir | null;
@@ -261,6 +263,24 @@ async function weightsOf(files: ProjectFiles, run: Run, runPath: string): Promis
 }
 
 /**
+ * The class names a run's model was trained with: the design's own (`ir.json`, when it is the one the run hashed), else the data version's (`manifest.json`, when it is the very data the run read).
+ * Null when neither can be trusted; the caller still checks the count against the model's outputs.
+ */
+export async function classesOfRun(files: ProjectFiles, index: Project, run: Run): Promise<string[] | null> {
+  const design = index.designs.find((d) => d.id === run.designId);
+  if (design && design.irHash === run.irHash) {
+    const file = await jsonAt(files, `${design.path}/ir.json`);
+    const parsed = file.ok ? irSchema.safeParse(file.value) : null;
+    if (parsed?.success && `sha256:${await sha256(canonicalJson(parsed.data))}` === run.irHash) return parsed.data.data.classes.length > 0 ? parsed.data.data.classes : null;
+  }
+  const version = index.datasets.flatMap((d) => d.versions).find((v) => v.id === run.datasetVersionId);
+  if (!version || version.contentHash !== run.dataContentHash) return null;
+  const manifest = await jsonAt(files, `${version.path}/manifest.json`);
+  const classes = manifest.ok ? (manifest.value as { classes?: unknown } | null)?.classes : null;
+  return Array.isArray(classes) && classes.length >= 2 && classes.every((c) => typeof c === "string") ? (classes as string[]) : null;
+}
+
+/**
  * A finished run as the Web Studio records it, and the saved model its weights make when they can be turned into one. The record is returned whatever
  * happens to the model: a run whose weights cannot be used is still a run that happened, and the note says why it has no model.
  */
@@ -332,6 +352,7 @@ export async function readFinishedRun(input: ReadRunInput): Promise<{ imported: 
     modelName,
     weightsPath: run.artifacts.weights?.path ?? null,
     onnxPath: run.artifacts.onnx?.path ?? null,
+    onnxSha256: run.artifacts.onnx?.sha256 ?? null,
     error: run.error ? { code: run.error.code, message: run.error.message } : null,
     ir,
     samples: await samplesOf(files, run, runPath),

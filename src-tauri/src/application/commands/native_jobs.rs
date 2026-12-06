@@ -1,4 +1,4 @@
-//! The native job queue (docs/native-port/17 step J1, `domain::jobs`): listed in the IDE's Jobs panel with the
+//! The native job queue (docs/mvs/decisions.md D-26, `domain::jobs`): listed in the IDE's Jobs panel with the
 //! Studio's own jobs, and stopped from there. Each change is sent to the windows as `dlway-job` (the job).
 
 use std::sync::Arc;

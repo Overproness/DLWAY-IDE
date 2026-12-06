@@ -118,6 +118,8 @@ export interface OnnxDeployment {
   hash: string;
   size: number;
   info: OnnxFileInfo;
+  /** Set when the file is the one a native run exported itself: the run's own recorded answers then hold every build to them (lib/deploy/native.ts). */
+  runAssetId?: string;
 }
 
 export interface Deployment {
@@ -164,7 +166,7 @@ function hubOf(metadata: Record<string, unknown>): { hub: HubDeployment } | Reco
 function onnxOf(metadata: Record<string, unknown>): { onnx: OnnxDeployment } | Record<string, never> {
   const raw = metadata.onnx as Partial<OnnxDeployment> | undefined;
   if (!raw || typeof raw.hash !== "string" || typeof raw.fileName !== "string" || !raw.info || !Array.isArray(raw.info.inputs) || !Array.isArray(raw.info.outputs)) return {};
-  return { onnx: { fileName: raw.fileName, hash: raw.hash, size: Number(raw.size) || 0, info: raw.info } };
+  return { onnx: { fileName: raw.fileName, hash: raw.hash, size: Number(raw.size) || 0, info: raw.info, ...(typeof raw.runAssetId === "string" ? { runAssetId: raw.runAssetId } : {}) } };
 }
 
 export function describeDeployment(asset: ProjectAsset): Deployment | null {
@@ -247,12 +249,17 @@ export function findOnnxDeployment(projectId: string, hash: string): Deployment 
  * The deployment of an ONNX file brought in, made if the project has none for that very file. The file is kept in the project's blob store, and the deployment holds a reference on
  * it until it is removed. An earlier build of the same bytes (the model file of a release) is the same blob, so it is stored once.
  */
-export async function ensureOnnxDeployment(projectId: string, input: { fileName: string; bytes: Uint8Array; info: OnnxFileInfo; name?: string }): Promise<Deployment | null> {
+export async function ensureOnnxDeployment(projectId: string, input: { fileName: string; bytes: Uint8Array; info: OnnxFileInfo; name?: string; /** The native run that exported the file. */ runAssetId?: string; corrections?: SignatureCorrections }): Promise<Deployment | null> {
   const stored = await putBlob(projectId, new Blob([input.bytes as BlobPart], { type: "application/octet-stream" }));
   const existing = findOnnxDeployment(projectId, stored.hash);
   if (existing) {
     // The reference taken for the new copy is given back: the deployment that has the file already holds one.
     await releaseBlob(projectId, stored.hash).catch(() => {});
+    // A file brought in by hand that a run turns out to have made: from now on it is held to the run's answers.
+    if (input.runAssetId && existing.onnx && !existing.onnx.runAssetId) {
+      const asset = upsertAsset({ ...existing.asset, metadata: { onnx: { ...existing.onnx, runAssetId: input.runAssetId } } }, projectId);
+      return asset ? describeDeployment(asset) : existing;
+    }
     return existing;
   }
   const name = input.name?.trim() || input.fileName.replace(/\.onnx$/i, "") || "imported-model";
@@ -263,7 +270,7 @@ export async function ensureOnnxDeployment(projectId: string, input: { fileName:
       status: "draft",
       module: "deployment",
       inputs: [],
-      metadata: { source: "deploy", name, modelAssetId: "", modelName: input.fileName, corrections: {}, releases: [], onnx: { fileName: input.fileName, hash: stored.hash, size: stored.size, info: input.info } satisfies OnnxDeployment },
+      metadata: { source: "deploy", name, modelAssetId: "", modelName: input.fileName, corrections: input.corrections ?? {}, releases: [], onnx: { fileName: input.fileName, hash: stored.hash, size: stored.size, info: input.info, ...(input.runAssetId ? { runAssetId: input.runAssetId } : {}) } satisfies OnnxDeployment },
     },
     projectId,
   );

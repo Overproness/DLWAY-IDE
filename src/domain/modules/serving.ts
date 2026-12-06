@@ -41,7 +41,8 @@ export interface ServingCapabilities {
 }
 
 export interface IServingRepository {
-    detect(): Promise<ServingCapabilities>;
+    /** What the module can use; `root` is the open folder, whose Python (the project's environment) is the one looked in. */
+    detect(root?: string | null): Promise<ServingCapabilities>;
     packageFiles(root: string, name: string, files: Record<string, string>): Promise<{ dir: string; files: string[] }>;
     health(url: string): Promise<{ statusCode: number; latencyMs: number }>;
     test(url: string, input: unknown): Promise<ServeTestResult>;

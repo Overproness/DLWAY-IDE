@@ -537,4 +537,214 @@ docs/native-port/17 A4. Node 24 on the vendored web code, five numeric columns i
 | Anomalies, isolation forest | 23.4 s |
 
 Native versions were not built (a call to Rust costs about a second each way at this size, and the isolation forest's
-time is 100 full shuffles of the row numbers in the web's own code). See docs/native-port/17 'A4 measured, not built'.
+time is 100 full shuffles of the row numbers in the web's own code). Plan 17 (deleted when finished) recorded it as
+'A4 measured, not built'. **Correction, 6 December (later):** the shuffles are not most of it. Timed apart in Node 24 over
+1,000,000 rows of 5 columns: the fit 4.3 s (the 100 shuffles 4.5 s as written; the same shuffles with the same draws in
+one reused `Int32Array` and plain swaps 0.43 s, the same samples), the scores 9.7 s (`averagePath` recomputed at every
+leaf for every row and tree). Both can be made faster without changing a single result: plan 18 X2.
+
+## The web's text steps: memory over a million rows, in Node (6 December 2026)
+
+Each step of `lib/ml/preprocessing/transforms/analysis/textTools.ts` (vendored) on 1,000,000 short reviews (and a label),
+one step per Node 24 process, peak resident memory (`process.resourceUsage().maxRSS`); the table alone is 375 MB.
+Script `C:\Users\resea\AppData\Local\Temp\dlway-claude-tests\text-mem.mjs <rows> <step>`.
+
+| Step | Time | Peak | Over the table |
+|---|---|---|---|
+| Text Tokens (stop words) | 34.8 s | 799 MB | +424 MB |
+| Detect Language | 12.9 s | 533 MB | +158 MB |
+| Score Sentiment | 5.6 s | 543 MB | +168 MB |
+| Extract Keywords, RAKE per row | 5.0 s | 515 MB | +140 MB |
+| Extract Keywords, RAKE over the column | 4.3 s | 1,736 MB | +1,361 MB |
+| Extract Keywords, word pairs | 31.1 s | 1,450 MB | +1,075 MB |
+| Extract Keywords, chi-squared | 24.3 s | 1,333 MB | +958 MB |
+| Topic Model (20 passes) | 34.7 s | 1,464 MB | +1,089 MB |
+| Tag Text, entities (short reviews / 6 entities a row) | 6.0 s / 15.4 s | 473 / 1,128 MB | +98 / +450 MB |
+| Tag Text, parts of speech | 14.1 s | 620 MB | +245 MB |
+| Tag Text, dictionary | 2.2 s | 501 MB | +126 MB |
+
+So no step alone comes near the ~10 GB the WebView2 renderer reached in plan 17's page runs (that harness also held a
+generated table and two sets of results). A Chromium renderer's JavaScript heap is capped (at most 4 GB, possibly less in
+WebView2), and the Studio keeps its own copies of a large table in the same heap: plan 18 Part M measures the real flow.
+Also: `lib/text/tokenize.ts` makes a new `Intl.Segmenter` for every text; 300,000 texts take 8.8 s that way and 3.0 s
+with one segmenter kept per locale (same words; peak memory 137 MB against 102 MB in Node), script `seg-mem.mjs`.
+
+### After the exact rewrites (same day, plan 18 part M2)
+
+The web's functions were rewritten so they hold far less (a count for each word, not a set of documents; RAKE over a column
+as it goes through the texts, not over one joined string; the topic model over typed arrays; one segmenter kept per
+locale). Each rewrite is checked against the old function kept word for word in the web's `__tests__/text/referenceText.ts`
+(`memoryRewrites.test.ts`, 31 cases, with texts made to break the shortcuts: empty, dashes at the ends, a final sigma,
+other scripts, many classes) and against the golden file (988 cases); the Rust side of Extract Keywords chi-squared got the
+same change (counts, texts cleaned 50,000 at a time) with a test that compares its two ways of counting. Same script, same
+1,000,000 reviews (table 353 MB):
+
+| Step | Time before → after | Peak before → after | Over the table |
+|---|---|---|---|
+| Extract Keywords, RAKE over the column | 4.3 → 3.5 s | 1,736 → 401 MB | +1,361 → +48 MB |
+| Extract Keywords, word pairs | 31.1 → 11.1 s | 1,450 → 462 MB | +1,075 → +109 MB |
+| Extract Keywords, chi-squared | 24.3 → 10.1 s | 1,333 → 556 MB | +958 → +203 MB |
+| Topic Model (20 passes) | 34.7 → 19.6 s | 1,464 → 696 MB | +1,089 → +343 MB |
+| Text Tokens (stop words) | 34.8 → 14.1 s | 799 → 724 MB | +424 → +371 MB (the 12 million words kept are the answer) |
+| Detect Language / Score Sentiment | 12.9 / 5.6 → 12.8 / 5.5 s | 533 / 543 → 505 / 561 MB | unchanged |
+| RAKE per row / Tag Text (entities, parts of speech, dictionary) | unchanged | 446–648 MB | unchanged |
+
+Every step is now within about 400 MB of the table, with equal or better time. With many classes (more than 64 in the
+label column, an id column chosen by mistake) chi-squared keeps each term's list of documents, as before, because a table of
+counts for each class would be bigger than the lists.
+
+
+### Native, with the page splitting only the texts it must (same day, plan 18 part M3)
+
+A step used to fall back to the page for the whole column when one text had a mark, a lone surrogate or a Chinese, Japanese,
+Thai, Lao, Khmer or Burmese word. Now the page splits only those texts (the same ranges as Rust's `tokenize::page_only`),
+sends them blank with their words beside them (`pageWords`), and Rust does the rest of the column. At 200,000 reviews with
+1% of the rows of that kind the answers are identical to the page's own (checked in the real window, all three steps); at
+1,000,000 reviews, in the release build's window, native:
+
+| Step (1,000,000 reviews, 1% page-only, marks and lone surrogates) | Time |
+|---|---|
+| Extract Keywords, word pairs | 5.9 s |
+| Extract Keywords, chi-squared | 5.4 s |
+| Topic Model (20 passes) | 52 s |
+
+A column with no such text takes the same path with an empty `pageWords`.
+
+### Isolation forest (same day, plan 18 X2)
+
+`lib/ml/anomaly.ts`: the fit draws its samples with the web's own draws (same numbers) into one reused `Int32Array`; the scores
+walk flat trees (`Int32Array` children, `Float64Array` splits, each leaf's path length worked out once, not at every row), four
+rows at a time, 32,768 rows to a block with the trees in the outer loop, the step to the left or the right as arithmetic, and
+the sum over the trees in their old order, so every score is bit-for-bit the old one (`__tests__/ml/isolationForest.test.ts`
+keeps the old function and compares 16 cases, including rows with missing numbers and NaN). Node 24, five columns, 1,000,000 rows:
+
+| | Before | After |
+|---|---|---|
+| Fit | 4.3 s | 0.87 s |
+| Scores | 9.7 s | 1.4–2 s |
+| The whole step, in PrepFlow's runner | 23.4 s | 3.0 s |
+
+A Rust port (plan 17 A4) is therefore not built: the page's 3 s is below what a crossing to Rust and back costs at this size.
+The first version of the scores, with a branch at each step of the walk, was only twice as fast; taking the branch out (the step as
+arithmetic) and walking four rows at once made it three times as fast (scripts `iforest-score-variants.mjs` and `2.mjs` in
+the tests folder keep the variants).
+
+### Hampel filter (same day, plan 19 part H)
+
+`lib/signal/smooth.ts` `hampel`: the window is kept sorted and updated a sample at a time (as `medianFilter`'s is), and the
+median absolute deviation is read from the two sorted runs of deviations (the values below the median read downwards, those
+above it upwards) by a binary search, with no sorting. The same doubles and flags as sorting every window
+(`__tests__/signal/hampelWindow.test.ts` holds it to the old function, kept as `hampelBySorting`: ties, zeros of both signs,
+infinities, windows wider than the signal and of even length; a signal with a NaN, and a window whose median is infinite, take
+the old path). Node 24, 1,000,000 samples, window 51 (measured while a Rust build was running): 8.8 s → 0.18 s.
+
+### Debug build speed (plan 18 X11)
+
+Three settings of the dev profile, measured from a copy of `src-tauri` (Windows, `cargo test --lib` builds; the same 1,000,000-row workbook
+and 1,000,000 short reviews as the other spikes; one run each, on a machine doing other work, so differences of a second or two mean nothing):
+
+| | A: today (a few crates at opt-level 3) | B: every dependency at 2 | C: B, and this crate at 1 |
+|---|---|---|---|
+| Clean build | 578 s | 880 s of dependencies, then 96 s | 880 s of dependencies, then about 160 s (derived: the run's 214 s less what was timed in it) |
+| Build after changing one file | 17 s | 15 s | 16 s (twice) |
+| Reading the workbook (alone) | 19.6 s | 12.2 s | 4.0 s |
+| Text Tokens over 1,000,000 reviews | 4.5 s | 3.1 s | 0.85 s |
+| The `studio` tests | 19.5 s | 19.6 s | 19.5 s |
+
+The rule was: the fastest runtime whose build after a change is no more than 30% slower than today's 17 s. C is the fastest and no slower
+to build after a change, so `src-tauri/Cargo.toml` has `[profile.dev] opt-level = 1` and `[profile.dev.package."*"] opt-level = 2` (the crates with
+their own `opt-level = 3` keep it). The price is the first build of a clean target folder, about 1.8 times as long, once. In the runs of B and C one test failed, `domain::studio::sync`'s copy test, which
+passed in the real tree: threads copying into one new folder could try before another had made it. Fixed (the folder is made while the lock is held). The log of the third run was locked
+by a reader of the file; C's incremental build and workbook read above were measured again on the finished build.
+
+## Files that arrive with no Studio open (plan 19 T, 6 December 2026)
+
+Release-profile test instance (front end from Vite), Windows 11, test project `D:/dlway-claude-proj-a`. A published pipeline "Read file (the file that arrived) → save to pipeline-output", with a file-arrival trigger on `incoming-t/*.csv`, lowered to a plan (`read fromTrigger`, `save {file}.csv`). The Data module was opened once to publish it, then DLWAY was restarted so no Studio frame ran.
+
+| What | Result |
+|---|---|
+| A 5-row CSV dropped into the folder, no Studio module open | the plan ran and saved `pipeline-output/a.csv` (75 bytes, as dropped) **1.4 s** after the drop (the file is given 1 s to be written, the watcher then looks) |
+| The Data module opened 22 s later | its first scheduler pass started nothing; the trigger took over what Rust had seen (`seen: [incoming-t/a.csv]`, `lastTriggeredAt`, the message "Ran without the Studio for incoming-t/a.csv: saved pipeline-output/a.csv."); `native-state.json` was cleared; `a.csv` was not made again |
+| A second file dropped with the module open | started by the Studio's scheduler as before; Rust did nothing (it saved `b-v2.csv`: the Studio names a saved file for the dataset's version, a native run for the file) |
+
+Tests: Rust 24 (`domain::pipelines`: the folder's listing and the first look, a file still being written, a file that was removed and put back, the state kept beside the plan, a run for a file and the name it saves under), TypeScript 25 (the plan lowered with the trigger, what the Studio takes over, the gate), and one web test (`parametersRun`: a run refused with a sentence while a native one runs). Not done in the real window: a run refused for a native one (the sentence is tested; the real run is too short to catch).
+
+## The agent's tools on every wire (plan 19 C, 6 December 2026)
+
+Release-profile test instance, a local Ollama with `qwen2.5:7b`. The window's part (reading the queue with `ai_tool_requests_drain` and answering with `ai_tool_result`) was played by the test script with a fixed answer (7 datasets) for one tool, `dlway_project_stats`, and the question "How many datasets are in my project?". The same `ai_chat` command the chat uses.
+
+| Provider and wire | Result |
+|---|---|
+| Ollama, its own `/api/chat` | the model called the tool, was given the answer, and replied "There are 7 datasets in your project." in 6 s |
+| Ollama's `/v1` endpoint (OpenAI chat completions wire: `delta.tool_calls`, a `role: "tool"` answer) | the same, in 5 s, finish reasons `tool_calls` then `stop`. Before, `/v1` was left out of the loop: the same request gave one completion and the tool was never called (the previous binary's reply named the tool and a number, no call reached the queue) |
+| OpenAI, Anthropic, Google with no key saved | no request is made; the reply says "There is no OpenAI API key. Add one in Settings, under AI." (and Anthropic, Google) |
+
+Not tried against the real services (no keys were given: D3): OpenAI's, Anthropic's and Gemini's endpoints. The Anthropic wire (`tool_use` blocks, `input_json_delta`, a user turn of `tool_result` blocks, the system prompt apart) and the OpenAI wire's split calls, two calls in one turn, a call with no arguments and Gemini's numbering of every call 0 are tested on recorded streams (`engine/wire.rs`, 9 tests), and the error sentences for each provider's reply (`tool_loop.rs`). A loop test against a replaying server was not written: the loop needs a whole engine (`Sentient::new` takes twelve other services), so the real Ollama run above is the loop test.
+
+## Where the page's memory goes (plan 18 M1 and M4, 6 December 2026)
+
+Release-profile test instance with the front end from Vite, Windows 11, test project `D:/dlway-claude-proj-a`. 1,000,000 synthetic reviews (a text and a label, 100 MB of CSV) imported through the Data Hub, opened in PrepFlow and attached as a Source (the same `attachDataset` and loader the canvas uses), then each step run through the step runner (`runPrepared`, as the graph runner does) twice in a row, a fresh window for each step. The renderer's working set is sampled from outside every 250 ms (`WorkingSet64` of the largest `msedgewebview2.exe --type=renderer`; private bytes read within 2% of it); script `s71.mjs measure <native|page> <steps> <runs> [rows]`.
+
+**The renderer's JavaScript heap limit is 4,192 MB** (`performance.memory.jsHeapSizeLimit`, in the window and in the Studio frame), already above the 3.5 GB plan 18 M4.1 asked for, so no argument was added to `tauri.conf.json`.
+
+| Stage | JavaScript heap after a collection | Renderer, working set |
+|---|---|---|
+| Data Hub open, project loaded | 165–170 MB | 460–580 MB |
+| PrepFlow open | 550–850 MB (varies by run) | 1.0–1.3 GB |
+| The 1,000,000-row dataset attached (loaded in 3–4.5 s) | 695–712 MB | 1.1–1.2 GB |
+
+The heap holds about one copy of the table (the same two columns are 353–375 MB in Node) on top of what PrepFlow keeps. No heap snapshot was taken; the numbers say the heap is not the problem: it is under 0.8 GB with the limit at 4.2 GB.
+
+**The page's own step runs used 3.6 to 9.2 GB of the renderer, though the heap stayed under 1 GB.** Before: Text Tokens 8.5 and 9.2 GB (two runs), chi-squared 5.6, word pairs 3.6 and 5.6, Topic Model 4.8 and 5.3, RAKE over the column 1.3. That is memory outside the heap: `Intl.Segmenter.segment()` makes native objects for every call (a copy of the break iterator and of the text) that the page's collector does not feel, so a million calls leave gigabytes until the collector catches up. The isolated cause, over the same 1,000,000 texts (no result kept):
+
+| How the texts are cut | Time | Renderer working set, peak | Words |
+|---|---|---|---|
+| One `segment()` call a text | 6.3–6.4 s | 5.2–6.6 GB (heap 331–1,132 MB) | 16,701,341 (hash −1025786962) |
+| 500 texts joined with U+2029 in one call | 3.4 s | 1.15 GB (heap 340 MB) | the same words, the same hash |
+| 2,000 texts a call | 3.5 s | 1.21 GB | the same |
+
+The paragraph separator is a break in every rule of Unicode's word and sentence cutting, so each text is cut as it is alone. `lib/text/tokenize.ts` now has `wordsEach`, `sentencesEach` and `cleanTokensEach` (500 texts or 200,000 characters a chunk), the text steps and `topNgrams`, `chiSquareTerms` and `tfidfVectors` use them, and `__tests__/text/cutEach.test.ts` holds each to cutting the text alone over 6,000 random texts of every script with marks, joiners, lone surrogates and line breaks (a wrong separator fails it: checked). The same step runs, page path, two in a row:
+
+| Step (1,000,000 reviews) | Time before → after | Renderer working set, peak, before → after |
+|---|---|---|
+| Text Tokens | 15.3 → 7.9–8.3 s | 8.5 / 9.2 GB → 2.1 / 2.0 GB |
+| Extract Keywords, chi-squared | 10.6–10.9 → 6.3–8.0 s | 5.6 GB → 1.8 GB |
+| Extract Keywords, word pairs | 12.1–12.4 → 9.5–9.7 s | 3.6 / 5.6 GB → 1.7 / 1.5 GB |
+| Topic Model (20 passes) | 19.8 / 23.7 → 18.0 / 18.7 s | 4.8 / 5.3 GB → 1.9 / 1.7 GB |
+| Extract Keywords, RAKE over the column | 5.1–5.5 → 5.3–6.4 s | 1.3 → 1.3 GB |
+
+Every step completes twice in a row, and the memory guard (M4.2, `lib/ml/preprocessing/memoryGuard.ts`) did not have to stop any: its estimate looks at the heap, which was never short. It stays as the backstop for a table the heap cannot hold. Over the native path (the switch on), the same steps: Text Tokens 6.2–6.7 s, chi-squared 5.3–6.0 s, word pairs 5.6–6.3 s, peaks 1.5–2.4 GB.
+
+**The Topic Model no longer goes to Rust.** After plan 18 M2 the page fits it over typed arrays, and at every size measured the page is faster than Rust with the words sent across:
+
+| Rows | Page | Native |
+|---|---|---|
+| 100,000 | 1.4–1.9 s | 2.3–3.0 s |
+| 300,000 | 4.4–5.3 s | 6.7–7.6 s |
+| 600,000 | 8.7–11.0 s | 13.7–14.3 s |
+| 1,000,000 | 18.0–18.7 s | 24.1–26.0 s |
+
+(The 5.0 s native against 9.7 s for the page at 100,000 rows, in the section above, was before the rewrite.) `textKernels.ts` stopped asking Rust for it; Rust's own topic model stays in the golden tests.
+
+## The first native text call (plan 18 X1, 6 December 2026)
+
+Release-profile test instance with the front end from Vite; a fresh window each time, a 30,000-review column (3 MB), Text Tokens through the step runner (`s71.mjs`), then the same call split into building the body, the command and reading the reply (`s74.mjs`).
+
+- The first call took **0.9 to 1.4 s** in 20 of 25 fresh starts (some of them with the warm-ups described below) and 0.16 to 0.37 s in the other five; every later call took 0.13 to 0.3 s, one in about eight 0.7 to 0.9 s. The 3 to 7 s waits plan 17 saw did not happen once (the longest was 1.4 s).
+- All of it is the command (the body going to Rust and the answer coming back): building the body took 10–13 ms and reading the reply 2–4 ms on every call. A first call to a kernel that does not exist (so Rust does no work), with the same 3 MB body, took 0.26 and 0.68 s against 0.06 to 0.08 s after; the real call after it took the usual 0.12 to 0.19 s. So the cost is the window's first large request, not the text kernels, the module's import (the kernels' module was loaded and the kernels called once, with 4,000 texts in four languages, before the measurement and nothing changed) or Rust's pool.
+- A request of 4 MB refused at once, sent 4 s after the Studio starts, did not remove it (1.0 s in four of five starts), so no warm-up was added. Left as a cost of the first large request in a window (about a second); not timed in a packaged build.
+
+
+## A Train of 10,000 pictures (plan 18 X5, 6 December 2026)
+
+The MNIST design (10,000 pictures, 10,020 files in the folder), Train pressed in the real window (release-profile test instance, front end from Vite, the project's CPU environment), time taken from the run console's lines (`s76.mjs`); the unchanged design trained again each time.
+
+| | Prepared | Wrote | Train pressed to "Started on" |
+|---|---|---|---|
+| Plan 18's report (the page read, hashed and rewrote every file) | 67 s | 59 s | about 2 min 10 s |
+| Native hashing and copying, a stat for each picture's handle (first build of X5) | 13.4–14.7 s | 0.4–0.5 s | 16–17.5 s |
+| Rows of the store read at once, one handle for the folder (kept) | 0.5–1.7 s | 1.7–2.3 s | 5.0–6.1 s |
+
+- The first build moved the hashing and copying to Rust (`fsx_probe_images`, `fsx_sync_files`; Rust hashes 10,000 files once a session, keyed by path, size and time, so a second Train hashes nothing) but the page still asked for a handle for each picture to find its path, and a handle is a stat (`statOrNull`, 2.9 s of the page's own time and 13 s of waiting): that was the 13 s. The paths are now `<folder>/<opfsKey>` from one read of the project's `blobs` rows (the store's own index) and one handle (for the folder), and Rust answers null for a file that is not there, as the handle did. `__tests__/pictureStore.test.ts` pins this (one handle for 5,000 pictures; a legacy row, a missing row and a missing file are left to the web's own way).
+- What is left of the 3.2–3.6 s before the runner starts is the page: Rust's own part is small (`fsx_probe_images` 5 calls 110 ms in all, `fsx_sync_files` 233 ms for 10,020 entries), the rest is the page building the project (the dataset's records, zod checks, the index, the IndexedDB writes) and a first `fsx_stat` that waited up to 1 s (the first-large-IPC cost of plan 18 X1). The runner then takes about 2.2 s to import PyTorch and say "Started" (CPU environment; not timed on a CUDA environment, where it starts later still), so **"Started" is 5.0–6.1 s after Train** here, not under 5: the preparing is under 4 s of it, and the runner's own start is what remains.
+- A picture deleted from the folder was written back (identical bytes, `cmp`; "Wrote 7 files (10,012 unchanged)": the six the design makes, and the picture); `runner/train.py` with a line added by hand was kept and reported ("Kept your edits to dlway/designs/my-model/pytorch/runner/train.py."), and the next Train, with the file put back, wrote the usual six. A picture whose bytes change in the store (a new dataset version) is replaced by Rust's `ours` rule, tested in `domain/studio/sync.rs` (3 tests) and not seen in the real window.

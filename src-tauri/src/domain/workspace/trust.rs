@@ -1,4 +1,4 @@
-//! Workspace trust: which folders may run their own code (docs/native-port/13 step 2).
+//! Workspace trust: which folders may run their own code (docs/mvs/decisions.md D-15).
 //!
 //! A folder received from someone else can carry a Python environment (`.venv`), a Python selection
 //! (`.dlway/studio-desktop.json`), scripts and pipelines. Nothing from such a folder runs until the person has

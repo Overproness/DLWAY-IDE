@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getAISettings } from "@/lib/account-store";
 import { researchUsage } from "@/lib/ai/client";
 import { PROVIDERS } from "@/lib/ai/providers/registry";
-import { activeProviderProfile, imageInputStatus, readProviderSettings, type ImageInputStatus } from "@/lib/ai/settings";
+import { activeProviderProfile, connectionLabel, imageInputStatus, readProviderSettings, type ImageInputStatus } from "@/lib/ai/settings";
 import { useJobStore } from "@/lib/jobs/jobStore";
 import { cancelJob, retryJob } from "@/lib/jobs/runner";
 import type { Job } from "@/lib/jobs/types";
@@ -134,7 +134,7 @@ function readProvider(): ProviderSummary {
   const settings = getAISettings();
   const stored = readProviderSettings();
   return {
-    label: PROVIDERS[settings.provider]?.label ?? settings.provider,
+    label: connectionLabel(activeProviderProfile(stored), PROVIDERS[settings.provider]?.label ?? settings.provider),
     model: settings.model,
     ready: Boolean(settings.apiKey && settings.model),
     currencyBudget: settings.costTracking.dailyBudget !== null || settings.costTracking.monthlyBudget !== null,

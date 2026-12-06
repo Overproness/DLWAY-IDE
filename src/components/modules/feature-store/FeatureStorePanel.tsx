@@ -49,7 +49,7 @@ const FeatureStorePanel: React.FC = () => {
     useEffect(() => {
         if (!open || !activeRoot) return;
         featureStoreRepository.detect(activeRoot).then(setStatus).catch((e) => setError(String(e)));
-        servingRepository.detect().then((caps) => setPythonExecutable(caps.pythonExecutable ?? null)).catch(() => {});
+        servingRepository.detect(activeRoot).then((caps) => setPythonExecutable(caps.pythonExecutable ?? null)).catch(() => {});
         refresh();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, activeRoot]);

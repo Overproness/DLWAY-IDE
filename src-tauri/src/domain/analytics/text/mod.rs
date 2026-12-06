@@ -1,4 +1,4 @@
-//! Port of the web's `lib/text` (docs/native-port/17 step A1): tokenising (ICU's word and sentence rules, as the page's
+//! Port of the web's `lib/text` (docs/mvs/decisions.md D-27): tokenising (ICU's word and sentence rules, as the page's
 //! `Intl.Segmenter`), stop words, the Porter stemmer, language detection, sentiment, keywords (RAKE, n-grams,
 //! chi-squared), TF-IDF similarity and LDA topics. Held to the web's outputs by the golden test (`super::golden`);
 //! `call` runs one by the web's module and function name on the web's JSON arguments.
@@ -17,6 +17,9 @@ pub mod stopwords;
 pub mod tokenize;
 pub mod topics;
 
+use std::collections::HashMap;
+
+use rayon::prelude::*;
 use serde_json::{json, Map, Value};
 
 use super::json::{n, nm, nv, Args};
@@ -28,6 +31,33 @@ fn text(a: Args, i: usize) -> Result<&str, String> {
 
 fn texts_of(value: Option<&Value>, i: usize) -> Result<Vec<String>, String> {
     value.and_then(Value::as_array).ok_or_else(|| format!("argument {} should be a list of texts", i + 1))?.iter().map(|v| v.as_str().map(str::to_string).ok_or_else(|| format!("argument {} should be a list of texts", i + 1))).collect()
+}
+
+/// The words the page split itself, by the number of the text: a script whose words ICU's dictionaries and models split (`tokenize::page_only`), or a text
+/// with a lone surrogate, which cannot cross as UTF-8. The page sends such a text blank and its words beside, as `pageWords: [[number, [word, …]], …]`.
+pub type PageWords = HashMap<usize, Vec<String>>;
+
+/// `pageWords` of a call's options.
+fn page_words(o: &Map<String, Value>) -> PageWords {
+    let mut out = PageWords::new();
+    for entry in o.get("pageWords").and_then(Value::as_array).into_iter().flatten() {
+        let Some(pair) = entry.as_array() else { continue };
+        let (Some(at), Some(words)) = (pair.first().and_then(Value::as_u64), pair.get(1).and_then(Value::as_array)) else { continue };
+        out.insert(at as usize, words.iter().filter_map(|w| w.as_str().map(str::to_string)).collect());
+    }
+    out
+}
+
+/// The cleaned words of each text (`first` is the number of the first), the page's where it split them.
+pub fn tokens_of(cleaner: &tokenize::Cleaner, texts: &[String], first: usize, page: &PageWords) -> Vec<Vec<String>> {
+    texts
+        .par_iter()
+        .enumerate()
+        .map(|(i, t)| match page.get(&(first + i)) {
+            Some(words) => words.clone(),
+            None => cleaner.tokens(t),
+        })
+        .collect()
 }
 
 fn options(a: Args, i: usize) -> Map<String, Value> {
@@ -108,20 +138,22 @@ pub fn call(file: &str, name: &str, a: Args) -> Result<Value, String> {
         }
         ("keywords", "topNgrams") => {
             let o = options(a, 2);
-            let list = keywords::top_ngrams(&texts_of(a.first(), 0)?, a.get(1).and_then(Value::as_f64).unwrap_or(0.0) as i64, language(&o, "language").as_deref(), number(&o, "limit").unwrap_or(50.0) as usize, number(&o, "minCount").unwrap_or(1.0));
+            let list = keywords::top_ngrams(&texts_of(a.first(), 0)?, a.get(1).and_then(Value::as_f64).unwrap_or(0.0) as i64, language(&o, "language").as_deref(), number(&o, "limit").unwrap_or(50.0) as usize, number(&o, "minCount").unwrap_or(1.0), &page_words(&o));
             Ok(Value::Array(list.iter().map(|g| json!({ "ngram": g.ngram, "count": g.count, "documents": g.documents })).collect()))
         }
         ("keywords", "chiSquareTerms") => {
             let o = options(a, 2);
-            let list = keywords::chi_square_terms(&texts_of(a.first(), 0)?, &texts_of(a.get(1), 1)?, language(&o, "language").as_deref(), number(&o, "minDocuments").unwrap_or(2.0), number(&o, "limit").unwrap_or(50.0) as usize);
+            let list = keywords::chi_square_terms(&texts_of(a.first(), 0)?, &texts_of(a.get(1), 1)?, language(&o, "language").as_deref(), number(&o, "minDocuments").unwrap_or(2.0), number(&o, "limit").unwrap_or(50.0) as usize, &page_words(&o));
             Ok(Value::Array(list.iter().map(|t| json!({ "term": t.term, "class": t.class, "chiSquare": n(t.chi_square), "p": n(t.p), "precision": n(t.precision) })).collect()))
         }
         ("similarity", "tfidfVectors") => {
-            let v = similarity::tfidf_vectors(&texts_of(a.first(), 0)?, language(&options(a, 1), "language").as_deref());
+            let o = options(a, 1);
+            let v = similarity::tfidf_vectors(&texts_of(a.first(), 0)?, language(&o, "language").as_deref(), &page_words(&o));
             Ok(json!({ "vocabulary": v.vocabulary, "rows": v.rows.iter().map(|r| r.iter().map(|(i, w)| json!([i, n(*w)])).collect::<Vec<_>>()).collect::<Vec<_>>() }))
         }
         ("similarity", "similarity") => {
-            let s = similarity::similarity(&texts_of(a.first(), 0)?, a.get(1).and_then(super::json::number_of).unwrap_or(f64::NAN), language(&options(a, 2), "language").as_deref());
+            let o = options(a, 2);
+            let s = similarity::similarity(&texts_of(a.first(), 0)?, a.get(1).and_then(super::json::number_of).unwrap_or(f64::NAN), language(&o, "language").as_deref(), &page_words(&o));
             Ok(json!({ "nearest": s.nearest, "similarity": nv(&s.similarity), "group": s.group, "groupSize": s.group_size }))
         }
         ("topics", "fitLda") => {

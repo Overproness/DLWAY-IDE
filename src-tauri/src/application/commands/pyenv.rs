@@ -85,7 +85,7 @@ fn root_path(root: &str) -> Result<PathBuf, String> {
 }
 
 /// The environment to work in: the interpreter named, else the project's choice. An interpreter inside an
-/// untrusted folder, or the choice an untrusted folder names, is refused (docs/native-port/13 step 2): asking an
+/// untrusted folder, or the choice an untrusted folder names, is refused (docs/mvs/decisions.md D-15): asking an
 /// interpreter for its version already runs it.
 fn env_for(root: Option<&str>, python: Option<&str>) -> Result<Env, String> {
     let folder = root.filter(|r| !r.is_empty()).map(Path::new);

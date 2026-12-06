@@ -1,4 +1,4 @@
-// The text steps over a large column, run natively (docs/native-port/17 step A3). The page runs Text Tokens, Detect
+// The text steps over a large column, run natively (docs/mvs/decisions.md D-27). The page runs Text Tokens, Detect
 // Language, Score Sentiment, Extract Keywords, Topic Model and Text Similarity text by text, with lib/text; over a
 // million short reviews Text Tokens took 35 seconds there. Rust has the same functions (src-tauri
 // domain/analytics/text, held to the web's outputs by the golden test) and runs a column in parallel.
@@ -16,24 +16,24 @@ import * as sentimentLib from '@/lib/text/sentiment';
 import * as similarityLib from '@/lib/text/similarity';
 import * as tokenizeLib from '@/lib/text/tokenize';
 import * as topicsLib from '@/lib/text/topics';
+import { memoryGuard } from '@/lib/ml/preprocessing/memoryGuard';
 import type { DataFrame } from '@/lib/ml/preprocessing/types';
-import { bodyOf, cellText, decodeNumbers, first, sendable, languageOf, numberOr, repliesOf, RowResults, sameClean, sameList, SKIP, splitFields, text, tokenOptions } from './textKernelRows';
+import type { StopLanguage } from '@/lib/text/stopwords';
+import { nativeOff } from './nativeSwitch';
+import { bodyOf, cellText, decodeNumbers, first, languageOf, numberOr, repliesOf, RowResults, sameClean, sameList, SKIP, splitFields, text, tokenOptions, withPageWords } from './textKernelRows';
 
-export { inferTopics, topWords, type TopicModel } from '@/lib/text/topics';
+export { inferTopics, LdaCorpusBuilder, topWords, type TopicModel } from '@/lib/text/topics';
 
 type Params = Record<string, unknown>;
 type CleanOptions = NonNullable<Parameters<typeof tokenizeLib.cleanTokens>[1]>;
-type LdaOptions = NonNullable<Parameters<typeof topicsLib.fitLda>[1]>;
 
 /** Columns shorter than this run in the page: under it the page takes about a second or less, and a round trip costs about as much. */
 export const NATIVE_FROM_ROWS = 20_000;
-/** The topic model's page run is dominated by the model, not the words: Rust is slower than the page at 20,000 rows (2.4 s against 1.6 s) and twice as fast at 100,000 (5.0 s against 9.7 s). */
-const TOPIC_MODEL_FROM_ROWS = 50_000;
 /** Text Similarity compares every pair (the step allows 5,000 rows), so it pays from fewer rows. */
 const SIMILARITY_FROM_ROWS = 500;
 
 /** The steps with work Rust can do. */
-const STEPS = new Set(['text-tokens', 'detect-language', 'extract-keywords', 'topic-model', 'text-similarity']);
+const STEPS = new Set(['text-tokens', 'detect-language', 'extract-keywords', 'text-similarity']);
 
 interface Prepared {
     cleanTokens?: RowResults<string[], CleanOptions | undefined>;
@@ -41,20 +41,40 @@ interface Prepared {
     detectLanguage?: RowResults<languageLib.LanguageGuess, undefined>;
     topNgrams?: { texts: string[]; n: number; language: string | null; limit: number; result: keywordsLib.NgramCount[] };
     chiSquareTerms?: { texts: string[]; labels: string[]; language: string; limit: number; result: keywordsLib.TermAssociation[] };
-    fitLda?: { documents: string[][]; options: LdaOptions; result: topicsLib.TopicModel };
     similarity?: { texts: string[]; threshold: number; language: string | null; result: ReturnType<typeof similarityLib.similarity> };
 }
 
 let prepared: Prepared = {};
 
+// While Rust holds a step's answers the page holds little of it: the web's memory guard (lib/ml/preprocessing/memoryGuard.ts, docs/native-port/18 M4) leaves such a step alone.
+memoryGuard.skip = () => Object.keys(prepared).length > 0;
+
 // ---- the functions the text steps call ------------------------------------------------------------------------------
 
-export function cleanTokens(value: string, options: CleanOptions = {}): string[] {
-    return prepared.cleanTokens?.take(value, options) ?? tokenizeLib.cleanTokens(value, options);
+/** The tokens of each text of a column, in order: Rust's for each text when they are the very texts and options it was given, else the page's, cut a chunk of texts at a time. */
+export function* cleanTokensEach(texts: tokenizeLib.TextColumn, options: CleanOptions = {}): Generator<string[]> {
+    const ready = prepared.cleanTokens;
+    if (!ready) {
+        yield* tokenizeLib.cleanTokensEach(texts, options);
+        return;
+    }
+    for (let i = 0; i < texts.length; i++) {
+        const value = texts[i];
+        yield value == null ? [] : (ready.take(value, options) ?? tokenizeLib.cleanTokens(value, options));
+    }
 }
 
-export function sentences(value: string, locale?: string): string[] {
-    return prepared.sentences?.take(value, locale) ?? tokenizeLib.sentences(value, locale);
+/** The sentences of each text of a column, in order: Rust's for each text when they are the very texts and locale it was given, else the page's, cut a chunk of texts at a time. */
+export function* sentencesEach(texts: tokenizeLib.TextColumn, locale?: string): Generator<string[]> {
+    const ready = prepared.sentences;
+    if (!ready) {
+        yield* tokenizeLib.sentencesEach(texts, locale);
+        return;
+    }
+    for (let i = 0; i < texts.length; i++) {
+        const value = texts[i];
+        yield value == null ? [] : (ready.take(value, locale) ?? tokenizeLib.sentences(value, locale));
+    }
 }
 
 export function detectLanguage(value: string): languageLib.LanguageGuess {
@@ -65,6 +85,7 @@ export function detectLanguage(value: string): languageLib.LanguageGuess {
 // seconds and Rust, once the texts have crossed to it and back, 4.4 and 5.2 (docs/mvs/spikes.md): nothing to gain.
 export const scoreSentiment = sentimentLib.scoreSentiment;
 export const rake = keywordsLib.rake;
+export const rakeCorpus = keywordsLib.rakeCorpus;
 
 export function topNgrams(texts: readonly string[], n: number, options: Parameters<typeof keywordsLib.topNgrams>[2] = {}): keywordsLib.NgramCount[] {
     const p = prepared.topNgrams;
@@ -78,17 +99,9 @@ export function chiSquareTerms(texts: readonly string[], labels: readonly string
     return keywordsLib.chiSquareTerms(texts, labels, options);
 }
 
-export function fitLda(documents: readonly (readonly string[])[], options?: LdaOptions & { minCount?: number }): topicsLib.TopicModel {
-    const p = prepared.fitLda;
-    const o = options as Record<string, unknown> | undefined;
-    const same =
-        p &&
-        o &&
-        documents.length === p.documents.length &&
-        (['topics', 'iterations', 'seed', 'minCount', 'alpha', 'beta'] as const).every((k) => o[k] === (p.options as unknown as Record<string, unknown>)[k]) &&
-        documents.every((d, i) => d === p.documents[i] || sameList(d, p.documents[i]));
-    return same ? p.result : topicsLib.fitLda(documents, options);
-}
+// The Topic Model runs in the page: its model fits over typed arrays since plan 18 M2, and at every size measured that is faster than Rust with the words sent
+// across (100,000 reviews: 1.4 to 1.9 s against 2.3 to 3.0 s; 1,000,000: 18 s against 24 to 26 s; docs/mvs/spikes.md, "Where the page's memory goes").
+export const fitLdaCorpus = topicsLib.fitLdaCorpus;
 
 export function similarity(texts: readonly string[], threshold: number, options: { language?: string | null } = {}): ReturnType<typeof similarityLib.similarity> {
     const p = prepared.similarity;
@@ -104,9 +117,8 @@ async function rowsOf(kernel: string, options: object, texts: readonly string[])
     return repliesOf(reply, texts.length);
 }
 
-/** A ported function by its web module and name; null when it is one the page must run (its texts need ICU's dictionaries). */
-async function callNative<T>(module: string, name: string, texts: readonly string[], args: unknown[]): Promise<T | null> {
-    if (!texts.every(sendable)) return null;
+/** A ported function by its web module and name; null when the page must run it (Rust refuses a call whose texts it would have to split by ICU's dictionaries: `withPageWords` keeps those out). */
+async function callNative<T>(module: string, name: string, args: unknown[]): Promise<T | null> {
     try {
         return decodeNumbers(await invoke('analytics_call', { module, name, args })) as T;
     } catch (error) {
@@ -136,8 +148,8 @@ const note = (n: Note): void => {
 /** Asks Rust for what a text step will need over this table. Null when the step runs in the page as it is. */
 async function prepare(stepId: string, df: DataFrame, p: Params): Promise<Prepared | null> {
     // Not in a worker: the IDE's bridge to Rust is in the window.
-    if (!STEPS.has(stepId) || typeof window === 'undefined') return null;
-    const minimum = stepId === 'text-similarity' ? SIMILARITY_FROM_ROWS : stepId === 'topic-model' ? TOPIC_MODEL_FROM_ROWS : NATIVE_FROM_ROWS;
+    if (!STEPS.has(stepId) || typeof window === 'undefined' || nativeOff('text')) return null;
+    const minimum = stepId === 'text-similarity' ? SIMILARITY_FROM_ROWS : NATIVE_FROM_ROWS;
     if (df.rowCount < minimum) return null;
     const column = df.columns.find((c) => c.name === first(p.column));
     if (!column) return null;
@@ -172,7 +184,9 @@ async function prepare(stepId: string, df: DataFrame, p: Params): Promise<Prepar
                 const size = Math.trunc(numberOr(p.size, 2));
                 const all = cells.map((t) => t ?? '');
                 const lang = size === 1 ? language : null;
-                const result = await callNative<keywordsLib.NgramCount[]>('text/keywords', 'topNgrams', all, [all, size, { language: lang, limit: top }]);
+                const clean = keywordsLib.ngramCleaning(size, lang as StopLanguage | null);
+                const split = withPageWords(all, (t) => tokenizeLib.cleanTokens(t, clean));
+                const result = await callNative<keywordsLib.NgramCount[]>('text/keywords', 'topNgrams', [split.texts, size, { language: lang, limit: top, pageWords: split.pageWords }]);
                 if (result) next.topNgrams = { texts: all, n: size, language: lang, limit: top, result };
                 kernels.push('topNgrams');
             } else {
@@ -180,34 +194,23 @@ async function prepare(stepId: string, df: DataFrame, p: Params): Promise<Prepar
                 if (!labels) return null;
                 const usable = cells.map((t, i) => [t, cellText(labels.values[i])] as const).filter((x): x is readonly [string, string] => x[0] !== null && x[1] !== null);
                 const [ts, ls] = [usable.map((x) => x[0]), usable.map((x) => x[1])];
-                const result = await callNative<keywordsLib.TermAssociation[]>('text/keywords', 'chiSquareTerms', [...ts, ...ls], [ts, ls, { language, limit: top }]);
+                // The classes cross as numbers (a label may be any text, one Rust cannot be given included) and come back as the labels.
+                const codes = new Map<string, number>();
+                const coded = ls.map((l) => {
+                    let code = codes.get(l);
+                    if (code === undefined) {
+                        code = codes.size;
+                        codes.set(l, code);
+                    }
+                    return String(code);
+                });
+                const names = [...codes.keys()];
+                const clean = keywordsLib.chiSquareCleaning(language as StopLanguage);
+                const split = withPageWords(ts, (t) => tokenizeLib.cleanTokens(t, clean));
+                const found = await callNative<keywordsLib.TermAssociation[]>('text/keywords', 'chiSquareTerms', [split.texts, coded, { language, limit: top, pageWords: split.pageWords }]);
+                const result = found && found.map((r) => ({ ...r, class: names[Number(r.class)] }));
                 if (result) next.chiSquareTerms = { texts: ts, labels: ls, language, limit: top, result };
                 kernels.push('chiSquareTerms');
-            }
-            break;
-        }
-        case 'topic-model': {
-            const lang = text(p.language, 'en');
-            const options: CleanOptions = { stopwords: lang === 'none' ? null : (lang as CleanOptions['stopwords']), removeNumbers: true, minLength: 2 };
-            const raw = await rowsOf('cleanTokens', options, texts);
-            next.cleanTokens = new RowResults(texts, raw, splitFields, sameClean(options));
-            kernels.push('cleanTokens');
-            // The model, when Rust has every text's words (none left to the page).
-            if (!raw.includes(SKIP)) {
-                let at = 0;
-                const documents = cells.map((t) => (t === null ? [] : splitFields(raw[at++])));
-                const lda: LdaOptions & { minCount?: number } = { topics: Math.trunc(numberOr(p.topics, 5)), iterations: Math.trunc(numberOr(p.iterations, 200)), seed: numberOr(p.seed, 42), minCount: Math.trunc(numberOr(p.minCount, 2)) };
-                const model = await callNative<topicsLib.TopicModel>('text/topics', 'fitLda', [], [documents, lda]);
-                if (model) {
-                    next.fitLda = { documents, options: lda, result: model };
-                    // The step's own calls get these very word lists, so the model is handed over.
-                    next.cleanTokens = new RowResults(texts, raw, (() => {
-                        let i = 0;
-                        const lists = documents.filter((_, row) => cells[row] !== null);
-                        return () => lists[i++];
-                    })(), sameClean(options));
-                    kernels.push('fitLda');
-                }
             }
             break;
         }
@@ -217,7 +220,9 @@ async function prepare(stepId: string, df: DataFrame, p: Params): Promise<Prepar
             const all = cells.map((t) => t ?? '');
             const threshold = numberOr(p.threshold, 0.8);
             const language = lang === 'none' ? null : lang;
-            const result = await callNative<ReturnType<typeof similarityLib.similarity>>('text/similarity', 'similarity', all, [all, threshold, { language }]);
+            const clean = similarityLib.similarityCleaning(language as StopLanguage | null);
+            const split = withPageWords(all, (t) => tokenizeLib.cleanTokens(t, clean));
+            const result = await callNative<ReturnType<typeof similarityLib.similarity>>('text/similarity', 'similarity', [split.texts, threshold, { language, pageWords: split.pageWords }]);
             if (result) next.similarity = { texts: all, threshold, language, result };
             kernels.push('similarity');
             break;

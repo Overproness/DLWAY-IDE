@@ -1,4 +1,4 @@
-// Runs a background service only while the Studio's folder may run its own work (docs/native-port/13 step 2):
+// Runs a background service only while the Studio's folder may run its own work (docs/mvs/decisions.md D-15):
 // the pipeline scheduler starts a project's schedules and code steps, so an untrusted folder gets none. With no
 // folder open, the records are the app's own and the service runs.
 type Stop = (() => void) | undefined;

@@ -6,7 +6,7 @@
 
 import { MAKE_WHEELHOUSE_PY, WHEELHOUSE_FILE } from "./wheelhouse";
 import type { BuilderNodeData, Connection, SharedDataset, TrainingSettings } from "@/components/studio/builder/types";
-import { exportDatasetVersion, type ExportedFile } from "./data/exportVersion";
+import { exportDatasetVersion, type ExportedFile, type KnownImage, type ReferencedFile } from "./data/exportVersion";
 import { canonicalJson, sha256 } from "./hash";
 import { fromBuilderGraph, type PortabilityDiagnostic } from "./ir/fromBuilderGraph";
 import { lowerToPyTorch } from "./lower/pytorch";
@@ -46,6 +46,8 @@ export interface ExportInput {
   datasetSlug?: string;
   /** Reads an image dataset's files by `media_ref`. */
   readImage?: (mediaRef: string) => Promise<Uint8Array>;
+  /** What is known of the pictures without reading them (see `ExportDatasetInput.knownImages`): they come back in `references`, not `files`. */
+  knownImages?: (mediaRefs: string[]) => Promise<ReadonlyMap<string, KnownImage>>;
   onProgress?: (done: number, total: number) => void;
   /** The project's existing `dlway.json`: its other designs, datasets and runs are kept, and `revision` goes up by one. */
   previous?: Project | null;
@@ -60,6 +62,8 @@ export interface BuiltProject {
   ok: true;
   /** Every file to write, relative to the project folder, `dlway.json` included (last). */
   files: ExportedFile[];
+  /** Files the project holds whose bytes were not read (only when `knownImages` was given): the writer brings them to the folder. Zip and folder writers that were not told of them leave them out. */
+  references: ReferencedFile[];
   project: Project;
   designSlug: string;
   datasetSlug: string;
@@ -145,7 +149,7 @@ export async function buildPortableProject(input: ExportInput): Promise<BuildRes
     ...Object.entries(RUNNER_FILES).map(([name, text]) => ({ path: `${designFolder}/pytorch/runner/${name}`, bytes: encode(text) })),
   ];
 
-  const exported = await exportDatasetVersion({ ir, dataset, slug: datasetSlug, readImage: input.readImage, onProgress: input.onProgress, holdOutSeed: design.training.seed });
+  const exported = await exportDatasetVersion({ ir, dataset, slug: datasetSlug, readImage: input.readImage, knownImages: input.knownImages, onProgress: input.onProgress, holdOutSeed: design.training.seed });
   files.push(...exported.files, { path: `dlway/datasets/${datasetSlug}/v${exported.manifest.versionNumber}/manifest.json`, bytes: json(datasetManifestSchema.parse(exported.manifest)) });
 
   const image = !Array.isArray(ir.data.features);
@@ -185,7 +189,7 @@ export async function buildPortableProject(input: ExportInput): Promise<BuildRes
 
   // dlway.json: this design and dataset version in, everything else the project already had left as it was.
   const previous = input.previous ?? null;
-  const datasetBytes = exported.files.reduce((sum, file) => sum + file.bytes.byteLength, 0);
+  const datasetBytes = exported.files.reduce((sum, file) => sum + file.bytes.byteLength, 0) + exported.references.reduce((sum, file) => sum + file.size, 0);
   const designEntry = { id: design.id, slug: designSlug, path: designFolder, irHash, portable: true, notPortable: [] };
   const version = { id: exported.versionId, number: exported.manifest.versionNumber, path: `dlway/datasets/${datasetSlug}/v${exported.manifest.versionNumber}`, treeId: exported.manifest.treeId, contentHash: exported.contentHash, rows: exported.rows, bytes: datasetBytes, storage: "folder" as const };
   const datasets = [...(previous?.datasets ?? [])];
@@ -195,6 +199,7 @@ export async function buildPortableProject(input: ExportInput): Promise<BuildRes
 
   const fileHashes: Record<string, string> = { ...(previous?.files ?? {}) };
   for (const file of files) fileHashes[file.path] = `sha256:${await sha256(file.bytes)}`;
+  for (const file of exported.references) fileHashes[file.path] = `sha256:${file.sha256}`;
   const project: Project = projectSchema.parse({
     ...(previous ?? {}),
     format: PROJECT_FORMAT,
@@ -218,5 +223,5 @@ export async function buildPortableProject(input: ExportInput): Promise<BuildRes
     `python ${base}/runner/self_check.py --design ${designFolder}`,
     ...(run ? [`python ${base}/runner/train.py --run ${run.path}`] : []),
   ];
-  return { ok: true, files, project, designSlug, datasetSlug, irHash, run, notes: compiled.notes, commands };
+  return { ok: true, files, references: exported.references, project, designSlug, datasetSlug, irHash, run, notes: compiled.notes, commands };
 }

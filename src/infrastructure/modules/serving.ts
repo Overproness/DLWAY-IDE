@@ -8,8 +8,8 @@ import { invoke } from '../../tauri_bridge';
 import type { IServingRepository, LoadResult, ServeTestResult, ServingCapabilities, ServingSetup } from '../../domain/modules/serving';
 
 export const servingRepository: IServingRepository = {
-    detect(): Promise<ServingCapabilities> {
-        return invoke<ServingCapabilities>('serve_detect');
+    detect(root?: string | null): Promise<ServingCapabilities> {
+        return invoke<ServingCapabilities>('serve_detect', { root: root ?? null });
     },
     packageFiles(root: string, name: string, files: Record<string, string>): Promise<{ dir: string; files: string[] }> {
         return invoke<{ dir: string; files: string[] }>('serve_package', { root, name, files });

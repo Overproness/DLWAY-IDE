@@ -6,9 +6,8 @@
 //! - `.xls` written by SheetJS (web apps' "export to Excel") pads its allocation table with end-of-chain marks where
 //!   the format says "free"; the compound-file reader calamine uses refuses that, though Excel opens such files. The
 //!   bytes are mended in memory before calamine reads them.
-//! - `.xlsb`: Excel's compact cell records (`BrtShort…`, which leave out the column) are not read by calamine, which
-//!   skips them without a word. A workbook that has them is refused natively (the page's parser reads it), rather than
-//!   read with cells missing.
+//! - `.xlsb`: Excel's compact cell records (`BrtShort…`, which leave out the column) are read by the copy of calamine
+//!   in `src-tauri/vendor/calamine` (upstream skips them without a word); see `vendor/README.md`.
 
 use std::io::{Cursor, Read};
 
@@ -150,41 +149,4 @@ pub fn xls_sheets(bytes: &[u8]) -> Result<Vec<XlsSheet>, String> {
             XlsSheet { name, range }
         })
         .collect())
-}
-
-/// Whether an `.xlsb` has compact cell records in any sheet.
-pub fn xlsb_has_short_cells(path: &std::path::Path) -> Result<bool, String> {
-    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-    let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("The workbook could not be opened: {e}"))?;
-    let names: Vec<String> = archive.file_names().filter(|n| n.starts_with("xl/worksheets/") && n.ends_with(".bin")).map(str::to_string).collect();
-    for name in names {
-        let mut part = archive.by_name(&name).map_err(|e| e.to_string())?;
-        let mut reader = std::io::BufReader::new(&mut part);
-        loop {
-            let Some(kind) = varint(&mut reader, 2) else { break };
-            let Some(length) = varint(&mut reader, 4) else { break };
-            // BrtShortBlank … BrtShortIsst.
-            if (0x0C..=0x12).contains(&kind) {
-                return Ok(true);
-            }
-            if std::io::copy(&mut (&mut reader).take(length as u64), &mut std::io::sink()).map_err(|e| e.to_string())? < length as u64 {
-                break;
-            }
-        }
-    }
-    Ok(false)
-}
-
-/// A record's type (at most 2 bytes) or length (at most 4), 7 bits a byte, low first.
-fn varint(reader: &mut impl Read, most: usize) -> Option<u32> {
-    let mut value = 0u32;
-    for i in 0..most {
-        let mut byte = [0u8];
-        reader.read_exact(&mut byte).ok()?;
-        value |= ((byte[0] & 0x7F) as u32) << (7 * i);
-        if byte[0] & 0x80 == 0 {
-            return Some(value);
-        }
-    }
-    Some(value)
 }

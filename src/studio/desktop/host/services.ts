@@ -46,19 +46,21 @@ export function startStudioServices(): () => void {
         return undefined;
     });
     cleanups.push(startScheduler());
-    // Schedules start a project's own work: only in a trusted folder (docs/native-port/13 step 2). Rust drives the
+    // Schedules start a project's own work: only in a trusted folder (docs/mvs/decisions.md D-15). Rust drives the
     // passes and watches the folder (docs/native-port/07 step 3); the web's own timer-driven scheduler is not started.
     cleanups.push(whileTrusted(async () => (await import('./pipelineClock')).startNativePipelineScheduler(), { currentFolder, onFolderChange, trustStatus, onTrustChanged }));
     later(async () => (await import('@/lib/pipelines/portability/folderMirror')).startPipelineMirror());
-    // Published pipelines lowered to plans Rust runs without this frame (docs/native-port/17 step J2).
+    // Published pipelines lowered to plans Rust runs without this frame (docs/mvs/decisions.md D-26).
     later(async () => (await import('./nativePlans')).startNativePlans());
+    // A pipeline is run by one at a time: this frame's runs wait for one running without it, and are marked for those that would start (docs/native-port/19 T3).
+    later(async () => (await import('./nativeRunGate')).startNativeRunGate());
     later(async () => (await import('@/lib/pipelines/runtime/runNotify')).startRunNotifier());
     cleanups.push(startJobNotifier());
     // Dropped and chosen files are read by path where the window can tell it (docs/native-port/03 step 2b).
     later(async () => (await import('../platform/fs/pickedPaths')).watchPickedFiles());
     // The TF.js worker reads image datasets from the project's store (src/public/studio-tfjs-worker.js).
     later(async () => (await import('./workerStore')).answerWorkersAboutTheStore());
-    // PrepFlow's worker has its picture steps run natively through this frame (docs/native-port/17 step A5).
+    // PrepFlow's worker has its picture steps run natively through this frame (docs/mvs/decisions.md D-27).
     later(async () => (await import('./workerNative')).answerWorkersNatively());
     warmEngineInBackground();
     watchForModelsToCompare();

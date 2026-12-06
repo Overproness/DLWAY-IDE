@@ -1,4 +1,4 @@
-// Schedules run without the Studio (docs/native-port/17 step J5). A plan carries the times its pipeline's schedule
+// Schedules run without the Studio (docs/mvs/decisions.md D-26). A plan carries the times its pipeline's schedule
 // comes due, worked out here with the web's own rules (time zones, business calendars, cron), so the native clock
 // (src-tauri/src/domain/pipelines/clock.rs) runs it at those times while this frame's scheduler is not running. When
 // the scheduler starts, it first adopts what the native clock ran, so a time run there is not run again here. The
@@ -9,7 +9,7 @@ import { nextCronIn, nextDailyIn, nextIntervalIn } from '@/lib/pipelines/schedul
 import { nextDailyOccurrence } from '@/lib/pipelines/triggers';
 import type { PipelineTriggerConfig, TimedTriggerConfig } from '@/lib/pipelines/types';
 import type { PlanSchedule } from './nativePlanLowering';
-import { adoptedTrigger, isTimed, scheduleOf as scheduleWith, type ClockState } from './nativeScheduleRules';
+import { adoptedFileTrigger, adoptedTrigger, isTimed, scheduleOf as scheduleWith, stateFits, type ClockState, type FileState } from './nativeScheduleRules';
 
 /** When a timed trigger comes due next after `now`, as `nextTime` in lib/pipelines/runtime/scheduler.ts (not exported there). */
 export function nextTime(trigger: PipelineTriggerConfig, now: number): number | null {
@@ -40,6 +40,29 @@ export async function adoptNativeRuns(root: string, projectId: string): Promise<
         const due = trigger.nextDueAt;
         await setTrigger(definition.id, moved, { onlyIf: (current) => !!current && 'nextDueAt' in current && current.nextDueAt === due });
         adopted += 1;
+    }
+    return adopted;
+}
+
+/** Takes over what the native clock saw and ran for file-arrival triggers (docs/native-port/19 T1): the files it saw are seen, its last run is the trigger's
+ *  last, so a file that arrived while no Studio module was open is not run again. What Rust kept is cleared once it is taken, or if it was for another setting. */
+export async function adoptNativeFiles(root: string, projectId: string): Promise<number> {
+    const states = await invoke<Record<string, FileState>>('pipelines_native_files', { root });
+    if (Object.keys(states).length === 0) return 0;
+    const { listDefinitionsByProject, setTrigger } = await import('@/lib/pipelines/definitions/revisionStore');
+    let adopted = 0;
+    const definitions = await listDefinitionsByProject(projectId);
+    for (const [pipelineId, state] of Object.entries(states)) {
+        const trigger = definitions.find((d) => d.id === pipelineId)?.trigger;
+        const moved = adoptedFileTrigger(trigger, state);
+        if (trigger && moved && trigger.kind === 'fileArrival') {
+            const before = JSON.stringify(trigger.seen ?? null);
+            // Only if no one changed the trigger meanwhile.
+            await setTrigger(pipelineId, moved, { onlyIf: (current) => !!current && current.kind === 'fileArrival' && stateFits(current, state) && JSON.stringify(current.seen ?? null) === before });
+            adopted += 1;
+        }
+        // Taken, or kept for a trigger that is not there (any more) or was set to something else: either way it is not wanted again.
+        if (!trigger || moved || !stateFits(trigger, state) || trigger.kind !== 'fileArrival') await invoke('pipelines_native_files_taken', { root, pipelineId });
     }
     return adopted;
 }

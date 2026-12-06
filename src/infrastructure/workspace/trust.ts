@@ -1,4 +1,4 @@
-// Workspace trust, kept by Rust (src-tauri/src/domain/workspace/trust.rs; docs/native-port/13 step 2). The page
+// Workspace trust, kept by Rust (src-tauri/src/domain/workspace/trust.rs; docs/mvs/decisions.md D-15). The page
 // can ask and can stop trusting; only the person's click in Rust's own dialog grants trust.
 import { ipc } from '../tauri/ipc';
 

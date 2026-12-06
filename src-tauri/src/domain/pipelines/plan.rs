@@ -60,6 +60,10 @@ pub enum Step {
         reader: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         time_zone: Option<String>,
+        /// The file is the one that made the plan's trigger fire (a file arriving in a folder): `file` names the folder it
+        /// arrives in, and the run is given the file ([`Plan::with_trigger_file`]), whose extension picks the reader (unless `reader` is given).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        from_trigger: bool,
     },
     /// A table made by SQL over the steps before it, each the view [`view`] of its id.
     Sql { id: String, title: String, sql: String },
@@ -174,8 +178,13 @@ impl Plan {
                 return Err(format!("Two steps of the plan are called {id}."));
             }
             match step {
-                Step::Read { file, format, reader, .. } => {
+                Step::Read { file, format, reader, from_trigger, .. } => {
                     check_file_path(file).map_err(|e| format!("Step {id}: {e}"))?;
+                    // A step that reads the file that arrives has the reader of the extension it arrives with, unless the step says which kind of file it is.
+                    if *from_trigger && reader.is_none() {
+                        seen.push(id);
+                        continue;
+                    }
                     match reader {
                         Some(reader) => {
                             if !READER_FORMATS.contains(&format.as_str()) {
@@ -226,9 +235,63 @@ impl Plan {
         Ok(())
     }
 
+    /// Whether a run needs a file given to it: a step reads "the file that arrived".
+    pub fn reads_trigger_file(&self) -> bool {
+        self.steps.iter().any(|s| matches!(s, Step::Read { from_trigger: true, .. }))
+    }
+
+    /// The plan for one file that arrived: each step that reads it reads `file` (relative to the project folder), with the
+    /// reader its extension picks. A file of a kind the page's "Read File" step does not read is refused, as it refuses it.
+    pub fn with_trigger_file(&self, file: &str) -> Result<Plan, String> {
+        check_file_path(file)?;
+        let mut plan = self.clone();
+        for step in &mut plan.steps {
+            if let Step::Read { file: path, format: kind, reader, from_trigger, title, .. } = step {
+                if !*from_trigger {
+                    continue;
+                }
+                if reader.is_none() {
+                    let (name, text) = folder_reader(file).ok_or_else(|| format!("{title}: {file} is not a CSV, TSV, JSON, newline-delimited JSON or Parquet file, which are the kinds this step reads."))?;
+                    *kind = name.to_owned();
+                    *reader = Some(text.to_owned());
+                }
+                *path = file.to_owned();
+                *from_trigger = false;
+            }
+        }
+        // What is saved is named for the file that arrived: `{file}` in a name is its name without the extension.
+        let stem = Path::new(file).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        for step in &mut plan.steps {
+            if let Step::Save { name, title, .. } = step {
+                *name = name.replace(TRIGGER_FILE_NAME, &stem);
+                *title = title.replace(TRIGGER_FILE_NAME, &stem);
+            }
+        }
+        plan.check()?;
+        Ok(plan)
+    }
+
     /// The same plan, whenever it was lowered.
     fn same_as(&self, other: &Plan) -> bool {
         Plan { lowered_at: 0, ..self.clone() } == Plan { lowered_at: 0, ..other.clone() }
+    }
+}
+
+/// In a save step's name: the name of the file that arrived, without its extension.
+pub const TRIGGER_FILE_NAME: &str = "{file}";
+
+/// The reader a file of the project folder is read with, by its extension, as the page's "Read File" step reads it
+/// (`readFolderFileAdapter.ts`): the format's name as the plan holds it and the reader with [`FILE_PLACEHOLDER`] in place of the file.
+/// None for an extension that step does not read (it asks for the kind of file then).
+pub fn folder_reader(file: &str) -> Option<(&'static str, &'static str)> {
+    let extension = Path::new(file).extension()?.to_string_lossy().to_ascii_lowercase();
+    match extension.as_str() {
+        "csv" | "txt" => Some(("csv", "read_csv_auto('@file')")),
+        "tsv" => Some(("tsv", "read_csv_auto('@file', delim='\t')")),
+        "json" => Some(("json", "read_json_auto('@file', format='array')")),
+        "ndjson" | "jsonl" => Some(("jsonl", "read_json_auto('@file', format='newline_delimited')")),
+        "parquet" => Some(("parquet", "read_parquet('@file')")),
+        _ => None,
     }
 }
 

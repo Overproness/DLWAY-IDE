@@ -1,5 +1,5 @@
 // The web keeps an AI connection's key in the page's storage when "remember" is on. On the desktop a remembered key
-// lives in the system keychain (docs/native-port/13 step 3), and the page never holds it: `getCredential` gives a
+// lives in the system keychain (docs/mvs/decisions.md D-16), and the page never holds it: `getCredential` gives a
 // stand-in, `dlway-secret:<name>`, which the network layer (overrides/lib/net/safe-fetch.ts) turns into a header Rust
 // fills from the keychain. A key that is not remembered stays in this page's memory for the session, as on the web.
 import { getAiPolicySnapshot } from '@/lib/ai/policy-state';

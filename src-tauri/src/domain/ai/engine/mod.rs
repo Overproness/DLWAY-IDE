@@ -8,6 +8,7 @@ pub mod sentient;
 pub mod streaming;
 pub mod tool_loop;
 pub mod types;
+pub mod wire;
 
 pub use sentient::*;
 pub use types::*;

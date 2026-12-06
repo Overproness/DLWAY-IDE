@@ -1,4 +1,4 @@
-//! Commands for workspace trust (docs/native-port/13 step 2). The page may ask whether a folder is trusted, ask
+//! Commands for workspace trust (docs/mvs/decisions.md D-15). The page may ask whether a folder is trusted, ask
 //! for trust (Rust shows a native dialog and only the person's click grants it) and stop trusting; it cannot
 //! grant trust by itself. Every change is announced on `workspace-trust-changed` as `{ root, trusted }`.
 

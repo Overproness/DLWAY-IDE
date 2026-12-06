@@ -1,4 +1,4 @@
-//! Native jobs (docs/native-port/17 step J1): long work that runs in Rust, not in the Studio frame — format
+//! Native jobs (docs/mvs/decisions.md D-26): long work that runs in Rust, not in the Studio frame — format
 //! conversions, large-table conversions, native pipeline runs. A job has a kind, a title, a state, progress, the tail
 //! of its log and a result, and is kept in `<DLWAY home>/jobs.db` (SQLite), so it outlives the frame and the app and
 //! a run started from a terminal (`dlway-run`) shows in the app. A job left queued or running by a process that has

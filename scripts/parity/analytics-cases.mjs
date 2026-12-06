@@ -75,7 +75,7 @@ const TWO_BY_TWO = [
 const grid = (fn, rows) => rows.map((args) => ['stats/distributions', fn, ...args]);
 
 
-// ---- lib/text (docs/native-port/17 step A1): texts of many kinds, languages and scripts.
+// ---- lib/text (docs/mvs/decisions.md D-27): texts of many kinds, languages and scripts.
 const TEXTS = [
     'I love this product! It works perfectly and the delivery was fast.',
     'Terrible service. The package arrived late and the box was damaged :(',
@@ -129,7 +129,7 @@ const CORPUS = [
 const CORPUS_LABELS = ['good', 'bad', 'good', 'bad', 'bad', 'good', 'bad', 'good', 'good', 'bad'];
 const CORPUS_WORDS = CORPUS.map((t) => t.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2 && !['the', 'and', 'was', 'for'].includes(w)));
 
-// Pictures for lib/vision (docs/native-port/17 step A5), from their own generator so the data above stay as they are.
+// Pictures for lib/vision (docs/mvs/decisions.md D-27), from their own generator so the data above stay as they are.
 let pixelSeed = 77;
 const pixel = () => ((pixelSeed = (pixelSeed * 1103515245 + 12345) % 2147483648) / 2147483648);
 /** A grey picture: a slope, a bright square, noise, and some salt and pepper. */

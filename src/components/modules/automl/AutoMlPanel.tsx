@@ -53,8 +53,8 @@ const AutoMlPanel: React.FC = () => {
 
     useEffect(() => {
         if (!open) return;
-        automlRepository.detect().then(setCapabilities).catch((e) => setError(String(e)));
-    }, [open]);
+        automlRepository.detect(activeRoot).then(setCapabilities).catch((e) => setError(String(e)));
+    }, [open, activeRoot]);
 
     const errors = validateConfig(config, []);
 

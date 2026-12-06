@@ -1,4 +1,4 @@
-// The native job queue (docs/native-port/17 step J1, src-tauri/src/domain/jobs): file conversions, large-table
+// The native job queue (docs/mvs/decisions.md D-26, src-tauri/src/domain/jobs): file conversions, large-table
 // conversions and native pipeline runs, kept in <DLWAY home>/jobs.db so runs from a terminal show here too.
 import { invoke } from '@tauri-apps/api/core';
 

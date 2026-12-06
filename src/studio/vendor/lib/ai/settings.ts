@@ -20,6 +20,14 @@ export function imageInputStatus(profile: ProviderProfile | undefined): ImageInp
 export function activeProviderProfile(settings: AISettingsV2 | null = readProviderSettings()): ProviderProfile | undefined {
   return settings ? (settings.profiles.find(p => p.id === settings.activeProfileId) ?? settings.profiles[0]) : undefined;
 }
+/**
+ * The name to show for the connection in use. A connection somebody named, or the desktop app named ("Ollama (this computer)"), shows by that name; one still
+ * called by the name made for it ("OpenAI connection", "Default connection", "Previous Copilot connection 2") shows by its provider, `fallback`.
+ */
+export function connectionLabel(profile: ProviderProfile | undefined, fallback: string): string {
+  const name = profile?.name.trim();
+  return !name || / connection(?: \d+)?$/i.test(name) ? fallback : name;
+}
 export type AISettingsV2 = z.infer<typeof settingsSchema>;
 export function readProviderSettings(): AISettingsV2 | null {
   if (typeof localStorage === "undefined") return null;

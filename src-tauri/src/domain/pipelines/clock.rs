@@ -1,4 +1,4 @@
-//! Schedules run without the Studio (docs/native-port/17 step J5). While the Studio frame runs its scheduler, it
+//! Schedules run without the Studio (docs/mvs/decisions.md D-26). While the Studio frame runs its scheduler, it
 //! decides what is due and runs it (plan 07 step 3). When it does not (no Studio module has been opened since DLWAY
 //! started), Rust runs the plans whose schedule comes due, with the Studio's rules: a time counts as due 2 seconds
 //! early; the times that passed while nothing ran make one run, or none when the schedule skips missed times and the

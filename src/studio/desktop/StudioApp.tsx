@@ -4,6 +4,7 @@ import React, { Component, Suspense, useCallback, useEffect, useMemo, useRef, us
 import { ThemeProvider, useTheme } from '@/hooks/use-theme';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/sonner';
+import { Button } from '@/components/ui/button';
 import { JobToasts } from '@/components/studio/jobs/JobToasts';
 import { useFolderWatch } from '@/components/studio/useFolderWatch';
 import { useJobLeaveGuard } from '@/components/studio/useJobLeaveGuard';
@@ -278,6 +279,11 @@ function Shell({ view, workspaceRoot, navigate }: { view: StudioViewName; worksp
             <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center" data-studio-view="no-project">
                 <h2 className="text-lg font-semibold">Open a folder to use {STUDIO_VIEW_TITLES[view]}</h2>
                 <p className="max-w-md text-sm text-muted-foreground">DLWAY keeps a project's datasets, models and dashboards with its folder.</p>
+                {hostIde() && (
+                    <Button className="mt-2" onClick={() => hostIde()?.openFolder()}>
+                        Open Folder…
+                    </Button>
+                )}
             </div>
         );
     }

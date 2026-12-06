@@ -67,7 +67,7 @@ const ModelServingPanel: React.FC = () => {
 
     useEffect(() => {
         if (!open || !activeRoot) return;
-        servingRepository.detect().then(setCapabilities).catch((e) => setError(String(e)));
+        servingRepository.detect(activeRoot).then(setCapabilities).catch((e) => setError(String(e)));
         // Model Builder runs that left an ONNX model (the PyTorch runner writes one when the onnx package is installed).
         portableRepository.runs(activeRoot).then((all) => setRuns(all.filter((r) => r.onnx))).catch(() => {});
         pyenv.current(activeRoot).then((env) => setProjectPython(env?.python ?? null)).catch(() => setProjectPython(null));

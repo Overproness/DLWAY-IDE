@@ -3,12 +3,13 @@
 
 import type { CellValue, Column, ColumnType, DataFrame, Transform, TransformResult } from "../../types";
 import { registerTransform } from "../../registry";
-import { cleanTokens, sentences } from "../../../../text/tokenize";
+import { assertStepFits } from "../../memoryGuard";
+import { cleanTokensEach, sentencesEach } from "../../../../text/tokenize";
 import { STOP_LANGUAGES, type StopLanguage } from "../../../../text/stopwords";
 import { detectLanguage } from "../../../../text/language";
 import { scoreSentiment } from "../../../../text/sentiment";
-import { chiSquareTerms, rake, topNgrams } from "../../../../text/keywords";
-import { fitLda, inferTopics, topWords, type TopicModel } from "../../../../text/topics";
+import { chiSquareTerms, rake, rakeCorpus, topNgrams } from "../../../../text/keywords";
+import { fitLdaCorpus, inferTopics, LdaCorpusBuilder, topWords, type TopicModel } from "../../../../text/topics";
 import { similarity } from "../../../../text/similarity";
 import { dictionaryTags, ENTITY_TYPES, findEntities, parseDictionary, tagWords } from "../../../../text/tagging";
 
@@ -44,7 +45,10 @@ function stateless(def: { id: string; name: string; description: string; paramsS
     paramsSchema: def.paramsSchema,
     ...(def.validateParams ? { validateParams: def.validateParams } : {}),
     fit: () => ({}),
-    transform: (df, params) => def.transform(df, params),
+    transform: (df, params) => {
+      assertStepFits(def.id, df, params);
+      return def.transform(df, params);
+    },
     fitTransform(df, params) {
       return { result: this.transform(df, params, {}), state: {} };
     },
@@ -86,18 +90,22 @@ stateless({
     const tokens: (string | null)[] = [];
     const counts: (number | null)[] = [];
     const sentenceCounts: (number | null)[] = [];
+    // The texts are cut a chunk at a time (lib/text/tokenize.ts: one call a text made the renderer hold gigabytes over a million rows); the two walks go in step with the rows.
+    const texts: (string | null)[] = Array.from({ length: df.rowCount }, (_, i) => cellText(col.values[i]));
+    const cleaned = cleanTokensEach(texts, { lowercase: p.lowercase !== false, removeNumbers: p.removeNumbers === true, minLength: Math.max(1, Math.trunc(numberOr(p.minLength, 1))), stopwords: lang === "none" ? null : (lang as StopLanguage), extraStopwords: extra, stem: p.stem === true, locale });
+    const cut = sentencesEach(texts, locale);
     for (let i = 0; i < df.rowCount; i++) {
-      const t = cellText(col.values[i]);
-      if (t === null) {
+      const words = cleaned.next().value as string[];
+      const pieces = cut.next().value as string[];
+      if (texts[i] === null) {
         tokens.push(null);
         counts.push(null);
         sentenceCounts.push(null);
         continue;
       }
-      const words = cleanTokens(t, { lowercase: p.lowercase !== false, removeNumbers: p.removeNumbers === true, minLength: Math.max(1, Math.trunc(numberOr(p.minLength, 1))), stopwords: lang === "none" ? null : (lang as StopLanguage), extraStopwords: extra, stem: p.stem === true, locale });
       tokens.push(words.join(" "));
       counts.push(words.length);
-      sentenceCounts.push(sentences(t, locale).length);
+      sentenceCounts.push(pieces.length);
     }
     return { df: put(df, [{ name, type: "string", values: tokens }, { name: `${name}_count`, type: "int64", values: counts }, { name: `${name}_sentences`, type: "int64", values: sentenceCounts }]), diagnostics: [`${tokens.filter((t) => t !== null).length} texts, ${counts.reduce((s, c) => (s as number) + (c ?? 0), 0 as number)} words kept`] };
   },
@@ -184,7 +192,7 @@ stateless({
         const values = texts.map((t) => (t === null ? null : rake(t, { language }).slice(0, top).map((r) => r.phrase).join("; ")));
         return { df: put(df, [{ name, type: "string", values }]), diagnostics: [`${values.filter((v) => v).length} texts with keywords`] };
       }
-      const all = rake(texts.filter((t): t is string => t !== null).join(".\n"), { language }).slice(0, Math.max(top, 1));
+      const all = rakeCorpus(texts.filter((t): t is string => t !== null), { language }).slice(0, Math.max(top, 1));
       return { df: { rowCount: all.length, columns: [{ name: "phrase", type: "string", values: all.map((r) => r.phrase) }, { name: "score", type: "float64", values: all.map((r) => r.score) }, { name: "count", type: "int64", values: all.map((r) => r.count) }] }, diagnostics: [`${all.length} phrases`] };
     }
     if (method === "ngrams") {
@@ -221,11 +229,14 @@ stateless({
   transform(df, p) {
     const col = find(df, first(p.column), "text");
     const lang = text(p.language, "en");
-    const tokens = col.values.map((v) => {
-      const t = cellText(v);
-      return t === null ? [] : cleanTokens(t, { stopwords: lang === "none" ? null : (lang as StopLanguage), removeNumbers: true, minLength: 2 });
-    });
-    const model: TopicModel = fitLda(tokens, { topics: Math.trunc(numberOr(p.topics, 5)), iterations: Math.trunc(numberOr(p.iterations, 200)), seed: numberOr(p.seed, 42), minCount: Math.trunc(numberOr(p.minCount, 2)) });
+    // Each text's words go straight into one array of numbers (the words themselves are kept once): a list of strings for every text is several times the memory.
+    const collected = new LdaCorpusBuilder();
+    // A missing text has no words; the texts are cut a chunk at a time (lib/text/tokenize.ts).
+    const texts = col.values.map(cellText);
+    for (const found of cleanTokensEach(texts, { stopwords: lang === "none" ? null : (lang as StopLanguage), removeNumbers: true, minLength: 2 })) collected.add(found);
+    const corpus = collected.build();
+    const hasWords = (i: number): boolean => corpus.offsets[i + 1] > corpus.offsets[i];
+    const model: TopicModel = fitLdaCorpus(corpus, { topics: Math.trunc(numberOr(p.topics, 5)), iterations: Math.trunc(numberOr(p.iterations, 200)), seed: numberOr(p.seed, 42), minCount: Math.trunc(numberOr(p.minCount, 2)) });
     const shown = topWords(model, Math.trunc(numberOr(p.words, 10)));
     if (text(p.output, "documents") === "terms") {
       const rows = shown.flatMap((list, k) => list.map((w, rank) => ({ topic: k + 1, rank: rank + 1, ...w })));
@@ -235,9 +246,9 @@ stateless({
     const label = shown.map((list) => list.slice(0, 3).map((w) => w.word).join(" "));
     return {
       df: put(df, [
-        { name: "topic", type: "int64", values: dominant.map((k, i) => (tokens[i].length ? k + 1 : null)) },
-        { name: "topic_share", type: "float64", values: model.docTopic.map((row, i) => (tokens[i].length ? Math.max(...row) : null)) },
-        { name: "topic_words", type: "string", values: dominant.map((k, i) => (tokens[i].length ? label[k] : null)) },
+        { name: "topic", type: "int64", values: dominant.map((k, i) => (hasWords(i) ? k + 1 : null)) },
+        { name: "topic_share", type: "float64", values: model.docTopic.map((row, i) => (hasWords(i) ? Math.max(...row) : null)) },
+        { name: "topic_words", type: "string", values: dominant.map((k, i) => (hasWords(i) ? label[k] : null)) },
       ]),
       diagnostics: shown.map((list, k) => `topic ${k + 1}: ${list.slice(0, 6).map((w) => w.word).join(", ")}`),
     };

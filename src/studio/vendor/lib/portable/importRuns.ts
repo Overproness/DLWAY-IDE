@@ -9,16 +9,20 @@
 // that already has a record (a browser run that was kept in the folder, or one imported before) is skipped without being read again. The folder is
 // never written to.
 
+import { putBlob } from "@/lib/dataHub/storage/opfs";
+import { readOnnxFile } from "@/lib/deploy/import/onnxReader";
 import { registerBrowserModel, browserModelPath } from "@/lib/ml/browserModels";
 import { serializeModelArtifact } from "@/lib/ml/modelArtifact";
 import { accessProjectFolder, listFolders, modifiedAtIn, readBytesFrom } from "@/lib/pipelines/portability/projectFolder";
 import { getAsset, getProjectAssets, upsertAsset } from "@/lib/project-store";
-import type { ImportedRun, ModelOutcome, ProjectFiles, WaitingRun } from "./read";
-import { readFinishedRun, scanRuns } from "./read";
+import type { ImportedRun, ModelOutcome, ProjectFiles, RunFolder, WaitingRun } from "./read";
+import { classesOfRun, readFinishedRun, scanRuns } from "./read";
+import { sha256 } from "./hash";
 import { dismissedRunIds, portableRunIdOf } from "./dismissed";
 import { setRunFolders } from "./runFolders";
 import { scoreImportedRun } from "./scoreImport";
 import { PortableWriteError, readProjectIndex } from "./write";
+import type { Project } from "./schema";
 import type { ShapExplanation } from "@/lib/ml/explain/types";
 import type { ExplainedImage } from "@/lib/ml/explain/image/run";
 
@@ -199,6 +203,40 @@ async function keepImportedXray(projectId: string, files: ReturnType<typeof fold
   }
 }
 
+/**
+ * The ONNX file a run's own runner exported (PyTorch's, when the `onnx` package was in the environment), kept in the project's storage and noted on the run's record
+ * (`portableOnnx`), so that Deployment can build from the very file the run made, with no folder open (docs/native-port/19 E). Only the file `run.json` hashed is kept: one
+ * that was changed or damaged afterwards is left. A run without a model (a layer the browser does not have) keeps its file too.
+ */
+export async function keepImportedOnnx(projectId: string, files: ReturnType<typeof folderFiles>, imported: Pick<ImportedRun, "runId" | "runPath" | "onnxPath" | "onnxSha256">, classNames?: readonly string[] | null): Promise<void> {
+  if (!imported.onnxPath || !imported.onnxPath.startsWith(`${imported.runPath}/`)) return;
+  const record = getAsset(runAssetId(imported.runId), projectId);
+  if (!record) return;
+  // The file is looked for once: a run whose file was changed or has gone is noted, and not read again at every look at the folder.
+  const unusable = () => void upsertAsset({ ...record, metadata: { portableOnnxUnusable: true } }, projectId);
+  try {
+    const bytes = await files.bytes(imported.onnxPath);
+    if (!bytes || (imported.onnxSha256 && `sha256:${await sha256(bytes)}` !== imported.onnxSha256)) return unusable();
+    const info = readOnnxFile(bytes);
+    const stored = await putBlob(projectId, new Blob([bytes as BlobPart], { type: "application/octet-stream" }));
+    // The file does not say what its classes are called; the design the run was made from does. Only when there is a name for each score the file gives.
+    const width = info.outputs[0]?.shape?.at(-1);
+    const named = classNames && classNames.length > 0 && (typeof width !== "number" || width === classNames.length) ? [...classNames] : null;
+    upsertAsset({ ...record, metadata: { portableOnnx: { fileName: imported.onnxPath.split("/").pop() ?? "model.onnx", hash: stored.hash, size: stored.size, info, ...(named ? { classNames: named } : {}) } } }, projectId);
+  } catch {
+    // The run is imported without it.
+    unusable();
+  }
+}
+
+/** A run imported before its ONNX file was kept (or whose file was not there then): looked at once more, from the folder's own record of the run. */
+async function keepKnownOnnx(projectId: string, files: ReturnType<typeof folderFiles>, index: Project, folder: Extract<RunFolder, { state: "finished" }>): Promise<void> {
+  const record = getAsset(runAssetId(folder.id), projectId);
+  const onnx = folder.run.artifacts.onnx;
+  if (!record || !onnx || record.metadata.portableOnnx || record.metadata.portableOnnxUnusable) return;
+  await keepImportedOnnx(projectId, files, { runId: folder.id, runPath: folder.path, onnxPath: onnx.path, onnxSha256: onnx.sha256 }, await classesOfRun(files, index, folder.run));
+}
+
 /** The explanations a run made with Captum (the runner's --explain), kept as the model's own: a table's as its SHAP values, pictures as a batch of picture explanations. */
 export async function keepImportedExplanations(projectId: string, files: ReturnType<typeof folderFiles>, imported: ImportedRun): Promise<void> {
   try {
@@ -260,6 +298,7 @@ async function look(projectId: string, options: { prompt: boolean; now?: number 
       if (folder.state !== "finished") continue;
       if (known.has(folder.id)) {
         skipped++;
+        await keepKnownOnnx(projectId, files, index, folder);
         continue;
       }
       if (removed.has(folder.id)) {
@@ -269,6 +308,7 @@ async function look(projectId: string, options: { prompt: boolean; now?: number 
       const read = await readFinishedRun({ files, index, run: folder.run, runPath: folder.path, tools: modelTools });
       const summary = await recordImportedRun(projectId, read.imported, read.model);
       await keepImportedXray(projectId, files, read.imported);
+      await keepImportedOnnx(projectId, files, read.imported, read.imported.ir?.data.classes ?? (await classesOfRun(files, index, folder.run)));
       if (summary.hasModel) await keepImportedExplanations(projectId, files, read.imported);
       // Scored on the folder's own data and split, so Compare lists it. An extra: whatever happens, the run is imported.
       if (summary.hasModel && read.model.ok) {

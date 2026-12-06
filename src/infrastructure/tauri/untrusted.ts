@@ -1,4 +1,4 @@
-// Commands Rust refuses because a folder is not trusted (docs/native-port/13 step 2) come back as
+// Commands Rust refuses because a folder is not trusted (docs/mvs/decisions.md D-15) come back as
 // `untrusted|<folder>|<message>`. Kept apart from ipc.ts, which wraps every invoke with `trustAware`.
 
 /** A command Rust refused because the folder is not trusted: `untrusted|<folder>|<message>`. */

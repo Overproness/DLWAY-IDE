@@ -8,6 +8,7 @@ import { useStore } from '../../../store';
 import type { ModelSource, ServerKind, ServingCapabilities } from '../../../domain/modules/serving';
 import type { PortableRun } from '../../../domain/modules/portable';
 import { isServerCompatible } from '../../../application/modules/serving/service';
+import { PythonNote } from '../PythonNote';
 
 export interface SetupViewProps {
     capabilities: ServingCapabilities | null;
@@ -77,6 +78,7 @@ const SetupView: React.FC<SetupViewProps> = ({
     return (
         <div style={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <div style={{ padding: 12, overflowY: 'auto', flexShrink: 0, maxHeight: '55%' }}>
+                {capabilities && <div style={{ marginBottom: 8 }}><PythonNote path={capabilities.pythonExecutable} /></div>}
                 <div style={{ display: 'flex', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>
                     <label style={{ fontSize: 11 }}>
                         <div style={{ opacity: 0.6, marginBottom: 4 }}>Setup name</div>

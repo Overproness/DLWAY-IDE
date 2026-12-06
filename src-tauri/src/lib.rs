@@ -230,7 +230,7 @@ pub fn run() {
             app.manage(EditorState::new(app.handle()));
             app.manage(std::sync::Arc::new(jobs::JobManager::new()));
             app.manage(domain::studio::StudioHost::new());
-            // Native jobs (docs/native-port/17 J1): each change goes to the windows.
+            // Native jobs (docs/mvs/decisions.md D-26): each change goes to the windows.
             {
                 use tauri::Emitter;
                 let native_jobs = domain::jobs::Jobs::open_default();
@@ -239,7 +239,7 @@ pub fn run() {
                     let _ = handle.emit("dlway-job", job);
                 });
                 app.manage(native_jobs);
-                // Schedules of published pipelines run without the Studio (docs/native-port/17 J5).
+                // Schedules of published pipelines run without the Studio (docs/mvs/decisions.md D-26).
                 crate::application::commands::pipelines::start_native_clock(app.handle().clone());
             }
             app.manage(pyenv_commands::PyenvState::default());
@@ -439,7 +439,7 @@ pub fn run() {
             pyenv_commands::accel_get,
             pyenv_commands::accel_set,
             pyenv_commands::accel_status,
-            // ═══ Workspace trust (docs/native-port/13 step 2) ═══
+            // ═══ Workspace trust (docs/mvs/decisions.md D-15) ═══
             crate::application::commands::trust::workspace_trust_status,
             crate::application::commands::trust::workspace_trust_list,
             crate::application::commands::trust::workspace_trust_request,
@@ -466,6 +466,8 @@ pub fn run() {
             studio_commands::fsx_allow_file,
             studio_commands::fsx_hash,
             studio_commands::fsx_copy_hashed,
+            studio_commands::fsx_probe_images,
+            studio_commands::fsx_sync_files,
             studio_commands::fsx_stat,
             studio_commands::fsx_list,
             studio_commands::fsx_read,
@@ -504,6 +506,10 @@ pub fn run() {
             crate::application::commands::pipelines::pipelines_watch,
             crate::application::commands::pipelines::pipelines_frame,
             crate::application::commands::pipelines::pipelines_native_clock,
+            crate::application::commands::pipelines::pipelines_native_files,
+            crate::application::commands::pipelines::pipelines_native_files_taken,
+            crate::application::commands::pipelines::pipelines_plan_busy,
+            crate::application::commands::pipelines::pipelines_studio_runs,
             studio_commands::engine_close,
             studio_commands::engine_register,
             studio_commands::engine_copy_in,

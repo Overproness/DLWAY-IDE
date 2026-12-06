@@ -330,7 +330,7 @@ pub async fn spawn_terminal(
         cmd.cwd(cwd.as_os_str().to_owned());
         // DLWAY's Python: the project's environment goes first on PATH for this terminal only, so `python`,
         // `pip` and installed tools just work (docs/mvs/05-managed-python.md section 4).
-        // Not in an untrusted folder: the environment there is the folder's own code (docs/native-port/13 step 2).
+        // Not in an untrusted folder: the environment there is the folder's own code (docs/mvs/decisions.md D-15).
         if let Some(env) = crate::domain::pyenv::config::selected_env(cwd).filter(|_| crate::domain::workspace::trust::is_trusted(cwd)) {
             let base: Vec<(std::ffi::OsString, std::ffi::OsString)> = cmd.iter_full_env_as_str().map(|(k, v)| (k.into(), v.into())).collect();
             for (key, value) in crate::domain::pyenv::exec::command_env(&env, &base, &crate::domain::studio::dlway_home()) {

@@ -28,7 +28,7 @@ import { buildBundle, type BuiltBundle } from "@/lib/deploy/bundle/build";
 import { loadPythonRuntime, loadRuntimeFiles, type PythonRuntimeFiles } from "@/lib/deploy/bundle/runtimeFiles";
 import { zipBundle } from "@/lib/deploy/bundle/zip";
 import { gatherCardFacts } from "@/lib/deploy/facts";
-import { recordedAnswersOf } from "@/lib/deploy/native";
+import { recordedAnswersOf, type RunOnnx } from "@/lib/deploy/native";
 import { profileForModel, type ModelProfile } from "@/lib/deploy/profile";
 import { gatherHeldOut, recordedScore } from "@/lib/deploy/heldOut/gather";
 import type { HeldOutInput } from "@/lib/deploy/heldOut/score";
@@ -46,6 +46,7 @@ import {
   ensureOnnxDeployment,
   getDeployment,
   listDeployments,
+  readOnnxFileBytes,
   removeDeployment,
   repointModel,
   stateOf,
@@ -762,6 +763,34 @@ export function useDeployment() {
     [projectId, open],
   );
 
+  /** Makes (or finds) the deployment of the ONNX file a native run exported, which the project keeps, and opens it. */
+  const deployRunOnnx = useCallback(
+    async (run: RunOnnx, classNames?: string[]): Promise<boolean> => {
+      if (!projectId) {
+        toast.error("Open a project first.");
+        return false;
+      }
+      setStarting(run.runAssetId);
+      try {
+        const bytes = await readOnnxFileBytes(projectId, { fileName: run.fileName, hash: run.hash, size: run.size, info: run.info });
+        if (!bytes) {
+          toast.error("The ONNX file this run exported is no longer in this browser's storage. Look at the project folder again to bring it back.");
+          return false;
+        }
+        const deployment = await ensureOnnxDeployment(projectId, { fileName: run.fileName, bytes, info: run.info, name: run.runName.replace(/, training$/, ""), runAssetId: run.runAssetId, ...(classNames && classNames.length > 0 ? { corrections: { classNames } } : {}) });
+        if (!deployment) {
+          toast.error("The exported file could not be kept in this browser, so it cannot be deployed.");
+          return false;
+        }
+        open(deployment.asset.id, "inputs");
+        return true;
+      } finally {
+        setStarting(null);
+      }
+    },
+    [projectId, open],
+  );
+
   /** Keeps an ONNX file that was brought in, makes its deployment and opens it. */
   const deployOnnx = useCallback(
     async (fileName: string, bytes: Uint8Array): Promise<boolean> => {
@@ -807,6 +836,7 @@ export function useDeployment() {
     deployModelAsset,
     deployImported,
     deployOnnx,
+    deployRunOnnx,
     deployClassical,
     deployHub,
     hub,

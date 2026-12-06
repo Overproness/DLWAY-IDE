@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AHEAD, adoptedTrigger, MAX_TIMES, scheduleOf, type ClockState, type TriggerLike } from '../nativeScheduleRules';
+import { AHEAD, adoptedFileTrigger, adoptedTrigger, MAX_TIMES, scheduleOf, stateFits, type ClockState, type FileState, type FileTriggerLike, type TriggerLike } from '../nativeScheduleRules';
 
 const MINUTE = 60_000;
 const T0 = Date.UTC(2026, 11, 6, 9, 0);
@@ -67,5 +67,35 @@ describe('taking over what the native clock did', () => {
         const moved = adoptedTrigger<TriggerLike>({ kind: 'cron', enabled: true, nextDueAt: T0 }, ran, () => null)!;
         expect(moved.enabled).toBe(false);
         expect(moved.lastMessage).toContain('never comes due again');
+    });
+});
+
+describe('taking over what the native clock saw and ran for a file trigger', () => {
+    const trigger = (extra: Partial<FileTriggerLike> = {}): FileTriggerLike => ({ kind: 'fileArrival', enabled: true, folder: 'incoming', pattern: '*.csv', seen: ['incoming/a.csv'], ...extra });
+    const state = (extra: Partial<FileState> = {}): FileState => ({
+        folder: 'incoming',
+        pattern: '*.csv',
+        seen: ['incoming/a.csv', 'incoming/b.csv'],
+        note: { at: T0, status: 'succeeded', message: 'Ran without the Studio for incoming/b.csv: saved out/b.csv.' },
+        ...extra,
+    });
+
+    it('marks the files it saw as seen and notes its last run, as the Studio would have left the trigger', () => {
+        expect(adoptedFileTrigger(trigger(), state())).toEqual(trigger({ seen: ['incoming/a.csv', 'incoming/b.csv'], lastTriggeredAt: T0, lastMessage: 'Ran without the Studio for incoming/b.csv: saved out/b.csv.' }));
+        // A look that ran nothing still moves what is seen (a file that was added, or one that went).
+        expect(adoptedFileTrigger(trigger(), state({ note: null, seen: [] }))).toEqual(trigger({ seen: [] }));
+        // A run with nothing new to say about what is seen.
+        expect(adoptedFileTrigger(trigger(), state({ seen: null }))).toEqual(trigger({ lastTriggeredAt: T0, lastMessage: expect.any(String) as unknown as string }));
+    });
+
+    it('leaves a trigger alone that is off, is not a file trigger, was set to something else since, or has nothing to take over', () => {
+        expect(adoptedFileTrigger(trigger({ enabled: false }), state())).toBeNull();
+        expect(adoptedFileTrigger({ kind: 'daily', enabled: true }, state())).toBeNull();
+        expect(adoptedFileTrigger(trigger({ folder: 'other' }), state())).toBeNull();
+        expect(adoptedFileTrigger(trigger({ pattern: '' }), state())).toBeNull();
+        expect(adoptedFileTrigger(trigger(), state({ seen: null, note: null }))).toBeNull();
+        expect(adoptedFileTrigger(trigger(), undefined)).toBeNull();
+        expect(adoptedFileTrigger(undefined, state())).toBeNull();
+        expect(stateFits(trigger({ pattern: undefined }), state({ pattern: '' }))).toBe(true);
     });
 });

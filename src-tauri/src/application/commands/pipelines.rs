@@ -69,7 +69,7 @@ pub fn pipelines_wake_at(at: i64) {
     c.changed.notify_one();
 }
 
-// ── Schedules without the Studio (docs/native-port/17 step J5) ───────────────────────────────────────────────────
+// ── Schedules without the Studio (docs/mvs/decisions.md D-26) ───────────────────────────────────────────────────
 
 /// When the frame's scheduler last made a pass (epoch milliseconds; 0 when it stopped or never started).
 static FRAME_SEEN: AtomicI64 = AtomicI64::new(0);
@@ -109,9 +109,56 @@ pub fn start_native_clock(app: AppHandle) {
         tokio::time::sleep(Duration::from_secs(20)).await;
         loop {
             let wait = native_pass(&app).await;
-            tokio::time::sleep(wait).await;
+            tokio::select! {
+                _ = tokio::time::sleep(wait) => {}
+                // A file appeared in a folder a trigger watches: a short quiet time, then a look.
+                _ = native_wake().notified() => tokio::time::sleep(Duration::from_millis(400)).await,
+            }
         }
     });
+}
+
+fn native_wake() -> &'static Arc<tokio::sync::Notify> {
+    static WAKE: OnceLock<Arc<tokio::sync::Notify>> = OnceLock::new();
+    WAKE.get_or_init(|| Arc::new(tokio::sync::Notify::new()))
+}
+
+/// The folders the native clock watches for files arriving (file-arrival triggers of the plans), and the watcher on them.
+static NATIVE_WATCH: Mutex<Option<(Vec<PathBuf>, RecommendedWatcher)>> = Mutex::new(None);
+
+/// Watches `folders` (each alone, not what is under it) to wake the native clock when a file appears or changes in one.
+fn watch_for_arrivals(folders: Vec<PathBuf>) {
+    let mut slot = NATIVE_WATCH.lock().unwrap_or_else(|p| p.into_inner());
+    if slot.as_ref().map(|(there, _)| there == &folders).unwrap_or(folders.is_empty()) {
+        return;
+    }
+    if folders.is_empty() {
+        *slot = None;
+        return;
+    }
+    let wake = native_wake().clone();
+    let made = RecommendedWatcher::new(
+        move |event: notify::Result<notify::Event>| {
+            if matches!(event, Ok(ref e) if matches!(e.kind, EventKind::Create(_) | EventKind::Modify(_))) {
+                wake.notify_one();
+            }
+        },
+        notify::Config::default(),
+    );
+    *slot = match made {
+        Ok(mut watcher) => {
+            for folder in &folders {
+                if let Err(error) = watcher.watch(folder, RecursiveMode::NonRecursive) {
+                    eprintln!("[pipelines] {} is not watched for arriving files: {error}", folder.display());
+                }
+            }
+            Some((folders, watcher))
+        }
+        Err(error) => {
+            eprintln!("[pipelines] arriving files are not watched: {error}");
+            None
+        }
+    };
 }
 
 async fn native_pass(app: &AppHandle) -> Duration {
@@ -130,18 +177,38 @@ async fn native_pass(app: &AppHandle) -> Duration {
     }
     let jobs = app.state::<Arc<crate::domain::jobs::Jobs>>().inner().clone();
     let app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || native_pass_in(&app, &jobs, &root)).await.unwrap_or(NATIVE_IDLE)
+    let (wait, folders) = tauri::async_runtime::spawn_blocking(move || {
+        let mut folders = Vec::new();
+        let wait = native_pass_in(&app, &jobs, &root, &mut folders);
+        (wait, folders)
+    })
+    .await
+    .unwrap_or((NATIVE_IDLE, Vec::new()));
+    watch_for_arrivals(folders);
+    wait
 }
 
 /// One look at the folder's plans: runs the first that is due (one run a pass, as the frame's scheduler), notes the
 /// missed times a schedule skips, and says how long to wait.
-fn native_pass_in(app: &AppHandle, jobs: &Arc<crate::domain::jobs::Jobs>, root: &Path) -> Duration {
+fn native_pass_in(app: &AppHandle, jobs: &Arc<crate::domain::jobs::Jobs>, root: &Path, watch: &mut Vec<PathBuf>) -> Duration {
     use crate::domain::pipelines::clock::{self, ClockState, Due};
-    use crate::domain::pipelines::{plan, run};
+    use crate::domain::pipelines::{files, plan, run};
     let now = now_ms();
     let mut soonest: Option<i64> = None;
     for plan in plan::list(root).into_iter().flatten() {
-        let (None, Some(schedule)) = (&plan.blocked, &plan.schedule) else { continue };
+        if plan.blocked.is_some() {
+            continue;
+        }
+        if let Some(trigger) = files::file_trigger(&plan) {
+            match file_arrival_pass(app, jobs, root, &plan, &trigger, watch) {
+                FilePass::Ran => return Duration::from_millis(500),
+                FilePass::Frame => return NATIVE_IDLE,
+                FilePass::Wait(wait) => soonest = Some(soonest.map_or(now + wait.as_millis() as i64, |s| s.min(now + wait.as_millis() as i64))),
+                FilePass::Nothing => {}
+            }
+            continue;
+        }
+        let Some(schedule) = &plan.schedule else { continue };
         let handled = clock::handled(&plan, clock::load_state(root, &plan.pipeline_id).as_ref());
         match clock::due(schedule, handled, now) {
             Due::Wait(next) => soonest = next.map(|n| soonest.map_or(n, |s| s.min(n))).or(soonest),
@@ -150,6 +217,11 @@ fn native_pass_in(app: &AppHandle, jobs: &Arc<crate::domain::jobs::Jobs>, root: 
                 let _ = clock::save_state(root, &plan.pipeline_id, &state);
             }
             Due::Run(at) => {
+                // A run of it is going on (the window's, or a terminal's): this time is not lost, the look comes again.
+                if run::busy(root, &plan.pipeline_id).ok().flatten().is_some() {
+                    soonest = Some(soonest.map_or(now + BUSY_RETRY.as_millis() as i64, |s| s.min(now + BUSY_RETRY.as_millis() as i64)));
+                    continue;
+                }
                 // The frame's scheduler may have started meanwhile; marked as running before the last look, so
                 // the frame either sees this run or this look sees the frame.
                 NATIVE_RUNNING.store(true, Ordering::SeqCst);
@@ -174,6 +246,126 @@ fn native_pass_in(app: &AppHandle, jobs: &Arc<crate::domain::jobs::Jobs>, root: 
         }
     }
     soonest.map(|next| Duration::from_millis((next - now_ms() - crate::domain::pipelines::clock::DUE_SLACK_MS + 50).clamp(500, NATIVE_IDLE.as_millis() as i64) as u64)).unwrap_or(NATIVE_IDLE)
+}
+
+/// How long to wait before looking again at a plan whose pipeline is being run by someone else.
+const BUSY_RETRY: Duration = Duration::from_secs(5);
+
+enum FilePass {
+    /// A run was made.
+    Ran,
+    /// The frame's scheduler started while this one looked.
+    Frame,
+    /// Look again in this long (a file is still being written, or the pipeline is busy).
+    Wait(Duration),
+    Nothing,
+}
+
+/// One look at a plan's file-arrival trigger (docs/native-port/19 T1): runs the plan for the first new file (one run a pass, as a schedule's),
+/// or once for all the new files when the plan does not read the file. The file is recorded as seen before its run starts, so a crash does not run
+/// it twice, and the Studio takes the record over when it starts (`pipelines_native_files`).
+fn file_arrival_pass(app: &AppHandle, jobs: &Arc<crate::domain::jobs::Jobs>, root: &Path, plan: &crate::domain::pipelines::plan::Plan, trigger: &crate::domain::pipelines::files::FileTrigger, watch: &mut Vec<PathBuf>) -> FilePass {
+    use crate::domain::pipelines::files::{self, FileState, Look, RunNote};
+    use crate::domain::pipelines::{plan as plans, run};
+    let Ok(segments) = plans::folder_segments(&trigger.folder) else { return FilePass::Nothing };
+    let folder = segments.iter().fold(root.to_path_buf(), |path, s| path.join(s));
+    if folder.is_dir() && !watch.contains(&folder) {
+        watch.push(folder);
+    }
+    let listing = match files::list_folder(root, &trigger.folder) {
+        Ok(listing) => listing,
+        Err(error) => {
+            eprintln!("[pipelines] the folder of {}'s trigger could not be looked into: {error}", plan.name);
+            return FilePass::Nothing;
+        }
+    };
+    let mut state = files::load_state(root, &plan.pipeline_id).unwrap_or_default();
+    if state.folder != trigger.folder || state.pattern != trigger.pattern {
+        state = FileState { folder: trigger.folder.clone(), pattern: trigger.pattern.clone(), ..Default::default() };
+    }
+    let basis = state.seen.clone().or_else(|| trigger.seen.clone());
+    let keep = |state: &FileState| {
+        if let Err(error) = files::save_state(root, &plan.pipeline_id, state) {
+            eprintln!("[pipelines] what the native clock saw for {} was not kept: {error}", plan.name);
+        }
+    };
+    let (new, seen, waiting) = match files::look(trigger, basis.as_deref(), &listing, now_ms()) {
+        Look::First { seen } => {
+            state.seen = Some(seen);
+            keep(&state);
+            return FilePass::Nothing;
+        }
+        Look::Looked { new, seen, waiting } => (new, seen, waiting),
+    };
+    let wait = if waiting { FilePass::Wait(Duration::from_millis(files::SETTLE_MS as u64)) } else { FilePass::Nothing };
+    if new.is_empty() {
+        // Files that went are forgotten, so putting one back counts as arriving again.
+        if basis.as_ref() != Some(&seen) {
+            state.seen = Some(seen);
+            keep(&state);
+        }
+        return wait;
+    }
+    if run::busy(root, &plan.pipeline_id).ok().flatten().is_some() {
+        return FilePass::Wait(BUSY_RETRY);
+    }
+    // A plan that reads the file runs for one file; one that does not runs once for all that arrived.
+    let (file, now_seen) = if plan.reads_trigger_file() {
+        let first = new[0].clone();
+        let mut so_far = basis.clone().unwrap_or_default();
+        so_far.push(first.clone());
+        (Some(first), so_far)
+    } else {
+        (None, seen)
+    };
+    state.seen = Some(now_seen);
+    keep(&state);
+
+    NATIVE_RUNNING.store(true, Ordering::SeqCst);
+    if frame_running() {
+        NATIVE_RUNNING.store(false, Ordering::SeqCst);
+        return FilePass::Frame;
+    }
+    let imports = crate::domain::studio::dlway_home().join("cache").join("imports");
+    let outcome = run::run_as_job_for(jobs, root, &plan.pipeline_id, &imports, file.as_deref(), |_| {}, |_| {});
+    let what = file.as_deref().map(|f| format!(" for {f}")).unwrap_or_default();
+    let (status, message) = match &outcome {
+        Ok(report) => ("succeeded", format!("Ran without the Studio{what}: saved {}.", report.files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>().join(", "))),
+        Err(error) => ("failed", format!("Ran without the Studio{what} and failed: {error}")),
+    };
+    state.note = Some(RunNote { at: now_ms(), status: status.into(), message: message.clone() });
+    keep(&state);
+    NATIVE_RUNNING.store(false, Ordering::SeqCst);
+    let _ = app.emit("pipelines-native-run", serde_json::json!({ "pipelineId": plan.pipeline_id, "name": plan.name, "file": file, "status": status, "message": message }));
+    FilePass::Ran
+}
+
+/// What the native clock saw and ran for each pipeline's file trigger, until the frame takes it over.
+#[tauri::command]
+pub fn pipelines_native_files(host: tauri::State<'_, crate::domain::studio::StudioHost>, root: String) -> Result<std::collections::HashMap<String, crate::domain::pipelines::files::FileState>, String> {
+    let root = host.fsx.resolve(&root)?;
+    Ok(crate::domain::pipelines::files::states(&root))
+}
+
+/// The frame has taken over what the native clock kept for a pipeline's file trigger.
+#[tauri::command]
+pub fn pipelines_native_files_taken(host: tauri::State<'_, crate::domain::studio::StudioHost>, root: String, pipeline_id: String) -> Result<(), String> {
+    let root = host.fsx.resolve(&root)?;
+    crate::domain::pipelines::files::clear_state(&root, &pipeline_id)
+}
+
+/// Who is running a pipeline now (a run without the Studio, or the window's), if anyone: `by`, the process and when it started.
+#[tauri::command]
+pub fn pipelines_plan_busy(host: tauri::State<'_, crate::domain::studio::StudioHost>, root: String, pipeline_id: String) -> Result<Option<crate::domain::pipelines::run::Busy>, String> {
+    let root = host.fsx.resolve(&root)?;
+    crate::domain::pipelines::run::busy(&root, &pipeline_id)
+}
+
+/// The pipelines the window is running now, so a terminal's `dlway run-pipeline` and the native clock leave them alone (`frame.lock`).
+#[tauri::command]
+pub fn pipelines_studio_runs(host: tauri::State<'_, crate::domain::studio::StudioHost>, root: String, running: Vec<String>) -> Result<(), String> {
+    let root = host.fsx.resolve(&root)?;
+    crate::domain::pipelines::run::mark_studio_runs(&root, &running)
 }
 
 /// The folders whose changes never start a pipeline: version control and the app's own state.

@@ -43,11 +43,6 @@ function grow(points: readonly Point[], rows: number[], depth: number, limit: nu
   return { size: rows.length };
 }
 
-function pathLength(node: IsolationNode, point: Point, depth = 0): number {
-  if (node.feature === undefined || !node.left || !node.right) return depth + averagePath(node.size);
-  return pathLength(point[node.feature] < (node.split as number) ? node.left : node.right, point, depth + 1);
-}
-
 export interface IsolationForest {
   trees: IsolationNode[];
   sampleSize: number;
@@ -59,24 +54,122 @@ export function fitIsolationForest(points: readonly Point[], options: { trees?: 
   const random = makeRandom(options.seed ?? 42);
   const limit = Math.ceil(Math.log2(Math.max(2, sampleSize)));
   const trees: IsolationNode[] = [];
+  // One list of the rows, put back in order for each tree and shuffled in full (Fisher–Yates, the same draws in the same order, so the same sample): a new list of
+  // a million numbers for each of a hundred trees, and a swap by destructuring, took seconds.
+  const pool = new Int32Array(n);
   for (let t = 0; t < (options.trees ?? 100); t++) {
-    const pool = Array.from({ length: n }, (_, i) => i);
-    for (let i = pool.length - 1; i > 0; i--) {
+    for (let i = 0; i < n; i++) pool[i] = i;
+    for (let i = n - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
+      const swap = pool[i];
+      pool[i] = pool[j];
+      pool[j] = swap;
     }
-    trees.push(grow(points, pool.slice(0, sampleSize), 0, limit, random));
+    trees.push(grow(points, Array.from(pool.subarray(0, sampleSize)), 0, limit, random));
   }
   return { trees, sampleSize };
 }
 
+/**
+ * A tree as arrays, for walking it in a loop. `child[2 * i]` is the node a number below `split[i]` goes to, `child[2 * i + 1]` the other way; a leaf (`leaf[i]` is the
+ * depth plus the average path of the rows it holds, what a walk down the tree ends with) is its own two children, so a walk of `depth` steps ends on its leaf
+ * wherever it got there, with no test for "is this a leaf" to guess wrong.
+ */
+interface FlatTree {
+  feature: Int32Array;
+  split: Float64Array;
+  child: Int32Array;
+  leaf: Float64Array;
+  /** The depth of the deepest leaf. */
+  depth: number;
+  /** One more than the highest column the tree splits on. */
+  width: number;
+}
+
+function flatten(root: IsolationNode): FlatTree {
+  const nodes: { node: IsolationNode; depth: number }[] = [];
+  const visit = (node: IsolationNode, depth: number): void => {
+    nodes.push({ node, depth });
+    if (node.feature !== undefined && node.left && node.right) {
+      visit(node.left, depth + 1);
+      visit(node.right, depth + 1);
+    }
+  };
+  visit(root, 0);
+  const index = new Map(nodes.map((entry, i) => [entry.node, i]));
+  const flat: FlatTree = { feature: new Int32Array(nodes.length), split: new Float64Array(nodes.length), child: new Int32Array(nodes.length * 2), leaf: new Float64Array(nodes.length), depth: 0, width: 0 };
+  nodes.forEach(({ node, depth }, i) => {
+    flat.depth = Math.max(flat.depth, depth);
+    if (node.feature !== undefined && node.left && node.right) {
+      flat.feature[i] = node.feature;
+      flat.split[i] = node.split as number;
+      flat.child[2 * i] = index.get(node.left) as number;
+      flat.child[2 * i + 1] = index.get(node.right) as number;
+      flat.width = Math.max(flat.width, node.feature + 1);
+    } else {
+      flat.child[2 * i] = i;
+      flat.child[2 * i + 1] = i;
+      flat.leaf[i] = depth + averagePath(node.size);
+    }
+  });
+  return flat;
+}
+
+const FLAT = new WeakMap<IsolationForest, FlatTree[]>();
+
+/** Rows scored together: their numbers (a block of rows, side by side) stay in the processor's cache while each tree is walked down for every one of them. */
+const SCORE_BLOCK = 32768;
+
 /** 2^(−average path / c(sample size)): near 1 is an anomaly, well under 0.5 is normal. */
 export function isolationScores(forest: IsolationForest, points: readonly Point[]): number[] {
   const c = averagePath(forest.sampleSize);
-  return points.map((p) => {
-    const mean = forest.trees.reduce((s, tree) => s + pathLength(tree, p), 0) / forest.trees.length;
-    return 2 ** (-mean / (c || 1));
-  });
+  let trees = FLAT.get(forest);
+  if (!trees) {
+    trees = forest.trees.map(flatten);
+    FLAT.set(forest, trees);
+  }
+  // Only the columns the trees split on are read. A row short of one reads as a missing number (NaN), which the old walk compared as `undefined`: never less, so to the right.
+  const width = Math.max(1, ...trees.map((tree) => tree.width));
+  const out = new Array<number>(points.length);
+  const block = new Float64Array(SCORE_BLOCK * width);
+  const sums = new Float64Array(SCORE_BLOCK);
+  for (let from = 0; from < points.length; from += SCORE_BLOCK) {
+    const rows = Math.min(SCORE_BLOCK, points.length - from);
+    for (let r = 0, o = 0; r < rows; r++, o += width) {
+      const point = points[from + r];
+      for (let j = 0; j < width; j++) block[o + j] = point[j];
+    }
+    sums.fill(0, 0, rows);
+    // The sum over the trees in their order, as before: the same numbers. The step to the left or the right is arithmetic, not a branch (the rows' paths are
+    // unpredictable, and a wrong guess costs more than the step; `true | 0` is 1, and the cast is only for TypeScript), and four rows are walked at once so that their waits for memory overlap.
+    for (const { feature, split, child, leaf, depth } of trees) {
+      let r = 0;
+      let o = 0;
+      for (; r + 4 <= rows; r += 4, o += 4 * width) {
+        let a = 0;
+        let b = 0;
+        let c2 = 0;
+        let d2 = 0;
+        for (let d = 0; d < depth; d++) {
+          a = child[(a << 1) + 1 - (((block[o + feature[a]] < split[a]) as unknown as number) | 0)];
+          b = child[(b << 1) + 1 - (((block[o + width + feature[b]] < split[b]) as unknown as number) | 0)];
+          c2 = child[(c2 << 1) + 1 - (((block[o + 2 * width + feature[c2]] < split[c2]) as unknown as number) | 0)];
+          d2 = child[(d2 << 1) + 1 - (((block[o + 3 * width + feature[d2]] < split[d2]) as unknown as number) | 0)];
+        }
+        sums[r] += leaf[a];
+        sums[r + 1] += leaf[b];
+        sums[r + 2] += leaf[c2];
+        sums[r + 3] += leaf[d2];
+      }
+      for (; r < rows; r++, o += width) {
+        let at = 0;
+        for (let d = 0; d < depth; d++) at = child[(at << 1) + 1 - (((block[o + feature[at]] < split[at]) as unknown as number) | 0)];
+        sums[r] += leaf[at];
+      }
+    }
+    for (let r = 0; r < rows; r++) out[from + r] = 2 ** (-(sums[r] / trees.length) / (c || 1));
+  }
+  return out;
 }
 
 // ---- local outlier factor --------------------------------------------------------------------------------------------------------------

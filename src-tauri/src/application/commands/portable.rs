@@ -201,35 +201,12 @@ pub fn portable_events(path: String, run_id: String, offset: u64) -> Result<Even
 /// The Python to run the runner with: the one the person chose, the project's selected environment, `DLWAY_PYTHON`, a `.venv` in the project, then the one on the path.
 fn python_for(root: &Path, chosen: Option<&str>) -> Result<String, String> {
     // Everything that asks for a Python here runs the project's own files (the runner, its requirements, a probe
-    // started in the folder), so the folder must be trusted (docs/native-port/13 step 2).
+    // started in the folder), so the folder must be trusted (docs/mvs/decisions.md D-15).
     crate::domain::workspace::trust::require(root)?;
     project_python(root, chosen)
 }
 
-/// The Python that trains a project: the one chosen, the project's environment, `DLWAY_PYTHON`, a `.venv`/`venv` in the
-/// folder, or one on PATH. Asks nothing about trust: `python_for` does for the app; the command line is the person's
-/// own act on a folder they named (`application/portable_cli.rs`).
-pub fn project_python(root: &Path, chosen: Option<&str>) -> Result<String, String> {
-    if let Some(chosen) = chosen.filter(|c| !c.trim().is_empty()) {
-        return Ok(chosen.to_string());
-    }
-    // The project's own choice (DLWAY: Manage Python) comes before anything the machine happens to have.
-    if let Some(env) = crate::domain::pyenv::config::selected_env(root) {
-        return Ok(env.python.display().to_string());
-    }
-    if let Ok(env) = std::env::var("DLWAY_PYTHON") {
-        if !env.trim().is_empty() {
-            return Ok(env);
-        }
-    }
-    for relative in [".venv/Scripts/python.exe", ".venv/bin/python", "venv/Scripts/python.exe", "venv/bin/python"] {
-        let candidate = root.join(relative);
-        if candidate.is_file() {
-            return Ok(candidate.display().to_string());
-        }
-    }
-    crate::application::commands::pytorch::resolve_python().ok_or_else(|| "Python was not found. Install Python 3.10 or newer, or choose one.".to_string())
-}
+pub use crate::domain::pyenv::project::project_python;
 
 const ENV_PROBE: &str = r#"
 import importlib, json, sys

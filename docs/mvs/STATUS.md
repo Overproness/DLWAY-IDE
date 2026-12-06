@@ -20,7 +20,7 @@ has since been deleted), the app itself, any installer.
 ## Found by this audit: fix these first
 
 All five were read from the code. None was reproduced in the running app. Plans:
-[native-port/13](../native-port/13-safety-and-release.md) (1 to 4) and
+native-port/13 (1 to 4; done 4 December, the plan since deleted: decisions D-15 and D-16) and
 [native-port/14](../native-port/14-studio-ai-and-settings.md) (5).
 
 1. **Opening someone else's project folder can run their code.** `.dlway/project.db` carries pipelines with their

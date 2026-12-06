@@ -38,7 +38,6 @@
   "__tests__/portable/importRuns.test.ts > looking at a project folder for runs scores the imported model on the folder's own rows and split, so Compare lists it, and the numbers are the model's own": "web-working-tree",
   "__tests__/portable/keepRun.test.ts": "not-vendored",
   "__tests__/portable/readRuns.test.ts > a finished run is recorded with what it ran with, and its model is the one the weights make": "tfjs-variables",
-  "__tests__/portable/runnerFiles.test.ts > the bundled runner (lib/portable/runner/files.generated.ts) is what scripts/build-portable-runner.mjs makes of the Python files (run: npm run build:portable-runner)": "web-working-tree",
   "__tests__/portable/tfModel.test.ts > Add of two Dense layers, then BatchNorm on a vector makes a saved model that predicts what the model its weights came from predicted": "tfjs-variables",
   "__tests__/portable/tfModel.test.ts > LayerNorm over the channels of a feature map makes a saved model that predicts what the model its weights came from predicted": "tfjs-variables",
   "__tests__/portable/tfModel.test.ts > ResNet Block template (8\u00d78\u00d74) makes a saved model that predicts what the model its weights came from predicted": "tfjs-variables",

@@ -13,7 +13,7 @@ impl Sentient {
         on_chunk: Option<Arc<dyn Fn(&str) + Send + Sync>>,
     ) -> Result<String> {
         if self.wants_tool_loop(&req) {
-            return self.ollama_tool_loop(req).await;
+            return self.agent_tool_loop(req).await;
         }
         let resp = self.single_shot_completion(req).await?;
         if let Some(cb) = on_chunk {

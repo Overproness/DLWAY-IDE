@@ -1,4 +1,4 @@
-// Native plans of the project's pipelines (docs/native-port/17 step J2). Each published pipeline is lowered
+// Native plans of the project's pipelines (docs/mvs/decisions.md D-26). Each published pipeline is lowered
 // (nativePlanLowering.ts) with the page's own dataset resolution, recipe compiler and file readers, and the plan is
 // written by Rust into `.dlway/pipelines/<id>/native.json` (src-tauri/src/domain/pipelines). Lowered again when the
 // pipeline is published, changed or run, and when the project's data changes, so the plan reads the dataset versions
@@ -169,8 +169,11 @@ async function refreshPipeline(projectId: string, folder: string, definitionId: 
         return null;
     }
     const { resolveRunParameters } = await import('@/lib/pipelines/parameters');
-    // As a scheduled run starts it: the parameters' defaults and its trigger's values.
-    const triggerValues = record(definition.trigger).parameterValues as Record<string, unknown> | undefined;
+    // As a scheduled run starts it: the parameters' defaults and its trigger's values. A file-arrival trigger gives the file's path to its text parameter
+    // (the plan runs for each file that arrives, so here the parameter holds the folder, which the lowering does not read).
+    const trigger = record(definition.trigger);
+    const arrival = trigger.kind === 'fileArrival' && trigger.enabled === true && typeof trigger.fileParameter === 'string' && trigger.fileParameter && typeof trigger.folder === 'string' ? { parameter: trigger.fileParameter, folder: trigger.folder } : null;
+    const triggerValues = { ...(trigger.parameterValues as Record<string, unknown> | undefined), ...(arrival ? { [arrival.parameter]: arrival.folder } : {}) };
     const bound = resolveRunParameters(revision, triggerValues);
     const declared = new Set((revision.parameterSchema ?? []).map((p) => p.name));
     const fromVariable = revision.nodes.find((n) => Object.values(n.parameterBindings ?? {}).some((name) => !declared.has(name)));
@@ -187,6 +190,7 @@ async function refreshPipeline(projectId: string, folder: string, definitionId: 
             revisionNumber: revision.revisionNumber,
             trigger: definition.trigger ?? null,
             schedule: scheduleOf(definition.trigger),
+            ...(arrival ? { fileParameter: arrival.parameter, triggerFolder: arrival.folder } : {}),
             nodes: bound.ok ? bound.nodes : revision.nodes,
             edges: revision.edges,
             parameterProblem,

@@ -1,4 +1,4 @@
-//! Native pipeline plans (docs/native-port/17 Part J, `domain::pipelines`): the Studio frame lowers a published
+//! Native pipeline plans (docs/mvs/decisions.md D-26, `domain::pipelines`): the Studio frame lowers a published
 //! pipeline and Rust checks and keeps the plan in the project folder.
 
 use std::sync::Arc;

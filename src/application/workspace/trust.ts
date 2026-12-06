@@ -1,4 +1,4 @@
-// Whether the open folder is trusted, for the IDE's screens (docs/native-port/13 step 2). Rust keeps the answer
+// Whether the open folder is trusted, for the IDE's screens (docs/mvs/decisions.md D-15). Rust keeps the answer
 // and enforces it; this follows it and asks for it.
 import { useCallback, useEffect, useState } from 'react';
 import { onTrustChanged, requestTrust, revokeTrust, trustStatus, UNTRUSTED_EVENT } from '../../infrastructure/workspace/trust';

@@ -6,7 +6,9 @@
 // native engine (DuckDB 1.5.4 in Rust, domain/studio/engine.rs) and holds to the same rows. So a step folds the same
 // way in the browser, natively, and as JavaScript.
 //
-//   node scripts/parity/prep-sql.mjs             run the cases, write the fixture file, report differences
+//   node scripts/parity/prep-sql.mjs             run the cases, write the fixture file, report differences. Also writes
+//                                                prep_pandas_cases.json (the Data Hub's pandas code for each step, and PrepFlow's Python
+//                                                runtime), which scripts/parity/prep-pandas.py runs in a real pandas and holds to the same rows.
 //   node scripts/parity/prep-sql.mjs --defaults  print each foldable step's default settings (for writing cases)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -19,6 +21,7 @@ import { CASES, FIXTURE_CSV } from './prep-sql-cases.mjs';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const VENDOR = join(ROOT, 'src', 'studio', 'vendor');
 const OUT = join(ROOT, 'src-tauri', 'tests', 'fixtures', 'prep_sql_cases.json');
+const OUT_PANDAS = join(ROOT, 'src-tauri', 'tests', 'fixtures', 'prep_pandas_cases.json');
 const FIXTURE = 'fixture.csv';
 
 // DuckDB-WASM through its blocking Node runtime: the same WebAssembly module the Studio runs in a browser.
@@ -88,6 +91,8 @@ try {
         process.exit(0);
     }
     const { compileSteps } = await load('lib/dataHub/transform/compileSql.ts');
+    const { compilePandasSteps } = await load('lib/dataHub/transform/codegen/pandas.ts');
+    const { PYTHON_RUNTIME } = await load('lib/ml/preprocessing/pythonCodeGenerator.ts');
     const { foldTypedStep } = await load('lib/dataHub/transform/compileTypedSql.ts');
     const { PipelineRunner } = await load('lib/ml/preprocessing/pipeline.ts');
     const { engineResultToDataFrame } = await load('lib/dataHub/transform/loadDatasetSource.ts');
@@ -107,6 +112,7 @@ try {
     const baseFrame = engineResultToDataFrame(query(`SELECT * FROM ${base}`));
 
     const out = [];
+    const pandas = [];
     const problems = [];
     for (const c of CASES) {
         const step = { id: 's1', transformId: c.step, params: { ...registry.defaultParams(c.step), ...c.params }, enabled: true };
@@ -135,10 +141,14 @@ try {
         // `expected` is the JavaScript step's result; `wasm` the browser engine's. The native engine is held to `wasm` (same
         // DuckDB), and to `expected` where the two agree; a JavaScript/SQL difference is the web's to settle (reported above).
         out.push({ name: c.name, step: c.step, sql: sql.split(FIXTURE).join('{fixture}'), ordered, expected, wasm, wasmMatches: !diff });
+        // The same step as pandas: the Data Hub's generated code (null when it does not write the step), and PrepFlow's runtime, which takes the step's settings.
+        const generated = compilePandasSteps([step], `pd.read_csv("${FIXTURE}")`);
+        pandas.push({ name: c.name, step: c.step, params: step.params, ordered, expected, code: generated.blockedAtStepId === null ? generated.code : null });
     }
     connection.close();
     mkdirSync(dirname(OUT), { recursive: true });
     writeFileSync(OUT, `${JSON.stringify({ fixtureCsv: FIXTURE_CSV, cases: out }, null, 1)}\n`);
+    writeFileSync(OUT_PANDAS, `${JSON.stringify({ fixtureCsv: FIXTURE_CSV, runtime: PYTHON_RUNTIME, cases: pandas }, null, 1)}\n`);
     const steps = new Set(out.map((c) => c.step));
     console.log(`prep-sql: ${out.length} cases over ${steps.size} steps written to ${OUT.slice(ROOT.length)}; ${out.filter((c) => c.wasmMatches).length} agree in DuckDB-WASM`);
     for (const p of problems) console.log(`  ${p}`);

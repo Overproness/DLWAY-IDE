@@ -25,7 +25,8 @@ stated reason), and to work in the real app: in `tauri dev` **and in a packaged 
 ## 2. Benchmarks: faster, by how much
 
 - Scripts move from the scratchpad into `scripts/bench/`: `loadtime.mjs` (module open and switch), the engine suite
-  (`parity.mjs bench`), the in-app engine run (`real-bench.mjs`) and IPC throughput (`real-ipc.mjs`). Each plan adds
+  (`scripts/parity/engine.mjs bench`), the in-app engine runs (`real-engine.mjs`, `real-engine-native.mjs`), IPC throughput (`real-ipc.mjs`),
+  start-up (`startup.mjs`) and the training engines (`train-engines.mjs`). Each plan adds
   its own.
 - **Always measure both builds.** A debug build under-states native speed. Record the release-build number as the one
   that counts.

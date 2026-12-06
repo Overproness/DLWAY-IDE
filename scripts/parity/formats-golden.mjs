@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Golden tables of the web's parsers for the formats read natively (docs/native-port/17 steps F2 and F4). The fixture
+// Golden tables of the web's parsers for the formats read natively (docs/mvs/decisions.md D-25). The fixture
 // files in src-tauri/tests/fixtures/formats/ are read by the vendored parsers (lib/dataHub/parse/xlsx.ts with SheetJS
 // 0.20.3; sqlite.ts with sql.js; arrow.ts with apache-arrow; npy.ts), loaded with the same resolver as the build, typed
 // as `readableTable` types a parsed table (all numbers → DOUBLE, else VARCHAR, empty → null, a number in a text column
@@ -355,7 +355,7 @@ function makeFixtures() {
 // ── The cases: a file and the sheet asked for (null: the parser's default) ──
 
 const CASES = [
-    ...['types.xlsx', 'types.xlsm', 'types-long.xlsb', 'types.xls', 'types.ods'].flatMap((file) => [
+    ...['types.xlsx', 'types.xlsm', 'types.xlsb', 'types-long.xlsb', 'types.xls', 'types.ods'].flatMap((file) => [
         [file, null],
         [file, 'Second'],
         [file, 'Hidden'],

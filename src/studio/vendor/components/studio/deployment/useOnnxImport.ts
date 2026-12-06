@@ -10,7 +10,9 @@ import { buildImportedBundle } from "@/lib/deploy/bundle/importOnnx";
 import { loadRuntimeFiles } from "@/lib/deploy/bundle/runtimeFiles";
 import { checkResult, runChecks } from "@/lib/deploy/checks/run";
 import { openRemoteModel } from "@/lib/deploy/onnx/remote";
+import { recordedAnswersFrom } from "@/lib/deploy/native";
 import { getDeployment, readOnnxFileBytes, saveRelease, trimReleases, type OnnxDeployment } from "@/lib/deploy/records";
+import { getAsset } from "@/lib/project-store";
 import { estimateBuildBytes, roomForBuild } from "@/lib/deploy/storage";
 import type { ModelSignature, ResolvedSignature } from "@/lib/deploy/signature/types";
 import { IDLE_BUILD, NO_VARIANTS, type BuildState } from "./buildState";
@@ -77,11 +79,24 @@ export function useOnnxImportBuild({ projectId, deploymentId, onnx, resolved, na
         const runtime = await loadRuntimeFiles();
         const bundle = await buildImportedBundle({ onnx: { bytes, info: onnx.info }, signature, name, app, runtime, open: (shell) => openRemoteModel(shell), webgpu });
         if (cancelled) return;
+        // A file a native run exported itself is also held to what that run's own model answered for its recorded rows (lib/deploy/native.ts).
+        const recorded = onnx.runAssetId ? recordedAnswersFrom(getAsset(onnx.runAssetId, projectId)?.metadata ?? null) : null;
         const report = await runChecks({
           bundle,
           load: (shell) => openRemoteModel(shell),
           findings,
-          extra: [checkResult("onnx", "Answers held to the file's own", "passed", "The file was made elsewhere, so its sample inputs were answered by ONNX Runtime when it was brought in. They hold every copy to those answers; they do not show that the model is right.", false)],
+          recorded,
+          extra: [
+            checkResult(
+              "onnx",
+              "Answers held to the file's own",
+              "passed",
+              onnx.runAssetId
+                ? "The file was exported by the training run itself. Its sample inputs were answered by ONNX Runtime when the file was brought in and hold every copy to those answers; the rows the run's own model answered are checked as well."
+                : "The file was made elsewhere, so its sample inputs were answered by ONNX Runtime when it was brought in. They hold every copy to those answers; they do not show that the model is right.",
+              false,
+            ),
+          ],
         });
         if (cancelled) return;
         done({ status: "ready", bundle, report, error: null, refused: null, variants: NO_VARIANTS });

@@ -17,6 +17,7 @@ import { currentFolder } from '../../../../host/project';
 import { hostIde } from '../../../../bridge';
 import { checkPyTorch, effectiveEngine, takeDebugNextRun, takeMeasureNextRun } from './engine';
 import { adviceFromProbe, adviceFromRun, applyBatchSize, type Advice, type ProbeResult } from './memory';
+import { pictureStore, writeProjectNatively } from './portableFiles';
 
 interface StartedRun {
     run: { runId: string; designSlug: string; runPath: string; trainScript: string; reused: boolean };
@@ -91,6 +92,8 @@ export async function trainHere(request: TrainRequest): Promise<boolean> {
         const previous = await readProjectIndex(access.root);
         const began = performance.now();
         const seconds = (from: number) => ((performance.now() - from) / 1000).toFixed(1);
+        // The pictures stay where the project's store keeps them: Rust hashes them there and copies them into the folder (docs/native-port/18 X5).
+        const pictures = pictureStore(project.id);
         const built = await buildPortableProject({
             projectId: project.id,
             projectName: project.name,
@@ -98,6 +101,7 @@ export async function trainHere(request: TrainRequest): Promise<boolean> {
             dataset,
             previous,
             createRun: true,
+            knownImages: pictures.knownImages,
             readImage: async (ref) => {
                 const blob = await resolveMediaRef(ref);
                 if (!blob) throw new Error(`The image ${ref} is not in this project's storage any more. Import the dataset again.`);
@@ -105,11 +109,11 @@ export async function trainHere(request: TrainRequest): Promise<boolean> {
             },
         });
         if (!built.ok) throw new Error(built.diagnostics.map((d) => d.message).join(' '));
-        say(`Prepared ${built.files.length.toLocaleString()} files in ${seconds(began)} s.`);
+        say(`Prepared ${(built.files.length + built.references.length).toLocaleString()} files in ${seconds(began)} s.`);
         const writing = performance.now();
         // Files the person edited in the folder (the runner, its requirements) are kept as they are: the writer keeps
         // every file with no decision, so it is not asked twice (each plan reads every file back).
-        const report = await writePortableProject(access.root, built, previous, {});
+        const report = built.references.length > 0 ? await writeProjectNatively(root, access.root, built, previous, pictures.sources) : await writePortableProject(access.root, built, previous, {});
         if (report.kept.length > 0) say(`Kept your edits to ${report.kept.join(', ')}.`);
         say(`Wrote ${report.written.length.toLocaleString()} files (${report.unchanged.length.toLocaleString()} unchanged) in ${seconds(writing)} s.`);
         if (!built.run) throw new Error('The run could not be prepared.');

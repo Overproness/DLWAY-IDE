@@ -1,15 +1,17 @@
-//! The agent's tool loop for a local Ollama model (docs/native-port/14 step 4).
+//! The agent's tool loop (docs/native-port/14 step 4, 19 part C).
 //!
 //! `autonomous_loop` had become a single completion, so the agent never saw a tool: the IDE sends its tool schemas
-//! (`src/tool_registry.ts`, the `dlway_*` Studio tools among them) and they were dropped. With a local Ollama model the
-//! loop is now: send the conversation and the tools to `/api/chat`, stream the text into the chat, run each tool the
-//! model calls in the window (`executeToolCall`, through the request queue the IDE polls while the agent runs, since
-//! the event stream does not reach the webview), give the results back, and repeat until the model answers without a
-//! tool. Tools that change files or run commands ask first, unless the mode accepts everything.
+//! (`src/tool_registry.ts`, the `dlway_*` Studio tools among them) and they were dropped. Now the loop is: send the
+//! conversation and the tools to the model, stream the text into the chat, run each tool the model calls in the window
+//! (`executeToolCall`, through the request queue the IDE polls while the agent runs, since the event stream does not
+//! reach the webview), give the results back, and repeat until the model answers without a tool. Tools that change
+//! files or run commands ask first, unless the mode accepts everything.
 //!
-//! Local models have small context windows: they get the tools in `OLLAMA_ESSENTIAL_TOOLS` and the `dlway_*` ones,
-//! long tool results are cut, and `num_ctx` is set from the request's size (in steps, so the model is not reloaded on
-//! every turn).
+//! One loop, three wire formats (`wire.rs`): a local Ollama on its own API, OpenAI's chat completions (OpenAI, Gemini's
+//! compatible endpoint, any `/v1` endpoint) and Anthropic's Messages. Local models have small context windows: they get
+//! the tools in `OLLAMA_ESSENTIAL_TOOLS` and the `dlway_*` ones, long tool results are cut short, and `num_ctx` is set
+//! from the request's size (in steps, so the model is not reloaded on every turn). Cloud models get every tool the IDE
+//! sends and longer results.
 
 use anyhow::{anyhow, Result};
 use futures::StreamExt;
@@ -18,21 +20,18 @@ use std::time::Duration;
 
 use super::sentient::{Sentient, OLLAMA_ESSENTIAL_TOOLS};
 use super::types::*;
+use super::wire::{assistant_turn, cloud_body, history, schema_name, tool_names, tool_results, wire_tool, Call, Piece, Reader, Turn, Wire};
 use crate::tool_invoker::{classify_tool, ToolLevel};
 
 /// How many model turns one request may take.
 const MAX_TURNS: usize = 24;
-/// The longest tool result a local model is given.
+/// The longest tool result a local model is given, and a cloud model.
 const MAX_RESULT_CHARS: usize = 8_000;
+const CLOUD_RESULT_CHARS: usize = 30_000;
 /// Tokens a reply may take.
 const NUM_PREDICT: i32 = 2_048;
 /// How long a tool may take, the person's approval included.
 const TOOL_TIMEOUT: Duration = Duration::from_secs(15 * 60);
-
-/// The name of a tool schema, in the OpenAI (`function.name`) or Anthropic (`name`) shape.
-fn schema_name(schema: &Value) -> Option<&str> {
-    schema.pointer("/function/name").or_else(|| schema.get("name")).and_then(Value::as_str)
-}
 
 /// The tools a local model is given: the essential ones and DLWAY's own.
 pub(crate) fn local_tool_set(tools: &[Value]) -> Vec<Value> {
@@ -174,28 +173,51 @@ fn cut(text: &str, limit: usize) -> String {
     format!("{kept}\n… (cut: the result had {} characters)", text.chars().count())
 }
 
-/// A tool call as Ollama returns it: name and arguments (an object, or a JSON string from some templates).
-fn parse_call(call: &Value) -> Option<(String, Value)> {
-    let function = call.get("function")?;
-    let name = function.get("name")?.as_str()?.to_string();
-    let args = match function.get("arguments").cloned().unwrap_or_else(|| json!({})) {
-        Value::String(text) => serde_json::from_str(&text).unwrap_or_else(|_| json!({})),
-        Value::Null => json!({}),
-        other => other,
-    };
-    Some((name, args))
+/// The sentence for a reply that was not a success: the provider's own message when it gave one.
+fn error_sentence(provider: &str, status: reqwest::StatusCode, body: &str) -> String {
+    let said = serde_json::from_str::<Value>(body)
+        .ok()
+        .and_then(|v| {
+            v.pointer("/error/message")
+                .or_else(|| v.get("error"))
+                .or_else(|| v.get("message"))
+                .or_else(|| v.pointer("/0/error/message"))
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        })
+        .unwrap_or_else(|| cut(body.trim(), 400));
+    format!("{provider} answered {}: {said}", status.as_u16())
+}
+
+/// What a provider is called in a sentence.
+fn provider_name(provider: &str) -> &'static str {
+    match provider.to_lowercase().as_str() {
+        "anthropic" => "Anthropic",
+        "google" | "gemini" => "Google",
+        "openai" => "OpenAI",
+        _ => "Ollama",
+    }
 }
 
 impl Sentient {
-    /// True when this request runs the tool loop: a local Ollama model on its own API, with tools, in the foreground.
+    /// The wire the agent's loop speaks with this request's provider, when it has one. Providers the engine reaches by another path (the gateways that
+    /// take the system prompt apart, Claude Opus 4.8 on one) answer in one completion, as before.
+    pub(crate) fn wire_for(&self, req: &AiRequest) -> Option<Wire> {
+        if is_opus_48_model(&req.model) {
+            return None;
+        }
+        let compatible = req.ollama_url.as_deref().is_some_and(|u| u.trim_end_matches('/').ends_with("/v1"));
+        match req.provider.to_lowercase().as_str() {
+            "ollama" | "antigravity" => Some(if compatible { Wire::OpenAi } else { Wire::Ollama }),
+            "openai" | "google" | "gemini" => Some(Wire::OpenAi),
+            "anthropic" => Some(Wire::Anthropic),
+            _ => None,
+        }
+    }
+
+    /// True when this request runs the tool loop: it has tools, runs in the foreground, and the provider has a wire.
     pub(crate) fn wants_tool_loop(&self, req: &AiRequest) -> bool {
-        let provider = req.provider.to_lowercase();
-        let ollama = provider == "ollama" || provider == "antigravity";
-        let openai_compat = req.ollama_url.as_deref().is_some_and(|u| u.trim_end_matches('/').ends_with("/v1"));
-        ollama
-            && !openai_compat
-            && req.tools.as_ref().is_some_and(|t| !t.is_empty())
-            && self.silent_emits.load(std::sync::atomic::Ordering::SeqCst) == 0
+        req.tools.as_ref().is_some_and(|t| !t.is_empty()) && self.silent_emits.load(std::sync::atomic::Ordering::SeqCst) == 0 && self.wire_for(req).is_some()
     }
 
     /// Runs one tool in the window and waits for its result (or Stop, or the timeout).
@@ -248,89 +270,122 @@ impl Sentient {
     }
 
     /// One streamed model turn: its text (also streamed into the chat) and the tools it called.
-    async fn ollama_turn(&self, endpoint: &str, bearer: &str, body: &Value) -> Result<(String, Vec<Value>, Value)> {
-        let mut request = self.client.post(endpoint).json(body);
-        if !bearer.trim().is_empty() {
-            request = request.bearer_auth(bearer.trim());
-        }
-        let response = request.send().await.map_err(|e| anyhow!("Ollama request failed: {e}"))?;
-        if !response.status().is_success() {
+    async fn model_turn(&self, wire: Wire, request: reqwest::RequestBuilder, body: &Value, provider: &str, silence: Duration) -> Result<Turn> {
+        let name = provider_name(provider);
+        let response = request.json(body).send().await.map_err(|e| anyhow!("{name} request failed: {e}"))?;
+        let status = response.status();
+        if !status.is_success() {
             let text = response.text().await.unwrap_or_default();
-            return Err(anyhow!("Ollama answered: {text}"));
+            return Err(anyhow!("{}", error_sentence(name, status, &text)));
         }
-        let mut text = String::new();
-        let mut calls = Vec::new();
-        let mut last = Value::Null;
+        let mut reader = Reader::new(wire);
         let mut stream = response.bytes_stream();
-        let mut line_buf = String::new();
+        // Bytes up to each line ending, so a character split between two chunks is not broken.
+        let mut pending: Vec<u8> = Vec::new();
         'stream: loop {
             if self.is_stopped() {
                 break;
             }
-            let chunk = match tokio::time::timeout(Duration::from_secs(300), stream.next()).await {
+            let chunk = match tokio::time::timeout(silence, stream.next()).await {
                 Ok(Some(Ok(chunk))) => chunk,
-                Ok(Some(Err(e))) => return Err(anyhow!("Ollama stream error: {e}")),
+                Ok(Some(Err(e))) => return Err(anyhow!("{name} stream error: {e}")),
                 Ok(None) => break,
-                Err(_) => return Err(anyhow!("Ollama sent nothing for five minutes")),
+                Err(_) => return Err(anyhow!("{name} sent nothing for {} minutes", silence.as_secs() / 60)),
             };
-            line_buf.push_str(&String::from_utf8_lossy(&chunk));
-            while let Some(pos) = line_buf.find('\n') {
-                let line = line_buf[..pos].trim().to_string();
-                line_buf.drain(..=pos);
-                let Ok(value) = serde_json::from_str::<Value>(&line) else { continue };
-                if let Some(error) = value.get("error").and_then(Value::as_str) {
-                    return Err(anyhow!("Ollama: {error}"));
-                }
-                if let Some(thinking) = value.pointer("/message/thinking").and_then(Value::as_str) {
-                    if !thinking.is_empty() {
-                        self.emit_event("ai-thinking", json!({ "thought": thinking }));
-                    }
-                }
-                if let Some(content) = value.pointer("/message/content").and_then(Value::as_str) {
-                    if !content.is_empty() {
-                        text.push_str(content);
-                        if let Ok(mut b) = self.chat_stream_buf.lock() {
-                            b.push_str(content);
+            pending.extend_from_slice(&chunk);
+            while let Some(end) = pending.iter().position(|b| *b == b'\n') {
+                let line = String::from_utf8_lossy(&pending[..end]).into_owned();
+                pending.drain(..=end);
+                for piece in reader.line(&line).map_err(|e| anyhow!("{e}"))? {
+                    match piece {
+                        Piece::Thinking(thought) => self.emit_event("ai-thinking", json!({ "thought": thought })),
+                        Piece::Text(text) => {
+                            if let Ok(mut b) = self.chat_stream_buf.lock() {
+                                b.push_str(&text);
+                            }
                         }
                     }
                 }
-                if let Some(list) = value.pointer("/message/tool_calls").and_then(Value::as_array) {
-                    calls.extend(list.iter().cloned());
-                }
-                if value.get("done").and_then(Value::as_bool) == Some(true) {
-                    last = value;
+                if reader.done() {
                     break 'stream;
                 }
             }
         }
-        Ok((text, calls, last))
+        // A last line with no line ending.
+        if !pending.is_empty() && !reader.done() {
+            for piece in reader.line(&String::from_utf8_lossy(&pending)).map_err(|e| anyhow!("{e}"))? {
+                if let Piece::Text(text) = piece {
+                    if let Ok(mut b) = self.chat_stream_buf.lock() {
+                        b.push_str(&text);
+                    }
+                }
+            }
+        }
+        Ok(reader.finish())
     }
 
-    /// The agent's loop with a local Ollama model and the IDE's tools.
-    pub(crate) async fn ollama_tool_loop(&self, req: AiRequest) -> Result<String> {
+    /// The headers a provider wants.
+    fn authorize(&self, request: reqwest::RequestBuilder, provider: &str, key: &str, bearer: &str) -> reqwest::RequestBuilder {
+        match provider {
+            "anthropic" => request.header("x-api-key", key).header("anthropic-version", "2023-06-01"),
+            "google" | "gemini" => request.bearer_auth(key).header("x-goog-api-key", key),
+            "ollama" | "antigravity" => {
+                if bearer.trim().is_empty() {
+                    request
+                } else {
+                    request.bearer_auth(bearer.trim())
+                }
+            }
+            _ => request.bearer_auth(key),
+        }
+    }
+
+    /// The agent's loop with a model and the IDE's tools, on the wire the provider speaks.
+    pub(crate) async fn agent_tool_loop(&self, req: AiRequest) -> Result<String> {
+        let wire = self.wire_for(&req).ok_or_else(|| anyhow!("{} has no tool calling here.", req.provider))?;
         self.reset_stop_signal();
         if let Ok(mut b) = self.chat_stream_buf.lock() {
             b.clear();
         }
+        let provider = req.provider.to_lowercase();
+        let ollama_family = provider == "ollama" || provider == "antigravity";
         let endpoint = self.get_endpoint(&req.provider, &req);
-        let base = normalize_ollama_base_url(&match req.ollama_url.clone() {
-            Some(url) => url,
-            None => self.ollama_url.lock().await.clone(),
-        });
-        let bearer = if req.provider.eq_ignore_ascii_case("ollama") { self.ollama_bearer_for_base(&base) } else { String::new() };
-        let tools = local_tool_set(req.tools.as_deref().unwrap_or_default());
-        let names: Vec<String> = tools.iter().filter_map(|t| schema_name(t).map(str::to_string)).collect();
+        let (bearer, key) = if ollama_family {
+            let base = normalize_ollama_base_url(&match req.ollama_url.clone() {
+                Some(url) => url,
+                None => self.ollama_url.lock().await.clone(),
+            });
+            (if provider == "ollama" { self.ollama_bearer_for_base(&base) } else { String::new() }, String::new())
+        } else {
+            let key = self.get_key_for_provider(&provider).trim().to_string();
+            if key.is_empty() {
+                return Err(anyhow!("There is no {} API key. Add one in Settings, under AI.", provider_name(&provider)));
+            }
+            (String::new(), key)
+        };
+        let given: &[Value] = req.tools.as_deref().unwrap_or_default();
+        let chosen: Vec<Value> = if ollama_family { local_tool_set(given) } else { given.to_vec() };
+        let gemini = matches!(provider.as_str(), "google" | "gemini");
+        let tools: Vec<Value> = chosen.iter().filter_map(|t| wire_tool(wire, t, gemini)).collect();
+        let names = tool_names(&tools);
         let read_only = matches!(
             req.mode.as_deref().map(|m| m.trim().to_lowercase()).as_deref(),
             Some("chat") | Some("planning") | Some("planning (source control)")
         );
-        let mut messages = Self::build_ollama_messages(&req.messages, false, false);
-        // The IDE's streaming placeholder: an empty assistant turn at the end.
-        while messages.last().is_some_and(|m| {
-            m["role"] == "assistant" && m["content"].as_str().unwrap_or("").trim().is_empty() && m.get("tool_calls").is_none()
-        }) {
-            messages.pop();
-        }
+        let (system, mut messages) = if wire == Wire::Ollama {
+            let mut messages = Self::build_ollama_messages(&req.messages, false, false);
+            // The IDE's streaming placeholder: an empty assistant turn at the end.
+            while messages.last().is_some_and(|m| {
+                m["role"] == "assistant" && m["content"].as_str().unwrap_or("").trim().is_empty() && m.get("tool_calls").is_none()
+            }) {
+                messages.pop();
+            }
+            (String::new(), messages)
+        } else {
+            history(wire, &req.messages)
+        };
+        let max_result = if ollama_family { MAX_RESULT_CHARS } else { CLOUD_RESULT_CHARS };
+        let silence = if ollama_family { Duration::from_secs(300) } else { Duration::from_secs(120) };
         let tools_chars = serde_json::to_string(&tools).map(|s| s.len()).unwrap_or(0);
         let temperature = req.temperature.unwrap_or(0.3);
         let mut num_ctx = 0usize;
@@ -343,58 +398,66 @@ impl Sentient {
                 said.push(message);
                 return Ok(said.join("\n\n"));
             }
-            let chars = serde_json::to_string(&messages).map(|s| s.len()).unwrap_or(0) + tools_chars;
-            num_ctx = num_ctx.max(context_for(chars));
-            let body = json!({
-                "model": req.model,
-                "messages": messages,
-                "tools": tools,
-                "stream": true,
-                "keep_alive": crate::ollama_offload::keep_alive(),
-                "options": { "temperature": temperature, "num_predict": NUM_PREDICT, "num_ctx": num_ctx },
-            });
-            let _permit = self.ollama_http_permit().await;
-            let (text, mut calls, done) = self.ollama_turn(&endpoint, &bearer, &body).await?;
-            drop(_permit);
-            eprintln!(
-                "[agent tool loop] turn {turn}: {} chars, {} tool calls, prompt {} tokens of {num_ctx}",
-                text.len(),
-                calls.len(),
-                done.get("prompt_eval_count").and_then(Value::as_u64).unwrap_or(0)
-            );
-            let mut parsed: Vec<(String, Value)> = calls.iter().filter_map(parse_call).collect();
+            let body = if wire == Wire::Ollama {
+                let chars = serde_json::to_string(&messages).map(|s| s.len()).unwrap_or(0) + tools_chars;
+                num_ctx = num_ctx.max(context_for(chars));
+                json!({
+                    "model": req.model,
+                    "messages": messages,
+                    "tools": tools,
+                    "stream": true,
+                    "keep_alive": crate::ollama_offload::keep_alive(),
+                    "options": { "temperature": temperature, "num_predict": NUM_PREDICT, "num_ctx": num_ctx },
+                })
+            } else {
+                cloud_body(wire, &req.model, &system, &messages, &tools, Some(temperature))
+            };
+            let request = self.authorize(self.client.post(&endpoint), &provider, &key, &bearer);
+            // A shared Ollama server is asked one thing at a time from this seat.
+            let permit = if ollama_family { Some(self.ollama_http_permit().await) } else { None };
+            let answered = self.model_turn(wire, request, &body, &req.provider, silence).await;
+            drop(permit);
+            let Turn { text, mut calls, finish, prompt_tokens } = answered?;
+            eprintln!("[agent tool loop] {wire:?} turn {turn}: {} chars, {} tool calls, prompt {} tokens, finish {}", text.len(), calls.len(), prompt_tokens.unwrap_or(0), finish.as_deref().unwrap_or("-"));
             let mut shown_text = text.clone();
-            if parsed.is_empty() {
-                if let Some(call) = text_tool_call(&text, &names) {
-                    parsed.push(call);
+            if calls.is_empty() && ollama_family {
+                // A small model may write its call as text instead of calling it.
+                if let Some((name, args)) = text_tool_call(&text, &names) {
+                    calls.push(Call { id: format!("call_text_{turn}"), name, args });
                     shown_text.clear();
-                    calls = vec![json!({ "function": { "name": parsed[0].0, "arguments": parsed[0].1 } })];
                 }
             }
-            if parsed.is_empty() {
+            if calls.is_empty() {
                 said.push(text);
+                if matches!(finish.as_deref(), Some("length") | Some("max_tokens")) {
+                    let note = "The reply was cut off at the model's length limit.".to_string();
+                    if let Ok(mut b) = self.chat_stream_buf.lock() {
+                        b.push_str(&format!("\n\n{note}"));
+                    }
+                    said.push(note);
+                }
                 break;
             }
             if !shown_text.trim().is_empty() {
                 said.push(shown_text.clone());
             }
-            let mut assistant = json!({ "role": "assistant", "content": shown_text });
-            assistant["tool_calls"] = json!(calls);
-            messages.push(assistant);
-            for (name, args) in parsed {
-                let schema = tools.iter().find(|t| schema_name(t) == Some(name.as_str()));
-                let args = fit_arguments(&name, args, schema);
-                let level = approval_level(&name);
-                let result = if !names.contains(&name) {
-                    format!("Error: there is no tool called {name}. The tools are: {}", names.join(", "))
+            messages.push(assistant_turn(wire, &shown_text, &calls));
+            let mut results: Vec<(Call, String)> = Vec::new();
+            for call in calls {
+                let schema = tools.iter().find(|t| schema_name(t) == Some(call.name.as_str()));
+                let args = fit_arguments(&call.name, call.args.clone(), schema);
+                let level = approval_level(&call.name);
+                let result = if !names.contains(&call.name) {
+                    format!("Error: there is no tool called {}. The tools are: {}", call.name, names.join(", "))
                 } else {
-                    self.run_in_window(&name, &args, level, read_only).await
+                    self.run_in_window(&call.name, &args, level, read_only).await
                 };
-                messages.push(json!({ "role": "tool", "content": cut(&result, MAX_RESULT_CHARS), "tool_name": name }));
+                results.push((Call { args, ..call }, cut(&result, max_result)));
                 if self.is_stopped() {
                     break;
                 }
             }
+            messages.extend(tool_results(wire, &results));
             if let Ok(mut b) = self.chat_stream_buf.lock() {
                 if !shown_text.trim().is_empty() {
                     b.push_str("\n\n");
@@ -487,10 +550,17 @@ mod tests {
     }
 
     #[test]
-    fn reads_ollama_tool_calls() {
-        let call = json!({ "function": { "name": "dlway_profile_dataset", "arguments": { "datasetId": "iris" } } });
-        assert_eq!(parse_call(&call).unwrap(), ("dlway_profile_dataset".to_string(), json!({ "datasetId": "iris" })));
-        let stringy = json!({ "function": { "name": "file_read", "arguments": "{\"path\": \"a.py\"}" } });
-        assert_eq!(parse_call(&stringy).unwrap().1["path"], "a.py");
+    fn an_error_reply_is_told_in_the_providers_words() {
+        use reqwest::StatusCode;
+        let openai = r#"{"error":{"message":"Incorrect API key provided: sk-…abcd.","type":"invalid_request_error"}}"#;
+        assert_eq!(error_sentence("OpenAI", StatusCode::UNAUTHORIZED, openai), "OpenAI answered 401: Incorrect API key provided: sk-…abcd.");
+        let anthropic = r#"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#;
+        assert_eq!(error_sentence("Anthropic", StatusCode::from_u16(529).unwrap(), anthropic), "Anthropic answered 529: Overloaded");
+        let ollama = r#"{"error":"model 'qwen9' not found"}"#;
+        assert_eq!(error_sentence("Ollama", StatusCode::NOT_FOUND, ollama), "Ollama answered 404: model 'qwen9' not found");
+        let gemini = r#"[{"error":{"code":400,"message":"Unable to submit request because the function declarations are invalid."}}]"#;
+        assert!(error_sentence("Google", StatusCode::BAD_REQUEST, gemini).ends_with("function declarations are invalid."));
+        assert_eq!(error_sentence("OpenAI", StatusCode::BAD_GATEWAY, "<html>bad gateway</html>"), "OpenAI answered 502: <html>bad gateway</html>");
+        assert_eq!(provider_name("GEMINI"), "Google");
     }
 }

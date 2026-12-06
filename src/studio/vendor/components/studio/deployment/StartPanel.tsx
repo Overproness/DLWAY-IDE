@@ -18,6 +18,7 @@ import { Card, EmptyState } from "../research/kit";
 import { ClassicalModelsNote } from "./ClassicalModelsNote";
 import { HubStart } from "./HubStart";
 import { ImportStart } from "./ImportStart";
+import { RunOnnxNote } from "./RunOnnxNote";
 import { useGlances, type Glance } from "./readiness";
 import type { DeploymentController } from "./useDeployment";
 
@@ -63,6 +64,7 @@ export function StartPanel({ controller }: { controller: DeploymentController })
       ) : (
         <>
           <ClassicalModelsNote projectId={projectId} onDeploy={controller.deployClassical} />
+          <RunOnnxNote controller={controller} />
           {models.length === 0 ? (
             <EmptyState
               icon={<Boxes className="h-5 w-5" />}

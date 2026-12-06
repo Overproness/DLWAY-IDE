@@ -108,8 +108,13 @@ many rows and columns has mnist10k" with `dlway_inventory` and `dlway_profile_da
 question with `dlway_read_dashboard` in 50 s; qwen3.5:9b answered the first in 236 s. In Ask mode a write asked first
 (Deny: nothing written; Allow: written); Planning refused it. The inventory now reads as lines grouped by kind, and
 `dlway_profile_dataset` takes a dataset's name or a version's id (docs/mvs/spikes.md, "The agent and the Studio's AI
-on a local Ollama"). Left: the same loop for cloud providers (they still get one completion without tools), and the
-plan's acceptance prompts.
+on a local Ollama"). Left: the plan's acceptance prompts.
+
+**Cloud providers, 6 December** (plan 19 C, decision D-31). The loop is now one loop over three wires (`engine/wire.rs`):
+Ollama's own, OpenAI's chat completions (OpenAI, Gemini's compatible endpoint, any URL ending in `/v1`, Ollama's `/v1`
+included) and Anthropic's Messages. Cloud models get every tool the IDE sends; a provider with no saved key says so
+before a request. Run for real through Ollama's `/v1` (qwen2.5:7b called the tool and answered in 5 s); the three cloud
+endpoints were only tested on recorded streams, as no keys were given.
 
 ## Step 5: say what is off (S)
 
