@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimateRows, nativeKind, NATIVE_TABLE_FROM } from '../largeTables';
+import { estimateRows, nativeFormat, nativeKind, NATIVE_TABLE_FROM, PAGE_TABLE_BYTES, PAGE_TABLE_ROWS } from '../largeTables';
 
 const sample = 'id,city,amount\n' + '1,Lahore,10.5\n'.repeat(999) + '2,Kar';
 
@@ -19,5 +19,27 @@ describe('very large text tables', () => {
         // Wide rows: 2 GB of 2 kB lines is a million rows, which the Data Hub imports as it is.
         expect(nativeKind('wide.csv', huge, `h\n${'x'.repeat(2047)}\n${'x'.repeat(2047)}\n`)).toBeNull();
         expect(nativeKind('small.csv', NATIVE_TABLE_FROM - 1, sample)).toBeNull();
+    });
+});
+
+describe('workbooks', () => {
+    it('go to the native reader past the page limits, and OpenDocument sheets always', () => {
+        expect(nativeFormat('book.xlsx', 1024, 50)).toBe(false);
+        expect(nativeFormat('book.xlsx', PAGE_TABLE_BYTES + 1, null)).toBe(true);
+        expect(nativeFormat('book.xlsb', 1024, PAGE_TABLE_ROWS + 1)).toBe(false);
+        expect(nativeFormat('book.XLS', 1024, PAGE_TABLE_ROWS + 2)).toBe(true);
+        expect(nativeFormat('sheet.ods', 10, null)).toBe(true);
+        expect(nativeFormat('data.csv', PAGE_TABLE_BYTES * 4, null)).toBe(false);
+    });
+});
+
+describe('SQLite, Arrow and NumPy files', () => {
+    it('go to the native reader past the page limits (their rows have no header row)', () => {
+        expect(nativeFormat('shop.sqlite', 1024, 10)).toBe(false);
+        expect(nativeFormat('shop.db', PAGE_TABLE_BYTES + 1, null)).toBe(true);
+        expect(nativeFormat('frame.feather', 1024, PAGE_TABLE_ROWS)).toBe(false);
+        expect(nativeFormat('frame.arrow', 1024, PAGE_TABLE_ROWS + 1)).toBe(true);
+        expect(nativeFormat('x.NPY', PAGE_TABLE_BYTES + 1, null)).toBe(true);
+        expect(nativeFormat('weights.npz', PAGE_TABLE_BYTES * 4, null)).toBe(false);
     });
 });

@@ -26,6 +26,8 @@ Usage:
   dlway train <project folder> [--design <id or name>] [--device auto|cpu|cuda|cuda:<n>|mps] [--python <path>]
   dlway train <project folder> --resume <run id>
   dlway runs <project folder>
+  dlway run-pipeline <project folder> <pipeline name or id>
+  dlway pipelines <project folder>
   dlway --version
 
 train   Trains the project's design (the first one, or --design) with PyTorch, in a new run under dlway/runs/.
@@ -33,6 +35,13 @@ train   Trains the project's design (the first one, or --design) with PyTorch, i
         Settings → Hardware Acceleration says CPU only. Python: --python, else the project's environment
         (DLWAY: Manage Python), else DLWAY_PYTHON, else .venv/venv in the folder, else one on PATH.
 runs    Lists the project's runs, newest first.
+run-pipeline
+        Runs a published pipeline of the folder without the app, from the plan DLWAY keeps of it
+        (.dlway/pipelines/<id>/native.json): its steps are printed, the files it saves are listed, and the run shows
+        in the app's Jobs panel. Exit code 1, with the reason, when the pipeline has no plan or a step needs the
+        Studio. Ctrl+C stops it.
+pipelines
+        Lists the folder's pipelines that run-pipeline can run, and why the others cannot.
 ";
 
 /// Runs the command line with its arguments (without the program name) and gives the exit code.
@@ -50,6 +59,14 @@ pub fn run(args: Vec<String>) -> i32 {
         Some("runs") => match args.get(1) {
             Some(folder) if args.len() == 2 => runs(Path::new(folder)),
             _ => Err("Usage: dlway runs <project folder>".to_string()),
+        },
+        Some("run-pipeline") => match &args[1..] {
+            [folder, pipeline] => Ok(run_pipeline(Path::new(folder), pipeline)),
+            _ => Err("Usage: dlway run-pipeline <project folder> <pipeline name or id>".to_string()),
+        },
+        Some("pipelines") => match &args[1..] {
+            [folder] => Ok(pipelines(Path::new(folder))),
+            _ => Err("Usage: dlway pipelines <project folder>".to_string()),
         },
         Some(other) => Err(format!("Unknown command \"{other}\". Try: dlway --help")),
     };
@@ -337,6 +354,114 @@ fn runs(folder: &Path) -> Result<i32, String> {
 
 /// Where the command line is: beside the app in a build folder, or in the app's resources (`binaries/cli/`) once
 /// installed (Windows next to the program, Linux packages under `lib/<product>/`).
+/// The project folder named on the command line, as a full path; a sentence when it is not a folder.
+fn pipeline_folder(folder: &Path) -> Result<PathBuf, String> {
+    let full = std::fs::canonicalize(folder).map_err(|_| format!("{} is not a folder.", folder.display()))?;
+    if !full.is_dir() {
+        return Err(format!("{} is not a folder.", folder.display()));
+    }
+    // Without the `\\?\` prefix Windows adds, so paths print as the person typed them.
+    Ok(PathBuf::from(full.to_string_lossy().trim_start_matches(r"\\?\").to_string()))
+}
+
+/// Set by Ctrl+C while a pipeline runs; a watcher stops the run's job.
+static STOP_ASKED: AtomicBool = AtomicBool::new(false);
+
+/// `dlway run-pipeline`: 0 when the run saved its files, 1 with a sentence otherwise.
+fn run_pipeline(folder: &Path, wanted: &str) -> i32 {
+    use crate::domain::pipelines::{plan, run};
+    let started = std::time::Instant::now();
+    let outcome = (|| -> Result<run::Report, String> {
+        let root = pipeline_folder(folder)?;
+        let plan = plan::find(&root, wanted)?;
+        if let Some(blocked) = &plan.blocked {
+            return Err(run::blocked_sentence(&plan, blocked));
+        }
+        println!("Running \"{}\" (revision {}, {} steps) in {}", plan.name, plan.revision_number, plan.steps.len(), root.display());
+        let jobs = crate::domain::jobs::Jobs::open_default();
+        let imports = crate::domain::studio::dlway_home().join("cache").join("imports");
+        stop_on_interrupt();
+        let finished = Arc::new(AtomicBool::new(false));
+        let watcher_jobs = jobs.clone();
+        let watcher_finished = finished.clone();
+        let report = run::run_as_job(&jobs, &root, &plan.pipeline_id, &imports, |line| println!("{line}"), |id| {
+            let id = id.to_owned();
+            std::thread::spawn(move || {
+                while !watcher_finished.load(Ordering::SeqCst) {
+                    if STOP_ASKED.load(Ordering::SeqCst) {
+                        watcher_jobs.cancel(&id);
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+            });
+        });
+        finished.store(true, Ordering::SeqCst);
+        report
+    })();
+    match outcome {
+        Ok(report) => {
+            println!("Done in {:.1} s: {} file{} saved.", started.elapsed().as_secs_f64(), report.files.len(), if report.files.len() == 1 { "" } else { "s" });
+            0
+        }
+        Err(error) => {
+            eprintln!("dlway: {}", if error == crate::domain::jobs::STOPPED { "Stopped. Nothing more was saved.".to_string() } else { error });
+            1
+        }
+    }
+}
+
+/// `dlway pipelines`: the folder's plans, those that run and those that cannot (with the step and the reason).
+fn pipelines(folder: &Path) -> i32 {
+    use crate::domain::pipelines::{plan, run};
+    let root = match pipeline_folder(folder) {
+        Ok(root) => root,
+        Err(error) => {
+            eprintln!("dlway: {error}");
+            return 1;
+        }
+    };
+    let plans = plan::list(&root);
+    if plans.is_empty() {
+        println!("No pipeline of {} has a plan yet. A pipeline gets one when it is published in DLWAY with this folder open.", root.display());
+        return 0;
+    }
+    for entry in plans {
+        match entry {
+            Ok(plan) => match &plan.blocked {
+                None => println!("{}  \"{}\"  revision {}, {} steps", plan.pipeline_id, plan.name, plan.revision_number, plan.steps.len()),
+                Some(blocked) => println!("{}  \"{}\"  cannot run here: {}", plan.pipeline_id, plan.name, run::blocked_sentence(&plan, blocked).split_once(": ").map(|(_, why)| why.to_string()).unwrap_or_default()),
+            },
+            Err(error) => println!("(unreadable) {error}"),
+        }
+    }
+    0
+}
+
+#[cfg(windows)]
+fn stop_on_interrupt() {
+    use windows::Win32::Foundation::BOOL;
+    use windows::Win32::System::Console::SetConsoleCtrlHandler;
+    unsafe extern "system" fn asked(_kind: u32) -> BOOL {
+        STOP_ASKED.store(true, Ordering::SeqCst);
+        BOOL(1)
+    }
+    let _ = unsafe { SetConsoleCtrlHandler(Some(asked), true) };
+}
+
+#[cfg(unix)]
+fn stop_on_interrupt() {
+    extern "C" fn asked(_signal: libc::c_int) {
+        STOP_ASKED.store(true, Ordering::SeqCst);
+    }
+    unsafe {
+        libc::signal(libc::SIGINT, asked as extern "C" fn(libc::c_int) as libc::sighandler_t);
+    }
+}
+
+#[cfg(not(any(windows, unix)))]
+fn stop_on_interrupt() {}
+
 pub fn cli_executable() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
@@ -430,5 +555,14 @@ mod tests {
         assert_eq!(run(args(&["--help"])), 0);
         assert_eq!(run(args(&["frobnicate"])), 2);
         assert_eq!(run(args(&["runs"])), 2);
+        assert_eq!(run(args(&["run-pipeline", "only-a-folder"])), 2);
+    }
+
+    #[test]
+    fn run_pipeline_says_why_with_exit_code_1_when_there_is_no_plan() {
+        let root = tempfile::tempdir().unwrap();
+        assert_eq!(run(args(&["run-pipeline", &root.path().to_string_lossy(), "Weekly export"])), 1);
+        assert_eq!(run(args(&["run-pipeline", &root.path().join("missing").to_string_lossy(), "x"])), 1);
+        assert_eq!(run(args(&["pipelines", &root.path().to_string_lossy()])), 0);
     }
 }

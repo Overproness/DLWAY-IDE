@@ -50,12 +50,16 @@ export function startStudioServices(): () => void {
     // passes and watches the folder (docs/native-port/07 step 3); the web's own timer-driven scheduler is not started.
     cleanups.push(whileTrusted(async () => (await import('./pipelineClock')).startNativePipelineScheduler(), { currentFolder, onFolderChange, trustStatus, onTrustChanged }));
     later(async () => (await import('@/lib/pipelines/portability/folderMirror')).startPipelineMirror());
+    // Published pipelines lowered to plans Rust runs without this frame (docs/native-port/17 step J2).
+    later(async () => (await import('./nativePlans')).startNativePlans());
     later(async () => (await import('@/lib/pipelines/runtime/runNotify')).startRunNotifier());
     cleanups.push(startJobNotifier());
     // Dropped and chosen files are read by path where the window can tell it (docs/native-port/03 step 2b).
     later(async () => (await import('../platform/fs/pickedPaths')).watchPickedFiles());
     // The TF.js worker reads image datasets from the project's store (src/public/studio-tfjs-worker.js).
     later(async () => (await import('./workerStore')).answerWorkersAboutTheStore());
+    // PrepFlow's worker has its picture steps run natively through this frame (docs/native-port/17 step A5).
+    later(async () => (await import('./workerNative')).answerWorkersNatively());
     warmEngineInBackground();
     watchForModelsToCompare();
 

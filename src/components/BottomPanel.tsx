@@ -8,6 +8,7 @@ import {
 import { listen } from '@tauri-apps/api/event';
 import { invoke } from '../tauri_bridge';
 import { cancelStudioJob, listStudioJobs } from '../application/studio/studioJobs';
+import { cancelNativeJob, clearFinishedNativeJobs, listNativeJobs, nativeJobActive, nativeJobStatus } from '../infrastructure/jobs/nativeJobs';
 
 const TerminalView = lazy(() => import('./terminal/TerminalView'));
 const DebugConsolePanel = lazy(() => import('./debug/DebugConsolePanel'));
@@ -59,14 +60,24 @@ const BottomPanel: React.FC = () => {
     useEffect(() => {
         let interval: NodeJS.Timeout;
         if (activeTab === 'JOBS') {
+            // The IDE's own jobs, the native ones (conversions, native pipeline runs: running, then the last hour's),
+            // then the Studio's (imports, profiling, pipeline runs). Native and Studio jobs can be stopped from here.
+            // Each source is asked on its own, so a busy Studio frame does not hold back the others.
+            const latest: { ide: any[]; native: any[]; studio: any[] } = { ide: [], native: [], studio: [] };
+            const show = () => setBackgroundJobs([...latest.ide, ...latest.native, ...latest.studio]);
             const fetchJobs = () => {
-                // The IDE's own jobs, then the Studio's (imports, profiling, pipeline runs), which can be stopped from here.
-                Promise.all([invoke<any[]>('get_background_jobs').catch(() => []), listStudioJobs()]).then(([jobs, studio]) => {
-                    setBackgroundJobs([
-                        ...(jobs ?? []),
-                        ...studio.map((job) => ({ id: `studio:${job.id}`, name: `Studio: ${job.title}`, status: job.stage ?? job.state, progress: job.percent ?? 0, studioId: job.id })),
-                    ]);
-                });
+                const hourAgo = Date.now() - 3_600_000;
+                void invoke<any[]>('get_background_jobs').then((jobs) => { latest.ide = jobs ?? []; show(); }, () => {});
+                void listNativeJobs().then((native) => {
+                    latest.native = native
+                        .filter((job) => nativeJobActive(job) || (job.finishedMs ?? job.createdMs) > hourAgo)
+                        .map((job) => ({ id: `native:${job.id}`, name: job.title, status: nativeJobStatus(job), progress: Math.round(job.percent ?? 0), nativeId: nativeJobActive(job) ? job.id : undefined, running: job.state === 'running', finished: !nativeJobActive(job) }));
+                    show();
+                }, () => {});
+                void listStudioJobs().then((studio) => {
+                    latest.studio = studio.map((job) => ({ id: `studio:${job.id}`, name: `Studio: ${job.title}`, status: job.stage ?? job.state, progress: job.percent ?? 0, studioId: job.id }));
+                    show();
+                }, () => {});
             };
             fetchJobs();
             interval = setInterval(fetchJobs, 1000);
@@ -403,7 +414,7 @@ const BottomPanel: React.FC = () => {
                             <span style={{ fontWeight: 600 }}>Active Background Jobs</span>
                             <div style={{ display: 'flex', gap: '8px' }}>
                                 <i className="codicon codicon-refresh" style={{ cursor: 'pointer', opacity: 0.7 }} title="Refresh Jobs"></i>
-                                <i className="codicon codicon-clear-all" style={{ cursor: 'pointer', opacity: 0.7 }} title="Clear Completed"></i>
+                                <i className="codicon codicon-clear-all" style={{ cursor: 'pointer', opacity: 0.7 }} title="Clear Completed" onClick={() => void clearFinishedNativeJobs().catch(() => {})}></i>
                             </div>
                         </div>
                         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -411,17 +422,20 @@ const BottomPanel: React.FC = () => {
                                 <div style={{ opacity: 0.5, fontStyle: 'italic', padding: '8px' }}>No active background jobs</div>
                             ) : backgroundJobs.map(job => (
                                 <div key={job.id} style={{ display: 'flex', alignItems: 'center', gap: '12px', background: 'var(--vscode-list-hoverBackground)', padding: '8px 12px', borderRadius: '4px' }}>
-                                    <div className={job.status === 'running' ? 'animate-spin' : ''} style={{ width: '12px', height: '12px', border: '2px solid var(--terminator-accent)', borderTopColor: 'transparent', borderRadius: '50%' }}></div>
+                                    <div className={job.status === 'running' || job.running ? 'animate-spin' : ''} style={{ width: '12px', height: '12px', border: '2px solid var(--terminator-accent)', borderTopColor: 'transparent', borderRadius: '50%', opacity: job.finished ? 0.3 : 1 }}></div>
                                     <div style={{ flex: 1 }}>
                                         <div style={{ fontWeight: 500 }}>{job.name}</div>
-                                        <div style={{ opacity: 0.5, fontSize: '10px' }}>{job.status}... {job.progress}%</div>
+                                        <div style={{ opacity: 0.5, fontSize: '10px' }}>{job.finished ? job.status : `${job.status}... ${job.progress}%`}</div>
                                     </div>
-                                    <i
-                                        className="codicon codicon-stop"
-                                        style={{ cursor: job.studioId ? 'pointer' : 'default', color: '#f87171', opacity: job.studioId ? 1 : 0.4 }}
-                                        title={job.studioId ? 'Stop Job' : 'This job cannot be stopped from here'}
-                                        onClick={() => job.studioId && void cancelStudioJob(job.studioId)}
-                                    ></i>
+                                    {!job.finished && (
+                                        <i
+                                            className="codicon codicon-stop"
+                                            style={{ cursor: job.studioId || job.nativeId ? 'pointer' : 'default', color: '#f87171', opacity: job.studioId || job.nativeId ? 1 : 0.4 }}
+                                            title={job.studioId || job.nativeId ? 'Stop Job' : 'This job cannot be stopped from here'}
+                                            aria-label={`Stop ${job.name}`}
+                                            onClick={() => (job.nativeId ? void cancelNativeJob(job.nativeId).catch(() => {}) : job.studioId && void cancelStudioJob(job.studioId))}
+                                        ></i>
+                                    )}
                                 </div>
                             ))}
                         </div>

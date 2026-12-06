@@ -3,6 +3,10 @@
 // Rust (src-tauri commands/pipelines.rs): every 30 seconds, at the next schedule's due time, and when a file appears
 // or changes in the project folder. Page timers are slowed down by the WebView while the window is hidden; Rust's are
 // not, so schedules fire on time and file-arrival pipelines start within a second or two.
+//
+// Until this scheduler runs (no Studio module opened since DLWAY started), Rust runs the pipelines that have a native
+// plan on their schedule itself (docs/native-port/17 step J5). Each pass first tells Rust it runs (`pipelines_frame`),
+// waits for a plan Rust is running, and adopts what Rust ran (nativeSchedule.ts), so a time is never run twice.
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { subscribeProject } from '@/lib/project-store';
@@ -30,6 +34,8 @@ export async function startNativePipelineScheduler(): Promise<() => void> {
             if (next === 0 || t.nextDueAt < next) next = t.nextDueAt;
         }
         await invoke('pipelines_wake_at', { at: next });
+        // A schedule that moved gets its native plan lowered again.
+        void import('./nativePlans').then((m) => m.noteTriggers(definitions)).catch(() => {});
     };
 
     const tick = async () => {
@@ -40,6 +46,18 @@ export async function startNativePipelineScheduler(): Promise<() => void> {
         }
         running = true;
         try {
+            // Rust leaves schedules to this scheduler from here; when it is running a plan, the pass waits for it
+            // (`pipelines-native-run` comes when it is done).
+            if (await invoke<boolean>('pipelines_frame', { active: true }).catch(() => false)) return;
+            const folder = currentFolder();
+            const projectId = getActiveProjectId();
+            if (folder && projectId) {
+                const adopted = await (await import('./nativeSchedule')).adoptNativeRuns(folder, projectId).catch((error) => {
+                    console.warn('[pipelines] what ran without the Studio was not taken over:', error);
+                    return 0;
+                });
+                if (adopted > 0) console.info(`[pipelines] took over ${adopted} schedule(s) run without the Studio.`);
+            }
             await import('@/lib/pipelines/adapters');
             const result = await scheduler.schedulerTick(deps);
             // The last passes, for diagnostics (and the real-window checks).
@@ -61,7 +79,10 @@ export async function startNativePipelineScheduler(): Promise<() => void> {
     const watch = () => void invoke('pipelines_watch', { root: currentFolder() }).catch((error) => console.warn('[pipelines] the project folder is not watched:', error));
     const offTick = await listen('pipelines-tick', () => void tick());
     const offFiles = await listen('pipelines-files', () => void tick());
+    const offNative = await listen('pipelines-native-run', () => void tick());
     await invoke('pipelines_clock_start');
+    // From now on Rust leaves schedules to this scheduler (its first pass comes in a few seconds).
+    void invoke('pipelines_frame', { active: true }).catch(() => {});
     watch();
     const offFolder = onFolderChange(watch);
     // A change to the project (a new dataset version, a trigger set) is looked at shortly after.
@@ -83,6 +104,7 @@ export async function startNativePipelineScheduler(): Promise<() => void> {
         stopped = true;
         offTick();
         offFiles();
+        offNative();
         offFolder();
         offProject();
         offPipelines();
@@ -90,5 +112,6 @@ export async function startNativePipelineScheduler(): Promise<() => void> {
         if (debounce) clearTimeout(debounce);
         void invoke('pipelines_watch', { root: null }).catch(() => {});
         void invoke('pipelines_wake_at', { at: 0 }).catch(() => {});
+        void invoke('pipelines_frame', { active: false }).catch(() => {});
     };
 }

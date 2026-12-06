@@ -69,6 +69,113 @@ pub fn pipelines_wake_at(at: i64) {
     c.changed.notify_one();
 }
 
+// ── Schedules without the Studio (docs/native-port/17 step J5) ───────────────────────────────────────────────────
+
+/// When the frame's scheduler last made a pass (epoch milliseconds; 0 when it stopped or never started).
+static FRAME_SEEN: AtomicI64 = AtomicI64::new(0);
+/// The frame's scheduler passes every 30 seconds: this long without one, it is not running.
+const FRAME_GONE_AFTER_MS: i64 = 90_000;
+/// The native clock's longest wait between two looks.
+const NATIVE_IDLE: Duration = Duration::from_secs(30);
+
+/// Whether the native clock is running a plan now.
+static NATIVE_RUNNING: AtomicBool = AtomicBool::new(false);
+
+/// The frame's scheduler is about to make a pass (`true`), or stopped (`false`). While it runs, the native clock
+/// leaves schedules to it. True when the native clock is running a plan right now: the frame waits for it
+/// (`pipelines-native-run` says when it is done) and adopts what it did, so the same time is not run twice.
+#[tauri::command]
+pub fn pipelines_frame(active: bool) -> bool {
+    FRAME_SEEN.store(if active { now_ms() } else { 0 }, Ordering::SeqCst);
+    NATIVE_RUNNING.load(Ordering::SeqCst)
+}
+
+fn frame_running() -> bool {
+    now_ms() - FRAME_SEEN.load(Ordering::SeqCst) < FRAME_GONE_AFTER_MS
+}
+
+/// What the native clock did for each pipeline of the folder, by id (the frame adopts it when its scheduler starts).
+#[tauri::command]
+pub fn pipelines_native_clock(host: tauri::State<'_, crate::domain::studio::StudioHost>, root: String) -> Result<std::collections::HashMap<String, crate::domain::pipelines::clock::ClockState>, String> {
+    let root = host.fsx.resolve(&root)?;
+    Ok(crate::domain::pipelines::clock::states(&root))
+}
+
+/// Starts the native clock (once, at start-up): it runs the plans of the open folder whose schedule comes due, when
+/// the folder is trusted and the frame's scheduler is not running.
+pub fn start_native_clock(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        // The window opens the folder, and a Studio module opened at once starts the frame's scheduler.
+        tokio::time::sleep(Duration::from_secs(20)).await;
+        loop {
+            let wait = native_pass(&app).await;
+            tokio::time::sleep(wait).await;
+        }
+    });
+}
+
+async fn native_pass(app: &AppHandle) -> Duration {
+    use tauri::Manager;
+    if frame_running() {
+        return NATIVE_IDLE;
+    }
+    let root = {
+        let state = app.state::<crate::state::EditorState>();
+        let root = state.editor.active_root.lock().await.clone();
+        root
+    };
+    let Some(root) = root.filter(|r| r.is_dir()) else { return NATIVE_IDLE };
+    if !crate::domain::workspace::trust::is_trusted(&root) {
+        return NATIVE_IDLE;
+    }
+    let jobs = app.state::<Arc<crate::domain::jobs::Jobs>>().inner().clone();
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || native_pass_in(&app, &jobs, &root)).await.unwrap_or(NATIVE_IDLE)
+}
+
+/// One look at the folder's plans: runs the first that is due (one run a pass, as the frame's scheduler), notes the
+/// missed times a schedule skips, and says how long to wait.
+fn native_pass_in(app: &AppHandle, jobs: &Arc<crate::domain::jobs::Jobs>, root: &Path) -> Duration {
+    use crate::domain::pipelines::clock::{self, ClockState, Due};
+    use crate::domain::pipelines::{plan, run};
+    let now = now_ms();
+    let mut soonest: Option<i64> = None;
+    for plan in plan::list(root).into_iter().flatten() {
+        let (None, Some(schedule)) = (&plan.blocked, &plan.schedule) else { continue };
+        let handled = clock::handled(&plan, clock::load_state(root, &plan.pipeline_id).as_ref());
+        match clock::due(schedule, handled, now) {
+            Due::Wait(next) => soonest = next.map(|n| soonest.map_or(n, |s| s.min(n))).or(soonest),
+            Due::Skip(at) => {
+                let state = ClockState { last_due_at: at, last_run_at: now, last_status: "skipped".into(), last_message: "Skipped, its time passed while DLWAY wasn't running.".into() };
+                let _ = clock::save_state(root, &plan.pipeline_id, &state);
+            }
+            Due::Run(at) => {
+                // The frame's scheduler may have started meanwhile; marked as running before the last look, so
+                // the frame either sees this run or this look sees the frame.
+                NATIVE_RUNNING.store(true, Ordering::SeqCst);
+                if frame_running() {
+                    NATIVE_RUNNING.store(false, Ordering::SeqCst);
+                    return NATIVE_IDLE;
+                }
+                let imports = crate::domain::studio::dlway_home().join("cache").join("imports");
+                let outcome = run::run_as_job(jobs, root, &plan.pipeline_id, &imports, |_| {}, |_| {});
+                let (status, message) = match &outcome {
+                    Ok(report) => ("succeeded", format!("Ran without the Studio: saved {}.", report.files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>().join(", "))),
+                    Err(error) => ("failed", format!("Ran without the Studio and failed: {error}")),
+                };
+                let state = ClockState { last_due_at: at, last_run_at: now_ms(), last_status: status.into(), last_message: message.clone() };
+                if let Err(error) = clock::save_state(root, &plan.pipeline_id, &state) {
+                    eprintln!("[pipelines] what the native clock did for {} was not kept: {error}", plan.name);
+                }
+                NATIVE_RUNNING.store(false, Ordering::SeqCst);
+                let _ = app.emit("pipelines-native-run", serde_json::json!({ "pipelineId": plan.pipeline_id, "name": plan.name, "dueAt": at, "status": status, "message": message }));
+                return Duration::from_millis(500);
+            }
+        }
+    }
+    soonest.map(|next| Duration::from_millis((next - now_ms() - crate::domain::pipelines::clock::DUE_SLACK_MS + 50).clamp(500, NATIVE_IDLE.as_millis() as i64) as u64)).unwrap_or(NATIVE_IDLE)
+}
+
 /// The folders whose changes never start a pipeline: version control and the app's own state.
 fn ignored(relative: &Path) -> bool {
     relative.components().next().map(|first| {

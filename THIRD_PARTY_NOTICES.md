@@ -676,7 +676,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | zustand | 5.0.11 | MIT |
 | zwitch | 2.0.4 | MIT |
 
-## Rust crates (1020)
+## Rust crates (1038)
 
 | Package | Version | Licence |
 | --- | --- | --- |
@@ -723,6 +723,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | atk | 0.18.2 | MIT |
 | atk-sys | 0.18.2 | MIT |
 | atoi | 2.0.0 | MIT |
+| atoi_simd | 0.18.1 | MIT OR Apache-2.0 |
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT |
 | autocfg | 1.5.0 | Apache-2.0 OR MIT |
 | av1-grain | 0.2.5 | BSD-2-Clause |
@@ -769,6 +770,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | bzip2-sys | 0.1.13+1.0.8 | MIT/Apache-2.0 |
 | cairo-rs | 0.18.5 | MIT |
 | cairo-sys-rs | 0.18.2 | MIT |
+| calamine | 0.39.0 | MIT |
 | camino | 1.2.2 | MIT OR Apache-2.0 |
 | candle-core | 0.7.1 | MIT OR Apache-2.0 |
 | cargo_metadata | 0.19.2 | MIT |
@@ -779,12 +781,14 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | cbc | 0.1.2 | MIT OR Apache-2.0 |
 | cc | 1.2.56 | MIT OR Apache-2.0 |
 | cesu8 | 1.1.0 | Apache-2.0/MIT |
+| cfb | 0.16.0 | MIT |
 | cfb | 0.7.3 | MIT |
 | cfg_aliases | 0.2.1 | MIT |
 | cfg-expr | 0.15.8 | MIT OR Apache-2.0 |
 | cfg-if | 1.0.4 | MIT OR Apache-2.0 |
 | chacha20 | 0.10.2 | MIT OR Apache-2.0 |
 | chrono | 0.4.43 | MIT OR Apache-2.0 |
+| chrono-tz | 0.10.4 | MIT OR Apache-2.0 |
 | ciborium | 0.2.2 | Apache-2.0 |
 | ciborium-io | 0.2.2 | Apache-2.0 |
 | ciborium-ll | 0.2.2 | Apache-2.0 |
@@ -793,6 +797,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | clap_builder | 4.6.0 | MIT OR Apache-2.0 |
 | clap_lex | 1.1.0 | MIT OR Apache-2.0 |
 | clipboard-win | 5.4.1 | BSL-1.0 |
+| codepage | 0.1.3 | Apache-2.0 OR MIT |
 | color_quant | 1.1.0 | MIT |
 | combine | 4.6.7 | MIT |
 | comfy-table | 7.1.4 | MIT |
@@ -804,6 +809,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | constant_time_eq | 0.1.5 | CC0-1.0 |
 | convert_case | 0.4.0 | MIT |
 | cookie | 0.18.1 | MIT OR Apache-2.0 |
+| core_maths | 0.1.1 | MIT |
 | core-foundation | 0.10.0 | MIT OR Apache-2.0 |
 | core-foundation | 0.9.4 | MIT OR Apache-2.0 |
 | core-foundation-sys | 0.8.7 | MIT OR Apache-2.0 |
@@ -842,6 +848,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | data-encoding | 2.10.0 | MIT |
 | dbus | 0.9.12 | Apache-2.0/MIT |
 | dbus-secret-service | 4.1.0 | MIT OR Apache-2.0 |
+| debug_unsafe | 0.1.4 | MIT OR Apache-2.0 |
 | der | 0.7.10 | Apache-2.0 OR MIT |
 | deranged | 0.5.5 | MIT OR Apache-2.0 |
 | derive_arbitrary | 1.4.2 | MIT OR Apache-2.0 |
@@ -996,22 +1003,26 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | iana-time-zone-haiku | 0.1.2 | MIT OR Apache-2.0 |
 | ico | 0.5.0 | MIT |
 | icu_collections | 1.5.0 | Unicode-3.0 |
-| icu_collections | 2.1.1 | Unicode-3.0 |
-| icu_locale_core | 2.1.1 | Unicode-3.0 |
+| icu_collections | 2.4.0 | Unicode-3.0 |
+| icu_locale_core | 2.4.0 | Unicode-3.0 |
+| icu_locale_fallback | 2.4.0 | Unicode-3.0 |
+| icu_locale_fallback_data | 2.4.0 | Unicode-3.0 |
 | icu_locid | 1.5.0 | Unicode-3.0 |
 | icu_locid_transform | 1.5.0 | Unicode-3.0 |
 | icu_locid_transform_data | 1.5.1 | Unicode-3.0 |
 | icu_normalizer | 1.5.0 | Unicode-3.0 |
-| icu_normalizer | 2.1.1 | Unicode-3.0 |
+| icu_normalizer | 2.4.0 | Unicode-3.0 |
 | icu_normalizer_data | 1.5.1 | Unicode-3.0 |
-| icu_normalizer_data | 2.1.1 | Unicode-3.0 |
+| icu_normalizer_data | 2.4.0 | Unicode-3.0 |
 | icu_properties | 1.5.1 | Unicode-3.0 |
-| icu_properties | 2.1.2 | Unicode-3.0 |
+| icu_properties | 2.4.0 | Unicode-3.0 |
 | icu_properties_data | 1.5.1 | Unicode-3.0 |
-| icu_properties_data | 2.1.2 | Unicode-3.0 |
+| icu_properties_data | 2.4.0 | Unicode-3.0 |
 | icu_provider | 1.5.0 | Unicode-3.0 |
-| icu_provider | 2.1.1 | Unicode-3.0 |
+| icu_provider | 2.4.0 | Unicode-3.0 |
 | icu_provider_macros | 1.5.0 | Unicode-3.0 |
+| icu_segmenter | 2.4.0 | Unicode-3.0 |
+| icu_segmenter_data | 2.4.0 | Unicode-3.0 |
 | ident_case | 1.0.1 | MIT/Apache-2.0 |
 | idna | 1.1.0 | MIT OR Apache-2.0 |
 | idna_adapter | 1.2.1 | Apache-2.0 OR MIT |
@@ -1061,7 +1072,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | lexical-write-integer | 1.0.6 | MIT/Apache-2.0 |
 | libappindicator | 0.9.0 | Apache-2.0 OR MIT |
 | libappindicator-sys | 0.9.0 | Apache-2.0 OR MIT |
-| libc | 0.2.184 | MIT OR Apache-2.0 |
+| libc | 0.2.191 | MIT OR Apache-2.0 |
 | libdbus-sys | 0.2.7 | Apache-2.0/MIT |
 | libduckdb-sys | 1.10504.0 | MIT |
 | libfuzzer-sys | 0.4.13 | (MIT OR Apache-2.0) AND NCSA |
@@ -1116,6 +1127,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | nix | 0.25.1 | MIT |
 | nix | 0.29.0 | MIT |
 | nix | 0.30.1 | MIT |
+| nix | 0.31.3 | MIT |
 | nodrop | 0.1.14 | MIT/Apache-2.0 |
 | nom | 7.1.3 | MIT |
 | nom | 8.0.0 | MIT |
@@ -1196,6 +1208,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | petgraph | 0.8.3 | MIT OR Apache-2.0 |
 | phf | 0.10.1 | MIT |
 | phf | 0.11.3 | MIT |
+| phf | 0.12.1 | MIT |
 | phf | 0.8.0 | MIT |
 | phf_codegen | 0.11.3 | MIT |
 | phf_codegen | 0.8.0 | MIT |
@@ -1206,6 +1219,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | phf_macros | 0.11.3 | MIT |
 | phf_shared | 0.10.0 | MIT |
 | phf_shared | 0.11.3 | MIT |
+| phf_shared | 0.12.1 | MIT |
 | phf_shared | 0.8.0 | MIT |
 | pin-project-lite | 0.2.16 | Apache-2.0 OR MIT |
 | pin-utils | 0.1.0 | MIT OR Apache-2.0 |
@@ -1243,10 +1257,11 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | quick-xml | 0.37.5 | MIT |
 | quick-xml | 0.38.4 | MIT |
 | quick-xml | 0.39.4 | MIT |
+| quick-xml | 0.42.0 | MIT |
 | quinn | 0.11.12 | MIT OR Apache-2.0 |
 | quinn-proto | 0.11.19 | MIT OR Apache-2.0 |
 | quinn-udp | 0.5.16 | MIT OR Apache-2.0 |
-| quote | 1.0.43 | MIT OR Apache-2.0 |
+| quote | 1.0.47 | MIT OR Apache-2.0 |
 | r-efi | 5.3.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
 | r-efi | 6.0.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
 | radium | 0.7.0 | MIT |
@@ -1409,6 +1424,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | sync_wrapper | 0.1.2 | Apache-2.0 |
 | sync_wrapper | 1.0.2 | Apache-2.0 |
 | synstructure | 0.13.2 | MIT |
+| synstructure | 0.14.0 | MIT |
 | sys-locale | 0.3.2 | MIT OR Apache-2.0 |
 | sysctl | 0.5.5 | MIT |
 | sysinfo | 0.30.13 | MIT |
@@ -1457,7 +1473,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | time-macros | 0.2.27 | MIT OR Apache-2.0 |
 | tiny-keccak | 2.0.2 | CC0-1.0 |
 | tinystr | 0.7.6 | Unicode-3.0 |
-| tinystr | 0.8.2 | Unicode-3.0 |
+| tinystr | 0.8.5 | Unicode-3.0 |
 | tinytemplate | 1.2.1 | Apache-2.0 OR MIT |
 | tinyvec | 1.11.0 | Zlib OR Apache-2.0 OR MIT |
 | tinyvec_macros | 0.1.1 | MIT OR Apache-2.0 OR Zlib |
@@ -1505,6 +1521,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | tungstenite | 0.20.1 | MIT OR Apache-2.0 |
 | tungstenite | 0.24.0 | MIT OR Apache-2.0 |
 | twox-hash | 2.1.2 | MIT |
+| typed-path | 0.13.0 | MIT OR Apache-2.0 |
 | typeid | 1.0.3 | MIT OR Apache-2.0 |
 | typenum | 1.19.0 | MIT OR Apache-2.0 |
 | uds_windows | 1.1.0 | MIT |
@@ -1651,7 +1668,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | wl-clipboard-rs | 0.9.3 | MIT/Apache-2.0 |
 | write16 | 1.0.0 | Apache-2.0 OR MIT |
 | writeable | 0.5.5 | Unicode-3.0 |
-| writeable | 0.6.2 | Unicode-3.0 |
+| writeable | 0.6.4 | Unicode-3.0 |
 | wry | 0.54.2 | Apache-2.0 OR MIT |
 | wyz | 0.5.1 | MIT |
 | x11 | 2.21.0 | MIT |
@@ -1662,9 +1679,9 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | xdg-home | 1.3.0 | MIT |
 | xkeysym | 0.2.1 | MIT OR Apache-2.0 OR Zlib |
 | yoke | 0.7.5 | Unicode-3.0 |
-| yoke | 0.8.1 | Unicode-3.0 |
+| yoke | 0.8.4 | Unicode-3.0 |
 | yoke-derive | 0.7.5 | Unicode-3.0 |
-| yoke-derive | 0.8.1 | Unicode-3.0 |
+| yoke-derive | 0.8.4 | Unicode-3.0 |
 | zbus | 4.4.0 | MIT |
 | zbus | 5.13.2 | MIT |
 | zbus_macros | 4.4.0 | MIT |
@@ -1677,15 +1694,16 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | zerofrom-derive | 0.1.6 | Unicode-3.0 |
 | zeroize | 1.8.2 | Apache-2.0 OR MIT |
 | zeroize_derive | 1.4.3 | Apache-2.0 OR MIT |
-| zerotrie | 0.2.3 | Unicode-3.0 |
+| zerotrie | 0.2.5 | Unicode-3.0 |
 | zerovec | 0.10.4 | Unicode-3.0 |
-| zerovec | 0.11.5 | Unicode-3.0 |
+| zerovec | 0.11.9 | Unicode-3.0 |
 | zerovec-derive | 0.10.3 | Unicode-3.0 |
-| zerovec-derive | 0.11.2 | Unicode-3.0 |
+| zerovec-derive | 0.11.7 | Unicode-3.0 |
 | zip | 0.6.6 | MIT |
 | zip | 1.1.4 | MIT |
 | zip | 4.6.1 | MIT |
 | zip | 6.0.0 | MIT |
+| zip | 9.4.1 | MIT |
 | zlib-rs | 0.5.5 | Zlib |
 | zmij | 1.0.15 | MIT |
 | zopfli | 0.8.4 | Apache-2.0 |

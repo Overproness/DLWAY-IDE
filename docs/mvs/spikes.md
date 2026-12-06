@@ -432,3 +432,109 @@ code asked for were installed into the `.venv` by the worker.
   process, reported its steps and epochs, finished, and its adapter came back (`adapter_model.safetensors` 17.9 KB with
   its config and tokenizer files) in 23 s from start. (Accuracy stays at 0.5: the model is random, the point was the
   path.)
+
+## Workbooks, SQLite, Arrow and NumPy files read natively (6 December 2026)
+
+Dev build on Windows (Rust dev profile with the reader crates optimised), the test project; docs/native-port/17 Part F.
+The page parses these formats in memory and stops at 16 MB and 200,000 rows; the native reader writes the page's own
+table to Parquet (46 golden cases equal, cell for cell) and the engine reads it by path.
+
+| File | Rows × columns | Import (convert + hand over) | Profile over the whole table | PrepFlow |
+|---|---|---|---|---|
+| `big-1m.xlsx`, 38 MB | 1,000,000 × 8 | 17 s (22 s on the first run) | 0.3 s, 1,000,000 rows | 1,000,000 rows |
+| `big-orders.sqlite`, 19 MB | 600,000 × 5 | 3.1 s | 0.2 s | 600,000 rows |
+| `big-grid.npy`, 24 MB | 1,000,000 × 3 | 3.6 s | 0.3 s | 1,000,000 rows |
+| `iris.xlsx`, 39 KB | 150 × 5 | the page's reader, as before | in the page | 150 rows |
+
+- Reading alone, in the test profile: the 1M-row workbook in ~24 s, 29 s with the Parquet written (4.9 MB). Most of
+  that is the dev profile: generic code is compiled into the `dlway` crate, which is not optimised.
+- **Packaged release build** (convert command only, the same files, Windows, 6 December): the 1M-row workbook 10.9 s
+  and 11.3 s on the second run, SQLite 2.3 s, NumPy 3.1 s (dev profile: 17 s, 3.1 s, 3.6 s). The workbook is the
+  slow one because calamine decodes 1M rows of XML; the release profile gains most there. The packaged app needs the
+  folder allowed first (`fsx_allow`, which the IDE calls when a project opens); a file outside it is refused.
+- The table readers (a store file past the limits with no Parquet copy): SQLite 2.9 s, NumPy 4.0 s, the workbook 18 s;
+  once a session per file.
+- Before: the page's import of a Parquet file past 100,000 rows kept only those rows for profiling and PrepFlow; such
+  a file is now kept whole (the same build patches), which also covers plan 03's large CSV conversions.
+- Found on the way: calamine skips .xlsb compact cell records without a word (such a workbook is refused natively and
+  left to the page); the compound-file crate refuses .xls files SheetJS writes (their allocation table is padded with
+  end-of-chain marks; mended in memory); calamine drops an .xls sheet's declared range (read from the BIFF stream).
+
+## Pipelines run by their native plans (6 December 2026)
+
+docs/native-port/17 J2–J3. Dev build of the test instance, Windows 11, test project `D:/dlway-claude-proj-a`. The
+same published pipeline run in the Studio frame (`startRun`, until the run ends) and by its plan (`pipelines_plan_run`,
+until the files are written). Output compared byte for byte.
+
+| Pipeline | Frame | Native | Output |
+|---|---|---|---|
+| Export a cleaned dataset: 5,000-row CSV, recipe (keep rows, upper-case a column), save as CSV | 7,150 ms | 117 ms | identical bytes (4,995 rows) |
+| Export a dataset: 5,000-row CSV saved as CSV (copied as stored) | 284 ms | 53 ms | identical bytes |
+| Export a dataset: 150-row workbook saved as CSV | 308 ms | 145 ms | identical bytes |
+| Export a dataset: 600,000-row Parquet saved as CSV | refused at 200,000 rows | 123 ms (15 MB) | native only |
+
+On a schedule with no Studio frame (J5, same build): a 1-minute interval ran by the native clock 1.8 s before each due
+time (the 2-second slack), and three times missed while DLWAY was closed made one run 21 s after the restart (the clock
+waits 20 s for a Studio module to open). The handover to the Studio when the Data module opened: the trigger adopted
+within the scheduler's first pass (5 s), and the next time ran once, in the Studio.
+
+## The text and picture steps over large inputs, native against the page (6 December 2026)
+
+docs/native-port/17 A3 and A5. Windows 11, the test project; **release-profile Rust** with the front end served by Vite
+(the packaged build cannot import the web's modules from a script), the page's time being the web's own step in the same
+window. 1,000,000 synthetic English reviews (4 to 13 words a sentence, one to three sentences; 3% in German, French,
+Spanish, Italian or Russian; 5,026 empty), a fresh renderer for each page run.
+
+| Step | Page | Native | Faster |
+|---|---|---|---|
+| Text Tokens, English stop words, stems | 36.2 s | 6.4 s | 5.6× |
+| Text Tokens | 33.0 s | 7.3 s | 4.5× |
+| Detect Language | 11.8 s | 4.4 s | 2.7× |
+| Extract Keywords, word pairs | 36.1 s | 5.9 s | 6.1× |
+| Extract Keywords, word–class chi-squared | renderer out of memory | 6.4 s | |
+| Score Sentiment | 4.9 s | 4.4 s | 1.1× (not routed) |
+| Extract Keywords, RAKE per row | 4.6 s | 5.2 s | 0.9× (not routed) |
+| Extract Keywords, RAKE over the whole column | 3.9 s | 7.4 s | 0.5× (not routed) |
+| Topic Model, 100,000 English rows | 9.7 s | 5.0 s | 1.9× |
+| Topic Model, 20,000 English rows | 1.6 s | 2.4 s | 0.7× (below the 50,000 limit) |
+
+Native Text Tokens over 200,000 rows: 1.8 s against 8.6 s (4.8×); the same step over 1,000,000 rows is value for value
+the page's. The page's own run of a step over 1,000,000 reviews took the renderer to 10 GB; a second one in the same
+session ended it (twice); the native steps, which build the same columns, did not.
+
+Where 100 MB of texts spend their time (`analytics_text_rows`, the same call repeated): building the body 0.35 s;
+the call with nothing to do 1.5 s (the body crossing Tauri's IPC and Rust splitting it: about 15 ms a megabyte); the
+kernel on top of that 1.1 s (`sentences`), 1.7 s (`scoreSentiment`), 1.8 s (`detectLanguage`), 1.9 s (`cleanTokens`
+with stems), 2.0 s (`rake`); reading the answer 0.05 s. So a kernel under about 4 s in the page cannot gain by going.
+The first call after the app starts sometimes waited 6 s (in about half of the runs, not in the others, whatever the
+delay after the start); not traced.
+
+Pictures (`analytics_vision_step`, the same call repeated, no work but the operation):
+
+| Operation | 1024 × 768 (3 MB) | 3000 × 2000 (24 MB) |
+|---|---|---|
+| Equalise (almost no work: the trip itself) | 69 ms | 516 ms |
+| Median blur 5 × 5, native / page | 105 ms / 334 ms | 750 ms / 2.6 s |
+| Bilateral blur, native / page | 120 ms / about 360 ms | 900 ms / about 2.8 s |
+| Morphology (open, ellipse 5, 2 iterations), native / page | 82 ms / 104 ms | 620 ms / 836 ms |
+
+So a picture costs about 22 ms a megabyte to send and fetch: median and bilateral blur on 500,000 pixels or more go to
+Rust, every other operation stays in the page (it takes under 550 ms at 3000 × 2000). PrepFlow's Blur step (median 5)
+over 16 pictures: 2.8 s through the step runner against 7.7 s for the page's `applyStep`. In a PrepFlow worker (the
+request goes through the frame): 436 ms against 1.2 s for a 2000 × 1500 picture. All sixteen operations' pictures were
+pixel-identical to the page's in the window.
+
+## PrepFlow's ML steps over a million rows, in the page (6 December 2026)
+
+docs/native-port/17 A4. Node 24 on the vendored web code, five numeric columns in five clusters, 1,000,000 rows.
+
+| Step | Time |
+|---|---|
+| PCA, two components | 1.1 s |
+| Anomalies, Mahalanobis | 1.4 s |
+| Association rules, 250,000 baskets | 0.2 s |
+| Cluster rows, k-means, 1 start / 20 starts (default) | 2.9 s / 10.8 s |
+| Anomalies, isolation forest | 23.4 s |
+
+Native versions were not built (a call to Rust costs about a second each way at this size, and the isolation forest's
+time is 100 full shuffles of the row numbers in the web's own code). See docs/native-port/17 'A4 measured, not built'.

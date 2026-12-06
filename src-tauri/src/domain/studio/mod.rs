@@ -7,6 +7,7 @@ pub mod convert;
 pub mod db;
 pub mod egress;
 pub mod engine;
+pub mod formats;
 #[cfg(test)]
 mod engine_parity;
 pub mod fsx;

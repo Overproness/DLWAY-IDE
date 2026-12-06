@@ -27,6 +27,14 @@ tauri-build = { version = "2", features = [] }
 # minutes, once).
 duckdb = { version = "=1.10504.0", features = ["bundled", "json", "parquet"] }
 arrow = { version = "58", default-features = false, features = ["ipc"] }
+# Workbooks (.xlsx .xlsm .xlsb .xls .ods) read natively into Parquet (domain/studio/formats, docs/native-port/17 Part F).
+calamine = "0.39"
+# The compound-file reader calamine uses, for what calamine does not give: an .xls sheet's declared range.
+cfb = "0.16"
+# Workbook dates are written the way the web's SheetJS writes them: as the computer's local time, with the time zone's
+# full history (chrono-tz is the IANA database the browser's ICU also uses; iana-time-zone names the computer's zone).
+chrono-tz = "0.10"
+iana-time-zone = "0.1"
 # Native inference (domain/infer, docs/native-port/08): ONNX Runtime loaded at run time from the copy DLWAY downloads
 # on first use (`load-dynamic`; nothing bundled or downloaded at build time). `api-24` matches ONNX Runtime 1.24.
 ort = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "load-dynamic", "directml", "api-24"] }
@@ -101,6 +109,8 @@ diffy = "0.3"
 notify = "6.1"
 streaming-iterator = "0.1"
 rayon = "1.10"
+icu_properties = "2.1" # letters and numbers as the page's \p{L} and \p{N} (analytics::text)
+icu_segmenter = "2.1" # words and sentences as the page's Intl.Segmenter (ICU rules and dictionaries; analytics::text)
 sha2 = "0.10"
 md-5 = "0.10"
 tempfile = "3"
@@ -173,6 +183,40 @@ debug = false
 [profile.dev.package.duckdb]
 opt-level = 3
 debug = false
+
+# The workbook reader (domain/studio/formats) too: unoptimised it reads a large workbook several times slower.
+[profile.dev.package.calamine]
+opt-level = 3
+
+[profile.dev.package.quick-xml]
+opt-level = 3
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+
+[profile.dev.package.zlib-rs]
+opt-level = 3
+
+[profile.dev.package.flate2]
+opt-level = 3
+
+[profile.dev.package.crc32fast]
+opt-level = 3
+
+[profile.dev.package.zip]
+opt-level = 3
+
+[profile.dev.package.memchr]
+opt-level = 3
+
+[profile.dev.package.atoi_simd]
+opt-level = 3
+
+[profile.dev.package.fast-float2]
+opt-level = 3
+
+[profile.dev.package.chrono-tz]
+opt-level = 3
 
 [profile.bench]
 debug = true

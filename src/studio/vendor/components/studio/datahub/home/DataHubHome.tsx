@@ -13,7 +13,7 @@ import { askStudioAgent } from "@/components/studio/ai/events";
 // .dlway file (lib/dataHub/bundle) that any DLWAY project can import.
 
 import { useCallback, useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
-import { Check, ChevronDown, LayoutGrid, List, Loader2, MoreHorizontal, Search, X } from "lucide-react";
+import { Check, ChevronDown, LayoutGrid, List, Loader2, MoreHorizontal, PanelLeftOpen, Search, X } from "lucide-react";
 import { useDatasetStore } from "@/lib/dataHub/store/datasetStore";
 import { ignoreMissingFilesFor } from "@/lib/dataHub/sourceWatch";
 import { useJobStore } from "@/lib/jobs/jobStore";
@@ -63,6 +63,7 @@ import { useToast } from "@/hooks/use-toast";
 import { PipelineUsageNotice, usePipelinesUsing } from "@/components/studio/pipelines/PipelineUsageNotice";
 import { describeDependents, findPipelinesUsing } from "@/lib/pipelines/assets/dependents";
 import { Callout, Dot, HubButton, Kbd, Pill, Tag, TypeBadge, hubSelectClass } from "../ui/hub";
+import { useElementWidth } from "../../shell/PriorityBar";
 import { formatBytes, formatRelativeTime } from "../ui/format";
 import {
   MODALITY_BADGE,
@@ -89,7 +90,11 @@ type LibraryView =
 
 type SortKey = "recent" | "name" | "size" | "quality";
 
-const TABLE_COLUMNS = "grid-cols-[34px_minmax(0,2fr)_.8fr_1fr_.7fr_1fr_.8fr_.95fr_30px]";
+// The list's columns by the width of the list itself (a container query), not the window. The name always keeps room to be read;
+// as the list narrows it leaves out the type and the source (the badge before the name says the type), then the quality bar, and
+// last the shape and the size, keeping the name and the status.
+const TABLE_COLUMNS =
+  "grid-cols-[34px_minmax(7rem,1fr)_minmax(4.5rem,auto)_30px] @md:grid-cols-[34px_minmax(7rem,2fr)_minmax(6.25rem,1fr)_minmax(3.75rem,.7fr)_minmax(4.5rem,.95fr)_30px] @2xl:grid-cols-[34px_minmax(0,2fr)_1fr_.7fr_1fr_.95fr_30px] @3xl:grid-cols-[34px_minmax(0,2fr)_.8fr_1fr_.7fr_1fr_.8fr_.95fr_30px]";
 
 export interface DataHubHomeProps {
   onAddData: () => void;
@@ -147,6 +152,10 @@ export function DataHubHome(props: DataHubHomeProps) {
   const getValidToken = useAccountStore((s) => s.getValidToken);
 
   const [view, setView] = useState<LibraryView>({ kind: "all" });
+  // The views and collections sit beside the library when the library keeps room to be read (520 px), and otherwise open over it.
+  const [shellRef, shellWidth] = useElementWidth<HTMLDivElement>();
+  const navDocked = shellWidth === 0 || shellWidth >= 222 + 520;
+  const [navOpen, setNavOpen] = useState(false);
   const [modality, setModality] = useState<Modality | "all">("all");
   const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("recent");
@@ -323,6 +332,7 @@ export function DataHubHome(props: DataHubHomeProps) {
   const switchView = useCallback((next: LibraryView) => {
     setView(next);
     setSelected(new Set());
+    setNavOpen(false);
   }, []);
 
   useEffect(() => {
@@ -651,9 +661,15 @@ export function DataHubHome(props: DataHubHomeProps) {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 items-stretch">
+      <div ref={shellRef} className="relative flex min-h-0 flex-1 items-stretch">
+        {!navDocked && navOpen && <button type="button" aria-label="Close the views" onClick={() => setNavOpen(false)} className="absolute inset-0 z-20 cursor-default bg-background/40" />}
         {/* ── Sidebar ── */}
-        <aside className="flex w-[222px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border/70 px-2.5 py-3">
+        <aside
+          className={cn(
+            "flex w-[222px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border/70 px-2.5 py-3",
+            !navDocked && (navOpen ? "absolute inset-y-0 left-0 z-30 bg-background shadow-[12px_0_32px_-12px_rgba(0,0,0,0.45)]" : "hidden"),
+          )}
+        >
           <NavHeading>DataHub</NavHeading>
           <NavItem active={view.kind === "all"} count={activeIds.length} emphasized onClick={() => switchView({ kind: "all" })}>
             All datasets
@@ -822,6 +838,18 @@ export function DataHubHome(props: DataHubHomeProps) {
         {/* ── Library ── */}
         <main className="flex min-w-0 flex-1 flex-col gap-3 px-[18px] py-4">
           <div className="flex flex-wrap items-center gap-3">
+            {!navDocked && (
+              <button
+                type="button"
+                onClick={() => setNavOpen((open) => !open)}
+                aria-expanded={navOpen}
+                aria-label="Views and collections"
+                title="Views and collections"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border bg-foreground/[0.04] text-muted-foreground hover:bg-foreground/[0.08] hover:text-foreground"
+              >
+                <PanelLeftOpen aria-hidden className="h-4 w-4" />
+              </button>
+            )}
             <span className="font-display text-xl font-semibold">{viewTitle}</span>
             <span className="text-xs text-muted-foreground">
               {inTrash
@@ -831,7 +859,7 @@ export function DataHubHome(props: DataHubHomeProps) {
                 : `${rows.length === activeIds.length ? activeIds.length : `${rows.length} of ${activeIds.length}`} dataset${activeIds.length === 1 ? "" : "s"} · ${formatBytes(totalBytes)}`}
             </span>
             <div className="flex-1" />
-            <label className="flex w-[280px] items-center gap-2 rounded-lg border border-border bg-foreground/[0.04] px-2.5 py-[5px]">
+            <label className="flex w-[min(280px,100%)] items-center gap-2 rounded-lg border border-border bg-foreground/[0.04] px-2.5 py-[5px]">
               <Search className="h-3 w-3 shrink-0 text-muted-foreground" />
               <input
                 value={search}
@@ -925,15 +953,15 @@ export function DataHubHome(props: DataHubHomeProps) {
               ))}
             </div>
           ) : (
-            <div className="min-h-0 flex-1 overflow-auto rounded-[11px] border border-border bg-card/55">
+            <div className="@container min-h-0 flex-1 overflow-auto rounded-[11px] border border-border bg-card/55">
               <div className={cn("sticky top-0 z-10 grid items-center gap-2.5 border-b border-border bg-card px-3 py-[7px] font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground", TABLE_COLUMNS)}>
                 <Checkbox checked={allVisibleSelected} onChange={toggleSelectAll} label="Select all" />
                 <span>name</span>
-                <span>type</span>
-                <span>rows / files</span>
-                <span>size</span>
-                <span>quality</span>
-                <span>source</span>
+                <span className="hidden @3xl:block">type</span>
+                <span className="hidden truncate @md:block">rows / files</span>
+                <span className="hidden @md:block">size</span>
+                <span className="hidden @2xl:block">quality</span>
+                <span className="hidden @3xl:block">source</span>
                 <span>status</span>
                 <span />
               </div>
@@ -969,10 +997,10 @@ export function DataHubHome(props: DataHubHomeProps) {
                         </span>
                       ))}
                     </span>
-                    <span className="text-xs text-muted-foreground">{MODALITY_LABEL[m]}</span>
-                    <span className="truncate font-mono text-[11.5px] text-foreground/75">{shapeLabel(version)}</span>
-                    <span className="font-mono text-[11.5px] text-foreground/75" title={sizeHint(version)}>{formatBytes(version?.stats.totalBytes ?? 0)}</span>
-                    <span className="flex items-center gap-[7px]" onClick={(e) => e.stopPropagation()}>
+                    <span className="hidden text-xs text-muted-foreground @3xl:block">{MODALITY_LABEL[m]}</span>
+                    <span className="hidden truncate whitespace-nowrap font-mono text-[11.5px] text-foreground/75 @md:block" title={shapeLabel(version)}>{shapeLabel(version)}</span>
+                    <span className="hidden truncate whitespace-nowrap font-mono text-[11.5px] text-foreground/75 @md:block" title={sizeHint(version)}>{formatBytes(version?.stats.totalBytes ?? 0)}</span>
+                    <span className="hidden items-center gap-[7px] @2xl:flex" onClick={(e) => e.stopPropagation()}>
                       {q != null ? (
                         <button type="button" onClick={() => onOpenProfile(d.id)} className="flex items-center gap-[7px] hover:opacity-80" title="Open profile">
                           <span className="inline-block h-1 w-[42px] overflow-hidden rounded-full bg-foreground/[0.08]">
@@ -990,7 +1018,7 @@ export function DataHubHome(props: DataHubHomeProps) {
                         <span className="font-mono text-[11px] text-muted-foreground/60">-</span>
                       )}
                     </span>
-                    <span className="flex min-w-0 items-center gap-1">
+                    <span className="hidden min-w-0 items-center gap-1 @3xl:flex">
                       <Tag tone={d.origin === "kaggle_import" ? "magenta" : "neutral"}>{ORIGIN_LABEL[d.origin]}</Tag>
                       {kaggle && kaggle !== "checking" && kaggle.state === "update-available" && (
                         <Tag tone="warn" title={kaggle.reason}>

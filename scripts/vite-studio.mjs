@@ -174,6 +174,53 @@ const PATCHES = [
         why: 'a very large CSV, TSV or JSON-lines file from the disk is imported as Parquet made natively (docs/native-port/03 step 2)',
     },
     {
+        file: ['components', 'studio', 'DataHub.tsx'],
+        find: ['            if (result.truncated) {', '              toast({', '                title: "Large file, showing a partial import",'].join(NEWLINE),
+        replace: [
+            '            if (result.truncated && formatId === "parquet") (loaded as { wholeTableRows?: number | null }).wholeTableRows = await (await import("@/lib/desktop/largeTables")).parquetRows(file);',
+            '            if (result.truncated && !(loaded as { wholeTableRows?: number | null }).wholeTableRows) {',
+            '              toast({',
+            '                title: "Large file, showing a partial import",',
+        ].join(NEWLINE),
+        why: 'a Parquet file the page reads only in part (its first 100,000 rows) is kept whole for profiling, PrepFlow and pipelines: its store file is on the disk, where the engine reads it (docs/native-port/17 F3)',
+    },
+    {
+        file: ['components', 'studio', 'DataHub.tsx'],
+        find: [
+            '              parsedTable: { hash: parsed.hash, size: parsed.size, contentType: "application/json" },',
+            '              headers: f.parsed.headers,',
+            '              rowCount: f.parsed.rows.length,',
+        ].join(NEWLINE),
+        replace: [
+            '              parsedTable: { hash: parsed.hash, size: parsed.size, contentType: "application/json" },',
+            '              ...((f as { wholeTableRows?: number | null }).wholeTableRows ? { parquet: { hash: stored.hash, size: stored.size, contentType: f.file.type || undefined } } : {}),',
+            '              headers: f.parsed.headers,',
+            '              rowCount: (f as { wholeTableRows?: number | null }).wholeTableRows ?? f.parsed.rows.length,',
+        ].join(NEWLINE),
+        why: 'the readers read such a Parquet file whole (`parquet` is the copy reads prefer), and the dataset counts all its rows (docs/native-port/17 F3)',
+    },
+    {
+        file: ['components', 'studio', 'DataHub.tsx'],
+        find: ['                  totalBytes: stored.size,', '                  rowCount: f.parsed.rows.length,'].join(NEWLINE),
+        replace: ['                  totalBytes: stored.size,', '                  rowCount: (f as { wholeTableRows?: number | null }).wholeTableRows ?? f.parsed.rows.length,'].join(NEWLINE),
+        why: 'the version counts all the rows of a Parquet file kept whole (docs/native-port/17 F3)',
+    },
+    {
+        file: ['lib', 'dataHub', 'model', 'toLegacyDataSource.ts'],
+        find: '  const file = await getBlobByHash(dataset.projectId, (asset.parsedTable ?? asset.blob).hash);',
+        replace: [
+            '  const whole = asset.formatId === "parquet" && !!asset.parquet && !!asset.parsedTable && (version.stats.rowCount ?? asset.rowCount ?? Infinity) <= LEGACY_INLINE_MAX_ROWS;',
+            '  const file = await getBlobByHash(dataset.projectId, (whole ? asset.parquet! : asset.parsedTable ?? asset.blob).hash);',
+        ].join(NEWLINE),
+        why: 'PrepFlow reads a Parquet file kept whole in full (up to its own one-million-row limit), not the first 100,000 rows the page saved (docs/native-port/17 F3)',
+    },
+    {
+        file: ['lib', 'dataHub', 'model', 'toLegacyDataSource.ts'],
+        find: '  if (asset.parsedTable || isLegacyBlobHash(asset.blob.hash)) {',
+        replace: '  if ((asset.parsedTable && !whole) || isLegacyBlobHash(asset.blob.hash)) {',
+        why: 'with the patch above: such a file goes through the engine, as a file the page did not parse does',
+    },
+    {
         file: ['components', 'studio', 'builder', 'BuilderCanvas.tsx'],
         find: ['      let generated: Generated;', '      let runDataset: typeof dataset = dataset;'].join(NEWLINE),
         replace: [
@@ -217,6 +264,54 @@ const PATCHES = [
         replace:
             'if (!configured) return { ok: false, reason: `${PROVIDER_NAME[provider]} is not in DLWAY Desktop yet. Download the files from ${PROVIDER_NAME[provider]} and add them from your computer, or use the website.` };',
         why: 'the drives have no app registration in the desktop build: say so (docs/native-port/14 step 5)',
+    },
+    {
+        file: ['lib', 'ml', 'preprocessing', 'transforms', 'analysis', 'textTools.ts'],
+        find: [
+            'import { cleanTokens, sentences } from "../../../../text/tokenize";',
+            'import { STOP_LANGUAGES, type StopLanguage } from "../../../../text/stopwords";',
+            'import { detectLanguage } from "../../../../text/language";',
+            'import { scoreSentiment } from "../../../../text/sentiment";',
+            'import { chiSquareTerms, rake, topNgrams } from "../../../../text/keywords";',
+            'import { fitLda, inferTopics, topWords, type TopicModel } from "../../../../text/topics";',
+            'import { similarity } from "../../../../text/similarity";',
+        ].join(NEWLINE),
+        replace: [
+            'import { chiSquareTerms, cleanTokens, detectLanguage, fitLda, inferTopics, rake, scoreSentiment, sentences, similarity, topNgrams, topWords, type TopicModel } from "@/lib/desktop/textKernels";',
+            'import { STOP_LANGUAGES, type StopLanguage } from "../../../../text/stopwords";',
+        ].join(NEWLINE),
+        why: 'the text steps take the results Rust worked out for a large column (docs/native-port/17 step A3)',
+    },
+    {
+        file: ['lib', 'ml', 'preprocessing', 'pipeline.ts'],
+        find: ['  if (t.fitAsync) return t.fitAsync(df, params as never);', '  return t.fitTransform(df, params as never);'].join(NEWLINE),
+        replace: ['  if (t.fitAsync) return t.fitAsync(df, params as never);', '  return (await import("@/lib/desktop/textKernels")).runPrepared(t.id, df, params, () => t.fitTransform(df, params as never));'].join(NEWLINE),
+        why: 'a text step over a large column asks Rust first (docs/native-port/17 step A3)',
+    },
+    {
+        file: ['lib', 'ml', 'preprocessing', 'pipeline.ts'],
+        find: ['  if (t.transformAsync) return t.transformAsync(df, params as never, state as never);', '  return t.transform(df, params as never, state as never);'].join(NEWLINE),
+        replace: [
+            '  if (t.transformAsync) return t.transformAsync(df, params as never, state as never);',
+            '  return (await import("@/lib/desktop/textKernels")).runPrepared(t.id, df, params, () => t.transform(df, params as never, state as never));',
+        ].join(NEWLINE),
+        why: 'a text step over a large column asks Rust first (docs/native-port/17 step A3)',
+    },
+    {
+        file: ['lib', 'ml', 'preprocessing', 'graph', 'graphRunner.ts'],
+        find: ['    : transform.fitAsync', '      ? await transform.fitAsync(input, params as never)', '      : transform.fitTransform(input, params as never);'].join(NEWLINE),
+        replace: [
+            '    : transform.fitAsync',
+            '      ? await transform.fitAsync(input, params as never)',
+            '      : await (await import("@/lib/desktop/textKernels")).runPrepared(transform.id, input, params, () => transform.fitTransform(input, params as never));',
+        ].join(NEWLINE),
+        why: 'a text step over a large column asks Rust first (docs/native-port/17 step A3)',
+    },
+    {
+        file: ['lib', 'ml', 'preprocessing', 'transforms', 'imaging', 'visionSteps.ts'],
+        find: '        const result: Raster = step ? applyStep(raster, step) : raster;',
+        replace: '        const result: Raster = step ? await (await import("@/lib/desktop/visionKernels")).applyStepNative(raster, step) : raster;',
+        why: 'a picture step on a large picture runs in Rust (docs/native-port/17 step A5)',
     },
 ];
 

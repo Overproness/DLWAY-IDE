@@ -54,6 +54,9 @@ pub(crate) use application::commands::inference as inference_commands;
 pub(crate) use application::commands::kortex as kortex_commands;
 pub(crate) use application::commands::lsp as lsp_commands;
 pub(crate) use application::commands::mcp as mcp_commands;
+pub(crate) use application::commands::native_jobs as native_jobs_commands;
+pub(crate) use application::commands::native_pipelines as native_pipelines_commands;
+pub(crate) use application::commands::analytics as analytics_commands;
 pub(crate) use application::commands::model as model_commands;
 pub(crate) use application::commands::module as module_commands;
 pub(crate) use application::commands::modules_compliance as modules_compliance_commands;
@@ -227,6 +230,18 @@ pub fn run() {
             app.manage(EditorState::new(app.handle()));
             app.manage(std::sync::Arc::new(jobs::JobManager::new()));
             app.manage(domain::studio::StudioHost::new());
+            // Native jobs (docs/native-port/17 J1): each change goes to the windows.
+            {
+                use tauri::Emitter;
+                let native_jobs = domain::jobs::Jobs::open_default();
+                let handle = app.handle().clone();
+                native_jobs.set_listener(move |job| {
+                    let _ = handle.emit("dlway-job", job);
+                });
+                app.manage(native_jobs);
+                // Schedules of published pipelines run without the Studio (docs/native-port/17 J5).
+                crate::application::commands::pipelines::start_native_clock(app.handle().clone());
+            }
             app.manage(pyenv_commands::PyenvState::default());
 
             // "Open in Desktop" (M3, D-3): dlway://open?project=<id>[&run=<id>] from the web Studio. The link carries ids, never a path; the page resolves the id through the folder registry.
@@ -487,10 +502,24 @@ pub fn run() {
             crate::application::commands::pipelines::pipelines_clock_start,
             crate::application::commands::pipelines::pipelines_wake_at,
             crate::application::commands::pipelines::pipelines_watch,
+            crate::application::commands::pipelines::pipelines_frame,
+            crate::application::commands::pipelines::pipelines_native_clock,
             studio_commands::engine_close,
             studio_commands::engine_register,
             studio_commands::engine_copy_in,
             studio_commands::engine_convert_parquet,
+            studio_commands::formats_convert,
+            studio_commands::formats_tables,
+            native_jobs_commands::jobs_list,
+            native_jobs_commands::jobs_cancel,
+            native_jobs_commands::jobs_clear_finished,
+            native_pipelines_commands::pipelines_plan_save,
+            native_pipelines_commands::pipelines_plan_remove,
+            native_pipelines_commands::pipelines_plans,
+            native_pipelines_commands::pipelines_plan_run,
+            analytics_commands::analytics_text_rows,
+            analytics_commands::analytics_call,
+            analytics_commands::analytics_vision_step,
             studio_commands::engine_drop,
             studio_commands::engine_read,
             studio_commands::records_open,

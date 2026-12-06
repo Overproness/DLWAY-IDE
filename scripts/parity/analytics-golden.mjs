@@ -93,6 +93,13 @@ try {
         const DERIVED = {
             '$etsForecast': (y, options, steps, confidence) => lib.fitEts(y, options).forecast(steps, confidence),
             '$arimaForecast': (y, order, options, horizon, confidence) => lib.fitArima(y, order, options).forecast(horizon, confidence),
+            '$ldaTopWords': (documents, options, count) => lib.topWords(lib.fitLda(documents, options), count),
+            '$ldaInfer': (documents, options, words, inferOptions) => lib.inferTopics(lib.fitLda(documents, options), words, inferOptions),
+            // A picture's pixels travel as a list (JSON cannot hold a Uint8ClampedArray).
+            '$applyStep': (picture, step) => {
+                const r = lib.applyStep({ ...picture, data: Uint8ClampedArray.from(picture.data) }, step);
+                return { width: r.width, height: r.height, channels: r.channels, data: Array.from(r.data) };
+            },
         };
         const f = DERIVED[fn] ?? lib[fn];
         if (typeof f !== 'function') {

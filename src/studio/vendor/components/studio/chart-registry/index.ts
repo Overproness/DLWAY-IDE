@@ -197,7 +197,7 @@ export const CHART_REGISTRY: ChartTypeMeta[] = [
   },
   {
     key: "stacked-column-100",
-    label: "100% Stacked Col",
+    label: "100% Stacked Column",
     category: "composition",
     templateKey: "stacked_column_100",
     iconName: "stacked-column-100",

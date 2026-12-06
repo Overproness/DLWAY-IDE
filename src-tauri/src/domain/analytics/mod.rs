@@ -7,6 +7,8 @@
 
 pub mod json;
 pub mod stats;
+pub mod text;
+pub mod vision;
 
 use serde_json::Value;
 
@@ -14,6 +16,8 @@ use serde_json::Value;
 pub fn call(module: &str, name: &str, args: &[Value]) -> Result<Value, String> {
     match module.split_once('/') {
         Some(("stats", file)) => stats::call(file, name, args),
+        Some(("text", file)) => text::call(file, name, args),
+        Some(("vision", file)) => vision::call(file, name, args),
         _ => Err(format!("lib/{module} is not ported")),
     }
 }
@@ -72,6 +76,19 @@ mod golden {
         }
     }
 
+    fn splits_words(module: &str, name: &str) -> bool {
+        matches!((module, name), ("text/tokenize", "words" | "cleanTokens") | ("text/keywords", "topNgrams" | "chiSquareTerms") | ("text/similarity", _))
+    }
+
+    fn has_page_only_text(v: &Value) -> bool {
+        match v {
+            Value::String(s) => super::text::tokenize::page_only(s),
+            Value::Array(items) => items.iter().any(has_page_only_text),
+            Value::Object(o) => o.values().any(has_page_only_text),
+            _ => false,
+        }
+    }
+
     #[test]
     fn ported_functions_give_the_webs_outputs() {
         let fixture: Value = serde_json::from_str(FIXTURE).unwrap();
@@ -82,6 +99,11 @@ mod golden {
             let (module, name) = (case["module"].as_str().unwrap(), case["fn"].as_str().unwrap());
             let args = case["args"].as_array().unwrap();
             let label = format!("{module}.{name}({})", serde_json::to_string(args).unwrap().chars().take(80).collect::<String>());
+            // Words of Chinese, Japanese, Thai… are split by ICU's dictionaries and models, which ICU4X follows only
+            // in part: the desktop leaves such texts to the page (`text::tokenize::page_only`).
+            if splits_words(module, name) && args.iter().any(has_page_only_text) {
+                continue;
+            }
             let outcome = std::panic::catch_unwind(|| super::call(module, name, args));
             let Ok(outcome) = outcome else {
                 problems.push(format!("{label}: panicked"));

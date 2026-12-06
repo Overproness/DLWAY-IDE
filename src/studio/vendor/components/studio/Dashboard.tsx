@@ -1,7 +1,10 @@
 import { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from "react";
-import { Copy, X, Plus,Pencil,Link2, Eye, Layers, Check, Undo2 } from "lucide-react";
+import { Copy, X, Plus,Pencil,Link2, Eye, Layers, Check, Undo2, PanelLeftOpen, PanelRightOpen } from "lucide-react";
 import { DashboardToolbar, ExportMenu, ToolDivider, ToolGroup } from "./dashboard/toolbar/DashboardToolbar";
 import { ToolButton } from "./dashboard/toolbar/ToolButton";
+import { editorDock } from "./dashboard/editorDock";
+import { useElementWidth } from "./shell/PriorityBar";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -2519,6 +2522,23 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
   };
 
   const isSelected = !!selectedWidget;
+  // ── Side panels: beside the canvas while it keeps its room, over it from a button otherwise (dashboard/editorDock.ts) ──
+  const [editorRef, editorWidth] = useElementWidth<HTMLDivElement>();
+  // In rem, as the panels' widths are: the desktop app's root font size is not the browser's 16 px.
+  const editorRem = useMemo(() => {
+    if (editorWidth <= 0 || typeof document === "undefined") return 0;
+    return editorWidth / (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+  }, [editorWidth]);
+  const dock = editorDock(editorRem, isSelected);
+  const [leftOpen, setLeftOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [leftTab, setLeftTab] = useState<"charts" | "fields">("charts");
+  // A visual that has just been picked (or dropped from the palette) is built from its fields next, so the rail turns to them.
+  const [railSawSelection, setRailSawSelection] = useState(isSelected);
+  if (railSawSelection !== isSelected) {
+    setRailSawSelection(isSelected);
+    if (isSelected) setLeftTab("fields");
+  }
 
   // How many series the selected chart draws, for the Marks panel: two as soon as a Color field splits it, else its values.
   const selectedSeriesCount = selectedWidget
@@ -2538,73 +2558,137 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
     return [];
   }, [selectedWidget, selectedSeriesCount, sortFieldValues, getWidgetChartData]);
 
+  // The fields of the selected visual's dataset: in their own column beside the palette, or in the rail's Fields tab.
+  const fieldList = (
+    <FieldList
+      dimensions={activeDimensions}
+      measures={activeMeasures}
+      onDragStart={() => {}}
+      unusedIds={unusedFieldIds}
+      onToggleType={handleToggleFieldType}
+      calculatedFields={calculatedFields.filter((cf) => cf.datasetId === selectedWidget?.datasetId)}
+      sampleRows={selectedDatasetAugmented?.records.slice(0, 50) ?? []}
+      canSaveOnDataset={!!selectedWidget?.datasetId && !!datasets[selectedWidget.datasetId]}
+      onSaveBinField={(field, name, definition) => {
+        const datasetId = selectedWidget?.datasetId;
+        const dataset = datasetId ? datasets[datasetId] : undefined;
+        if (!datasetId || !dataset) return false;
+        const bin: DatasetField = { id: createFieldId(), kind: "bin", name, source: field.name, ...definition };
+        const columns = (selectedDataset?.headers ?? []);
+        const taken = [...(dataset.fields ?? []).map((f) => f.name), ...(dataset.measures ?? []).map((m) => m.name)];
+        if (!checkField(bin, columns, taken).ok) return false;
+        void setDatasetFields(datasetId, [...(dataset.fields ?? []), bin]);
+        return true;
+      }}
+      onSaveCalculatedField={(existing, name, expression, resultType, scope) => {
+        const datasetId = selectedWidget?.datasetId;
+        if (!datasetId) return;
+        const kept = datasets[datasetId]?.measures ?? [];
+        if (existing && isDatasetMeasureFieldId(existing.id)) {
+          // A measure that lives on the dataset is changed there.
+          const id = measureIdOf(existing.id);
+          void setDatasetMeasures(datasetId, kept.map((m) => (m.id === id ? { ...m, name, expression } : m)));
+        } else if (scope === "dataset") {
+          if (existing) removeCalculatedField(existing.id);
+          void setDatasetMeasures(datasetId, [...kept, { id: createMeasureId(), name, expression }]);
+        } else if (existing) updateCalculatedField(existing.id, { name, expression, resultType });
+        else addCalculatedField(datasetId, name, expression, resultType);
+      }}
+      onDeleteCalculatedField={(id) => {
+        const datasetId = selectedWidget?.datasetId;
+        if (isDatasetFieldId(id) && datasetId) void setDatasetFields(datasetId, (datasets[datasetId]?.fields ?? []).filter((f) => f.id !== fieldIdOf(id)));
+        else if (isDatasetMeasureFieldId(id) && datasetId) void setDatasetMeasures(datasetId, (datasets[datasetId]?.measures ?? []).filter((m) => m.id !== measureIdOf(id)));
+        else removeCalculatedField(id);
+      }}
+    />
+  );
+
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
-    <div className="flex-1 flex overflow-hidden h-full">
-      {/* Left: Chart type palette — always visible */}
-      <ChartTypePalette />
-
-      {/* FieldList — always in DOM, width animates in/out */}
-      <div
-        className="flex-shrink-0 overflow-hidden transition-all duration-200 ease-in-out h-full"
-        style={{
-          width: isSelected ? "13rem" : "0px",
-          opacity: isSelected ? 1 : 0,
-        }}
-      >
-        <div className="w-52 h-full">
-          <FieldList
-            dimensions={activeDimensions}
-            measures={activeMeasures}
-            onDragStart={() => {}}
-            unusedIds={unusedFieldIds}
-            onToggleType={handleToggleFieldType}
-            calculatedFields={calculatedFields.filter((cf) => cf.datasetId === selectedWidget?.datasetId)}
-            sampleRows={selectedDatasetAugmented?.records.slice(0, 50) ?? []}
-            canSaveOnDataset={!!selectedWidget?.datasetId && !!datasets[selectedWidget.datasetId]}
-            onSaveBinField={(field, name, definition) => {
-              const datasetId = selectedWidget?.datasetId;
-              const dataset = datasetId ? datasets[datasetId] : undefined;
-              if (!datasetId || !dataset) return false;
-              const bin: DatasetField = { id: createFieldId(), kind: "bin", name, source: field.name, ...definition };
-              const columns = (selectedDataset?.headers ?? []);
-              const taken = [...(dataset.fields ?? []).map((f) => f.name), ...(dataset.measures ?? []).map((m) => m.name)];
-              if (!checkField(bin, columns, taken).ok) return false;
-              void setDatasetFields(datasetId, [...(dataset.fields ?? []), bin]);
-              return true;
+    <div ref={editorRef} className="relative flex-1 flex overflow-hidden h-full">
+      {dock.left === "split" ? (
+        <>
+          {/* Left: the chart palette, and the fields of the selected visual (their width animates in/out) */}
+          <ChartTypePalette />
+          <div
+            className="flex-shrink-0 overflow-hidden transition-all duration-200 ease-in-out h-full"
+            style={{
+              width: isSelected ? "13rem" : "0px",
+              opacity: isSelected ? 1 : 0,
             }}
-            onSaveCalculatedField={(existing, name, expression, resultType, scope) => {
-              const datasetId = selectedWidget?.datasetId;
-              if (!datasetId) return;
-              const kept = datasets[datasetId]?.measures ?? [];
-              if (existing && isDatasetMeasureFieldId(existing.id)) {
-                // A measure that lives on the dataset is changed there.
-                const id = measureIdOf(existing.id);
-                void setDatasetMeasures(datasetId, kept.map((m) => (m.id === id ? { ...m, name, expression } : m)));
-              } else if (scope === "dataset") {
-                if (existing) removeCalculatedField(existing.id);
-                void setDatasetMeasures(datasetId, [...kept, { id: createMeasureId(), name, expression }]);
-              } else if (existing) updateCalculatedField(existing.id, { name, expression, resultType });
-              else addCalculatedField(datasetId, name, expression, resultType);
-            }}
-            onDeleteCalculatedField={(id) => {
-              const datasetId = selectedWidget?.datasetId;
-              if (isDatasetFieldId(id) && datasetId) void setDatasetFields(datasetId, (datasets[datasetId]?.fields ?? []).filter((f) => f.id !== fieldIdOf(id)));
-              else if (isDatasetMeasureFieldId(id) && datasetId) void setDatasetMeasures(datasetId, (datasets[datasetId]?.measures ?? []).filter((m) => m.id !== measureIdOf(id)));
-              else removeCalculatedField(id);
-            }}
-          />
-        </div>
-      </div>
+          >
+            <div className="w-52 h-full">{fieldList}</div>
+          </div>
+        </>
+      ) : (
+        (dock.leftDocked || leftOpen) && (
+          // Left: one rail with a tab for the palette and one for the fields; over the canvas, from the toolbar's first button, when the
+          // editor is too narrow for it to sit beside the canvas (editorDock.ts)
+          <div
+            role="region"
+            aria-label={isSelected ? "Charts and fields" : "Charts"}
+            onKeyDown={dock.leftDocked ? undefined : (e) => { if (e.key === "Escape" && e.currentTarget.contains(e.target as Node)) setLeftOpen(false); }}
+            className={cn(
+              "flex h-full w-52 shrink-0 flex-col border-r border-studio-border bg-studio-sidebar",
+              !dock.leftDocked && "absolute inset-y-0 left-0 z-30 w-[min(13rem,calc(100%-2.5rem))] shadow-[12px_0_32px_-12px_rgb(0_0_0/0.6)]",
+            )}
+          >
+            <div className="flex shrink-0 items-stretch border-b border-studio-border">
+              {isSelected ? (
+                (["charts", "fields"] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    aria-pressed={leftTab === tab}
+                    onClick={() => setLeftTab(tab)}
+                    className={`flex-1 py-2 text-[11px] font-semibold uppercase tracking-wider transition-colors ${
+                      leftTab === tab ? "text-primary border-b-2 border-primary -mb-px" : "text-muted-foreground hover:text-foreground/80"
+                    }`}
+                  >
+                    {tab === "charts" ? "Charts" : "Fields"}
+                  </button>
+                ))
+              ) : (
+                <div className="flex-1 px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Charts</div>
+              )}
+              {!dock.leftDocked && (
+                <button
+                  type="button"
+                  aria-label={isSelected ? "Close charts and fields" : "Close charts"}
+                  title="Close"
+                  onClick={() => setLeftOpen(false)}
+                  className="grid w-8 shrink-0 place-items-center text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            <div className="min-h-0 flex-1">{isSelected && leftTab === "fields" ? fieldList : <ChartTypePalette variant="rail" />}</div>
+          </div>
+        )
+      )}
 
       {/* Center: Shelves + Canvas */}
       <div className="flex-1 flex flex-col overflow-hidden min-w-0 h-full">
-        <DashboardToolbar notice={exportError ? <p role="alert" className="px-1 pt-1 text-xs text-destructive">{exportError}</p> : undefined}>
-          <ToolGroup label="History">
+        <DashboardToolbar
+          notice={exportError ? <p role="alert" className="px-1 pt-1 text-xs text-destructive">{exportError}</p> : undefined}
+          lead={
+            dock.leftDocked ? undefined : (
+              <ToolButton
+                icon={PanelLeftOpen}
+                label={isSelected ? "Charts and fields" : "Charts"}
+                hint="The chart types to drag onto the page, and the fields of the selected visual"
+                pressed={leftOpen}
+                onClick={() => setLeftOpen((open) => !open)}
+              />
+            )
+          }
+        >
+          <ToolGroup label="History" priority={90}>
             <VersionsPanel versions={dashboardVersions} canUndo={canUndo(history)} canRedo={canRedo(history)} onUndo={undo} onRedo={redo} onSave={saveVersion} onRestore={restoreVersion} onDelete={(id) => setDashboardVersions((prev) => removeVersion(prev, id))} onStartBranch={startBranch} onUpdateBranch={updateBranch} onMerge={mergeBranch} />
           </ToolGroup>
           <ToolDivider />
-          <ToolGroup label="Build">
+          <ToolGroup label="Build" priority={70}>
             <TemplatesPanel ready={!!dataRegistry.activeId && !!datasetCache[dataRegistry.activeId]} datasetName={sources.find((s) => s.id === dataRegistry.activeId)?.name} onUse={addPageFromTemplate} />
             <ArrangePanel
               page={activePage}
@@ -2656,14 +2740,14 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
             />
           </ToolGroup>
           <ToolDivider />
-          <ToolGroup label="Explore">
+          <ToolGroup label="Explore" priority={50}>
             <AskPanel host={qaHostFor(dataRegistry.activeId)} />
             <RecommendedPivotsPanel suggest={suggestPivots} onAdd={addRecommendedPivot} />
             <InspectPanel inspect={inspectThisDashboard} onGo={goToIssue} />
             <PerformancePanel recording={perfOn} entries={perfShown} timeline={perfTimeline} onStart={startPerf} onStop={() => setPerfOn(false)} />
           </ToolGroup>
           <ToolDivider />
-          <ToolGroup label="Present and share">
+          <ToolGroup label="Present and share" priority={40}>
             <BookmarksPanel
               bookmarks={allBookmarks}
               onApply={applyBookmark}
@@ -2696,7 +2780,7 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
             )}
           </ToolGroup>
           <ToolDivider />
-          <ToolGroup label="Governance">
+          <ToolGroup label="Governance" priority={30}>
             <StagesPanel current={() => ({ pages, globalFilters, bookmarks, stories, parameters })} />
             <ViewAsSelect assetIds={Object.keys(rawDatasetCache)} />
             <GovernancePopover assetId={DASHBOARD_ASSET_ID} name="Dashboard" toolbar />
@@ -2814,6 +2898,17 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
               }
               return null;
             })()}
+          {isSelected && !dock.inspectorDocked && (
+            <ToolButton
+              icon={PanelRightOpen}
+              label="Format"
+              hint="Format and filter the selected visual"
+              showLabel
+              pressed={inspectorOpen}
+              onClick={() => setInspectorOpen((open) => !open)}
+              className="ml-auto h-7"
+            />
+          )}
         </div>
 
         {/* Shelves — always in DOM, max-height animates in/out */}
@@ -3349,15 +3444,27 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Right rail — Format (MarksPanel) / Filters (FiltersShelf) tabs, width animates in/out */}
+      {/* Right rail — Format (MarksPanel) / Filters (FiltersShelf) tabs: beside the canvas, its width animating in/out, or over the canvas
+          from the dataset bar's Format button when the editor is too narrow for it (editorDock.ts) */}
       <div
-        className="flex-shrink-0 overflow-hidden transition-all duration-200 ease-in-out h-full"
-        style={{
-          width: isSelected ? "16rem" : "0px",
-          opacity: isSelected ? 1 : 0,
-        }}
+        role={dock.inspectorDocked ? undefined : "region"}
+        aria-label={dock.inspectorDocked ? undefined : "Format and filters"}
+        onKeyDown={dock.inspectorDocked ? undefined : (e) => { if (e.key === "Escape" && e.currentTarget.contains(e.target as Node)) setInspectorOpen(false); }}
+        className={
+          dock.inspectorDocked
+            ? "flex-shrink-0 overflow-hidden transition-all duration-200 ease-in-out h-full"
+            : cn("absolute inset-y-0 right-0 z-30 w-[min(16rem,calc(100%-2.5rem))] overflow-hidden shadow-[-12px_0_32px_-12px_rgb(0_0_0/0.6)]", !(isSelected && inspectorOpen) && "hidden")
+        }
+        style={
+          dock.inspectorDocked
+            ? {
+                width: isSelected ? "16rem" : "0px",
+                opacity: isSelected ? 1 : 0,
+              }
+            : undefined
+        }
       >
-        <div className="w-64 h-full flex flex-col bg-studio-sidebar border-l border-studio-border">
+        <div className={cn("h-full flex flex-col bg-studio-sidebar border-l border-studio-border", dock.inspectorDocked ? "w-64" : "w-full")}>
           <div className="shrink-0 flex border-b border-studio-border">
             {(["format", "filters"] as const).map((tab) => {
               const filterCount =
@@ -3383,6 +3490,17 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
                 </button>
               );
             })}
+            {!dock.inspectorDocked && (
+              <button
+                type="button"
+                aria-label="Close format and filters"
+                title="Close"
+                onClick={() => setInspectorOpen(false)}
+                className="grid w-8 shrink-0 place-items-center text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
           <div className="flex-1 min-h-0">
             {rightPanelTab === "format" ? (

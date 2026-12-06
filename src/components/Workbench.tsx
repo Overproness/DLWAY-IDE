@@ -1,10 +1,11 @@
-import React, { useCallback, useRef, useEffect, useState, lazy, Suspense } from 'react';
+import React, { useCallback, useRef, useEffect, useLayoutEffect, useState, lazy, Suspense } from 'react';
 import ActivityBar from './ActivityBar';
 import Sidebar from './Sidebar';
 import BrandedWelcomeScreen from './BrandedWelcomeScreen';
 import OllamaProgressBar from './OllamaProgressBar';
 import { useStore } from '../store';
 import { RIGHT_SIDEBAR_MIN_WIDTH } from '../store/layoutSlice';
+import { ACTIVITY_BAR_WIDTH, shellLayout } from '../domain/layout/shellLayout';
 import { STUDIO_PAGE_TAB_ID } from '../store/editorSlice';
 import TabStrip from './workbench/TabStrip';
 import ToastManager from './ToastManager';
@@ -39,6 +40,24 @@ const DocumentOutline = lazy(() => import('./DocumentOutline'));
 const StudioFrame = lazy(() => import('./dlway/StudioFrame'));
 
 const PanelFallback = () => null;
+
+/** The width of an element, kept current (0 until it has been laid out). */
+function useWidth(ref: React.RefObject<HTMLElement | null>): number {
+    const [width, setWidth] = useState(0);
+    useLayoutEffect(() => {
+        const node = ref.current;
+        if (!node) return;
+        setWidth(node.getBoundingClientRect().width);
+        if (typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, [ref]);
+    return width;
+}
+
+const OVERLAY_SHADOW_LEFT = '12px 0 32px -12px rgb(0 0 0 / 0.6)';
+const OVERLAY_SHADOW_RIGHT = '-12px 0 32px -12px rgb(0 0 0 / 0.6)';
 
 function useChatPanelVariant(): ChatPanelVariant {
     const [variant, setVariant] = useState<ChatPanelVariant>(getChatPanelVariant);
@@ -152,6 +171,40 @@ const Workbench: React.FC = () => {
         window.addEventListener('mouseup', onMouseUp);
     }, [setSidebarWidth, setRightSidebarWidth, setBottomPanelHeight]);
 
+    // ── The editor keeps its room (domain/layout/shellLayout.ts) ──
+    // In a narrow window the chat narrows, then the side bar; then the side bar opens over the editor from the activity bar.
+    const workbenchRef = useRef<HTMLDivElement>(null);
+    const workbenchWidth = useWidth(workbenchRef);
+    const shellInput = {
+        sidebarOpen: !isZenMode && isSidebarOpen,
+        sidebarWidth,
+        chatOpen: !isZenMode && isRightSidebarOpen,
+        chatWidth: Math.max(RIGHT_SIDEBAR_MIN_WIDTH, rightSidebarWidth),
+        chatMinWidth: RIGHT_SIDEBAR_MIN_WIDTH,
+    };
+    const shell = shellLayout(workbenchWidth, shellInput);
+    // Whether the side bar, were it open, would lie over the editor.
+    const sidebarOver = !isZenMode && !shellLayout(workbenchWidth, { ...shellInput, sidebarOpen: true }).sidebarDocked;
+    const closeSidebar = useCallback(() => useStore.setState({ isSidebarOpen: false }), []);
+    // On becoming too narrow the side bar closes rather than cover the editor (the activity bar opens it over the editor), and it comes
+    // back when the window widens again.
+    const reopenSidebar = useRef(false);
+    useEffect(() => {
+        if (sidebarOver && useStore.getState().isSidebarOpen) {
+            reopenSidebar.current = true;
+            closeSidebar();
+        } else if (!sidebarOver && reopenSidebar.current) {
+            reopenSidebar.current = false;
+            useStore.setState({ isSidebarOpen: true });
+        }
+    }, [sidebarOver, closeSidebar]);
+    // Over the editor, the side bar gets out of the way of the file it opened.
+    const sidebarOverRef = useRef(sidebarOver);
+    sidebarOverRef.current = sidebarOver;
+    useEffect(() => {
+        if (sidebarOverRef.current && useStore.getState().isSidebarOpen) closeSidebar();
+    }, [activeTabId, closeSidebar]);
+
     const hasOpenFile = activeTabId !== null && tabs.length > 0;
     const activeRoot = useStore(state => state.activeRoot);
 
@@ -162,12 +215,35 @@ const Workbench: React.FC = () => {
     }, []);
 
     return (
-        <div id="workbench" style={{ display: 'flex', flex: 1, height: '100%', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
+        <div id="workbench" ref={workbenchRef} style={{ display: 'flex', flex: 1, height: '100%', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
             <Suspense fallback={null}><NewProjectDialog /></Suspense>
             {!isZenMode && <ActivityBar />}
-            {!isZenMode && isSidebarOpen && <div style={{ width: sidebarWidth, flexShrink: 0, display: 'flex' }}><Sidebar /></div>}
+            {!isZenMode && isSidebarOpen && (shell.sidebarDocked ? (
+                <div style={{ width: shell.sidebarWidth, flexShrink: 0, display: 'flex' }}><Sidebar /></div>
+            ) : (
+                <>
+                    {/* Over the editor: a click beside it, Escape or opening a file puts it away. */}
+                    <div
+                        className="workbench-overlay-scrim"
+                        aria-hidden
+                        onMouseDown={closeSidebar}
+                        style={{ position: 'absolute', top: 0, bottom: 0, left: ACTIVITY_BAR_WIDTH, right: 0, zIndex: 150, background: 'color-mix(in srgb, #000 32%, transparent)' }}
+                    />
+                    <div
+                        className="workbench-sidebar-overlay"
+                        onKeyDown={(e) => {
+                            const t = e.target as HTMLElement;
+                            // Escape in a field (a rename, the search box) belongs to the field.
+                            if (e.key === 'Escape' && !e.defaultPrevented && !(t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) closeSidebar();
+                        }}
+                        style={{ position: 'absolute', top: 0, bottom: 0, left: ACTIVITY_BAR_WIDTH, width: shell.sidebarWidth, zIndex: 151, display: 'flex', boxShadow: OVERLAY_SHADOW_LEFT, background: 'var(--vscode-sideBar-background)' }}
+                    >
+                        <Sidebar />
+                    </div>
+                </>
+            ))}
 
-            {!isZenMode && isSidebarOpen && (
+            {!isZenMode && isSidebarOpen && shell.sidebarDocked && (
                 <div
                     className="resizer-v"
                     id="sidebar-resizer"
@@ -294,9 +370,10 @@ const Workbench: React.FC = () => {
                 className="right-sidebar-container"
                 style={{
                     display: 'flex',
-                    width: !isZenMode && isRightSidebarOpen ? `${Math.max(RIGHT_SIDEBAR_MIN_WIDTH, rightSidebarWidth)}px` : '0px',
+                    width: !isZenMode && isRightSidebarOpen ? `${shell.chatWidth}px` : '0px',
                     transition: 'width 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                    position: 'relative',
+                    // Over the editor only in a window narrower than the desktop app allows (a browser).
+                    ...(shell.chatDocked ? { position: 'relative' as const } : { position: 'absolute' as const, top: 0, bottom: 0, right: 0, zIndex: 140, boxShadow: OVERLAY_SHADOW_RIGHT }),
                     flexShrink: 0,
                     overflow: 'visible'
                 }}

@@ -33,7 +33,7 @@ fn literal(text: &str) -> String {
 }
 
 /// Imports older than a day are removed: by then the Data Hub has its own copy.
-fn tidy(folder: &Path) {
+pub(crate) fn tidy(folder: &Path) {
     let Ok(entries) = std::fs::read_dir(folder) else { return };
     let day = Duration::from_secs(24 * 3600);
     for entry in entries.flatten() {
@@ -46,6 +46,11 @@ fn tidy(folder: &Path) {
 
 /// Converts `source` (a Data Hub format id `kind`) to Parquet under `imports`.
 pub fn to_parquet(source: &Path, kind: &str, imports: &Path) -> Result<Converted, String> {
+    to_parquet_with(source, kind, imports, &mut |_| {})
+}
+
+/// [`to_parquet`], handing `started` what stops the conversion (a job's stop).
+pub fn to_parquet_with(source: &Path, kind: &str, imports: &Path, started_with: &mut dyn FnMut(std::sync::Arc<duckdb::InterruptHandle>)) -> Result<Converted, String> {
     let started = std::time::Instant::now();
     let reader = reader_for(kind, source).ok_or_else(|| format!("{kind} files are not converted natively."))?;
     std::fs::create_dir_all(imports).map_err(|e| format!("The import folder could not be made: {e}"))?;
@@ -55,6 +60,7 @@ pub fn to_parquet(source: &Path, kind: &str, imports: &Path) -> Result<Converted
     let stem = source.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "table".into());
     let target: PathBuf = folder.join(format!("{stem}.parquet"));
     let connection = Connection::open_in_memory().map_err(|e| e.to_string())?;
+    started_with(connection.interrupt_handle());
     let outcome = connection
         .execute_batch(&format!("COPY (SELECT * FROM {reader}) TO {} (FORMAT PARQUET, COMPRESSION ZSTD)", literal(&target.to_string_lossy())))
         .map_err(|e| format!("The file could not be read as a table: {e}"));

@@ -339,6 +339,23 @@ pub fn db_forget(_id: String) {}
 
 // ── Query engine ────────────────────────────────────────────────────────────
 
+fn file_name(path: &std::path::Path) -> String {
+    path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
+}
+
+/// 1234567 → "1,234,567".
+fn thousands(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
 async fn on_a_worker<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
 }
@@ -385,16 +402,78 @@ pub async fn engine_register(host: State<'_, StudioHost>, name: String) -> Resul
 /// A large CSV, TSV or JSON-lines file turned into Parquet before the Data Hub imports it (domain/studio/convert.rs).
 /// The Parquet file is made readable by the page like a file the person picked.
 #[tauri::command]
-pub async fn engine_convert_parquet(app: tauri::AppHandle, host: State<'_, StudioHost>, source: String, kind: String) -> Result<crate::domain::studio::convert::Converted, String> {
+pub async fn engine_convert_parquet(
+    app: tauri::AppHandle,
+    host: State<'_, StudioHost>,
+    jobs: State<'_, std::sync::Arc<crate::domain::jobs::Jobs>>,
+    source: String,
+    kind: String,
+) -> Result<crate::domain::studio::convert::Converted, String> {
     let source = host.fsx.resolve(&source)?;
     let imports = crate::domain::studio::dlway_home().join("cache").join("imports");
-    let converted = on_a_worker(move || crate::domain::studio::convert::to_parquet(&source, &kind, &imports)).await?;
+    let jobs = jobs.inner().clone();
+    let title = format!("Converting {} to Parquet", file_name(&source));
+    // A native job (docs/native-port/17 J1): shown in the Jobs panel, stopped by interrupting DuckDB.
+    let converted = on_a_worker(move || {
+        jobs.run("convert-table", &title, None, move |ctx| {
+            ctx.progress(None, "Converting…");
+            let outcome = crate::domain::studio::convert::to_parquet_with(&source, &kind, &imports, &mut |interrupt| ctx.on_cancel(move || interrupt.interrupt()));
+            outcome.map_err(|e| if ctx.cancelled() { crate::domain::jobs::STOPPED.to_string() } else { e })
+        })
+    })
+    .await?;
     host.fsx.allow_file(&converted.path)?;
     {
         use tauri::Manager;
         let _ = app.asset_protocol_scope().allow_file(&converted.path);
     }
     Ok(converted)
+}
+
+/// A workbook, SQLite table, Arrow file or NumPy array converted to Parquet natively (docs/native-port/17 Part F): the
+/// web parser's table, with no page limit.
+#[tauri::command]
+pub async fn formats_convert(
+    app: tauri::AppHandle,
+    host: State<'_, StudioHost>,
+    jobs: State<'_, std::sync::Arc<crate::domain::jobs::Jobs>>,
+    source: String,
+    request: Option<crate::domain::studio::formats::Request>,
+) -> Result<crate::domain::studio::formats::Converted, String> {
+    use crate::domain::studio::formats;
+    let source = host.fsx.resolve(&source)?;
+    let imports = crate::domain::studio::dlway_home().join("cache").join("imports");
+    let request = request.unwrap_or_default();
+    let jobs = jobs.inner().clone();
+    let title = format!("Reading {}", request.file_name.as_deref().filter(|n| !n.is_empty() && *n != "value.npy").map(str::to_string).unwrap_or_else(|| file_name(&source)));
+    // A native job (docs/native-port/17 J1): its rows as it reads, stopped between two batches of rows.
+    let converted = on_a_worker(move || {
+        jobs.run("convert-file", &title, None, move |ctx| {
+            ctx.progress(None, "Opening…");
+            let expected = formats::expected_rows(&source, &request).filter(|rows| *rows > 0);
+            let mut tick = |rows: u64| {
+                ctx.check()?;
+                ctx.progress(expected.map(|total| rows as f64 * 100.0 / total as f64), format!("{} rows read", thousands(rows)));
+                Ok(())
+            };
+            let outcome = formats::convert_with(&source, &request, &imports, &mut tick);
+            outcome.map_err(|e| if ctx.cancelled() { crate::domain::jobs::STOPPED.to_string() } else { e })
+        })
+    })
+    .await?;
+    host.fsx.allow_file(&converted.path)?;
+    {
+        use tauri::Manager;
+        let _ = app.asset_protocol_scope().allow_file(&converted.path);
+    }
+    Ok(converted)
+}
+
+/// The sheets of a workbook or the tables of a SQLite database, for a picker.
+#[tauri::command]
+pub async fn formats_tables(host: State<'_, StudioHost>, source: String) -> Result<Vec<crate::domain::studio::formats::spreadsheet::SheetInfo>, String> {
+    let source = host.fsx.resolve(&source)?;
+    on_a_worker(move || crate::domain::studio::formats::tables(&source)).await
 }
 
 #[tauri::command]

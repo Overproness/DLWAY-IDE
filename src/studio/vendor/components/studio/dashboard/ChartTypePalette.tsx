@@ -570,10 +570,12 @@ const CATEGORY_LABELS: Record<string, string> = {
   controls: "Controls",
 };
 
-// Memoized: zero props, renders a static ~40-chart-type icon grid that can
-// never change without a code deploy — bails unconditionally on any
-// Dashboard re-render (widget edit, drag-end, filter change, etc.).
-export const ChartTypePalette = memo(function ChartTypePalette() {
+// Memoized: one string prop, renders a static ~40-chart-type icon grid that can
+// never change without a code deploy — bails on any Dashboard re-render
+// (widget edit, drag-end, filter change, etc.).
+//   variant "column": its own column beside the canvas, with a "Charts" header.
+//   variant "rail":   the Charts tab of the editor's shared rail, which draws the header and the border (editorDock.ts).
+export const ChartTypePalette = memo(function ChartTypePalette({ variant = "column" }: { variant?: "column" | "rail" }) {
   const handleDragStart = (e: React.DragEvent, chartKey: string) => {
     e.dataTransfer.setData("application/chart-type", chartKey);
     e.dataTransfer.effectAllowed = "copy";
@@ -581,10 +583,12 @@ export const ChartTypePalette = memo(function ChartTypePalette() {
 
   return (
     <TooltipProvider delayDuration={400}>
-      <div className="w-44 bg-studio-sidebar border-r border-studio-border flex flex-col shrink-0 overflow-hidden">
-        <div className="px-3 py-2 text-[10px] font-semibold uppercase text-muted-foreground tracking-wider border-b border-studio-border">
-          Charts
-        </div>
+      <div className={variant === "rail" ? "flex h-full w-full flex-col overflow-hidden" : "w-48 bg-studio-sidebar border-r border-studio-border flex flex-col shrink-0 overflow-hidden"}>
+        {variant === "column" && (
+          <div className="px-3 py-2 text-[10px] font-semibold uppercase text-muted-foreground tracking-wider border-b border-studio-border">
+            Charts
+          </div>
+        )}
         <div className="flex-1 overflow-y-auto py-1">
           {CHART_CATEGORIES.map((cat) => {
             const charts = CHART_REGISTRY.filter((c) => c.category === cat);
@@ -594,7 +598,7 @@ export const ChartTypePalette = memo(function ChartTypePalette() {
                 <div className="px-3 pt-2 pb-1 text-[9px] uppercase tracking-wider text-muted-foreground/50 font-medium">
                   {CATEGORY_LABELS[cat]}
                 </div>
-                <div className="grid grid-cols-3 gap-0.5 px-2">
+                <div className="grid grid-cols-3 gap-0.5 px-1.5">
                   {charts.map((chart) => (
                     <Tooltip key={chart.key}>
                       <TooltipTrigger asChild>
@@ -604,7 +608,7 @@ export const ChartTypePalette = memo(function ChartTypePalette() {
                             !chart.comingSoon && handleDragStart(e, chart.key)
                           }
                           className={[
-                            "flex flex-col items-center gap-0.5 p-1.5 rounded",
+                            "flex min-w-0 flex-col items-center gap-0.5 rounded px-0.5 py-1.5",
                             "transition-colors select-none",
                             chart.comingSoon
                               ? "opacity-35 cursor-not-allowed"
@@ -617,7 +621,7 @@ export const ChartTypePalette = memo(function ChartTypePalette() {
                           />
                           <span
                             className={[
-                              "text-[8.5px] text-center leading-tight line-clamp-2",
+                              "w-full text-[9px] text-center leading-[1.15] line-clamp-3 break-words [text-wrap:balance]",
                               chart.comingSoon
                                 ? "text-muted-foreground/30"
                                 : "text-muted-foreground",

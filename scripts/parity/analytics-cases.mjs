@@ -74,6 +74,126 @@ const TWO_BY_TWO = [
 
 const grid = (fn, rows) => rows.map((args) => ['stats/distributions', fn, ...args]);
 
+
+// ---- lib/text (docs/native-port/17 step A1): texts of many kinds, languages and scripts.
+const TEXTS = [
+    'I love this product! It works perfectly and the delivery was fast.',
+    'Terrible service. The package arrived late and the box was damaged :(',
+    "The battery isn't great, but the screen is AMAZING!!!",
+    'Not bad at all, honestly. Kinda slow at times though?? 👍',
+    'Dr. Smith arrived at 5 p.m. on Jan. 5th. He said the results were "very good".',
+    'Contact us at help@example.com or visit https://example.com/faq (open 9:30-17:00).',
+    'Prices rose 3.5% to $1,250.99 in 2024 — the third rise since March.',
+    "We've been running, jumping and swimming; relational generalizations aren't easy.",
+    'Der Hund ist nicht in dem Haus, aber die Katze schläft auf dem Sofa.',
+    "Le service était très mauvais et je ne suis pas content de l'hôtel.",
+    'El producto llegó rápido y funciona muy bien, ¡estoy feliz!',
+    'Il prodotto è arrivato in ritardo ma la qualità è buona.',
+    'O produto chegou rápido e é muito bom, recomendo.',
+    'Het product is goed maar de levering was traag en ik ben niet blij.',
+    'Det är en bra produkt och jag är nöjd med den.',
+    'Jeg er ikke fornøyd med pakken, den kom for sent.',
+    'Tämä tuote on hyvä ja olen tyytyväinen siihen.',
+    'Это очень хороший продукт, и я доволен покупкой.',
+    'Це дуже хороший продукт, і я задоволений покупкою.',
+    '我们今天去北京大学参观了图书馆。这个产品非常好！',
+    '東京で新しいレストランを見つけました。とても美味しかったです。',
+    '이 제품은 정말 좋습니다. 배송도 빨랐어요.',
+    'هذا المنتج جيد جدا وأنا سعيد به',
+    'यह उत्पाद बहुत अच्छा है।',
+    'Το προϊόν είναι πολύ καλό.',
+    'המוצר הזה מצוין.',
+    'สินค้านี้ดีมากและจัดส่งเร็ว',
+    'THE CONSTRUCTOR WAS GREAT but the __proto__ field was broken',
+    'the constructor called',
+    '',
+    '   ',
+    '12345 67.8 1,000',
+    "It's a can't-miss deal: don’t wait! ❤️ ❤ :) :-( <3",
+    'Ünïcödé ŞTRÁNGE Ǆungla İstanbul ΣΟΦΟΣ ﬁnance',
+];
+/** The texts the desktop splits into words natively (not Chinese, Japanese or Thai: src-tauri text::tokenize::page_only). */
+const SPACED = TEXTS.filter((t) => !/[\u3040-\u30ff\u3400-\u9fff\u0e00-\u0eff]/u.test(t));
+const CORPUS = [
+    'fast delivery and great price',
+    'the delivery was late and the box was damaged',
+    'great price, great quality, fast delivery',
+    'refund requested because the item was damaged',
+    'customer support never answered my refund request',
+    'great quality and fast shipping',
+    'the item was damaged in shipping',
+    'support answered quickly and the refund arrived',
+    'price is fair and quality is great',
+    'late delivery, damaged box, no refund',
+];
+const CORPUS_LABELS = ['good', 'bad', 'good', 'bad', 'bad', 'good', 'bad', 'good', 'good', 'bad'];
+const CORPUS_WORDS = CORPUS.map((t) => t.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2 && !['the', 'and', 'was', 'for'].includes(w)));
+
+// Pictures for lib/vision (docs/native-port/17 step A5), from their own generator so the data above stay as they are.
+let pixelSeed = 77;
+const pixel = () => ((pixelSeed = (pixelSeed * 1103515245 + 12345) % 2147483648) / 2147483648);
+/** A grey picture: a slope, a bright square, noise, and some salt and pepper. */
+const grayPicture = (width, height) => ({
+    width,
+    height,
+    channels: 1,
+    data: Array.from({ length: width * height }, (_, i) => {
+        const x = i % width;
+        const y = Math.floor(i / width);
+        const r = pixel();
+        if (r < 0.03) return 0;
+        if (r > 0.97) return 255;
+        const square = x > width / 3 && x < (2 * width) / 3 && y > height / 3 && y < (2 * height) / 3 ? 90 : 0;
+        return Math.min(255, Math.round(40 + (120 * x) / width + square + 30 * pixel()));
+    }),
+});
+/** A colour picture: three different planes and a varying alpha. */
+const colourPicture = (width, height) => ({
+    width,
+    height,
+    channels: 4,
+    data: Array.from({ length: width * height * 4 }, (_, i) => {
+        const p = Math.floor(i / 4);
+        const x = p % width;
+        const y = Math.floor(p / width);
+        switch (i % 4) {
+            case 0: return Math.round(255 * pixel());
+            case 1: return Math.round((255 * x) / width);
+            case 2: return (x - width / 2) ** 2 + (y - height / 2) ** 2 < 20 ? 230 : 20 + Math.round(40 * pixel());
+            default: return 128 + Math.round(127 * pixel());
+        }
+    }),
+});
+const GRAY = grayPicture(23, 17);
+const WIDE = grayPicture(40, 24);
+const COLOUR = colourPicture(19, 13);
+const TINY = grayPicture(3, 2);
+const ONE = colourPicture(1, 1);
+const FLAT = { width: 6, height: 4, channels: 1, data: new Array(24).fill(77) };
+const PICTURE_STEPS = [
+    [[GRAY, COLOUR, TINY, ONE], [{ op: 'gaussian_blur', size: 5, sigma: 0 }, { op: 'gaussian_blur', size: 3, sigma: 0 }, { op: 'gaussian_blur', size: 9, sigma: 0 }, { op: 'gaussian_blur', size: 7, sigma: 1.3 }, { op: 'gaussian_blur', size: 1, sigma: 0 }]],
+    [[GRAY, COLOUR, TINY], [{ op: 'box_blur', size: 3 }, { op: 'box_blur', size: 5 }]],
+    [[GRAY, COLOUR, TINY, WIDE], [{ op: 'median_blur', size: 3 }, { op: 'median_blur', size: 5 }, { op: 'median_blur', size: 7 }]],
+    [[GRAY, COLOUR], [{ op: 'unsharp', size: 5, sigma: 1.5, amount: 1 }, { op: 'unsharp', size: 3, sigma: 0.8, amount: 2.5 }]],
+    [[GRAY, COLOUR, TINY], [{ op: 'bilateral', diameter: 9, sigmaColor: 75, sigmaSpace: 75 }, { op: 'bilateral', diameter: 5, sigmaColor: 20, sigmaSpace: 3 }]],
+    [[GRAY, COLOUR], [{ op: 'sobel', direction: 'magnitude', size: 3, gain: 0.25 }, { op: 'sobel', direction: 'x', size: 5, gain: 0.05 }, { op: 'sobel', direction: 'y', size: 3, gain: 1 }, { op: 'scharr', direction: 'magnitude', gain: 0.0625 }, { op: 'scharr', direction: 'y', gain: 0.1 }, { op: 'laplacian', gain: 1 }, { op: 'laplacian', gain: 0.35 }]],
+    [[GRAY, WIDE, COLOUR, TINY], [{ op: 'canny', low: 50, high: 150, l2: false, auto: false }, { op: 'canny', low: 20, high: 60, l2: true, auto: false }, { op: 'canny', low: 0, high: 0, l2: false, auto: true }, { op: 'canny', low: 150, high: 50, l2: false, auto: false }]],
+    [[GRAY, COLOUR, FLAT], [{ op: 'threshold', mode: 'otsu', value: 0 }, { op: 'threshold', mode: 'otsu_inv', value: 0 }, { op: 'threshold', mode: 'binary', value: 100 }, { op: 'threshold', mode: 'binary_inv', value: 128.7 }]],
+    [[GRAY, WIDE], [{ op: 'adaptive_threshold', method: 'mean', blockSize: 11, c: 2, invert: false }, { op: 'adaptive_threshold', method: 'gaussian', blockSize: 11, c: -3, invert: true }, { op: 'adaptive_threshold', method: 'gaussian', blockSize: 5, c: 2.5, invert: false }]],
+    [[GRAY, WIDE], [
+        { op: 'morphology', kind: 'open', shape: 'ellipse', size: 3, iterations: 1 },
+        { op: 'morphology', kind: 'close', shape: 'rect', size: 5, iterations: 2 },
+        { op: 'morphology', kind: 'gradient', shape: 'cross', size: 3, iterations: 1 },
+        { op: 'morphology', kind: 'tophat', shape: 'ellipse', size: 5, iterations: 1 },
+        { op: 'morphology', kind: 'blackhat', shape: 'rect', size: 3, iterations: 1 },
+        { op: 'morphology', kind: 'erode', shape: 'ellipse', size: 7, iterations: 1 },
+        { op: 'morphology', kind: 'dilate', shape: 'cross', size: 5, iterations: 3 },
+    ]],
+    [[GRAY, COLOUR, FLAT], [{ op: 'equalize' }]],
+    [[WIDE, GRAY, TINY], [{ op: 'clahe', clipLimit: 2, tiles: 8 }, { op: 'clahe', clipLimit: 4, tiles: 3 }, { op: 'clahe', clipLimit: 1, tiles: 1 }]],
+    [[GRAY], [{ op: 'gaussian_blur', size: 4, sigma: 0 }, { op: 'morphology', kind: 'open', shape: 'rect', size: 3, iterations: 0 }, { op: 'sobel', direction: 'x', size: 7, gain: 1 }]],
+];
+
 export const CASES = [
     // ---- special functions
     ...[0.1, 0.5, 1, 2.5, 7, 30.3, 171.5].map((x) => ['stats/special', 'lgamma', x]),
@@ -394,6 +514,46 @@ export const CASES = [
     ['stats/whatif', 'tornado', { $fn: 'profit' }, { units: 100, price: 9, cost: 5, fixed: 200 }],
     ['stats/whatif', 'tornado', { $fn: 'profit' }, { units: 100, price: 9, cost: 5, fixed: 200 }, 0.25],
     ['stats/whatif', 'breakEven', { $fn: 'cubic' }, { guess: 1 }],
+    // ---- lib/text
+    ...TEXTS.flatMap((t) => [
+        ['text/tokenize', 'words', t],
+        ['text/tokenize', 'sentences', t],
+        ['text/tokenize', 'cleanTokens', t],
+        ['text/tokenize', 'cleanTokens', t, { stopwords: 'en', stem: true, removeNumbers: true, minLength: 2 }],
+        ['text/language', 'detectLanguage', t],
+        ['text/sentiment', 'scoreSentiment', t],
+        ['text/keywords', 'rake', t],
+    ]),
+    ['text/tokenize', 'cleanTokens', TEXTS[8], { stopwords: 'de', lowercase: false, extraStopwords: ['HUND'] }],
+    ['text/tokenize', 'cleanTokens', TEXTS[17], { stopwords: 'ru' }],
+    ['text/tokenize', 'cleanTokens', TEXTS[19], { locale: 'zh' }],
+    ['text/tokenize', 'words', TEXTS[20], 'ja'],
+    ['text/tokenize', 'ngrams', ['a', 'b', 'c', 'd'], 2],
+    ['text/tokenize', 'ngrams', ['a', 'b', 'c'], 3],
+    ['text/tokenize', 'ngrams', ['a'], 2],
+    ...['caresses', 'ponies', 'ties', 'caress', 'cats', 'feed', 'agreed', 'plastered', 'motoring', 'sing', 'conflated', 'troubled', 'sized', 'hopping', 'tanned', 'falling', 'hissing', 'fizzed', 'failing', 'filing', 'happy', 'sky', 'relational', 'conditional', 'rational', 'valenci', 'hesitanci', 'digitizer', 'conformabli', 'radicalli', 'differentli', 'vileli', 'analogousli', 'vietnamization', 'predication', 'operator', 'feudalism', 'decisiveness', 'hopefulness', 'callousness', 'formaliti', 'sensitiviti', 'sensibiliti', 'triplicate', 'formative', 'formalize', 'electriciti', 'electrical', 'hopeful', 'goodness', 'revival', 'allowance', 'inference', 'airliner', 'gyroscopic', 'adjustable', 'defensible', 'irritant', 'replacement', 'adjustment', 'dependent', 'adoption', 'homologou', 'communism', 'activate', 'angulariti', 'homologous', 'effective', 'bowdlerize', 'probate', 'rate', 'cease', 'controll', 'roll', 'generously', 'Running', 'by', 'a', 'naïve', 'x-ray', 'archaeology', 'analogies'].map((w) => ['text/porter', 'porterStem', w]),
+    ['text/keywords', 'rake', CORPUS.join('.\n')],
+    ['text/keywords', 'rake', TEXTS[0] + ' ' + TEXTS[2], { maxWords: 2, minLength: 3 }],
+    ['text/keywords', 'rake', TEXTS[8], { language: 'de' }],
+    ['text/keywords', 'topNgrams', CORPUS, 2],
+    ['text/keywords', 'topNgrams', CORPUS, 1, { language: 'en', limit: 5 }],
+    ['text/keywords', 'topNgrams', CORPUS, 3, { minCount: 2 }],
+    ['text/keywords', 'topNgrams', SPACED, 2, { limit: 10 }],
+    ['text/keywords', 'chiSquareTerms', CORPUS, CORPUS_LABELS],
+    ['text/keywords', 'chiSquareTerms', CORPUS, CORPUS_LABELS, { language: 'en', minDocuments: 1, limit: 8 }],
+    ['text/similarity', 'tfidfVectors', CORPUS],
+    ['text/similarity', 'tfidfVectors', SPACED.slice(0, 12), { language: 'en' }],
+    ['text/similarity', 'similarity', CORPUS, 0.3],
+    ['text/similarity', 'similarity', [...CORPUS, CORPUS[0], '', CORPUS[2] + ' again'], 0.8, { language: 'en' }],
+    ['text/similarity', 'similarity', SPACED, 0.5],
+    ['text/topics', 'fitLda', CORPUS_WORDS, { topics: 3, iterations: 50, seed: 7 }],
+    ['text/topics', 'fitLda', CORPUS_WORDS, { topics: 2, minCount: 2 }],
+    ['text/topics', 'fitLda', [...CORPUS_WORDS, []], { topics: 4, alpha: 0.5, beta: 0.1, iterations: 30, seed: 0 }],
+    ['text/topics', '$ldaTopWords', CORPUS_WORDS, { topics: 3, iterations: 40, seed: 3 }, 5],
+    ['text/topics', '$ldaInfer', CORPUS_WORDS, { topics: 3, iterations: 40, seed: 3 }, ['refund', 'damaged', 'box', 'unknownword'], { iterations: 20, seed: 9 }],
+    ['text/topics', '$ldaInfer', CORPUS_WORDS, { topics: 3, iterations: 40, seed: 3 }, ['nothing'], {}],
+    // lib/vision: each ported operation of applyStep on grey, colour, tiny and flat pictures (the pixels as a list).
+    ...PICTURE_STEPS.flatMap(([pictures, steps]) => pictures.flatMap((picture) => steps.map((step) => ['vision/pipeline', '$applyStep', picture, step]))),
 ];
 
 export const DATA = { A, B, TIES, POSITIVE, SKEWED, NORMALS, XS, YS, SERIES };

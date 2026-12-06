@@ -20,6 +20,7 @@ import { Callout, CenterMessage, Dot, FieldLabel, HubButton, HubScreen, HubTopBa
 import { formatCompact, formatRelativeTime } from "../ui/format";
 import { ENGINE_ORDER, engineMeta } from "./engineMeta";
 import { WritePolicyDialog, type WriteLogRow } from "./WritePolicyDialog";
+import { useElementWidth } from "../../shell/PriorityBar";
 import { CloudStorageConnections } from "./CloudStorageConnections";
 import { CloudDriveAccounts } from "./CloudDriveAccounts";
 import type { DriveProviderId } from "@/lib/cloudDrive/types";
@@ -34,6 +35,14 @@ const SQL_ENGINES = new Set<DatabaseEngine>(["postgres", "mysql", "mssql", "reds
 const SHEET_CLASS =
   "absolute bottom-6 right-6 top-[68px] z-20 flex flex-col overflow-hidden rounded-2xl border border-primary/35 bg-popover text-popover-foreground shadow-[0_30px_80px_hsl(0_0%_0%/0.55),0_0_0_1px_hsl(0_0%_0%/0.2)]";
 const SHEET_STYLE = { backgroundImage: "linear-gradient(180deg, hsl(var(--primary) / 0.08), transparent 40%)" };
+// A sheet sits beside the list when the list keeps room to be read (CONTENT_MIN, besides its left padding); otherwise it opens over
+// the list, which keeps its whole width underneath, rather than squeezing it to a word a line.
+const NEW_SHEET_WIDTH = 372;
+const BROWSE_SHEET_MAX = 820;
+const SHEET_INSET = 24;
+const SHEET_GAP = 32;
+const CONTENT_MIN = 520;
+const CONTENT_LEFT = 44;
 
 export interface ConnectionsScreenProps {
   connections: DatabaseConnectionPublic[];
@@ -122,6 +131,9 @@ export function ConnectionsScreen(props: ConnectionsScreenProps) {
 
   const browsing = connections.find((c) => c.id === browsingId) ?? null;
   const sheetOpen = newConnectionOpen || !!browsing;
+  const [areaRef, areaWidth] = useElementWidth<HTMLDivElement>();
+  const sheetWidth = newConnectionOpen ? NEW_SHEET_WIDTH : browsing ? Math.min(BROWSE_SHEET_MAX, areaWidth - 2 * SHEET_INSET) : 0;
+  const sheetDocked = sheetOpen && areaWidth > 0 && areaWidth - sheetWidth - SHEET_INSET - SHEET_GAP - CONTENT_LEFT >= CONTENT_MIN;
   const formMeta = engineMeta(form.engine);
 
   return (
@@ -144,9 +156,10 @@ export function ConnectionsScreen(props: ConnectionsScreenProps) {
         </HubButton>
       </HubTopBar>
 
-      <div className="relative min-h-0 flex-1">
+      <div ref={areaRef} className="relative min-h-0 flex-1">
         <div
-          className={cn("h-full overflow-y-auto pb-[26px] pl-11 pt-8 transition-[padding]", sheetOpen ? "pr-[calc(min(820px,100%-48px)+32px)] xl:pr-[444px]" : "pr-11", browsing && "xl:pr-[860px]")}
+          className="h-full overflow-y-auto pb-[26px] pl-11 pr-11 pt-8 transition-[padding]"
+          style={sheetDocked ? { paddingRight: sheetWidth + SHEET_INSET + SHEET_GAP } : undefined}
         >
           <div className="flex flex-wrap items-baseline gap-3.5">
             <span className="font-display text-[26px] font-bold tracking-[-0.01em]">Connections</span>
@@ -270,7 +283,7 @@ export function ConnectionsScreen(props: ConnectionsScreenProps) {
 
         {/* ── New connection sheet ── */}
         {newConnectionOpen && (
-          <div className={cn(SHEET_CLASS, "w-[372px] gap-[13px] px-[26px] py-6")} style={SHEET_STYLE}>
+          <div className={cn(SHEET_CLASS, "w-[min(372px,calc(100%-48px))] gap-[13px] px-[26px] py-6")} style={SHEET_STYLE}>
             <div className="flex items-center gap-[11px]">
               <TypeBadge label={formMeta.short} size={36} />
               <span className="flex min-w-0 flex-col">

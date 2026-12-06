@@ -59,6 +59,7 @@ export function useElementWidth<T extends HTMLElement>(): [(node: T | null) => v
     observer.current = null;
     if (!node) return;
     setWidth(node.getBoundingClientRect().width);
+    if (typeof ResizeObserver === "undefined") return; // a test without layout: the width stays as first read
     observer.current = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
     observer.current.observe(node);
   }, []);
