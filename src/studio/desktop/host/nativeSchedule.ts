@@ -44,7 +44,7 @@ export async function adoptNativeRuns(root: string, projectId: string): Promise<
     return adopted;
 }
 
-/** Takes over what the native clock saw and ran for file-arrival triggers (docs/native-port/19 T1): the files it saw are seen, its last run is the trigger's
+/** Takes over what the native clock saw and ran for file-arrival triggers (docs/mvs/decisions.md D-30): the files it saw are seen, its last run is the trigger's
  *  last, so a file that arrived while no Studio module was open is not run again. What Rust kept is cleared once it is taken, or if it was for another setting. */
 export async function adoptNativeFiles(root: string, projectId: string): Promise<number> {
     const states = await invoke<Record<string, FileState>>('pipelines_native_files', { root });

@@ -13,6 +13,8 @@ import type { BuilderNodeData, Connection, TrainingSettings } from "@/components
 import type { ModelArtifactFile } from "@/lib/ml/modelArtifact";
 import { designProblems } from "./browserRun";
 import { canonicalJson, sha256 } from "./hash";
+import { pytorchOnlyOps } from "./ir/core";
+import { PYTORCH_ONLY_SENTENCE } from "./ir/layerSupport";
 import { irSchema, runConfigSchema, runSchema, type Ir, type Project, type Run } from "./schema";
 import { SafetensorsError, readSafetensors } from "./weights/safetensors";
 import { artifactFromWeights, type ArtifactFromWeightsInput } from "./weights/tfModel";
@@ -208,7 +210,7 @@ async function samplesOf(files: ProjectFiles, run: Run, runPath: string): Promis
   return { shape: value.shape as number[], inputs: value.inputs, outputs: value.outputs };
 }
 
-export type ModelOutcome = { ok: true; artifact: ModelArtifactFile } | { ok: false; note: string };
+export type ModelOutcome = { ok: true; artifact: ModelArtifactFile } | { ok: false; note: string; /** The design has a layer with no TF.js twin: only the run's ONNX file can be deployed. */ onnxOnly?: true };
 
 /** The tools that build a saved model (TensorFlow.js is large, so it is only loaded when a model is). */
 export type ModelTools = Pick<ArtifactFromWeightsInput, "tf" | "serialize">;
@@ -367,6 +369,12 @@ export async function readFinishedRun(input: ReadRunInput): Promise<{ imported: 
     tensors = readSafetensors(weights.bytes).tensors;
   } catch (error) {
     return { imported, model: { ok: false, note: error instanceof SafetensorsError ? `${run.artifacts.weights!.path} is not a valid weights file: ${error.message}` : String(error) } };
+  }
+  // A design with a layer the browser has no TF.js layer for cannot come back as a TF.js model: the run's own ONNX file is what Deployment offers (plan 19 L, D4).
+  const onnxOnly = pytorchOnlyOps(ir);
+  if (onnxOnly.length > 0) {
+    const kinds = [...new Set(ir.ops.filter((op) => op.pytorchOnly === true).map((op) => op.kind))];
+    return { imported, model: { ok: false, note: `${PYTORCH_ONLY_SENTENCE} ${kinds.length === 1 ? `The browser has no layer for “${kinds[0]}”` : `The browser has no layer for ${kinds.length} of its layer kinds (${kinds.join(", ")})`}, so there is no TF.js model of it${imported.onnxPath ? "" : ", and the run wrote no ONNX file (the onnx package is not in the Python it ran on), so there is nothing to deploy: install onnx there and train again"}`, onnxOnly: true } };
   }
   try {
     const tools = await input.tools();

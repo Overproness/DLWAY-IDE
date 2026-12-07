@@ -5,6 +5,9 @@
 
 import { isClassicalGraph } from "../classicalCodeGenerator";
 import { isHubGraph } from "../hubGraph";
+import { lowerGraph, type Lowered } from "@/lib/portable/ir/fromBuilderGraph";
+import { isPyTorchOnlyLayerType } from "@/lib/portable/ir/layerSupport";
+import { trainsOnPyTorch } from "@/lib/portable/engine";
 import { getLayerDef } from "../layerRegistry";
 import { layerNames } from "../nodeMeta";
 import { collectOutputHeads, computeLabelValues, topoSort } from "../tfCodeGenerator";
@@ -27,12 +30,13 @@ export interface InferOptions {
 }
 
 /** What the bound dataset tells the engine, worked out with the code generator's own helpers so it describes the code that will run. */
-export function shapeContextFor(dataset: SharedDataset | null | undefined, nodes: BuilderNodeData[]): ShapeContext {
-  if (!dataset) return {};
+export function shapeContextFor(dataset: SharedDataset | null | undefined, nodes: BuilderNodeData[], pytorch: boolean = trainsOnPyTorch()): ShapeContext {
+  if (!dataset) return pytorch ? { pytorch } : {};
   const image = isImageManifest(dataset);
   const heads = collectOutputHeads(nodes);
   const head = heads.length === 1 && dataset.headers.includes(heads[0].targetColumn) ? heads[0] : null;
   return {
+    ...(pytorch ? { pytorch } : null),
     datasetName: dataset.name,
     fedFeatures: image ? null : fedFeatureColumns(dataset, nodes).length || null,
     imageShape: image ? (dataset.modelMeta?.imageShape ?? null) : null,
@@ -107,6 +111,8 @@ export function inferGraphShapes(graph: ModelGraph, ctx: ShapeContext = {}, opti
   for (const list of incomingOf.values()) list.sort((a, b) => a.toPort - b.toPort);
 
   const shapes = new Map<string, NodeShapes>();
+  // The layers with no TF.js layer are built by PyTorch when Train runs there; their shapes are the portable format's own, read from compiling the graph once.
+  let compiled: Lowered | null = null;
   const issues: ShapeIssue[] = [];
   const drafts: { issue: ShapeIssue; candidates: ({ fix: GraphFix } | { spec: FixSpec })[]; node: BuilderNodeData; incoming: Connection[] }[] = [];
 
@@ -145,15 +151,31 @@ export function inferGraphShapes(graph: ModelGraph, ctx: ShapeContext = {}, opti
       unknown("upstream");
       continue;
     }
+    const builtByPyTorch = ctx.pytorch === true && isPyTorchOnlyLayerType(node.type);
     if (sourceShapes.some((s) => s === null)) {
       // An earlier layer is wrong or unknown: this one waits for it, without a mark of its own. A layer the browser leaves out is still said so.
-      if (SKIPPED_TYPES.has(node.type)) {
+      if (SKIPPED_TYPES.has(node.type) && !builtByPyTorch) {
         const result = RULES[node.type]({ node, name: nameOf(node.id), inputs: [], ctx, sources: [] });
         for (const draft of result.issues ?? []) record(node, incoming, draft);
         shapes.set(node.id, { inputs: sourceShapes, output: null, params: 0, trainable: 0, build: "skipped", unknown: "unchecked" });
       } else {
         unknown("upstream");
       }
+      continue;
+    }
+    if (builtByPyTorch) {
+      compiled ??= lowerGraph(graph);
+      const dims = compiled.nodeShapes.get(node.id);
+      const blockers = compiled.diagnostics.filter((d) => d.severity === "blocker" && d.nodeId === node.id);
+      for (const diagnostic of blockers) record(node, incoming, { code: "E5", severity: "error", port: incoming.length > 0 ? 0 : null, fails: true, message: diagnostic.message, fixes: [] });
+      // Compiling stopped before this layer for a reason that is not its own: it waits, as a layer after a wrong one does.
+      if (!dims && blockers.length === 0) {
+        unknown("upstream");
+        continue;
+      }
+      const opIds = new Set(compiled.opsOfNode.get(node.id) ?? []);
+      const params = compiled.parameters.filter((p) => opIds.has(p.name.split(".")[0])).reduce((sum, p) => sum + p.shape.reduce((a, b) => a * b, 1), 0);
+      shapes.set(node.id, { inputs: sourceShapes, output: dims ? [...dims] : null, params, trainable: params, build: "built", ...(dims ? null : { unknown: "error" as const }) });
       continue;
     }
     const result: RuleResult = RULES[node.type]({ node, name: nameOf(node.id), inputs: sourceShapes as Shape[], ctx, sources: incoming.map((c) => nameOf(c.fromNode)) });

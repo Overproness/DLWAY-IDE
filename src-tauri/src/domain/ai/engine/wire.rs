@@ -1,4 +1,4 @@
-//! The wire formats the agent's tool loop speaks (docs/native-port/19 part C).
+//! The wire formats the agent's tool loop speaks (docs/mvs/decisions.md D-31).
 //!
 //! The loop (`tool_loop.rs`) is the same for every model: send the conversation and the tools, stream the answer, run what
 //! the model called, give the results back. What differs is how each provider writes that down, and that is all in this

@@ -60,7 +60,7 @@ function freeName(used: readonly string[], base: string): string {
 }
 
 /** The rows with their own order as a number, `_rn`, counted from 1. */
-const numbered = (fromSql: string): string => `SELECT *, row_number() OVER () AS _rn FROM (${fromSql})`;
+export const numbered = (fromSql: string): string => `SELECT *, row_number() OVER () AS _rn FROM (${fromSql})`;
 
 /** A column as a number the way `toNumber` reads a decimal or whole-number column: an infinity or NaN is empty. Null for a column of another kind. */
 export function numeric(column: string, kind: SqlColumn | null | undefined): string | null {
@@ -246,7 +246,7 @@ const foldMergeColumns: Folder = async (step, fromSql, engine) => {
 };
 
 /** True when none of these text columns holds a character outside ASCII (case-insensitive matching differs from JavaScript's only beyond it). */
-async function onlyAscii(engine: EngineHandle, fromSql: string, columns: readonly string[]): Promise<boolean> {
+export async function onlyAscii(engine: EngineHandle, fromSql: string, columns: readonly string[]): Promise<boolean> {
   if (columns.length === 0) return true;
   const outside = quoteLiteral(String.raw`[^\x{0}-\x{7f}]`);
   const any = columns.map((c) => `regexp_matches(${quoteIdent(c)}, ${outside})`).join(" OR ");
@@ -285,7 +285,7 @@ const foldFindReplace: Folder = async (step, fromSql, engine) => {
 // ---- numbers ----------------------------------------------------------------------------------------------------------------------------
 
 /** The number columns a tool works on: the chosen ones, or every number column. Null when a chosen column is not a number column (text that reads as numbers is read differently in memory). */
-function numberTargets(d: Described, chosen: string[]): string[] | null {
+export function numberTargets(d: Described, chosen: string[]): string[] | null {
   const present = chosen.filter((n) => d.names.includes(n));
   if (present.some((n) => numeric(n, d.kinds[n]) === null)) return null;
   return d.names.filter((n) => (chosen.length > 0 ? present.includes(n) : numeric(n, d.kinds[n]) !== null));

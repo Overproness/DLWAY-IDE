@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parity of pandas for PrepFlow / Transform steps (docs/native-port/19 part S): the Data Hub's generated pandas code and PrepFlow's Python runtime
+"""Parity of pandas for PrepFlow / Transform steps (docs/mvs/decisions.md D-28): the Data Hub's generated pandas code and PrepFlow's Python runtime
 run on the fixture table, and their rows are held to the JavaScript step's (the `expected` of scripts/parity/prep-sql.mjs, which writes the file this reads).
 
     python scripts/parity/prep-pandas.py      (any Python with pandas and numpy; the project's environment, say)

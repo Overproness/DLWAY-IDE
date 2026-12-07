@@ -11,7 +11,7 @@
 // The output is a pure function of the IR (and the optional header details), so it is stable under regeneration and its hash can be kept in `dlway.json`.
 
 import type { Ir, IrOp } from "../schema";
-import { IrShapeError, imageAxes, inferIrShapes, isImageLayout } from "../ir/shapes";
+import { IrShapeError, featureAxis, imageAxes, inferIrShapes, isImageLayout } from "../ir/shapes";
 
 export class LowerError extends Error {
   constructor(
@@ -110,6 +110,11 @@ export function lowerToPyTorch(ir: Ir, options: LowerOptions = {}): string {
     "",
     ...(ir.ops.some((op) => op.kind === "batchnorm") ? BATCH_NORM_HELPER : []),
     ...(ir.ops.some((op) => op.kind === "lstm" || op.kind === "gru" || op.kind === "simple_rnn") ? RECURRENT_HELPER : []),
+    ...(ir.ops.some((op) => op.kind === "separableconv2d") ? SEPARABLE_HELPER : []),
+    ...(ir.ops.some((op) => op.kind === "rmsnorm") ? RMS_NORM_HELPER : []),
+    ...(ir.ops.some((op) => op.kind === "attention" || op.kind === "crossattention") ? ATTENTION_HELPER : []),
+    ...(ir.ops.some((op) => op.kind === "positionalencoding") ? POSITIONAL_HELPER : []),
+    ...(ir.ops.some((op) => op.kind === "feedforward") ? FEED_FORWARD_HELPER : []),
     "class Model(nn.Module):",
     "    def __init__(self):",
     "        super().__init__()",
@@ -118,9 +123,10 @@ export function lowerToPyTorch(ir: Ir, options: LowerOptions = {}): string {
     "",
     "    def _init_weights(self):",
     "        for module in self.modules():",
-    "            if isinstance(module, (nn.Linear, nn.Conv2d)):",
+    // The text of a model without these layers stays what it always was (golden fixtures hash it).
+    `            if isinstance(module, (nn.Linear${ir.ops.some((op) => op.kind === "conv1d") ? ", nn.Conv1d" : ""}, nn.Conv2d${ir.ops.some((op) => op.kind === "convtranspose2d") ? ", nn.ConvTranspose2d" : ""}${ir.ops.some((op) => op.kind === "convtranspose1d") ? ", nn.ConvTranspose1d" : ""}${ir.ops.some((op) => op.kind === "embedding") ? ", nn.Embedding" : ""})):`,
     "                nn.init.xavier_uniform_(module.weight)",
-    "                if module.bias is not None:",
+    ir.ops.some((op) => op.kind === "embedding") ? '                if getattr(module, "bias", None) is not None:' : "                if module.bias is not None:",
     "                    nn.init.zeros_(module.bias)",
     "",
     "    def forward(self, x):",
@@ -227,6 +233,95 @@ const RECURRENT_HELPER = [
   "",
 ];
 
+/** TensorFlow.js's SeparableConv2D: a depthwise convolution, then a 1×1 convolution that mixes the channels and holds the bias. */
+const SEPARABLE_HELPER = [
+  "class SeparableConv2d(nn.Module):",
+  "    def __init__(self, channels, filters, kernel_size, stride, padding, bias):",
+  "        super().__init__()",
+  "        self.depthwise = nn.Conv2d(channels, channels, kernel_size, stride, padding, groups=channels, bias=False)",
+  "        self.pointwise = nn.Conv2d(channels, filters, 1, bias=bias)",
+  "",
+  "    def forward(self, x):",
+  "        return self.pointwise(self.depthwise(x))",
+  "",
+  "",
+];
+
+/** RMS normalisation over the last axis: the input divided by its root mean square, times a learned scale. */
+const RMS_NORM_HELPER = [
+  "class RMSNorm(nn.Module):",
+  "    def __init__(self, features, eps):",
+  "        super().__init__()",
+  "        self.eps = eps",
+  "        self.weight = nn.Parameter(torch.ones(features))",
+  "",
+  "    def forward(self, x):",
+  "        return x * torch.rsqrt(x.pow(2).mean(dim=-1, keepdim=True) + self.eps) * self.weight",
+  "",
+  "",
+];
+
+/**
+ * Multi-head attention as the browser builds it (tfCodeGenerator's ATTENTION_HELPER): for every head a query, a key and a value projection, scores scaled by the
+ * square root of the head's size and softmaxed over the keys, dropout on the weights, the heads joined and projected. With a `memory` the keys and values are read
+ * from it instead of from the input (cross-attention).
+ */
+const ATTENTION_HELPER = [
+  "class Attention(nn.Module):",
+  "    def __init__(self, features, memory_features, heads, dim, dropout):",
+  "        super().__init__()",
+  "        self.size = dim // heads",
+  "        self.q = nn.ModuleList([nn.Linear(features, self.size) for _ in range(heads)])",
+  "        self.k = nn.ModuleList([nn.Linear(memory_features, self.size) for _ in range(heads)])",
+  "        self.v = nn.ModuleList([nn.Linear(memory_features, self.size) for _ in range(heads)])",
+  "        self.out = nn.Linear(dim, dim)",
+  "        self.drop = nn.Dropout(dropout)",
+  "",
+  "    def forward(self, x, memory=None):",
+  "        memory = x if memory is None else memory",
+  "        reads = []",
+  "        for q, k, v in zip(self.q, self.k, self.v):",
+  "            weights = torch.softmax(q(x) @ k(memory).transpose(1, 2) / self.size ** 0.5, dim=-1)",
+  "            reads.append(self.drop(weights) @ v(memory))",
+  "        return self.out(torch.cat(reads, dim=-1))",
+  "",
+  "",
+];
+
+/** Sinusoidal positions (the sines of the even features, the cosines of the odd ones) added to a [N, steps, features] sequence. Nothing is learned and nothing is saved. */
+const POSITIONAL_HELPER = [
+  "class PositionalEncoding(nn.Module):",
+  "    def __init__(self, max_len, features):",
+  "        super().__init__()",
+  "        position = torch.arange(max_len, dtype=torch.float32).unsqueeze(1)",
+  "        rates = 10000.0 ** (-torch.arange(0, features, 2, dtype=torch.float32) / features)",
+  "        table = torch.zeros(max_len, features)",
+  "        table[:, 0::2] = torch.sin(position * rates)",
+  "        table[:, 1::2] = torch.cos(position * rates[: features // 2])",
+  '        self.register_buffer("table", table, persistent=False)',
+  "",
+  "    def forward(self, x):",
+  "        return x + self.table[: x.shape[1]]",
+  "",
+  "",
+];
+
+/** Two Dense layers over the last axis with an activation and dropout between them. */
+const FEED_FORWARD_HELPER = [
+  "class FeedForward(nn.Module):",
+  "    def __init__(self, features, ff, d_model, activation, dropout):",
+  "        super().__init__()",
+  "        self.linear1 = nn.Linear(features, ff)",
+  "        self.activation = activation",
+  "        self.drop = nn.Dropout(dropout)",
+  "        self.linear2 = nn.Linear(ff, d_model)",
+  "",
+  "    def forward(self, x):",
+  "        return self.linear2(self.drop(self.activation(self.linear1(x))))",
+  "",
+  "",
+];
+
 interface Context {
   source: string;
   target: string;
@@ -283,6 +378,179 @@ function lowerOp(op: IrOp, c: Context): void {
     case "globalavgpool2d":
       c.out(`${c.source}.mean(dim=(2, 3))`, "global average pooling");
       return;
+    case "globalmaxpool2d":
+      c.out(`${c.source}.amax(dim=(2, 3))`, "global max pooling");
+      return;
+
+    case "depthwiseconv2d":
+    case "separableconv2d": {
+      const { pads } = op.params.padding;
+      const channels = c.inShape[imageAxes(c.layout).c];
+      const inline = none(pads) || symmetric(pads);
+      const padding = inline ? tuple([pads[0], pads[1]]) : "0";
+      const bias = op.params.bias ? "True" : "False";
+      c.add(
+        op.kind === "depthwiseconv2d"
+          ? `${attr} = nn.Conv2d(${channels}, ${channels}, kernel_size=${tuple(op.params.kernel)}, stride=${tuple(op.params.stride)}, padding=${padding}, groups=${channels}, bias=${bias})`
+          : `${attr} = SeparableConv2d(${channels}, ${op.params.filters}, kernel_size=${tuple(op.params.kernel)}, stride=${tuple(op.params.stride)}, padding=${padding}, bias=${bias})`,
+      );
+      c.out(`${attr}(${inline ? c.source : padded(pads)})`, inline ? undefined : "uneven padding, written out");
+      return;
+    }
+
+    case "convtranspose2d": {
+      const { h, w, c: channelAxis } = imageAxes(c.layout);
+      const [top, left, bottom, right] = op.params.crop.pads;
+      const [extraH, extraW] = op.params.outputPadding;
+      c.add(
+        `${attr} = nn.ConvTranspose2d(${c.inShape[channelAxis]}, ${op.params.filters}, kernel_size=${tuple(op.params.kernel)}, stride=${tuple(op.params.stride)}, padding=0, output_padding=${tuple([extraH, extraW])}, bias=${op.params.bias ? "True" : "False"})`,
+      );
+      if (none(op.params.crop.pads)) {
+        c.out(`${attr}(${c.source})`);
+        return;
+      }
+      // TensorFlow.js crops its transposed convolution's full result unevenly ("same" with an even difference of kernel and stride keeps the odd cell at the end).
+      const fullH = (c.inShape[h] - 1) * op.params.stride[0] + op.params.kernel[0] + extraH;
+      const fullW = (c.inShape[w] - 1) * op.params.stride[1] + op.params.kernel[1] + extraW;
+      c.out(`${attr}(${c.source})[:, :, ${top}:${fullH - bottom}, ${left}:${fullW - right}]`, "cropped as TensorFlow.js crops it");
+      return;
+    }
+
+    case "embedding":
+      c.add(`${attr} = nn.Embedding(${op.params.vocab}, ${op.params.dim})`);
+      // The ids are read from a table of numbers, so they arrive as floats.
+      c.out(`${attr}(${c.source}.long())`, "token ids in, [N, steps, dim] out");
+      return;
+
+    // A sequence is [N, steps, channels] here, as in the IR; PyTorch's 1D layers want [N, channels, steps], so each moves the axes in and out.
+    case "conv1d": {
+      const [before, after] = op.params.padding.pads;
+      const inline = before === after;
+      c.add(
+        `${attr} = nn.Conv1d(${c.inShape[1]}, ${op.params.filters}, kernel_size=${op.params.kernel}, stride=${op.params.stride}, padding=${inline ? before : 0}, dilation=${op.params.dilation}, bias=${op.params.bias ? "True" : "False"})`,
+      );
+      c.out(`${attr}(${inline ? `${c.source}.transpose(1, 2)` : `F.pad(${c.source}.transpose(1, 2), (${before}, ${after}))`}).transpose(1, 2)`, inline ? undefined : "uneven padding, written out");
+      return;
+    }
+    case "maxpool1d":
+      c.out(`F.max_pool1d(${c.source}.transpose(1, 2), kernel_size=${op.params.kernel}, stride=${op.params.stride}).transpose(1, 2)`);
+      return;
+    case "avgpool1d":
+      c.out(`F.avg_pool1d(${c.source}.transpose(1, 2), kernel_size=${op.params.kernel}, stride=${op.params.stride}).transpose(1, 2)`);
+      return;
+    case "spatialdropout1d":
+      c.add(`${attr} = nn.Dropout1d(p=${py(op.params.rate)})`);
+      c.out(`${attr}(${c.source}.transpose(1, 2)).transpose(1, 2)`, "whole channels");
+      return;
+    case "alphadropout":
+      c.add(`${attr} = nn.AlphaDropout(p=${py(op.params.rate)})`);
+      c.out(`${attr}(${c.source})`);
+      return;
+
+    case "mish":
+      c.out(`F.mish(${c.source})`);
+      return;
+
+    case "groupnorm":
+    case "instancenorm": {
+      const channels = c.inShape[featureAxis(c.inShape, c.layout)];
+      const groups = op.kind === "groupnorm" ? op.params.groups : channels;
+      c.add(`${attr} = nn.GroupNorm(${groups}, ${channels}, eps=${py(op.params.epsilon)})`);
+      // A sequence is [N, steps, channels] here; GroupNorm wants the channels second.
+      // A vector gets one position to normalise over (the exporter's GroupNorm cannot take a tensor with no axis after the channels).
+      c.out(
+        c.rank === 2 ? `${attr}(${c.source}.transpose(1, 2)).transpose(1, 2)` : c.rank === 1 ? `${attr}(${c.source}.unsqueeze(-1)).squeeze(-1)` : `${attr}(${c.source})`,
+        op.kind === "instancenorm" ? "one group for each channel" : undefined,
+      );
+      return;
+    }
+
+    case "rmsnorm": {
+      const features = c.inShape[featureAxis(c.inShape, c.layout)];
+      c.add(`${attr} = RMSNorm(${features}, eps=${py(op.params.epsilon)})`);
+      c.out(c.rank === 3 && c.layout === "NHWC" ? `${attr}(${c.source}.permute(0, 2, 3, 1)).permute(0, 3, 1, 2)` : `${attr}(${c.source})`, c.rank === 3 ? "over the channels" : undefined);
+      return;
+    }
+
+    case "adaptiveavgpool2d": {
+      const { h, w } = imageAxes(c.layout);
+      const [oh, ow] = op.params.output;
+      if (c.inShape[h] % oh === 0 && c.inShape[w] % ow === 0) {
+        c.add(`${attr} = nn.AdaptiveAvgPool2d(${tuple(op.params.output)})`);
+        c.out(`${attr}(${c.source})`);
+        return;
+      }
+      // The exporter cannot write PyTorch's adaptive pooling when the output does not divide the input, so each bin (rows floor(i·H/oh) to ceil((i+1)·H/oh), likewise the columns) is averaged by itself.
+      const bounds = (size: number, bins: number, i: number) => [Math.floor((i * size) / bins), Math.ceil(((i + 1) * size) / bins)];
+      const rows = Array.from({ length: oh }, (_, i) => {
+        const [y0, y1] = bounds(c.inShape[h], oh, i);
+        const cells = Array.from({ length: ow }, (_, j) => {
+          const [x0, x1] = bounds(c.inShape[w], ow, j);
+          return `${c.source}[:, :, ${y0}:${y1}, ${x0}:${x1}].mean(dim=(2, 3))`;
+        });
+        return `torch.stack([${cells.join(", ")}], dim=-1)`;
+      });
+      c.out(`torch.stack([${rows.join(", ")}], dim=-2)`, "adaptive average pooling, bin by bin");
+      return;
+    }
+
+    case "permute":
+      c.out(`${c.source}.permute(0, ${op.params.dims.join(", ")})`, "axes counted from the first after the batch");
+      return;
+
+    case "repeatvector":
+      c.out(`${c.source}.unsqueeze(1).repeat(1, ${op.params.n}, 1)`);
+      return;
+
+    case "timedense":
+      c.add(`${attr} = nn.Linear(${c.inShape[1]}, ${op.params.units}, bias=${op.params.bias ? "True" : "False"})`);
+      c.out(`${attr}(${c.source})`, "the same Dense layer at every step");
+      return;
+
+    case "convtranspose1d": {
+      const [before, after] = op.params.crop.pads;
+      c.add(
+        `${attr} = nn.ConvTranspose1d(${c.inShape[1]}, ${op.params.filters}, kernel_size=${op.params.kernel}, stride=${op.params.stride}, padding=0, output_padding=${op.params.outputPadding}, bias=${op.params.bias ? "True" : "False"})`,
+      );
+      const full = (c.inShape[0] - 1) * op.params.stride + op.params.kernel + op.params.outputPadding;
+      const cut = before === 0 && after === 0 ? "" : `[:, :, ${before}:${full - after}]`;
+      c.out(`${attr}(${c.source}.transpose(1, 2))${cut}.transpose(1, 2)`, cut ? "cropped as Keras crops its transposed convolution" : undefined);
+      return;
+    }
+
+    case "attention":
+      c.add(`${attr} = Attention(${c.inShape[1]}, ${c.inShape[1]}, ${op.params.heads}, ${op.params.dim}, ${py(op.params.dropout)})`);
+      c.out(`${attr}(${c.source})`);
+      return;
+    case "crossattention":
+      c.add(`${attr} = Attention(${c.inShape[1]}, ${c.shapes.get(op.inputs[1])![1]}, ${op.params.heads}, ${op.params.dim}, 0.0)`);
+      c.out(`${attr}(${op.inputs.map(c.name).join(", ")})`, "queries from the first input, keys and values from the second");
+      return;
+
+    case "positionalencoding":
+      c.add(`${attr} = PositionalEncoding(${op.params.maxLen}, ${c.inShape[1]})`);
+      c.out(`${attr}(${c.source})`);
+      return;
+
+    case "transformerencoder":
+      c.add(
+        `${attr} = nn.TransformerEncoder(nn.TransformerEncoderLayer(d_model=${op.params.dModel}, nhead=${op.params.heads}, dim_feedforward=${op.params.ff}, dropout=${py(op.params.dropout)}, batch_first=True), num_layers=${op.params.layers}, enable_nested_tensor=False)`,
+      );
+      c.out(`${attr}(${c.source})`);
+      return;
+    case "transformerdecoder":
+      c.add(
+        `${attr} = nn.TransformerDecoder(nn.TransformerDecoderLayer(d_model=${op.params.dModel}, nhead=${op.params.heads}, dim_feedforward=${op.params.ff}, dropout=${py(op.params.dropout)}, batch_first=True), num_layers=${op.params.layers})`,
+      );
+      c.out(`${attr}(${op.inputs.map(c.name).join(", ")})`, "the first input is decoded against the second");
+      return;
+
+    case "feedforward": {
+      const activations = { relu: "nn.ReLU()", gelu: "nn.GELU()", silu: "nn.SiLU()", sigmoid: "nn.Sigmoid()", tanh: "nn.Tanh()", mish: "nn.Mish()", none: "nn.Identity()" };
+      c.add(`${attr} = FeedForward(${c.inShape[c.inShape.length - 1]}, ${op.params.ff}, ${op.params.dModel}, ${activations[op.params.activation]}, ${py(op.params.dropout)})`);
+      c.out(`${attr}(${c.source})`);
+      return;
+    }
 
     case "reshape":
       c.out(`${c.source}.reshape(${c.source}.shape[0], ${op.params.shape.join(", ")})`);
@@ -350,6 +618,15 @@ function lowerOp(op: IrOp, c: Context): void {
 
     case "add":
       c.out(op.inputs.map(c.name).join(" + "));
+      return;
+    case "multiply":
+      c.out(op.inputs.map(c.name).join(" * "));
+      return;
+    case "average":
+      c.out(`(${op.inputs.map(c.name).join(" + ")}) / ${op.inputs.length}`);
+      return;
+    case "subtract":
+      c.out(`${c.name(op.inputs[0])} - ${c.name(op.inputs[1])}`);
       return;
     case "concat":
       c.out(`torch.cat([${op.inputs.map(c.name).join(", ")}], dim=${torchDim(op.params.axis < 0 ? c.inShape.length + op.params.axis : op.params.axis, c.rank, c.layout)})`);

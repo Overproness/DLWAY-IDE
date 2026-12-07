@@ -87,4 +87,6 @@ export interface ShapeContext {
   head?: { targetColumn: string; taskType: "classification" | "binary" | "regression"; classes: number } | null;
   /** The dataset's name, for messages. */
   datasetName?: string;
+  /** Train runs on PyTorch (the desktop app's choice): the layers the browser has no TF.js layer for are built, and checked by the portable format's own shape rules. */
+  pytorch?: boolean;
 }

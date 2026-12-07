@@ -92,7 +92,7 @@ export async function trainHere(request: TrainRequest): Promise<boolean> {
         const previous = await readProjectIndex(access.root);
         const began = performance.now();
         const seconds = (from: number) => ((performance.now() - from) / 1000).toFixed(1);
-        // The pictures stay where the project's store keeps them: Rust hashes them there and copies them into the folder (docs/native-port/18 X5).
+        // The pictures stay where the project's store keeps them: Rust hashes them there and copies them into the folder (docs/mvs/decisions.md D-33).
         const pictures = pictureStore(project.id);
         const built = await buildPortableProject({
             projectId: project.id,

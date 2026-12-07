@@ -6,6 +6,7 @@
 // Shapes exclude the batch axis. A rule is only called with every input known: an unknown input (an earlier problem) makes the node unknown without a
 // mark of its own, so one root cause is one red connection.
 
+import { isPyTorchOnlyLayerType, PYTORCH_ONLY_SENTENCE } from "@/lib/portable/ir/layerSupport";
 import { poolStride } from "../layerSettings";
 import { attentionSettings, recurrentPlan } from "../tfCodeGenerator";
 import type { BuilderNodeData } from "../types";
@@ -507,11 +508,23 @@ const concatenate: Rule = ({ node, name, inputs, sources }) => {
 };
 
 /** Layers that have no counterpart in TF.js (or whose counterpart is not what they are called): the browser leaves them out. */
-function skipped(reason: string): Rule {
+function skipped(reason: string, type?: string): Rule {
   return ({ name }) => ({
     output: null,
     build: "skipped",
-    issues: [{ code: "E8", severity: "error", port: null, fails: true, message: `${name} is not built in browser training: ${reason} The model trains without it.`, fixes: [{ kind: "remove", label: `Remove ${name}` }] }],
+    issues: [
+      {
+        code: "E8",
+        severity: "error",
+        port: null,
+        fails: true,
+        // A layer the portable format carries is built by PyTorch (the desktop app's Train, when its Python has PyTorch); the browser leaves it out.
+        message: type && isPyTorchOnlyLayerType(type)
+          ? `${name} is not built in browser training: ${reason} ${PYTORCH_ONLY_SENTENCE} The browser trains without it.`
+          : `${name} is not built in browser training: ${reason} The model trains without it.`,
+        fixes: [{ kind: "remove", label: `Remove ${name}` }],
+      },
+    ],
   });
 }
 
@@ -604,7 +617,7 @@ export const RULES: Record<string, Rule> = {
   multi_head_attention: attention,
   self_attention: attention,
 
-  ...Object.fromEntries(Object.entries(SKIPPED_REASONS).map(([type, reason]) => [type, skipped(reason)])),
+  ...Object.fromEntries(Object.entries(SKIPPED_REASONS).map(([type, reason]) => [type, skipped(reason, type)])),
 
   // Not layers: the head, the loss, the optimizer and notes on the canvas.
   output: NOT_A_LAYER,

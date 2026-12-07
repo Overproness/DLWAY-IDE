@@ -160,13 +160,17 @@ export function openModelDesignById(projectId: string, id: string): boolean {
 }
 
 /** Removes a design. Models and runs made from it stay; they just no longer have a design to open. When it
- *  was the open one, the most recently changed other design is opened in its place. */
+ *  was the open one, the most recently changed other design is opened in its place.
+ *
+ *  The other design is opened FIRST and the removed one dropped after. The other way round, the project is for a moment
+ *  left with no open design while the Builder still holds the removed design's layers; the Builder takes that as "a graph
+ *  with no asset yet", and when the next design is opened an instant later it saves those layers into it, over the design
+ *  that was there (saveModelGraph without an id writes to the project's open design). */
 export function deleteModelDesign(projectId: string, id: string): boolean {
   const project = peekProject(projectId);
   if (!project || project.assets[id]?.type !== "modelGraph") return false;
   const wasOpen = project.active.modelGraphId === id;
   const next = wasOpen ? listModelDesigns(projectId).find((design) => design.id !== id) : undefined;
-  if (!removeAsset(id, projectId)) return false;
   if (next) setActiveAsset("modelGraphId", next.id, projectId);
-  return true;
+  return removeAsset(id, projectId);
 }

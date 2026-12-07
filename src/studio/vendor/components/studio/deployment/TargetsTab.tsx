@@ -209,7 +209,7 @@ function TrainedTargets({ controller, bundle }: { controller: DeploymentControll
         </Card>
       ) : controller.working?.deployment.onnx ? (
         <Card className="space-y-3 p-4">
-          <SectionHeader level={3} title="How the model runs" description="This model is an ONNX file you brought in. It runs on ONNX Runtime Web in the browser and on ONNX Runtime in Python; there is no TensorFlow.js form of it, and no TensorFlow to install." />
+          <SectionHeader level={3} title="How the model runs" description={`${controller.working.deployment.onnx.runAssetId ? "This model is the ONNX file PyTorch exported when the run finished, so it is the very model that was trained." : "This model is an ONNX file you brought in."} It runs on ONNX Runtime Web in the browser and on ONNX Runtime in Python; there is no TensorFlow.js form of it, and no TensorFlow to install.`} />
           <WebgpuChoice engine="onnx" on={controller.format.webgpu} onChange={(webgpu) => controller.setFormat({ webgpu })} />
         </Card>
       ) : (

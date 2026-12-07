@@ -52,7 +52,7 @@ export function startStudioServices(): () => void {
     later(async () => (await import('@/lib/pipelines/portability/folderMirror')).startPipelineMirror());
     // Published pipelines lowered to plans Rust runs without this frame (docs/mvs/decisions.md D-26).
     later(async () => (await import('./nativePlans')).startNativePlans());
-    // A pipeline is run by one at a time: this frame's runs wait for one running without it, and are marked for those that would start (docs/native-port/19 T3).
+    // A pipeline is run by one at a time: this frame's runs wait for one running without it, and are marked for those that would start (docs/mvs/decisions.md D-30).
     later(async () => (await import('./nativeRunGate')).startNativeRunGate());
     later(async () => (await import('@/lib/pipelines/runtime/runNotify')).startRunNotifier());
     cleanups.push(startJobNotifier());

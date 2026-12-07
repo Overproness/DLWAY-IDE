@@ -1,4 +1,4 @@
-// A pipeline is run by one at a time (docs/native-port/19 part T3). Rust runs plans without this frame (the clock, a trigger, a terminal's
+// A pipeline is run by one at a time (docs/mvs/decisions.md D-30). Rust runs plans without this frame (the clock, a trigger, a terminal's
 // `dlway run-pipeline`), each holding `.dlway/pipelines/<id>/native.lock`; this frame's own runs are marked in `frame.lock` for those to see.
 //
 //   • A run started here (the Run button, the scheduler, the agent, another pipeline) asks first, through the web's run gate

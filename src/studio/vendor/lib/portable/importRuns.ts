@@ -137,7 +137,7 @@ export async function recordImportedRun(projectId: string, imported: ImportedRun
         ...(imported.samples ? { nativeSamples: imported.samples } : {}),
         // Nothing is read twice: the record is settled, with a model or with the reason it has none.
         importState: model.ok ? "model" : "record",
-        ...(model.ok ? {} : { modelNote: model.note }),
+        ...(model.ok ? {} : { modelNote: model.note, ...(model.onnxOnly ? { onnxOnly: true } : {}) }),
       },
     },
     projectId,

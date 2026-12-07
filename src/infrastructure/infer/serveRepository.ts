@@ -1,4 +1,4 @@
-// ONNX models served on this computer (Rust: domain/infer/serve.rs, docs/native-port/10 step 2).
+// ONNX models served on this computer (Rust: domain/infer/serve.rs, docs/mvs/decisions.md D-35).
 import { invoke } from '@tauri-apps/api/core';
 
 export interface ServedModel {

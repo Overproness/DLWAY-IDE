@@ -12,7 +12,7 @@ export const FIXTURE_CSV = [
     '6,,Karachi,100,7,,Ünïcode text,E-5',
     '7,eve,KARACHI,0.1,2,true,"comma, inside",F-6',
     '8,Frank,Lahore,3.333333,1,false,end ,G-7',
-    // Text that sorts differently by language, case and digits (docs/native-port/19 part S: ignoring case first, then exactly, by code point).
+    // Text that sorts differently by language, case and digits (docs/mvs/decisions.md D-28: ignoring case first, then exactly, by code point).
     '9,İstanbul,Zurich,1,1,true,x,H-8',
     '10,istanbul,zurich,2,2,false,Z10,I-9',
     '11,Éclair,Eclair,3,3,true,z9,J-10',
@@ -73,4 +73,16 @@ export const CASES = [
     { name: 'drop empty rows and columns', step: 'drop-empty-records', params: { direction: 'both', threshold: 1 } },
     { name: 'remove cells that are not numbers', step: 'remove-errors', params: { columns: ['code'], as: 'number' } },
     { name: 'bins of ten', step: 'bin', params: { columns: ['amount'], method: 'size', binSize: 10 } },
+    // docs/mvs/decisions.md D-37: the time-series tools and the constant fill.
+    { name: 'lag two numbers by one row', step: 'lag-lead', params: { columns: ['amount', 'qty'], periods: 1, fillValue: 0 } },
+    { name: 'lead by two rows, no fill', step: 'lag-lead', params: { columns: ['amount'], periods: -2, fillValue: null } },
+    { name: 'rolling mean of three numbers', step: 'rolling-window', params: { columns: ['amount'], window: 3, fn: 'mean', minPeriods: 1 } },
+    { name: 'rolling spread of four numbers, at least two', step: 'rolling-window', params: { columns: ['amount', 'qty'], window: 4, fn: 'std', minPeriods: 2 } },
+    { name: 'rolling median', step: 'rolling-window', params: { columns: ['qty'], window: 5, fn: 'median', minPeriods: 1 } },
+    { name: 'difference', step: 'difference-series', params: { columns: ['amount', 'qty'], order: 1, seasonalPeriod: 0, suffix: '_diff' } },
+    { name: 'difference twice, with a season of three', step: 'difference-series', params: { columns: ['qty'], order: 2, seasonalPeriod: 3, suffix: '_d2' } },
+    { name: 'fill empty numbers with a number', step: 'impute-constant', params: { columns: ['amount', 'qty'], fillValue: '0' } },
+    { name: 'fill empty text', step: 'impute-constant', params: { columns: ['name', 'note'], fillValue: 'Unknown' } },
+    { name: 'explode a delimited column to rows', step: 'explode-to-rows', params: { column: 'code', delimiter: '-', trimWhitespace: true, dropEmpty: true } },
+    { name: 'explode a sentence into words, keeping empty ones', step: 'explode-to-rows', params: { column: 'note', delimiter: ' ', trimWhitespace: false, dropEmpty: false } },
 ];

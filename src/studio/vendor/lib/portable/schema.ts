@@ -147,13 +147,18 @@ const pair = z.tuple([posInt, posInt]);
 /** TensorFlow's "same" with a stride above 1 pads unevenly, so padding is always written as four explicit amounts: top, left, bottom, right. */
 export const paddingSchema = z.looseObject({ mode: z.literal("explicit"), pads: z.tuple([nonNegInt, nonNegInt, nonNegInt, nonNegInt]) });
 
+/** A convolution or pooling along one axis: the amounts added before and after (a "same" with a stride above 1 adds an odd one after, as TensorFlow does). */
+export const padding1dSchema = z.looseObject({ mode: z.literal("explicit"), pads: z.tuple([nonNegInt, nonNegInt]) });
+
 const opId = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,63}$/, "an op id is a Python-style identifier");
 const unary = z.array(z.string().min(1)).length(1);
 const merge = z.array(z.string().min(1)).min(2);
+const two = z.array(z.string().min(1)).length(2);
 
 function op<K extends string, P extends z.ZodType>(kind: K, params: P, inputs: z.ZodArray<z.ZodString> = unary) {
   // `nodeId` is the canvas node an op was compiled from (a Dense node with an activation becomes two ops that share it). Optional: an IR need not come from a canvas.
-  return z.looseObject({ id: opId, nodeId: z.string().min(1).optional(), kind: z.literal(kind), inputs, params });
+  // `pytorchOnly` is set on the ops of a layer the browser has no TF.js layer for (plan 19 L, D4): PyTorch trains it and ONNX deploys it, and no TF.js model can be built of the design.
+  return z.looseObject({ id: opId, nodeId: z.string().min(1).optional(), kind: z.literal(kind), inputs, params, pytorchOnly: z.literal(true).optional() });
 }
 const none = z.looseObject({});
 const recurrent = z.looseObject({ units: posInt, returnSequences: z.boolean(), bidirectional: z.boolean(), dropout: z.number().gte(0).lt(1) });
@@ -183,14 +188,53 @@ export const opSchema = z.discriminatedUnion("kind", [
   op("lstm", recurrent),
   op("gru", recurrent),
   op("simple_rnn", recurrent),
+  // Token ids: a vector of whole numbers (as the numbers a table holds) read as a sequence of `dim` numbers each (plan 19 L, group 1).
+  op("embedding", z.looseObject({ vocab: posInt, dim: posInt })),
+  // Along the steps of a [steps, channels] sequence (group 2). Pooling windows are never padded: the browser builds them "valid".
+  op("conv1d", z.looseObject({ filters: posInt, kernel: posInt, stride: posInt, padding: padding1dSchema, dilation: posInt, bias: z.boolean() })),
+  op("maxpool1d", z.looseObject({ kernel: posInt, stride: posInt })),
+  op("avgpool1d", z.looseObject({ kernel: posInt, stride: posInt })),
+  op("globalmaxpool2d", none),
+  // Group 3 (plan 19 L). A depthwise convolution gives each channel its own kernel (TensorFlow.js's depth multiplier is 1); a separable one is that followed by a 1×1 convolution.
+  op("depthwiseconv2d", z.looseObject({ kernel: pair, stride: pair, padding: paddingSchema, bias: z.boolean() })),
+  op("separableconv2d", z.looseObject({ filters: posInt, kernel: pair, stride: pair, padding: paddingSchema, bias: z.boolean() })),
+  // A transposed convolution: `crop` is what is cut from the edges of the full result (top, left, bottom, right), `outputPadding` the cells added after it that only the bias reaches.
+  op("convtranspose2d", z.looseObject({ filters: posInt, kernel: pair, stride: pair, crop: paddingSchema, outputPadding: z.tuple([nonNegInt, nonNegInt]), bias: z.boolean() })),
+  // Whole channels of a [steps, channels] sequence dropped together; and dropout that keeps a SELU network's mean and variance. Both are the identity when the model is used.
+  op("spatialdropout1d", z.looseObject({ rate: z.number().gte(0).lt(1) })),
+  op("alphadropout", z.looseObject({ rate: z.number().gte(0).lt(1) })),
+  // Group 4 to 6. Multiply and Average join like Add (TF.js has both); the rest have no TF.js layer (`pytorchOnly`) except `attention`, which is the browser's own attention helper.
+  op("multiply", none, merge),
+  op("average", none, merge),
+  op("subtract", none, two),
+  op("mish", none),
+  op("groupnorm", z.looseObject({ groups: posInt, epsilon: z.number().positive() })),
+  op("instancenorm", z.looseObject({ epsilon: z.number().positive() })),
+  op("rmsnorm", z.looseObject({ epsilon: z.number().positive() })),
+  op("adaptiveavgpool2d", z.looseObject({ output: pair })),
+  // The sample's axes in a new order, counting from 1 (the batch is axis 0 and stays).
+  op("permute", z.looseObject({ dims: z.array(posInt).min(2).max(3) })),
+  // A vector read as `n` identical steps.
+  op("repeatvector", z.looseObject({ n: posInt })),
+  // A Dense layer applied to every step of a [steps, features] sequence.
+  op("timedense", z.looseObject({ units: posInt, bias: z.boolean() })),
+  op("convtranspose1d", z.looseObject({ filters: posInt, kernel: posInt, stride: posInt, crop: padding1dSchema, outputPadding: nonNegInt, bias: z.boolean() })),
+  // Multi-head self-attention as the browser builds it (tfCodeGenerator's ATTENTION_HELPER): a query, key and value projection for each head, the heads joined and projected to `dim`.
+  op("attention", z.looseObject({ heads: posInt, dim: posInt, dropout: z.number().gte(0).lt(1) })),
+  op("crossattention", z.looseObject({ heads: posInt, dim: posInt }), two),
+  // Sinusoidal positions added to a [steps, features] sequence.
+  op("positionalencoding", z.looseObject({ maxLen: posInt })),
+  op("transformerencoder", z.looseObject({ dModel: posInt, heads: posInt, layers: posInt, ff: posInt, dropout: z.number().gte(0).lt(1) })),
+  op("transformerdecoder", z.looseObject({ dModel: posInt, heads: posInt, layers: posInt, ff: posInt, dropout: z.number().gte(0).lt(1) }), two),
+  op("feedforward", z.looseObject({ dModel: posInt, ff: posInt, activation: z.enum(["relu", "gelu", "silu", "sigmoid", "tanh", "mish", "none"]), dropout: z.number().gte(0).lt(1) })),
 ]);
 
 /** The op kinds of the v1 portable subset, in the order the spec lists them. */
 export const V1_OP_KINDS = opSchema.options.map((option) => option.shape.kind.value) as readonly string[];
 
 export const parameterSchema = z.looseObject({
-  /** `<op id>.<leaf>`, exactly the key PyTorch's `state_dict()` uses. */
-  name: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,63}\.(weight|bias|running_mean|running_var|num_batches_tracked|(forward_|backward_)?(kernel|recurrent_kernel|bias))$/),
+  /** `<op id>.<leaf>`, exactly the key PyTorch's `state_dict()` uses. A layer made of modules (a separable convolution, attention, a transformer block) has the path to the module between: `<op id>.layers.0.linear1.weight`. */
+  name: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,63}(\.[A-Za-z0-9_]{1,64}){0,6}\.(weight|bias|running_mean|running_var|num_batches_tracked|in_proj_weight|in_proj_bias|(forward_|backward_)?(kernel|recurrent_kernel|bias))$/),
   shape: z.array(posInt).max(5),
   dtype: z.enum(["float32", "int64"]),
   /** A buffer is kept in the model but not trained (batch-norm statistics). */

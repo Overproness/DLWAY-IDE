@@ -1,4 +1,4 @@
-// The pictures and files of a Train's project folder, without passing them through the page (docs/native-port/18 X5).
+// The pictures and files of a Train's project folder, without passing them through the page (docs/mvs/decisions.md D-33).
 //
 // A Train of the 10,000-picture MNIST design read every picture into the page, hashed it there (twice), then read every file of the
 // folder back to compare it: two minutes before PyTorch started, though nothing had changed. Here Rust hashes the pictures where the

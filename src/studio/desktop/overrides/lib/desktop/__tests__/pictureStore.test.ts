@@ -1,4 +1,4 @@
-// Where a Train finds the project's pictures (docs/native-port/18 X5): one read of the store's rows and one handle to learn the folder, not a handle (a stat) for each of 10,000 pictures.
+// Where a Train finds the project's pictures (docs/mvs/decisions.md D-33): one read of the store's rows and one handle to learn the folder, not a handle (a stat) for each of 10,000 pictures.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const probed: string[][] = [];

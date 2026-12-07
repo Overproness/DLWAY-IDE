@@ -112,7 +112,7 @@ pub async fn fsx_copy_hashed(host: State<'_, StudioHost>, from: String, to: Stri
     tauri::async_runtime::spawn_blocking(move || crate::domain::studio::fsx::copy_hashed_paths(&source, &target)).await.map_err(|e| e.to_string())?
 }
 
-/// What the page needs to know of each picture the store holds, without reading it: size, SHA-256, and what kind of picture it is (docs/native-port/18 X5).
+/// What the page needs to know of each picture the store holds, without reading it: size, SHA-256, and what kind of picture it is (docs/mvs/decisions.md D-33).
 #[tauri::command]
 pub async fn fsx_probe_images(host: State<'_, StudioHost>, paths: Vec<String>) -> Result<Vec<Option<crate::domain::studio::sync::ImageFact>>, String> {
     use crate::domain::studio::sync;
@@ -121,7 +121,7 @@ pub async fn fsx_probe_images(host: State<'_, StudioHost>, paths: Vec<String>) -
     tauri::async_runtime::spawn_blocking(move || sync::probe_images(resolved)).await.map_err(|e| e.to_string())
 }
 
-/// What writing a portable project's files would do to its folder, and the copying of the pictures that come from the store (docs/native-port/18 X5).
+/// What writing a portable project's files would do to its folder, and the copying of the pictures that come from the store (docs/mvs/decisions.md D-33).
 #[tauri::command]
 pub async fn fsx_sync_files(
     host: State<'_, StudioHost>,

@@ -1,4 +1,4 @@
-//! Bringing a portable project's files to its folder without passing them through the page (docs/native-port/18 X5).
+//! Bringing a portable project's files to its folder without passing them through the page (docs/mvs/decisions.md D-33).
 //!
 //! A Train of a design over 10,000 pictures used to read every picture into the page, hash it there, and then read every file of the folder
 //! back to see whether it had changed: two minutes before PyTorch started, though nothing had. Here Rust hashes the pictures where the store

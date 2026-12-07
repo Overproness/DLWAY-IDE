@@ -120,7 +120,7 @@ pub async fn classical_train_records(headers: Vec<String>, rows: Vec<serde_json:
     .map_err(|e| e.to_string())?
 }
 
-/// Serves an ONNX model on this computer (docs/native-port/10 step 2): `GET /` describes it, `POST /predict` answers.
+/// Serves an ONNX model on this computer (docs/mvs/decisions.md D-35): `GET /` describes it, `POST /predict` answers.
 #[tauri::command]
 pub async fn serve_onnx_start(app: AppHandle, model: String, port: Option<u16>, device: Option<Device>) -> Result<crate::domain::infer::serve::Served, String> {
     let model = crate::domain::infer::serve::model_path(&model)?;

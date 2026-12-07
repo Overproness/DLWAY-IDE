@@ -114,9 +114,9 @@ SQL: they simply have no folder yet).
 | | Count |
 |---|---|
 | Steps | 192 |
-| Fold to SQL today (tier 1) | 40 |
-| pandas only (tier 2) | 70 |
-| JavaScript only (tier 3) | 82 |
+| Fold to SQL today (tier 1) | 45 |
+| pandas only (tier 2) | 66 |
+| JavaScript only (tier 3) | 81 |
 
 By category:
 
@@ -124,7 +124,7 @@ By category:
 |---|---|---|---|---|
 | aggregate | 18 | 2 | 5 | 11 |
 | audio | 2 | 0 | 2 | 0 |
-| cleaning | 24 | 10 | 11 | 3 |
+| cleaning | 24 | 11 | 10 | 3 |
 | code | 1 | 0 | 1 | 0 |
 | combine | 7 | 0 | 2 | 5 |
 | datetime | 3 | 0 | 3 | 0 |
@@ -138,9 +138,9 @@ By category:
 | scaling | 3 | 0 | 3 | 0 |
 | signal | 13 | 0 | 0 | 13 |
 | specialized | 2 | 0 | 2 | 0 |
-| structural | 32 | 12 | 10 | 10 |
+| structural | 32 | 13 | 9 | 10 |
 | text | 15 | 2 | 6 | 7 |
-| timeseries | 8 | 0 | 2 | 6 |
+| timeseries | 8 | 3 | 0 | 5 |
 | validation | 4 | 0 | 4 | 0 |
 
 Every step:
@@ -175,7 +175,7 @@ Every step:
 | `fill-forward-backward` Forward and Backward Fill | cleaning | yes | yes | 1 |
 | `find-replace` Find and replace | cleaning | yes | yes | 1 |
 | `fuzzy-cluster` Fuzzy String Clustering | cleaning |  | yes | 2 |
-| `impute-constant` Missing Value Imputation (Constant) | cleaning |  | yes | 2 |
+| `impute-constant` Missing Value Imputation (Constant) | cleaning | yes | yes | 1 |
 | `impute-model` Fill empty cells from the other columns | cleaning |  |  | 3 |
 | `impute-statistic` Missing Value Imputation (Statistic) | cleaning |  | yes | 2 |
 | `interpolate-numeric` Interpolation (Linear / Quadratic) | cleaning |  | yes | 2 |
@@ -292,7 +292,7 @@ Every step:
 | `drop-empty-records` Entirely Empty Record Pruning | structural | yes | yes | 1 |
 | `edit-cells` Edited Cells | structural | yes | yes | 1 |
 | `expand-rows` Expand Rows | structural |  | yes | 2 |
-| `explode-to-rows` Explode Delimited Column to Rows | structural |  | yes | 2 |
+| `explode-to-rows` Explode Delimited Column to Rows | structural | yes | yes | 1 |
 | `flatten-hierarchy` Flatten Hierarchy | structural |  | yes | 2 |
 | `format-column` Format Column | structural | yes | yes | 1 |
 | `generate-date-table` Generate Date Table | structural |  |  | 3 |
@@ -330,11 +330,11 @@ Every step:
 | `autocorrelation` Autocorrelation (ACF and PACF) | timeseries |  |  | 3 |
 | `decompose-series` Decompose (trend, season, remainder) | timeseries |  |  | 3 |
 | `detect-changepoints` Detect Change Points | timeseries |  |  | 3 |
-| `difference-series` Difference | timeseries |  |  | 3 |
+| `difference-series` Difference | timeseries | yes |  | 1 |
 | `event-paths` Event Paths (Sankey data) | timeseries |  |  | 3 |
-| `lag-lead` Lag / Lead Temporal Offsets | timeseries |  | yes | 2 |
+| `lag-lead` Lag / Lead Temporal Offsets | timeseries | yes | yes | 1 |
 | `resample-series` Resample (to a period) | timeseries |  |  | 3 |
-| `rolling-window` Rolling Window Aggregations | timeseries |  | yes | 2 |
+| `rolling-window` Rolling Window Aggregations | timeseries | yes | yes | 1 |
 | `assert-not-null` Assert Not Null | validation |  | yes | 2 |
 | `assert-range` Assert Value Range | validation |  | yes | 2 |
 | `assert-unique` Assert Unique Values | validation |  | yes | 2 |

@@ -89,6 +89,10 @@
                   "bias"
                 ],
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -240,6 +244,10 @@
                   "bias"
                 ],
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -362,6 +370,10 @@
                   "padding"
                 ],
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -488,6 +500,10 @@
                   "countIncludePad"
                 ],
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -526,6 +542,10 @@
                 "type": "object",
                 "properties": {},
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -564,6 +584,10 @@
                 "type": "object",
                 "properties": {},
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -616,6 +640,10 @@
                   "shape"
                 ],
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -668,6 +696,10 @@
                   "runningAverageDecay"
                 ],
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -714,6 +746,10 @@
                   "epsilon"
                 ],
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -761,6 +797,10 @@
                   "rate"
                 ],
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -799,6 +839,10 @@
                 "type": "object",
                 "properties": {},
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -844,6 +888,10 @@
                   "negativeSlope"
                 ],
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -893,6 +941,10 @@
                   "approximate"
                 ],
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -931,6 +983,10 @@
                 "type": "object",
                 "properties": {},
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -969,6 +1025,10 @@
                 "type": "object",
                 "properties": {},
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -1007,6 +1067,10 @@
                 "type": "object",
                 "properties": {},
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -1045,6 +1109,10 @@
                 "type": "object",
                 "properties": {},
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -1082,6 +1150,10 @@
                 "type": "object",
                 "properties": {},
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -1128,6 +1200,10 @@
                   "axis"
                 ],
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -1189,6 +1265,10 @@
                   "dropout"
                 ],
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -1250,6 +1330,10 @@
                   "dropout"
                 ],
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -1311,6 +1395,1903 @@
                   "dropout"
                 ],
                 "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "embedding"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "vocab": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "dim": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "vocab",
+                  "dim"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "conv1d"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "filters": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "kernel": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "stride": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "padding": {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "explicit"
+                      },
+                      "pads": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "pads"
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "dilation": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "bias": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "filters",
+                  "kernel",
+                  "stride",
+                  "padding",
+                  "dilation",
+                  "bias"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "maxpool1d"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "kernel": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "stride": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "kernel",
+                  "stride"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "avgpool1d"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "kernel": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "stride": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "kernel",
+                  "stride"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "globalmaxpool2d"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "depthwiseconv2d"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "kernel": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "stride": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "padding": {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "explicit"
+                      },
+                      "pads": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 4,
+                        "maxItems": 4
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "pads"
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "bias": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kernel",
+                  "stride",
+                  "padding",
+                  "bias"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "separableconv2d"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "filters": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "kernel": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "stride": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "padding": {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "explicit"
+                      },
+                      "pads": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 4,
+                        "maxItems": 4
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "pads"
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "bias": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "filters",
+                  "kernel",
+                  "stride",
+                  "padding",
+                  "bias"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "convtranspose2d"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "filters": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "kernel": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "stride": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "crop": {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "explicit"
+                      },
+                      "pads": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 4,
+                        "maxItems": 4
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "pads"
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "outputPadding": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "bias": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "filters",
+                  "kernel",
+                  "stride",
+                  "crop",
+                  "outputPadding",
+                  "bias"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "spatialdropout1d"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "rate": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMaximum": 1
+                  }
+                },
+                "required": [
+                  "rate"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "alphadropout"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "rate": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMaximum": 1
+                  }
+                },
+                "required": [
+                  "rate"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "multiply"
+              },
+              "inputs": {
+                "minItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "average"
+              },
+              "inputs": {
+                "minItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "subtract"
+              },
+              "inputs": {
+                "minItems": 2,
+                "maxItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "mish"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "groupnorm"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "groups": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "epsilon": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "groups",
+                  "epsilon"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "instancenorm"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "epsilon": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "epsilon"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "rmsnorm"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "epsilon": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "epsilon"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "adaptiveavgpool2d"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "output": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "required": [
+                  "output"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "permute"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "dims": {
+                    "minItems": 2,
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                },
+                "required": [
+                  "dims"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "repeatvector"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "n": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "n"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "timedense"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "units": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "bias": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "units",
+                  "bias"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "convtranspose1d"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "filters": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "kernel": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "stride": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "crop": {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "explicit"
+                      },
+                      "pads": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "pads"
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "outputPadding": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "bias": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "filters",
+                  "kernel",
+                  "stride",
+                  "crop",
+                  "outputPadding",
+                  "bias"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "attention"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "heads": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "dim": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "dropout": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMaximum": 1
+                  }
+                },
+                "required": [
+                  "heads",
+                  "dim",
+                  "dropout"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "crossattention"
+              },
+              "inputs": {
+                "minItems": 2,
+                "maxItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "heads": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "dim": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "heads",
+                  "dim"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "positionalencoding"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "maxLen": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "maxLen"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "transformerencoder"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "dModel": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "heads": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "layers": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "ff": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "dropout": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMaximum": 1
+                  }
+                },
+                "required": [
+                  "dModel",
+                  "heads",
+                  "layers",
+                  "ff",
+                  "dropout"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "transformerdecoder"
+              },
+              "inputs": {
+                "minItems": 2,
+                "maxItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "dModel": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "heads": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "layers": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "ff": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "dropout": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMaximum": 1
+                  }
+                },
+                "required": [
+                  "dModel",
+                  "heads",
+                  "layers",
+                  "ff",
+                  "dropout"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "inputs",
+              "params"
+            ],
+            "additionalProperties": {}
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nodeId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "const": "feedforward"
+              },
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "params": {
+                "type": "object",
+                "properties": {
+                  "dModel": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "ff": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "activation": {
+                    "type": "string",
+                    "enum": [
+                      "relu",
+                      "gelu",
+                      "silu",
+                      "sigmoid",
+                      "tanh",
+                      "mish",
+                      "none"
+                    ]
+                  },
+                  "dropout": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMaximum": 1
+                  }
+                },
+                "required": [
+                  "dModel",
+                  "ff",
+                  "activation",
+                  "dropout"
+                ],
+                "additionalProperties": {}
+              },
+              "pytorchOnly": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -1353,7 +3334,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}\\.(weight|bias|running_mean|running_var|num_batches_tracked|(forward_|backward_)?(kernel|recurrent_kernel|bias))$"
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}(\\.[A-Za-z0-9_]{1,64}){0,6}\\.(weight|bias|running_mean|running_var|num_batches_tracked|in_proj_weight|in_proj_bias|(forward_|backward_)?(kernel|recurrent_kernel|bias))$"
           },
           "shape": {
             "maxItems": 5,

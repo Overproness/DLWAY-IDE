@@ -67,6 +67,8 @@ export interface RunSummary {
   failure: { code: string; message: string } | null;
   /** Why a run read from the project folder has no model, when it has none. */
   modelNote: string | null;
+  /** The design has a layer the browser has no TF.js layer for: PyTorch trained it, and only the ONNX file the run wrote can be deployed. */
+  onnxOnly: boolean;
   /** The run this one was made to check (lib/repro/verify): it repeats that run and is not a model of its own. */
   verifyOf: string | null;
 }
@@ -147,6 +149,7 @@ function summarize(projectId: string, asset: ProjectAsset): RunSummary {
     runStatus: m.runStatus === "failed" || m.runStatus === "stopped" ? m.runStatus : "completed",
     failure,
     modelNote: str(m.modelNote),
+    onnxOnly: m.onnxOnly === true,
     verifyOf: str(m.verifyOf),
     classical: m.engine === "classical",
     algorithm: str(m.algorithm),

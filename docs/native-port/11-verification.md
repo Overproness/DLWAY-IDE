@@ -21,6 +21,11 @@ stated reason), and to work in the real app: in `tauri dev` **and in a packaged 
   - **Done 4 December:** `scripts/parity/engine.mjs` (+ `bench`), native half `src-tauri/src/domain/studio/engine_parity.rs`
     (an ignored test run through cargo). 23 of 23 identical or known. The real-window helpers are in `scripts/real/`
     (`lib.mjs`, `cdp.mjs`, test configuration, `run-packaged.ps1`, README) and the benchmarks in `scripts/bench/`.
+- **The parity scripts in `scripts/parity/`** (run them after a change to the web code they read, then `npm run studio:sync -- --accept`):
+  `engine.mjs` (native engine against DuckDB-WASM), `prep-sql.mjs` with `prep-sql-cases.mjs` (each PrepFlow / Transform step that folds to SQL:
+  JavaScript = DuckDB-WASM, and it writes the fixtures `src-tauri/tests/fixtures/prep_sql_cases.json`, which the Rust test
+  `prep_steps_fold_to_the_same_rows_natively` holds the native engine to, and `prep_pandas_cases.json`, which `prep-pandas.py` runs in a real pandas),
+  `analytics-golden.mjs` and `analytics-cases.mjs` (the Rust text and vision ports), `formats-golden.mjs` (the file-format readers), `classical.mjs`.
 
 ## 2. Benchmarks: faster, by how much
 

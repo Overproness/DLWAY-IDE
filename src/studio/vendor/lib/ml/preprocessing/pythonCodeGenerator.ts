@@ -469,8 +469,22 @@ def _apply_step(step_id, frames, params, target_columns):
         return df, ["Applied display format metadata for " + str(name) + " (values unchanged)"]
     if step_id == "explode-to-rows":
         name = params.get("column")
-        delimiter = params.get("delimiter", ",")
-        df[name] = df[name].map(lambda value: value if isinstance(value, list) else str(value).split(delimiter))
+        delimiter = params.get("delimiter") or ","
+        trim = bool(params.get("trimWhitespace"))
+        drop_empty = bool(params.get("dropEmpty"))
+        def _pieces(value):
+            # As the step in the browser: an empty cell is one empty piece, and so is a cell with nothing left once the empty pieces are dropped.
+            if isinstance(value, list):
+                return value
+            if value is None or (not isinstance(value, str) and pd.isna(value)):
+                return [""]
+            parts = str(value).split(delimiter)
+            if trim:
+                parts = [part.strip() for part in parts]
+            if drop_empty:
+                parts = [part for part in parts if part != ""]
+            return parts or [""]
+        df[name] = df[name].map(_pieces)
         return df.explode(name, ignore_index=True), ["Exploded " + str(name)]
     if step_id == "melt":
         chosen = params.get("valueColumns") or []
@@ -864,8 +878,20 @@ def _apply_step(step_id, frames, params, target_columns):
     if step_id == "rolling-window":
         window = int(params.get("window", 3))
         fn = params.get("fn", "mean")
+        least = float(params.get("minPeriods", 1))
         for name in _columns(df, params, kind="numeric"):
-            df[str(name) + "_rolling_" + str(fn)] = getattr(df[name].rolling(window, min_periods=int(params.get("minPeriods", 1))), fn)()
+            # The window holds the last N numbers (an empty cell takes no place in it), and a row whose own cell is empty gets what the window held at that point: the step in the browser.
+            valid = pd.to_numeric(df[name], errors="coerce").reset_index(drop=True).dropna()
+            roll = valid.rolling(window, min_periods=1)
+            counts = roll.count()
+            if fn == "count":
+                rolled = counts
+            elif fn == "std":
+                rolled = roll.std().where(counts > 1, 0.0)
+            else:
+                rolled = getattr(roll, fn)()
+            rolled = rolled.where(counts >= least).reindex(range(len(df))).ffill()
+            df[str(name) + "_rolling_" + str(window) + "_" + str(fn)] = rolled.to_numpy()
         return df, ["Added rolling window features"]
 
     if step_id == "regex-extract":

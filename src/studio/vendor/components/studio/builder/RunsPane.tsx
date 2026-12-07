@@ -256,7 +256,7 @@ function RunDetail({ run, projectId, canEdit, height, onOpenTab, onBack }: { run
       {run.runtime === "browser-tfjs" && (run.source === "builder" || run.hasDesignSnapshot || run.classical) && <CapsuleStrip runId={run.id} projectId={projectId} canVerify={canEdit && !run.verifyOf && (run.source === "builder" || (run.hasDesignSnapshot && !run.classical))} />}
       {!run.modelPath && (run.failure || run.modelNote) && (
         <p className={cn("shrink-0 px-4 pb-2 text-[11.5px] leading-snug", run.failure ? "text-hub-danger" : "text-muted-foreground")}>
-          {run.failure ? `This run failed (${run.failure.code}): ${run.failure.message || "no message"}` : `No model was added from this run: ${run.modelNote}.`}
+          {run.failure ? `This run failed (${run.failure.code}): ${run.failure.message || "no message"}` : `No model was added from this run: ${run.modelNote}.${run.onnxOnly ? " Deploy it from Deployment, as the ONNX file the run wrote." : ""}`}
         </p>
       )}
       {hasLoss || hasAccuracy ? (

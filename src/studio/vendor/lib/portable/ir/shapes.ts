@@ -8,7 +8,7 @@
 // compare both with the shapes TensorFlow.js itself reports for the same layers, which is the check that does not share this file's mistakes.
 
 import type { Ir, IrOp } from "../schema";
-import { spatialSize } from "./core";
+import { spatialSize, windowCount } from "./core";
 
 export type IrLayout = Ir["input"]["layout"];
 
@@ -71,9 +71,51 @@ export function opOutputShape(op: IrOp, inputs: readonly (readonly number[])[], 
       if (out[h] <= 0 || out[w] <= 0) fail(`cannot fit a ${op.params.kernel[0]}×${op.params.kernel[1]} window in ${show(first)}.`);
       return out;
     }
-    case "globalavgpool2d": {
+    case "depthwiseconv2d":
+    case "separableconv2d": {
+      needsMap();
+      const { h, w, c } = imageAxes(layout);
+      const [top, left, bottom, right] = op.params.padding.pads;
+      const out = [...first];
+      out[h] = spatialSize(first[h], op.params.kernel[0], op.params.stride[0], top, bottom);
+      out[w] = spatialSize(first[w], op.params.kernel[1], op.params.stride[1], left, right);
+      if (op.kind === "separableconv2d") out[c] = op.params.filters;
+      if (out[h] <= 0 || out[w] <= 0) fail(`cannot fit a ${op.params.kernel[0]}×${op.params.kernel[1]} window in ${show(first)}.`);
+      return out;
+    }
+    case "convtranspose2d": {
+      needsMap();
+      const { h, w, c } = imageAxes(layout);
+      const [top, left, bottom, right] = op.params.crop.pads;
+      const out = [...first];
+      // The full result of a transposed convolution is (size − 1) · stride + kernel wide; the crop and the extra cells come off and on.
+      out[h] = (first[h] - 1) * op.params.stride[0] + op.params.kernel[0] - top - bottom + op.params.outputPadding[0];
+      out[w] = (first[w] - 1) * op.params.stride[1] + op.params.kernel[1] - left - right + op.params.outputPadding[1];
+      out[c] = op.params.filters;
+      if (out[h] <= 0 || out[w] <= 0) fail(`makes nothing of ${show(first)}: the crop is larger than the result.`);
+      return out;
+    }
+    case "globalavgpool2d":
+    case "globalmaxpool2d": {
       needsMap();
       return [first[imageAxes(layout).c]];
+    }
+    case "embedding": {
+      if (first.length !== 1) fail(`reads ${show(first)}; an Embedding layer needs a flat vector of token ids (one number for each position).`);
+      return [first[0], op.params.dim];
+    }
+    case "conv1d":
+    case "maxpool1d":
+    case "avgpool1d": {
+      if (first.length !== 2) fail(`reads ${show(first)}, but needs a sequence ([steps, channels]).`);
+      const [before, after] = op.kind === "conv1d" ? op.params.padding.pads : [0, 0];
+      const steps = windowCount(first[0], op.params.kernel, op.params.stride, before, after, op.kind === "conv1d" ? op.params.dilation : 1);
+      if (steps <= 0) fail(`cannot fit a window of ${op.params.kernel} in ${show(first)}.`);
+      return [steps, op.kind === "conv1d" ? op.params.filters : first[1]];
+    }
+    case "spatialdropout1d": {
+      if (first.length !== 2) fail(`reads ${show(first)}, but needs a sequence ([steps, channels]): it drops whole channels.`);
+      return [...first];
     }
     case "flatten":
       return [product(first)];
@@ -92,6 +134,7 @@ export function opOutputShape(op: IrOp, inputs: readonly (readonly number[])[], 
     case "batchnorm":
     case "layernorm":
     case "dropout":
+    case "alphadropout":
     case "relu":
     case "leaky_relu":
     case "gelu":
@@ -99,11 +142,87 @@ export function opOutputShape(op: IrOp, inputs: readonly (readonly number[])[], 
     case "sigmoid":
     case "tanh":
     case "softmax":
+    case "mish":
+    case "rmsnorm":
       return [...first];
-    case "add": {
+    case "groupnorm": {
+      const channels = first[featureAxis(first, layout)];
+      if (channels === undefined || channels % op.params.groups !== 0) fail(`splits ${channels ?? "no"} channels into ${op.params.groups} groups; the groups must divide the channels.`);
+      return [...first];
+    }
+    case "instancenorm": {
+      if (first.length < 2) fail(`reads ${show(first)}; an instance is normalised over the steps or the pixels of each channel, so it needs a sequence or an image.`);
+      return [...first];
+    }
+    case "adaptiveavgpool2d": {
+      needsMap();
+      const { h, w } = imageAxes(layout);
+      const out = [...first];
+      out[h] = op.params.output[0];
+      out[w] = op.params.output[1];
+      return out;
+    }
+    case "permute": {
+      if (op.params.dims.length !== first.length) fail(`reorders ${op.params.dims.length} axes, but reads ${show(first)}.`);
+      if ([...op.params.dims].sort((a, b) => a - b).some((d, i) => d !== i + 1)) fail(`is given the order ${op.params.dims.join(", ")}, which does not use each of the axes 1 to ${first.length} once.`);
+      return op.params.dims.map((d) => first[d - 1]);
+    }
+    case "repeatvector": {
+      if (first.length !== 1) fail(`reads ${show(first)}; it repeats a flat vector.`);
+      return [op.params.n, first[0]];
+    }
+    case "timedense": {
+      if (first.length !== 2) fail(`reads ${show(first)}, but needs a sequence ([steps, features]) to apply a layer to every step of.`);
+      return [first[0], op.params.units];
+    }
+    case "convtranspose1d": {
+      if (first.length !== 2) fail(`reads ${show(first)}, but needs a sequence ([steps, channels]).`);
+      const steps = (first[0] - 1) * op.params.stride + op.params.kernel - op.params.crop.pads[0] - op.params.crop.pads[1] + op.params.outputPadding;
+      if (steps <= 0) fail(`makes nothing of ${show(first)}: the crop is larger than the result.`);
+      return [steps, op.params.filters];
+    }
+    case "attention": {
+      if (first.length !== 2) fail(`reads ${show(first)}, but attention needs a sequence ([steps, features]).`);
+      if (op.params.dim % op.params.heads !== 0) fail(`has an embedding size of ${op.params.dim} that ${op.params.heads} heads do not divide.`);
+      return [first[0], op.params.dim];
+    }
+    case "crossattention": {
+      const query = first;
+      const memory = inputs[1] ?? [];
+      if (inputs.length !== 2 || query.length !== 2 || memory.length !== 2) fail(`reads ${inputs.map(show).join(" and ")}; it needs two sequences ([steps, features]), the first asking and the second answering.`);
+      if (op.params.dim % op.params.heads !== 0) fail(`has an embedding size of ${op.params.dim} that ${op.params.heads} heads do not divide.`);
+      return [query[0], op.params.dim];
+    }
+    case "positionalencoding": {
+      if (first.length !== 2) fail(`reads ${show(first)}, but needs a sequence ([steps, features]).`);
+      if (first[0] > op.params.maxLen) fail(`reads ${first[0]} steps, but its Max Length is ${op.params.maxLen}.`);
+      return [...first];
+    }
+    case "transformerencoder":
+    case "transformerdecoder": {
+      const target = first;
+      const memory = inputs[1] as readonly number[] | undefined;
+      if (target.length !== 2 || (op.kind === "transformerdecoder" && (inputs.length !== 2 || memory!.length !== 2))) fail(`reads ${inputs.map(show).join(" and ")}; it needs ${op.kind === "transformerdecoder" ? "two sequences" : "a sequence"} ([steps, features]).`);
+      if (target[1] !== op.params.dModel || (memory && memory[1] !== op.params.dModel)) fail(`reads ${inputs.map(show).join(" and ")}, but its D Model is ${op.params.dModel}; the features must match, so put a Dense layer before it.`);
+      if (op.params.dModel % op.params.heads !== 0) fail(`has a D Model of ${op.params.dModel} that ${op.params.heads} heads do not divide.`);
+      return [...target];
+    }
+    case "feedforward": {
+      if (first.length < 1 || first.length > 2) fail(`reads ${show(first)}; it needs a vector or a sequence.`);
+      return [...first.slice(0, -1), op.params.dModel];
+    }
+    case "add":
+    case "multiply":
+    case "average": {
       if (inputs.length < 2) fail("needs at least two inputs.");
       const bad = inputs.find((shape) => !same(shape, first));
-      if (bad) fail(`adds ${show(first)} to ${show(bad)}; the shapes must match, so add a projection on the shortcut.`);
+      const verb = op.kind === "add" ? "adds" : op.kind === "multiply" ? "multiplies" : "averages";
+      if (bad) fail(`${verb} ${show(first)} ${op.kind === "add" ? "to" : "with"} ${show(bad)}; the shapes must match${op.kind === "add" ? ", so add a projection on the shortcut" : ""}.`);
+      return [...first];
+    }
+    case "subtract": {
+      if (inputs.length !== 2) fail("takes exactly two inputs.");
+      if (!same(inputs[0], inputs[1])) fail(`subtracts ${show(inputs[1])} from ${show(inputs[0])}; the shapes must match.`);
       return [...first];
     }
     case "concat": {

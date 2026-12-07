@@ -46,7 +46,7 @@ interface Prepared {
 
 let prepared: Prepared = {};
 
-// While Rust holds a step's answers the page holds little of it: the web's memory guard (lib/ml/preprocessing/memoryGuard.ts, docs/native-port/18 M4) leaves such a step alone.
+// While Rust holds a step's answers the page holds little of it: the web's memory guard (lib/ml/preprocessing/memoryGuard.ts, docs/mvs/decisions.md D-32) leaves such a step alone.
 memoryGuard.skip = () => Object.keys(prepared).length > 0;
 
 // ---- the functions the text steps call ------------------------------------------------------------------------------

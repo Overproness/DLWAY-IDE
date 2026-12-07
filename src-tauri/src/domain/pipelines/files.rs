@@ -1,4 +1,4 @@
-//! A file arriving in a folder starts a pipeline, without the Studio (docs/native-port/19 part T1).
+//! A file arriving in a folder starts a pipeline, without the Studio (docs/mvs/decisions.md D-30).
 //!
 //! The Studio's scheduler decides what is new by comparing a folder's listing with the files the trigger has `seen`
 //! (`schedulerTick` in lib/pipelines/runtime/scheduler.ts). While no Studio module has started that scheduler, Rust does the

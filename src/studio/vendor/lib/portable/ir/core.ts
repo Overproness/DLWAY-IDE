@@ -40,6 +40,17 @@ export function spatialPads(mode: "same" | "valid", h: number, w: number, kernel
   return [top, left, bottom, right];
 }
 
+/**
+ * What TensorFlow.js's transposed convolution cuts from, and adds to, one axis of its full result `(size − 1) · stride + kernel`. "valid" keeps all of it; "same"
+ * makes `size · stride` cells, cutting `kernel − stride` (the odd cell from the end) when the kernel is the larger. When the stride is the larger the full result is
+ * short of `size · stride`, and the cells after it are reached by the bias alone (`extra`).
+ */
+export function transposeEdges(mode: "same" | "valid", kernel: number, stride: number): { crop: [before: number, after: number]; extra: number } {
+  const total = mode === "same" ? Math.max(kernel - stride, 0) : 0;
+  const before = Math.floor(total / 2);
+  return { crop: [before, total - before], extra: Math.max(stride - kernel, 0) };
+}
+
 /** The size of one spatial axis after a convolution or pooling with explicit padding. */
 export function spatialSize(size: number, kernel: number, stride: number, before: number, after: number, dilation = 1): number {
   return windowCount(size, kernel, stride, before, after, dilation);
@@ -59,17 +70,22 @@ export function outputSize(size: number, kernel: number, stride: number, padding
 }
 
 /** Ops that read several tensors; every other op reads exactly one. */
-export const MERGE_OPS: readonly string[] = ["add", "concat"];
+export const MERGE_OPS: readonly string[] = ["add", "concat", "multiply", "average", "subtract"];
 
 export function isMergeOp(kind: string): boolean {
   return MERGE_OPS.includes(kind);
 }
 
 /** Ops that hold a learned tensor of their own, and so appear in the IR's `parameters`. */
-export const WEIGHTED_OPS: readonly string[] = ["dense", "conv2d", "batchnorm", "layernorm", "lstm", "gru", "simple_rnn"];
+export const WEIGHTED_OPS: readonly string[] = ["dense", "conv2d", "batchnorm", "layernorm", "lstm", "gru", "simple_rnn", "embedding", "conv1d", "depthwiseconv2d", "separableconv2d", "convtranspose2d", "groupnorm", "instancenorm", "rmsnorm", "timedense", "convtranspose1d", "attention", "crossattention", "transformerencoder", "transformerdecoder", "feedforward"];
+
+/** The ops of a design that the browser has no TF.js layer for: the design trains on PyTorch and deploys as ONNX (plan 19 L, D4). */
+export function pytorchOnlyOps(ir: { ops: readonly { id: string; pytorchOnly?: true }[] }): { id: string }[] {
+  return ir.ops.filter((op) => op.pytorchOnly === true);
+}
 
 /** Ops that read the spatial axes of an image tensor. */
-export const SPATIAL_OPS: readonly string[] = ["conv2d", "maxpool2d", "avgpool2d", "globalavgpool2d"];
+export const SPATIAL_OPS: readonly string[] = ["conv2d", "maxpool2d", "avgpool2d", "globalavgpool2d", "globalmaxpool2d", "depthwiseconv2d", "separableconv2d", "convtranspose2d", "adaptiveavgpool2d"];
 
 /**
  * The ops that end a classifier's forward pass in a probability: what the loss reads, for a loss that takes probabilities.

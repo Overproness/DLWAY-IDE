@@ -12,7 +12,7 @@
 // the text is the browser's. A test builds every oracle graph both ways, and from the real generated script, and requires the same topology.
 
 import type * as TfNamespace from "@tensorflow/tfjs";
-import { tfLayers, topoSort } from "@/components/studio/builder/tfCodeGenerator";
+import { ATTENTION_TYPES, tfLayers, topoSort } from "@/components/studio/builder/tfCodeGenerator";
 import type { BuilderNodeData, Connection } from "@/components/studio/builder/types";
 import type { ModelArtifactFile, ModelArtifactModality } from "@/lib/ml/modelArtifact";
 import { inferModality } from "@/lib/ml/modalityHeuristics";
@@ -169,9 +169,53 @@ function construct(tf: Tf, name: string, config: Record<string, unknown> | undef
   return (factory as (config?: unknown) => TfNamespace.layers.Layer)(built);
 }
 
-/** The layers a node builds: one for nearly every node, a stack for a recurrent node with Num Layers above 1. */
-function makeLayers(tf: Tf, node: BuilderNodeData, isFirst: boolean, inputShape?: number[]): TfNamespace.layers.Layer[] {
+/** Something a symbolic tensor can be handed to: a layer, or the attention helper below, which is several layers. */
+interface Applier {
+  apply(x: TfNamespace.SymbolicTensor | TfNamespace.SymbolicTensor[]): TfNamespace.SymbolicTensor | TfNamespace.SymbolicTensor[] | TfNamespace.Tensor | TfNamespace.Tensor[];
+}
+
+/**
+ * Multi-head attention from TF.js's own layers: the browser's `dlwayAttention` (ATTENTION_HELPER in tfCodeGenerator.ts) written as code, because its text
+ * is a function this reader will not evaluate. A test builds both and requires the same layers with the same names and shapes.
+ */
+function attention(tf: Tf, config: Record<string, unknown>): Applier {
+  const heads = Number(config.heads);
+  const dim = Number(config.dim);
+  const dropout = Number(config.dropout);
+  const name = String(config.name);
+  const seeds = Array.isArray(config.seeds) ? (config.seeds as number[]) : undefined;
+  const size = dim / heads;
+  const dense = (units: number, layerName: string, seed?: number) =>
+    tf.layers.dense({ units, name: layerName, ...(seed === undefined ? {} : { kernelInitializer: tf.initializers.glorotUniform({ seed }) }) });
+  return {
+    apply(x) {
+      const read: TfNamespace.SymbolicTensor[] = [];
+      for (let h = 0; h < heads; h++) {
+        const q = dense(size, `${name}_q${h}`, seeds?.[3 * h]).apply(x) as TfNamespace.SymbolicTensor;
+        const k = dense(size, `${name}_k${h}`, seeds?.[3 * h + 1]).apply(x) as TfNamespace.SymbolicTensor;
+        const v = dense(size, `${name}_v${h}`, seeds?.[3 * h + 2]).apply(x) as TfNamespace.SymbolicTensor;
+        const raw = tf.layers.dot({ axes: [2, 2], name: `${name}_scores${h}` }).apply([q, k]) as TfNamespace.SymbolicTensor;
+        const scores = tf.layers.rescaling({ scale: 1 / Math.sqrt(size), name: `${name}_scale${h}` }).apply(raw) as TfNamespace.SymbolicTensor;
+        let weights = tf.layers.softmax({ axis: -1, name: `${name}_weights${h}` }).apply(scores) as TfNamespace.SymbolicTensor;
+        if (dropout > 0) weights = tf.layers.dropout({ rate: dropout, name: `${name}_drop${h}` }).apply(weights) as TfNamespace.SymbolicTensor;
+        read.push(tf.layers.dot({ axes: [2, 1], name: `${name}_read${h}` }).apply([weights, v]) as TfNamespace.SymbolicTensor);
+      }
+      const joined = heads > 1 ? (tf.layers.concatenate({ axis: -1, name: `${name}_joined` }).apply(read) as TfNamespace.SymbolicTensor) : read[0];
+      return dense(dim, name, seeds?.[3 * heads]).apply(joined) as TfNamespace.SymbolicTensor;
+    },
+  };
+}
+
+/** The layers a node builds: one for nearly every node, a stack for a recurrent node with Num Layers above 1, the attention helper for an attention node. */
+function makeLayers(tf: Tf, node: BuilderNodeData, isFirst: boolean, inputShape?: number[]): Applier[] {
   return tfLayers(node, isFirst, inputShape).map((text) => {
+    if (ATTENTION_TYPES.has(node.type)) {
+      const reader = new Reader(text);
+      if (!reader.match(/dlwayAttention\s*\(/)) throw new TfModelError(`cannot read the layer “${text.slice(0, 80)}”: it is not a call of the attention helper`);
+      const config = reader.object();
+      reader.expect(")");
+      return attention(tf, config);
+    }
     const call = readLayerCall(text);
     return construct(tf, call.factory, call.config);
   });
@@ -214,13 +258,15 @@ export function buildTfjsModel(tf: Tf, design: DesignLayers): { model: TfNamespa
   if (reshapeRows) inputShape = [design.columns!];
   if (moduleNodes.length === 0) throw new TfModelError("the design has no layers");
 
+  // The browser wires a model with attention in it with tensors, never as a Sequential list (the attention helper is several layers).
   const branched =
+    moduleNodes.some((node) => ATTENTION_TYPES.has(node.type)) ||
     moduleNodes.some((node) => connections.filter((edge) => edge.toNode === node.id).length > 1) ||
     [...inputNodes, ...moduleNodes].some((node) => connections.filter((edge) => edge.fromNode === node.id).length > 1);
 
   if (!branched) {
     const first = reshapeRows ? [tf.layers.reshape({ targetShape: reshapeRows, inputShape })] : [];
-    const model = tf.sequential({ layers: [...first, ...moduleNodes.flatMap((node, i) => makeLayers(tf, node, i === 0 && !reshapeRows, inputShape))] });
+    const model = tf.sequential({ layers: [...first, ...moduleNodes.flatMap((node, i) => makeLayers(tf, node, i === 0 && !reshapeRows, inputShape) as TfNamespace.layers.Layer[])] });
     return { model, inputShape };
   }
 

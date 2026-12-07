@@ -1,4 +1,4 @@
-// "Serve on This Computer" for an ONNX model (docs/native-port/10 step 2): the model answers on 127.0.0.1 through
+// "Serve on This Computer" for an ONNX model (docs/mvs/decisions.md D-35): the model answers on 127.0.0.1 through
 // ONNX Runtime, to try it as an API before deploying it. A tab shows the address and how to call it.
 import { open } from '@tauri-apps/plugin-dialog';
 import { useStore } from '../../store';

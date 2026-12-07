@@ -15,6 +15,7 @@ import { filterWhere, foldStep, translateCondition, type FoldResult } from "./co
 import { foldBin } from "./foldBin";
 import { CLEAN_FOLDERS } from "./foldClean";
 import { foldRowSplit } from "./foldRowSplit";
+import { SERIES_FOLDERS } from "./foldSeries";
 import { WRANGLE_FOLDERS } from "./foldWrangle";
 
 export type TypedFolder = (step: PipelineStep, fromSql: string, engine: EngineHandle) => Promise<FoldResult | null>;
@@ -256,6 +257,7 @@ const foldGroupBy: TypedFolder = async (step, fromSql, engine) => {
 const TYPED_FOLDERS: Record<string, TypedFolder> = {
   ...WRANGLE_FOLDERS,
   ...CLEAN_FOLDERS,
+  ...SERIES_FOLDERS,
   "aggregate-group-by": foldGroupBy,
   "edit-cells": foldEditCells,
   "row-split": foldRowSplit,

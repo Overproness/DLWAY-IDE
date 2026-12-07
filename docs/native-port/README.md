@@ -112,7 +112,7 @@ benchmark, signed installers, the `dlway` command).
 
 ### All plans
 
-Finished plans are deleted (the user, 6 December 2026): 09, 13 and 17 so far. Their text is in git history (for
+Finished plans are deleted (the user, 6 December 2026): 09, 13, 17, 18 and 10 so far (18 and 10 on 7 December); 19 is cut down to what is not built. Their text is in git history (for
 example `git show 1bf656e:docs/native-port/17-jobs-analytics-formats.md`); what they measured is in
 `../mvs/spikes.md` and what they decided in `../mvs/decisions.md`. Code comments that cite them point there.
 
@@ -127,7 +127,7 @@ example `git show 1bf656e:docs/native-port/17-jobs-analytics-formats.md`); what 
 | 07 | [Pipelines and jobs in Rust](07-pipelines-and-jobs.md) | L | 01 | Not started |
 | 08 | [Inference, AI, OCR and documents](08-inference-ai-documents.md) | L | 14 step 1 for the AI parts | Not started |
 | 09 | A native UI (decided: no; plan deleted) | — | — | Closed |
-| 10 | [Deployment](10-deployment.md) | M | 02 | Not started |
+| 10 | Deployment (plan deleted) | M | 02 | Done 7 December (D-35; the 4 December serve command, the ONNX file of a PyTorch run as a deployment, the Python apps checked) |
 | 11 | [Verification and benchmarks](11-verification.md) | M, ongoing | — | Parity runner to recreate |
 | 12 | [Hardware acceleration setting](12-hardware-acceleration.md) | S, then grows with 02, 05, 08 | — | Not started |
 | 13 | Safety faults and release blockers (plan deleted) | M | — | Done 4 December (D-15, D-16) |
@@ -135,8 +135,8 @@ example `git show 1bf656e:docs/native-port/17-jobs-analytics-formats.md`); what 
 | 15 | [IDE features never built](15-ide-core.md) | XL | — | Not started |
 | 16 | [Fitting the Studio into the IDE](16-studio-integration.md) | XL | 13 step 1 | Not started |
 | 17 | Jobs in Rust, the remaining analytics, native file formats (plan deleted) | XL | 03, 05, 07 | Done 6 December (D-25 to D-27); what it left is in 18 and 19 |
-| 18 | [The page's memory, and the fixes from the 6 December report](18-page-memory-and-fixes.md) (written 6 Dec) | M to L | — | Not started; do first |
-| 19 | [Web items, native triggers, tools for cloud AI providers](19-web-items-triggers-cloud-tools.md) (written 6 Dec) | XL | 18 | Not started |
+| 18 | The page's memory, and the fixes from the 6 December report (plan deleted) | M to L | — | Done 7 December (D-29 to D-34; its open item X1 moved to 19) |
+| 19 | [What is left of the web items, native triggers and cloud tools](19-web-items-triggers-cloud-tools.md) (written 6 Dec, cut down 7 Dec) | XL | 18 | Built: S, H, T1, T3, C, E, L, part of P. Open: D, the rest of P, B, T2, X1 |
 
 ## Decisions (answered by the user, 3 December 2026)
 

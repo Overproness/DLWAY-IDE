@@ -1,4 +1,4 @@
-//! "Run on this computer" for a model (docs/native-port/10 step 2): an ONNX model served on 127.0.0.1 through ONNX
+//! "Run on this computer" for a model (docs/mvs/decisions.md D-35): an ONNX model served on 127.0.0.1 through ONNX
 //! Runtime, to try a model as an API before deploying it anywhere. Only this computer can reach it.
 //!
 //!   GET  /          what the model takes and gives

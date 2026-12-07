@@ -7,7 +7,7 @@
 
 import { memo, useMemo, useState, type DragEvent } from "react";
 import { Check, ChevronRight, PanelLeftClose, Plus, Search } from "lucide-react";
-import { isPortableLayerType } from "@/lib/portable/ir/layerSupport";
+import { isPortableLayerType, isPyTorchOnlyLayerType, PYTORCH_ONLY_SENTENCE } from "@/lib/portable/ir/layerSupport";
 import { cn } from "@/lib/utils";
 import { Kbd, Segmented } from "../datahub/ui/hub";
 import { CATEGORIES, LAYER_REGISTRY, getLayersByCategory, type LayerDef } from "./layerRegistry";
@@ -147,7 +147,7 @@ export const LayerRail = memo(function LayerRail({ disabled, onAdd, onLoadTempla
                             tabIndex={0}
                             draggable={!disabled}
                             aria-disabled={disabled}
-                            title={`${layer.description}\nDrag onto the canvas, or double-click to add.`}
+                            title={`${layer.description}${isPyTorchOnlyLayerType(layer.type) ? `\n${PYTORCH_ONLY_SENTENCE} The browser has no layer for it.` : ""}\nDrag onto the canvas, or double-click to add.`}
                             onDragStart={(event) => startDrag(event, layer.type)}
                             onDoubleClick={() => !disabled && onAdd(layer.type)}
                             onKeyDown={(event) => {
@@ -162,6 +162,11 @@ export const LayerRail = memo(function LayerRail({ disabled, onAdd, onLoadTempla
                           >
                             <LayerBadge type={layer.type} size={22} />
                             <span className="truncate text-[12px] text-foreground/90">{layer.label}</span>
+                            {isPyTorchOnlyLayerType(layer.type) && (
+                              <span className="ml-auto shrink-0 rounded border border-border/70 px-1 font-mono text-[9px] uppercase leading-[14px] tracking-wide text-muted-foreground" title={`${PYTORCH_ONLY_SENTENCE} The browser has no layer for it.`}>
+                                PyTorch
+                              </span>
+                            )}
                           </div>
                           {!disabled && (
                             <button

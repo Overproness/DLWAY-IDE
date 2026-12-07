@@ -1,7 +1,7 @@
 // More of the cleaning and reshaping tools written as SQL, so a recipe that uses them still runs inside DuckDB on a table too big for the browser's memory:
-// Conditional column, Remove empty rows and columns, Remove constant columns, Clean column names, Unpivot (melt), Remove errors and Replace errors.
+// Conditional column, Remove empty rows and columns, Remove constant columns, Clean column names, Unpivot (melt), Remove errors, Replace errors, Missing value imputation (constant) and Explode a delimited column to rows.
 // Each gives the same table as the step in memory (wrangle/wrangleTools.ts, structural/dropEmptyRecords.ts, cleaning/dropConstantColumns.ts, structural/sanitizeColumnNames.ts,
-// structural/melt.ts, wrangle/errorTools.ts); live proof in __tests__/live/cleanFold.live.test.ts.
+// structural/melt.ts, wrangle/errorTools.ts, cleaning/imputeConstant.ts, structural/explodeToRows.ts); live proof in __tests__/live/cleanFold.live.test.ts.
 //
 // Left in memory on purpose, because what they give depends on reading the whole table in a way SQL does not: Pivot (its columns are the values found, sorted by
 // JavaScript's string order, and its numbers are read with the looser rules of Number()), Transpose, Promote / Demote header (every column's type is worked out again from the
@@ -13,7 +13,7 @@ import { formulaToSql, type SqlColumn } from "../../formula/sql";
 import { sanitizeName } from "../../ml/preprocessing/transforms/structural/sanitizeColumnNames";
 import type { FilterCondition } from "../../ml/preprocessing/types";
 import { translateCondition } from "./compileSql";
-import { describe, firstName, names, numberOf, numeric, text, type Described, type Folder, type Params } from "./foldWrangle";
+import { describe, firstName, names, numberOf, numeric, onlyAscii, text, type Described, type Folder, type Params } from "./foldWrangle";
 
 /** A number written so that reading it back gives the same double. */
 const dbl = (v: number): string => `CAST(${quoteLiteral(String(v))} AS DOUBLE)`;
@@ -246,6 +246,91 @@ const foldReplaceErrors: Folder = async (step, fromSql, engine) => {
   return { sql: changes.length === 0 ? `SELECT * FROM (${fromSql})` : `SELECT * REPLACE (${changes.join(", ")}) FROM (${fromSql})` };
 };
 
+// ---- Missing value imputation (constant) -------------------------------------------------------------------------------------------------
+
+/** The empty cells of the chosen columns (every column when none are chosen) filled with one value, as the column's own kind of value: 0 into a number column is the number 0. */
+const foldImputeConstant: Folder = async (step, fromSql, engine) => {
+  const p = step.params as Params;
+  const fillValue = p.fillValue;
+  if (typeof fillValue !== "string" && !(typeof fillValue === "number" && Number.isFinite(fillValue))) return null;
+  const chosen = p.columns === undefined || p.columns === null ? [] : p.columns;
+  if (!Array.isArray(chosen) || chosen.some((c) => typeof c !== "string")) return null;
+  const d = await describe(engine, fromSql);
+  const targets = chosen.length > 0 ? new Set<string>(chosen as string[]) : null;
+  const written = String(fillValue).trim();
+  const asNumber = written === "" ? null : Number(written);
+  const number = typeof fillValue === "number" ? fillValue : asNumber !== null && Number.isFinite(asNumber) ? asNumber : null;
+  const select: string[] = [];
+  const unknown: string[] = [];
+  for (const name of d.names) {
+    const c = quoteIdent(name);
+    const kind = d.kinds[name];
+    if (targets && !targets.has(name)) {
+      select.push(c);
+      continue;
+    }
+    if (!kind) {
+      // A column of a kind SQL cannot fill the way memory does (a date): fine while it has no empty cell, which is checked below.
+      unknown.push(name);
+      select.push(c);
+    } else if (kind.kind === "text") {
+      // Only text goes into a text column as it is written; a number given as a number would sit among the text in memory.
+      if (typeof fillValue !== "string") return null;
+      select.push(`COALESCE(${c}, ${quoteLiteral(fillValue)}) AS ${c}`);
+    } else if (kind.kind === "boolean") {
+      select.push(/^(true|false)$/i.test(written) ? `COALESCE(${c}, ${written.toLowerCase() === "true" ? "TRUE" : "FALSE"}) AS ${c}` : c);
+    } else if (number === null) {
+      // "Unknown" cannot be held by a number column: it is left as it was.
+      select.push(c);
+    } else if (kind.floating) {
+      select.push(`COALESCE(CAST(${c} AS DOUBLE), ${dbl(number)}) AS ${c}`);
+    } else if (Number.isInteger(number) && Math.abs(number) <= 9e15) {
+      select.push(`COALESCE(${c}, ${number}) AS ${c}`);
+    } else if (Math.abs(number) <= 9e15) {
+      // A fraction into whole numbers: the column becomes a decimal one, the numbers it had unchanged.
+      select.push(`COALESCE(CAST(${c} AS DOUBLE), ${dbl(number)}) AS ${c}`);
+    } else return null;
+  }
+  if (unknown.length > 0) {
+    const any = unknown.map((n) => `${quoteIdent(n)} IS NULL`).join(" OR ");
+    const found = await engine.query(`SELECT count(*) FROM (${fromSql}) WHERE ${any}`);
+    if (Number(found.rows[0]?.[0] ?? 0) > 0) return null;
+  }
+  return { sql: `SELECT ${select.join(", ")} FROM (${fromSql})` };
+};
+
+// ---- Explode a delimited column to rows -----------------------------------------------------------------------------------------------------
+
+/** A true/false setting as the step reads it: left out is false (the step in memory tests it as it stands). Null for a value that is not true or false. */
+const flagOf = (value: unknown): boolean | null => (value === undefined || value === null ? false : typeof value === "boolean" ? value : null);
+
+const foldExplodeToRows: Folder = async (step, fromSql, engine) => {
+  const p = step.params as Params;
+  const d = await describe(engine, fromSql);
+  const column = firstName(p.column);
+  // Only a text column: a number or a date is written by JavaScript's own rules before it is cut.
+  if (!d.names.includes(column) || d.types[column] !== "VARCHAR") return null;
+  if (p.delimiter !== undefined && p.delimiter !== null && typeof p.delimiter !== "string") return null;
+  const delimiter = typeof p.delimiter === "string" && p.delimiter !== "" ? p.delimiter : ",";
+  const trim = flagOf(p.trimWhitespace);
+  const dropEmpty = flagOf(p.dropEmpty);
+  if (trim === null || dropEmpty === null) return null;
+  // JavaScript trims every kind of space, SQL only the ones of ASCII: the same where the text is ASCII.
+  if (trim && !(await onlyAscii(engine, fromSql, [column]))) return null;
+  if (d.names.some((n) => n === "_rn" || n === "_parts" || n === "_i")) return null;
+  const v = quoteIdent(column);
+  const spaces = quoteLiteral(String.raw`^[ \t\n\x0B\f\r]+|[ \t\n\x0B\f\r]+$`);
+  // An empty cell is one empty piece; a cell with nothing left once the empty pieces are dropped is one empty piece too.
+  let pieces = `string_split(${v}, ${quoteLiteral(delimiter)})`;
+  if (trim) pieces = `list_transform(${pieces}, s -> regexp_replace(s, ${spaces}, '', 'g'))`;
+  if (dropEmpty) pieces = `list_filter(${pieces}, s -> s <> '')`;
+  const parts = `(CASE WHEN ${v} IS NULL THEN [''] WHEN len(${pieces}) = 0 THEN [''] ELSE ${pieces} END)`;
+  const select = d.names.map((n) => (n === column ? `_parts[_i] AS ${quoteIdent(n)}` : quoteIdent(n)));
+  return {
+    sql: `SELECT ${select.join(", ")} FROM (SELECT *, unnest(generate_series(1, len(_parts))) AS _i FROM (SELECT *, row_number() OVER () AS _rn, ${parts} AS _parts FROM (${fromSql}))) ORDER BY _rn, _i`,
+  };
+};
+
 export const CLEAN_FOLDERS: Record<string, Folder> = {
   "conditional-column": foldConditionalColumn,
   "drop-empty-records": foldDropEmptyRecords,
@@ -254,4 +339,6 @@ export const CLEAN_FOLDERS: Record<string, Folder> = {
   melt: foldMelt,
   "remove-errors": foldRemoveErrors,
   "replace-errors": foldReplaceErrors,
+  "impute-constant": foldImputeConstant,
+  "explode-to-rows": foldExplodeToRows,
 };

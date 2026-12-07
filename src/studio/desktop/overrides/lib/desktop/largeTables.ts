@@ -37,7 +37,7 @@ export const PAGE_TABLE_BYTES = 16 * 1024 * 1024;
 export const PAGE_TABLE_ROWS = 200_000;
 /**
  * SQLite and Arrow files are imported by the page as their first 100,000 rows (`DEFAULT_ROW_LIMIT` in lib/dataHub/parse/sqlite.ts and arrow.ts), though its
- * readers take 200,000: between the two the import kept 100,000 rows while a native pipeline run read the whole table, so the two disagreed (plan 17, J2).
+ * readers take 200,000: between the two the import kept 100,000 rows while a native pipeline run read the whole table, so the two disagreed (docs/mvs/decisions.md D-25).
  * Such a file with more rows than the import keeps goes to the native reader. (A NumPy array has no row limit at import, so it keeps the readers' 200,000.)
  */
 export const PAGE_IMPORT_ROWS = 100_000;

@@ -37,6 +37,7 @@ import { TEMPLATES, instantiateTemplate } from "./templates";
 import { generateTFJSCode, type GenerateTFJSCodeOptions } from "./tfCodeGenerator";
 import { trainingFromSaved, type BuilderNodeData, type ModelGraph, type PersistedModelGraph, type RuntimeTarget, type SharedDataset, type TrainingSettings } from "./types";
 import { portabilityOf, type Portability } from "@/lib/portable/ir/fromBuilderGraph";
+import { onTrainsOnPyTorchChange, trainsOnPyTorch } from "@/lib/portable/engine";
 import { inferGraphShapes, shapeContextFor, type GraphFix, type ShapeReport } from "./shapes";
 import { validateGraph, type GraphProblem } from "./validation";
 
@@ -408,7 +409,9 @@ export function useBuilderGraph({ dataset, runtimeTarget, onGenerateCode, runLoc
   const portability = useMemo<Portability>(() => portabilityOf(graph), [graph]);
 
   // What flows through every connection, and what is wrong with it: the engine in shapes/, worked out again on every edit.
-  const shapeReport = useMemo<ShapeReport>(() => inferGraphShapes(graph, shapeContextFor(dataset, graph.nodes)), [graph, dataset]);
+  // Where Train runs PyTorch, the layers TF.js has no layer for are built and checked by the portable format; the shape report follows that choice.
+  const onPyTorch = useSyncExternalStore(onTrainsOnPyTorchChange, trainsOnPyTorch, () => false);
+  const shapeReport = useMemo<ShapeReport>(() => inferGraphShapes(graph, shapeContextFor(dataset, graph.nodes, onPyTorch)), [graph, dataset, onPyTorch]);
 
   const problems = useMemo<GraphProblem[]>(() => {
     const found = validateGraph(graph, dataset, { dimension: headDimension, encoder: support === undefined ? undefined : support ? { usable: support.usable, reason: support.reason, kind: support.kind } : null }, shapeReport, runtimeTarget);

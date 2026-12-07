@@ -261,7 +261,7 @@ enum FilePass {
     Nothing,
 }
 
-/// One look at a plan's file-arrival trigger (docs/native-port/19 T1): runs the plan for the first new file (one run a pass, as a schedule's),
+/// One look at a plan's file-arrival trigger (docs/mvs/decisions.md D-30): runs the plan for the first new file (one run a pass, as a schedule's),
 /// or once for all the new files when the plan does not read the file. The file is recorded as seen before its run starts, so a crash does not run
 /// it twice, and the Studio takes the record over when it starts (`pipelines_native_files`).
 fn file_arrival_pass(app: &AppHandle, jobs: &Arc<crate::domain::jobs::Jobs>, root: &Path, plan: &crate::domain::pipelines::plan::Plan, trigger: &crate::domain::pipelines::files::FileTrigger, watch: &mut Vec<PathBuf>) -> FilePass {

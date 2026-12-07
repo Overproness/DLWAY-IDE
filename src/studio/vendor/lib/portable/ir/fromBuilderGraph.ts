@@ -14,11 +14,11 @@
 import { fedFeatureColumns, isImageManifest, LOSS_OPTIONS_BY_TASK_TYPE } from "@/components/studio/builder/datasetHints";
 import { getLayerDef, isFrozen, WEIGHTED_LAYER_TYPES } from "@/components/studio/builder/layerRegistry";
 import { layerName } from "@/components/studio/builder/startingWeights";
-import { collectOutputHeads, computeLabelValues, poolStride, recurrentPlan, tfBatchNormMomentum, topoSort } from "@/components/studio/builder/tfCodeGenerator";
+import { attentionSettings, collectOutputHeads, computeLabelValues, poolStride, recurrentPlan, tfBatchNormMomentum, topoSort } from "@/components/studio/builder/tfCodeGenerator";
 import { DEFAULT_TRAINING, type BuilderNodeData, type ModelGraph, type SharedDataset, type TrainingSettings } from "@/components/studio/builder/types";
 import { IR_VERSION, irSchema, type Ir, type IrOp } from "../schema";
-import { isMergeOp, spatialPads } from "./core";
-import { notPortableReason } from "./layerSupport";
+import { axisPads, isMergeOp, spatialPads, transposeEdges } from "./core";
+import { isPyTorchOnlyLayerType, notPortableReason } from "./layerSupport";
 import { checkInputShape, featureAxis, inferIrShapes, IrShapeError, opOutputShape, type IrLayout } from "./shapes";
 
 /** What the IR's `provenance.compiler` says. Bumped when the compiler's output for the same graph changes. */
@@ -216,7 +216,14 @@ export function lowerGraph(graph: ModelGraph): Lowered {
       poisoned.add(node.id);
       continue;
     }
-    if (!merging && sources.length > 1) {
+    // Two layers read a second sequence (the memory they attend to): their second input is theirs, not a merge.
+    const asksTwice = node.type === "cross_attention" || node.type === "transformer_decoder";
+    if (asksTwice && sources.length !== 2) {
+      blocker(node, sources.length < 2 ? "few-inputs" : "many-inputs", `${label} reads two sequences (the one it works on, then the one it attends to), but ${sources.length} ${sources.length === 1 ? "is" : "are"} connected.`);
+      poisoned.add(node.id);
+      continue;
+    }
+    if (!merging && !asksTwice && sources.length > 1) {
       blocker(node, "many-inputs", `${label} takes one input, but ${sources.length} are connected.`);
       poisoned.add(node.id);
       continue;
@@ -256,7 +263,7 @@ export function lowerGraph(graph: ModelGraph): Lowered {
       }
     };
     const params = (entries: Parameter[]) => parameters.push(...entries);
-    const f32 = (name: string, shape: number[], tfjs: Parameter["tfjs"], buffer = false): Parameter => ({ name, shape, dtype: "float32", ...(buffer ? { buffer: true } : {}), tfjs });
+    const f32 = (name: string, shape: number[], tfjs?: Parameter["tfjs"], buffer = false): Parameter => ({ name, shape, dtype: "float32", ...(buffer ? { buffer: true } : {}), ...(tfjs ? { tfjs } : {}) });
     const layer = layerName(node);
 
     /** The fused activation of a Dense or Conv2D becomes an op of its own. Returns false (and a blocker) when the IR or the browser cannot do it. */
@@ -286,8 +293,8 @@ export function lowerGraph(graph: ModelGraph): Lowered {
           return null;
       }
     };
-    const initNote = () => {
-      const kernel = String(c.kernelInitializer ?? DEFAULT_KERNEL_INIT);
+    const initNote = (kernelKeys: string[] = ["kernelInitializer"]) => {
+      const kernel = kernelKeys.map((key) => String(c[key] ?? DEFAULT_KERNEL_INIT)).find((chosen) => chosen !== DEFAULT_KERNEL_INIT) ?? DEFAULT_KERNEL_INIT;
       const bias = String(c.biasInitializer ?? DEFAULT_BIAS_INIT);
       if (kernel !== DEFAULT_KERNEL_INIT || bias !== DEFAULT_BIAS_INIT) {
         note(node, "initializer", `${label} starts from ${kernel !== DEFAULT_KERNEL_INIT ? `${kernel} kernel weights` : `${bias} biases`}. The portable format starts every layer from Glorot-uniform weights and zero biases, so a run on the other runtime starts from those.`);
@@ -363,6 +370,101 @@ export function lowerGraph(graph: ModelGraph): Lowered {
       case "global_avg_pool2d":
         out = emit({ id, nodeId: node.id, kind: "globalavgpool2d", inputs: [first.op], params: {} }, [first], null);
         break;
+      case "global_max_pool2d":
+        out = emit({ id, nodeId: node.id, kind: "globalmaxpool2d", inputs: [first.op], params: {} }, [first], null);
+        break;
+      case "embedding": {
+        const vocab = setting(c.num_embeddings, 10000);
+        const dim = setting(c.embedding_dim, 128);
+        if (!wholeNumber(vocab, "Vocab Size") || !wholeNumber(dim, "Embed Dim")) break;
+        const chosen = String(c.embeddingsInitializer ?? DEFAULT_KERNEL_INIT);
+        if (chosen !== DEFAULT_KERNEL_INIT) {
+          note(node, "initializer", `${label} starts from ${chosen} weights. The portable format starts every layer from Glorot-uniform weights, so a run on the other runtime starts from those.`);
+        }
+        const table = emit({ id, nodeId: node.id, kind: "embedding", inputs: [first.op], params: { vocab, dim } }, [first], null);
+        if (!table) break;
+        // TF.js keeps the table as [vocab, dim], and so does PyTorch: nothing to permute.
+        params([f32(`${id}.weight`, [vocab, dim], { layer, var: "embeddings" })]);
+        out = table;
+        break;
+      }
+      case "conv1d": {
+        const filters = setting(c.out_channels, 32);
+        const kernel = setting(c.kernel_size, 3);
+        const stride = setting(c.stride, 1);
+        const padding = String(c.padding || "same");
+        if (![wholeNumber(filters, "Filters"), wholeNumber(kernel, "Kernel"), wholeNumber(stride, "Stride")].every(Boolean)) break;
+        if (padding !== "same" && padding !== "valid") {
+          bad("bad-setting", `${label}: padding “${padding}” is not “same” or “valid”.`);
+          break;
+        }
+        initNote();
+        if (first.shape.length !== 2) {
+          // The shape check says it properly; this only keeps the padding arithmetic from reading a vector or a feature map.
+          emit({ id, nodeId: node.id, kind: "conv1d", inputs: [first.op], params: { filters, kernel, stride, padding: { mode: "explicit", pads: [0, 0] }, dilation: 1, bias: true } }, [first], null);
+          break;
+        }
+        const pads = axisPads(padding, first.shape[0], kernel, stride);
+        const conv = emit({ id, nodeId: node.id, kind: "conv1d", inputs: [first.op], params: { filters, kernel, stride, padding: { mode: "explicit", pads }, dilation: 1, bias: true } }, [first], null);
+        if (!conv) break;
+        // TF.js holds the kernel as [steps, in, out]; PyTorch as [out, in, steps].
+        params([f32(`${id}.weight`, [filters, first.shape[1], kernel], { layer, var: "kernel", perm: [2, 1, 0] }), f32(`${id}.bias`, [filters], { layer, var: "bias" })]);
+        out = activate(conv);
+        break;
+      }
+      case "depthwise_conv2d":
+      case "separable_conv2d":
+      case "conv2d_transpose": {
+        const separable = node.type === "separable_conv2d";
+        const transposed = node.type === "conv2d_transpose";
+        const filters = node.type === "depthwise_conv2d" ? 1 : setting(c.out_channels, transposed ? 64 : 32);
+        const kernel = setting(c.kernel_size, 3);
+        const stride = setting(c.stride, transposed ? 2 : 1);
+        const padding = String(c.padding || "same");
+        if (![wholeNumber(filters, "Filters"), wholeNumber(kernel, "Kernel"), wholeNumber(stride, "Stride")].every(Boolean)) break;
+        if (padding !== "same" && padding !== "valid") {
+          bad("bad-setting", `${label}: padding “${padding}” is not “same” or “valid”.`);
+          break;
+        }
+        initNote(separable ? ["depthwiseInitializer", "pointwiseInitializer"] : node.type === "depthwise_conv2d" ? ["depthwiseInitializer"] : ["kernelInitializer"]);
+        const mapped = layout === "NHWC" && first.shape.length === 3;
+        const channels = mapped ? first.shape[2] : 1;
+        let result: Tensor | null;
+        if (transposed) {
+          const edges = transposeEdges(padding, kernel, stride);
+          // The shape check below says it properly when the input is no feature map; the amounts here are only what a map would get.
+          const crop = { mode: "explicit" as const, pads: [edges.crop[0], edges.crop[0], edges.crop[1], edges.crop[1]] as [number, number, number, number] };
+          result = emit({ id, nodeId: node.id, kind: "convtranspose2d", inputs: [first.op], params: { filters, kernel: [kernel, kernel], stride: [stride, stride], crop, outputPadding: [edges.extra, edges.extra], bias: true } }, [first], null);
+          if (result && mapped) params([f32(`${id}.weight`, [channels, filters, kernel, kernel], { layer, var: "kernel", perm: [3, 2, 0, 1] }), f32(`${id}.bias`, [filters], { layer, var: "bias" })]);
+        } else {
+          const pads = mapped ? spatialPads(padding, first.shape[0], first.shape[1], [kernel, kernel], [stride, stride]) : ([0, 0, 0, 0] as [number, number, number, number]);
+          const shared = { kernel: [kernel, kernel] as [number, number], stride: [stride, stride] as [number, number], padding: { mode: "explicit" as const, pads }, bias: true };
+          result = separable
+            ? emit({ id, nodeId: node.id, kind: "separableconv2d", inputs: [first.op], params: { ...shared, filters } }, [first], null)
+            : emit({ id, nodeId: node.id, kind: "depthwiseconv2d", inputs: [first.op], params: shared }, [first], null);
+          if (result && mapped) {
+            // TF.js keeps a depthwise kernel as [kh, kw, in, 1] and a pointwise one as [1, 1, in, out]; PyTorch as [in, 1, kh, kw] and [out, in, 1, 1].
+            params(
+              separable
+                ? [
+                    f32(`${id}.depthwise.weight`, [channels, 1, kernel, kernel], { layer, var: "depthwise_kernel", perm: [2, 3, 0, 1] }),
+                    f32(`${id}.pointwise.weight`, [filters, channels, 1, 1], { layer, var: "pointwise_kernel", perm: [3, 2, 0, 1] }),
+                    f32(`${id}.pointwise.bias`, [filters], { layer, var: "bias" }),
+                  ]
+                : [f32(`${id}.weight`, [channels, 1, kernel, kernel], { layer, var: "depthwise_kernel", perm: [2, 3, 0, 1] }), f32(`${id}.bias`, [channels], { layer, var: "bias" })],
+            );
+          }
+        }
+        out = result;
+        break;
+      }
+      case "max_pool1d":
+      case "avg_pool1d": {
+        const kernel = setting(c.kernel_size, 2);
+        if (!wholeNumber(kernel, "Kernel")) break;
+        out = emit({ id, nodeId: node.id, kind: node.type === "max_pool1d" ? "maxpool1d" : "avgpool1d", inputs: [first.op], params: { kernel, stride: poolStride(c) } } as IrOp, [first], null);
+        break;
+      }
       case "flatten": {
         const order: Order = first.shape.length === 3 && layout === "NHWC" ? { hwc: [first.shape[0], first.shape[1], first.shape[2]] } : first.order;
         out = emit({ id, nodeId: node.id, kind: "flatten", inputs: [first.op], params: {} }, [first], order);
@@ -407,6 +509,189 @@ export function lowerGraph(graph: ModelGraph): Lowered {
           current = next;
           out = next;
         }
+        break;
+      }
+      case "mish":
+        out = emit({ id, nodeId: node.id, kind: "mish", inputs: [first.op], params: {} }, [first], first.order);
+        break;
+      case "group_norm":
+      case "instance_norm":
+      case "rms_norm": {
+        if (first.order) {
+          bad("norm-after-flatten", `${label} right after a Flatten of a feature map is not in the portable subset yet: its per-feature numbers are kept in a different order by the two libraries. Put it before the Flatten, or after a Dense layer.`);
+          break;
+        }
+        const channels = first.shape[featureAxis(first.shape, layout)];
+        if (c.num_channels !== undefined && node.type === "group_norm" && Number(c.num_channels) !== channels) {
+          note(node, "size-from-input", `${label} says ${c.num_channels} channels, but the layer before it makes ${channels}. The portable model takes the number from the layer before it.`);
+        }
+        if (c.num_features !== undefined && node.type === "instance_norm" && Number(c.num_features) !== channels) {
+          note(node, "size-from-input", `${label} says ${c.num_features} features, but the layer before it makes ${channels}. The portable model takes the number from the layer before it.`);
+        }
+        if (node.type === "group_norm") {
+          const groups = setting(c.num_groups, 32);
+          if (!wholeNumber(groups, "Groups")) break;
+          out = emit({ id, nodeId: node.id, kind: "groupnorm", inputs: [first.op], params: { groups, epsilon: 1e-5 } }, [first], null);
+        } else if (node.type === "instance_norm") {
+          out = emit({ id, nodeId: node.id, kind: "instancenorm", inputs: [first.op], params: { epsilon: 1e-5 } }, [first], null);
+        } else {
+          out = emit({ id, nodeId: node.id, kind: "rmsnorm", inputs: [first.op], params: { epsilon: 1e-6 } }, [first], null);
+        }
+        if (out && channels !== undefined) params(node.type === "rms_norm" ? [f32(`${id}.weight`, [channels])] : [f32(`${id}.weight`, [channels]), f32(`${id}.bias`, [channels])]);
+        break;
+      }
+      case "adaptive_avg_pool2d": {
+        const sizes = String(c.output_size ?? "1,1").split(",").map((part) => parseInt(part.trim(), 10)).filter((n) => !Number.isNaN(n));
+        if ((sizes.length !== 1 && sizes.length !== 2) || sizes.some((n) => n < 1)) {
+          bad("bad-setting", `${label}: the Output Size is one or two sizes of at least 1, such as 2,2.`);
+          break;
+        }
+        out = emit({ id, nodeId: node.id, kind: "adaptiveavgpool2d", inputs: [first.op], params: { output: [sizes[0], sizes[sizes.length - 1]] } }, [first], null);
+        break;
+      }
+      case "permute": {
+        if (first.shape.length !== 2) {
+          bad("unsupported-setting", `${label} of ${first.shape.length === 3 ? "a feature map" : "a vector"} is not in the portable subset: it reorders the two axes of a sequence ([steps, features]).`);
+          break;
+        }
+        // The axes after the batch, counted from 1; a leading 0 (the batch itself) is accepted and ignored, as the Keras code does.
+        const dims = String(c.dims ?? "0,2,1").split(",").map((part) => parseInt(part.trim(), 10)).filter((n) => !Number.isNaN(n) && n !== 0);
+        out = emit({ id, nodeId: node.id, kind: "permute", inputs: [first.op], params: { dims } }, [first], null);
+        break;
+      }
+      case "repeat_vector": {
+        const n = setting(c.n, 32);
+        if (!wholeNumber(n, "Repeats")) break;
+        if (first.order) {
+          bad("norm-after-flatten", `${label} right after a Flatten of a feature map is not in the portable subset: the order of its numbers differs between the two libraries. Put a Dense layer between them.`);
+          break;
+        }
+        out = emit({ id, nodeId: node.id, kind: "repeatvector", inputs: [first.op], params: { n } }, [first], null);
+        break;
+      }
+      case "time_distributed": {
+        const units = setting(c.units, 64);
+        if (!wholeNumber(units, "Units")) break;
+        out = emit({ id, nodeId: node.id, kind: "timedense", inputs: [first.op], params: { units, bias: true } }, [first], null);
+        if (out) params([f32(`${id}.weight`, [units, first.shape[1]]), f32(`${id}.bias`, [units])]);
+        break;
+      }
+      case "bidirectional": {
+        const units = setting(c.hidden_size, 128);
+        if (!wholeNumber(units, "Hidden Size")) break;
+        const kind = String(c.rnn_type) === "gru" ? "gru" : "lstm";
+        const gates = kind === "lstm" ? 4 : 3;
+        const features = first.shape[1];
+        out = emit({ id, nodeId: node.id, kind, inputs: [first.op], params: { units, returnSequences: false, bidirectional: true, dropout: 0 } } as IrOp, [first], null);
+        if (out) {
+          for (const side of ["forward", "backward"]) {
+            params([f32(`${id}.${side}_kernel`, [features, gates * units]), f32(`${id}.${side}_recurrent_kernel`, [units, gates * units]), f32(`${id}.${side}_bias`, [gates * units])]);
+          }
+        }
+        break;
+      }
+      case "conv1d_transpose": {
+        const filters = setting(c.out_channels, 64);
+        const kernel = setting(c.kernel_size, 3);
+        const stride = setting(c.stride, 2);
+        if (![wholeNumber(filters, "Filters"), wholeNumber(kernel, "Kernel"), wholeNumber(stride, "Stride")].every(Boolean)) break;
+        // Keras's Conv1DTranspose with padding "same" (what the Python code of this layer writes): `size · stride` steps out.
+        const edges = transposeEdges("same", kernel, stride);
+        out = emit({ id, nodeId: node.id, kind: "convtranspose1d", inputs: [first.op], params: { filters, kernel, stride, crop: { mode: "explicit", pads: edges.crop }, outputPadding: edges.extra, bias: true } }, [first], null);
+        if (out) params([f32(`${id}.weight`, [first.shape[1], filters, kernel]), f32(`${id}.bias`, [filters])]);
+        break;
+      }
+      case "multi_head_attention":
+      case "self_attention":
+      case "cross_attention": {
+        const cross = node.type === "cross_attention";
+        const { heads, dim, dropout } = cross ? { heads: setting(c.num_heads, 8), dim: setting(c.embed_dim, 512), dropout: 0 } : attentionSettings(node);
+        const features = first.shape[1];
+        const memoryFeatures = cross ? sources[1]?.shape[1] : features;
+        const made3 = cross
+          ? emit({ id, nodeId: node.id, kind: "crossattention", inputs: sources.map((s) => s.op), params: { heads, dim } }, sources, null)
+          : emit({ id, nodeId: node.id, kind: "attention", inputs: [first.op], params: { heads, dim, dropout } }, [first], null);
+        if (!made3 || memoryFeatures === undefined) break;
+        const size = dim / heads;
+        const projections: Parameter[] = [];
+        for (let h = 0; h < heads; h++) {
+          const tfLayerOf = (letter: string) => `${layer}_${letter}${h}`;
+          projections.push(
+            f32(`${id}.q.${h}.weight`, [size, features], cross ? undefined : { layer: tfLayerOf("q"), var: "kernel", perm: [1, 0] }),
+            f32(`${id}.q.${h}.bias`, [size], cross ? undefined : { layer: tfLayerOf("q"), var: "bias" }),
+            f32(`${id}.k.${h}.weight`, [size, memoryFeatures], cross ? undefined : { layer: tfLayerOf("k"), var: "kernel", perm: [1, 0] }),
+            f32(`${id}.k.${h}.bias`, [size], cross ? undefined : { layer: tfLayerOf("k"), var: "bias" }),
+            f32(`${id}.v.${h}.weight`, [size, memoryFeatures], cross ? undefined : { layer: tfLayerOf("v"), var: "kernel", perm: [1, 0] }),
+            f32(`${id}.v.${h}.bias`, [size], cross ? undefined : { layer: tfLayerOf("v"), var: "bias" }),
+          );
+        }
+        projections.push(f32(`${id}.out.weight`, [dim, dim], cross ? undefined : { layer, var: "kernel", perm: [1, 0] }), f32(`${id}.out.bias`, [dim], cross ? undefined : { layer, var: "bias" }));
+        params(projections);
+        out = made3;
+        break;
+      }
+      case "positional_encoding": {
+        const maxLen = setting(c.max_len, 512);
+        if (!wholeNumber(maxLen, "Max Length")) break;
+        if (c.d_model !== undefined && first.shape[1] !== undefined && Number(c.d_model) !== first.shape[1]) {
+          note(node, "size-from-input", `${label} says D Model ${c.d_model}, but the layer before it makes ${first.shape[1]} features. The portable model takes the number from the layer before it.`);
+        }
+        out = emit({ id, nodeId: node.id, kind: "positionalencoding", inputs: [first.op], params: { maxLen } }, [first], null);
+        break;
+      }
+      case "transformer_encoder":
+      case "transformer_decoder": {
+        const decoder = node.type === "transformer_decoder";
+        const dModel = setting(c.d_model, 512);
+        const heads = setting(c.nhead, 8);
+        const layers = setting(c.num_layers, 6);
+        const ff = setting(c.dim_feedforward, 2048);
+        const dropout = Number(c.dropout ?? 0.1);
+        if (![wholeNumber(dModel, "D Model"), wholeNumber(heads, "Num Heads"), wholeNumber(layers, "Num Layers"), wholeNumber(ff, "FFN Dim")].every(Boolean)) break;
+        if (!(dropout >= 0 && dropout < 1)) {
+          bad("bad-setting", `${label}: the dropout rate must be at least 0 and below 1.`);
+          break;
+        }
+        const made4 = emit({ id, nodeId: node.id, kind: decoder ? "transformerdecoder" : "transformerencoder", inputs: sources.map((s) => s.op), params: { dModel, heads, layers, ff, dropout } } as IrOp, sources, null);
+        if (!made4) break;
+        const attention = (prefix: string) => [
+          f32(`${prefix}.in_proj_weight`, [3 * dModel, dModel]), f32(`${prefix}.in_proj_bias`, [3 * dModel]),
+          f32(`${prefix}.out_proj.weight`, [dModel, dModel]), f32(`${prefix}.out_proj.bias`, [dModel]),
+        ];
+        const norm = (prefix: string) => [f32(`${prefix}.weight`, [dModel]), f32(`${prefix}.bias`, [dModel])];
+        for (let n = 0; n < layers; n++) {
+          const at = `${id}.layers.${n}`;
+          params([
+            ...attention(`${at}.self_attn`),
+            ...(decoder ? attention(`${at}.multihead_attn`) : []),
+            f32(`${at}.linear1.weight`, [ff, dModel]), f32(`${at}.linear1.bias`, [ff]),
+            f32(`${at}.linear2.weight`, [dModel, ff]), f32(`${at}.linear2.bias`, [dModel]),
+            ...norm(`${at}.norm1`), ...norm(`${at}.norm2`), ...(decoder ? norm(`${at}.norm3`) : []),
+          ]);
+        }
+        out = made4;
+        break;
+      }
+      case "feed_forward": {
+        const dModel = setting(c.d_model, 512);
+        const ff = setting(c.d_ff, 2048);
+        const dropout = Number(c.dropout ?? 0.1);
+        const activation = String(c.activation || "gelu");
+        if (![wholeNumber(dModel, "D Model"), wholeNumber(ff, "FFN Dim")].every(Boolean)) break;
+        if (!(dropout >= 0 && dropout < 1)) {
+          bad("bad-setting", `${label}: the dropout rate must be at least 0 and below 1.`);
+          break;
+        }
+        if (!["relu", "gelu", "silu", "sigmoid", "tanh", "mish", "none"].includes(activation)) {
+          bad("unsupported-setting", `${label} with a ${activation} activation is not in the portable subset yet.`);
+          break;
+        }
+        if (first.order) {
+          bad("norm-after-flatten", `${label} right after a Flatten of a feature map is not in the portable subset: the order of its numbers differs between the two libraries. Put a Dense layer between them.`);
+          break;
+        }
+        out = emit({ id, nodeId: node.id, kind: "feedforward", inputs: [first.op], params: { dModel, ff, activation: activation as "relu", dropout } }, [first], null);
+        if (out) params([f32(`${id}.linear1.weight`, [ff, first.shape[first.shape.length - 1]]), f32(`${id}.linear1.bias`, [ff]), f32(`${id}.linear2.weight`, [dModel, ff]), f32(`${id}.linear2.bias`, [dModel])]);
         break;
       }
       case "reshape": {
@@ -474,6 +759,16 @@ export function lowerGraph(graph: ModelGraph): Lowered {
         out = emit({ id, nodeId: node.id, kind: "dropout", inputs: [first.op], params: { rate } }, [first], first.order);
         break;
       }
+      case "spatial_dropout1d":
+      case "alpha_dropout": {
+        const rate = Number(c.p ?? (node.type === "alpha_dropout" ? 0.1 : 0.2));
+        if (!(rate >= 0 && rate < 1)) {
+          bad("bad-setting", `${label}: the rate must be at least 0 and below 1.`);
+          break;
+        }
+        out = emit({ id, nodeId: node.id, kind: node.type === "alpha_dropout" ? "alphadropout" : "spatialdropout1d", inputs: [first.op], params: { rate } }, [first], first.order);
+        break;
+      }
       case "relu":
       case "silu":
       case "sigmoid":
@@ -497,14 +792,17 @@ export function lowerGraph(graph: ModelGraph): Lowered {
         out = emit({ id, nodeId: node.id, kind: "softmax", inputs: [first.op], params: {} }, [first], first.order);
         break;
       }
-      case "add": {
+      case "add":
+      case "multiply":
+      case "average":
+      case "subtract": {
         const orders = sources.map((s) => s.order);
         const same = orders.every((o) => o === null) || (orders.every((o) => o && o !== "mixed") && orders.every((o) => JSON.stringify(o) === JSON.stringify(orders[0])));
         if (!same) {
-          bad("mixed-flatten", `${label} adds a flattened feature map to another vector. The two libraries order a flattened map differently, so the sum would pair different elements.`);
+          bad("mixed-flatten", `${label} joins a flattened feature map with another vector. The two libraries order a flattened map differently, so the sum would pair different elements.`);
           break;
         }
-        out = emit({ id, nodeId: node.id, kind: "add", inputs: sources.map((s) => s.op), params: {} }, sources, orders[0]);
+        out = emit({ id, nodeId: node.id, kind: node.type, inputs: sources.map((s) => s.op), params: {} } as IrOp, sources, orders[0]);
         break;
       }
       case "concatenate": {
@@ -530,6 +828,8 @@ export function lowerGraph(graph: ModelGraph): Lowered {
     tensors.set(node.id, out);
     nodeShapes.set(node.id, out.shape);
     opsOfNode.set(node.id, made);
+    // A layer the browser has no TF.js layer for is said so on its ops: the design trains on PyTorch and deploys as ONNX.
+    if (isPyTorchOnlyLayerType(node.type)) for (const op of ops) if (made.includes(op.id)) op.pytorchOnly = true;
   }
 
   // ── Where the model ends ────────────────────────────────────────────────────────────────────────────
