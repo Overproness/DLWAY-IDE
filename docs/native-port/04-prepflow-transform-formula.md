@@ -101,6 +101,14 @@ Transform folder, typed where needed) in DuckDB-WASM. It writes the SQL with bot
 - Not covered yet: 4 foldable steps (edit-cells, row-split, replace-errors, format-column: settings that fold not
   worked out), dates, and the Python and Rust tiers (their steps do not exist natively yet).
 
+**State on 7 December 2026 (the two differences above are fixed: D-28 and D-38).** The harness now has 86 cases; JavaScript = DuckDB-WASM = native DuckDB on all of
+them, and `scripts/parity/prep-pandas.py` runs 50 of them through the Data Hub's pandas code and 68 through PrepFlow's own Python: 0 differ (six differences in
+PrepFlow's Python were fixed on the way, D-37 and D-40). Tier 1 is 54 of 192 (the inventory below was regenerated). Step 4 is **partly** done: 14 more steps fold since
+the 4 December count of 40, among them the nine that learn from the data, which fold by asking the engine what they learn from the train rows (D-40,
+`lib/dataHub/transform/foldFit.ts`). **Open:** 4a (the other table-operation steps), 4b (PrepFlow runs a run of folded steps as one query: the numbers a fitted step
+learns must still reach `fittedStates`), step 7 (the formula suites now run on both paths and agree, D-41; calculated columns and measures are not yet routed through
+`lib/formula/sql.ts` in the app), the 10,000,000-row measurement, and steps 5, 6 and 8.
+
 ## Inventory (step 1, 4 December 2026)
 
 Generated from the vendored code by `node scripts/prep-inventory.mjs --markdown` (it loads the step registry and asks
@@ -114,8 +122,8 @@ SQL: they simply have no folder yet).
 | | Count |
 |---|---|
 | Steps | 192 |
-| Fold to SQL today (tier 1) | 45 |
-| pandas only (tier 2) | 66 |
+| Fold to SQL today (tier 1) | 54 |
+| pandas only (tier 2) | 57 |
 | JavaScript only (tier 3) | 81 |
 
 By category:
@@ -124,18 +132,18 @@ By category:
 |---|---|---|---|---|
 | aggregate | 18 | 2 | 5 | 11 |
 | audio | 2 | 0 | 2 | 0 |
-| cleaning | 24 | 11 | 10 | 3 |
+| cleaning | 24 | 14 | 7 | 3 |
 | code | 1 | 0 | 1 | 0 |
 | combine | 7 | 0 | 2 | 5 |
 | datetime | 3 | 0 | 3 | 0 |
 | derive | 10 | 8 | 1 | 1 |
-| encoding | 7 | 0 | 7 | 0 |
+| encoding | 7 | 4 | 3 | 0 |
 | featureEngineering | 13 | 0 | 3 | 10 |
 | imaging | 13 | 0 | 0 | 13 |
 | imbalance | 6 | 0 | 6 | 0 |
 | mlprep | 3 | 1 | 2 | 0 |
 | row | 8 | 5 | 0 | 3 |
-| scaling | 3 | 0 | 3 | 0 |
+| scaling | 3 | 2 | 1 | 0 |
 | signal | 13 | 0 | 0 | 13 |
 | specialized | 2 | 0 | 2 | 0 |
 | structural | 32 | 13 | 9 | 10 |
@@ -177,20 +185,20 @@ Every step:
 | `fuzzy-cluster` Fuzzy String Clustering | cleaning |  | yes | 2 |
 | `impute-constant` Missing Value Imputation (Constant) | cleaning | yes | yes | 1 |
 | `impute-model` Fill empty cells from the other columns | cleaning |  |  | 3 |
-| `impute-statistic` Missing Value Imputation (Statistic) | cleaning |  | yes | 2 |
+| `impute-statistic` Missing Value Imputation (Statistic) | cleaning | yes | yes | 1 |
 | `interpolate-numeric` Interpolation (Linear / Quadratic) | cleaning |  | yes | 2 |
 | `label-noise-diagnostics` Label Noise Diagnostics | cleaning |  | yes | 2 |
 | `merge-duplicates` Merge duplicates into one record | cleaning |  |  | 3 |
 | `normalize-delimited-tokens` Normalize Values Within a Delimited Cell | cleaning |  | yes | 2 |
 | `outlier-flag` Outlier Detection | cleaning |  | yes | 2 |
 | `outlier-treatment` Outlier Treatment | cleaning |  | yes | 2 |
-| `percentile-flag` Percentile Classification Flag | cleaning |  | yes | 2 |
+| `percentile-flag` Percentile Classification Flag | cleaning | yes | yes | 1 |
 | `phonetic-fingerprint` String Phonetic Fingerprinting | cleaning |  | yes | 2 |
 | `remove-errors` Remove errors | cleaning | yes | yes | 1 |
 | `replace-errors` Replace errors | cleaning | yes | yes | 1 |
 | `round-numbers` Round numbers | cleaning | yes | yes | 1 |
 | `standardize-values` Standardize Values | cleaning | yes | yes | 1 |
-| `winsorize` Outlier Clipping / Winsorization | cleaning |  | yes | 2 |
+| `winsorize` Outlier Clipping / Winsorization | cleaning | yes | yes | 1 |
 | `custom-code` Custom Code | code |  | yes | 2 |
 | `compare-tables` Compare two tables | combine |  |  | 3 |
 | `consolidate` Consolidate tables | combine |  |  | 3 |
@@ -212,11 +220,11 @@ Every step:
 | `percent-of-total` Percent of total | derive | yes | yes | 1 |
 | `rank-column` Rank | derive | yes | yes | 1 |
 | `running-total` Running total | derive | yes | yes | 1 |
-| `frequency-encode` Frequency / Count Encoding | encoding |  | yes | 2 |
+| `frequency-encode` Frequency / Count Encoding | encoding | yes | yes | 1 |
 | `hashing-encode` Hashing Encoding | encoding |  | yes | 2 |
-| `one-hot-encode` One-Hot Encoding | encoding |  | yes | 2 |
-| `ordinal-encode` Ordinal / Label Encoding | encoding |  | yes | 2 |
-| `rare-label-grouping` Rare Label Grouping | encoding |  | yes | 2 |
+| `one-hot-encode` One-Hot Encoding | encoding | yes | yes | 1 |
+| `ordinal-encode` Ordinal / Label Encoding | encoding | yes | yes | 1 |
+| `rare-label-grouping` Rare Label Grouping | encoding | yes | yes | 1 |
 | `target-encode` Target / Mean Encoding | encoding |  | yes | 2 |
 | `woe-encode` Weight of Evidence (WoE) Encoding | encoding |  | yes | 2 |
 | `association-rules` Association Rules (Market Basket) | featureEngineering |  |  | 3 |
@@ -262,9 +270,9 @@ Every step:
 | `reverse-rows` Reverse rows | row | yes | yes | 1 |
 | `sample-rows` Sample rows | row |  |  | 3 |
 | `sort-rows` Sort Rows | row | yes | yes | 1 |
-| `min-max-scaling` Min-Max Scaling | scaling |  | yes | 2 |
+| `min-max-scaling` Min-Max Scaling | scaling | yes | yes | 1 |
 | `pca` PCA / SVD Dimensionality Reduction | scaling |  | yes | 2 |
-| `z-score-standardization` Z-Score Standardization | scaling |  | yes | 2 |
+| `z-score-standardization` Z-Score Standardization | scaling | yes | yes | 1 |
 | `signal-calibrate` Calibrate to units | signal |  |  | 3 |
 | `signal-despike` Remove spikes (Hampel) | signal |  |  | 3 |
 | `signal-detrend` Remove drift (detrend) | signal |  |  | 3 |

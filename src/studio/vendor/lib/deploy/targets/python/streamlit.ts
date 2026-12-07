@@ -88,7 +88,7 @@ def read_form():
             current = st.session_state.get(key)
             if current is not None:
                 st.session_state[key] = int(current) if whole else float(current)
-            values[field["name"]] = st.number_input(label, key=key, step=1 if whole else None, help=help_text)
+            values[field["name"]] = st.number_input(label, value=None, key=key, step=1 if whole else None, help=help_text)
     return values
 
 

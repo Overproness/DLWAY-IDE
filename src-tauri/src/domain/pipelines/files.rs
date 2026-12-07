@@ -149,6 +149,12 @@ pub struct FileState {
     /// The files seen at the last look (none: not looked since the Studio took the last over).
     #[serde(default)]
     pub seen: Option<Vec<String>>,
+    /// For a dataset-version trigger (docs/native-port/19 T2) the dataset the state was made for, and the version seen at the last look
+    /// (none: not looked since the Studio took the last over). A pipeline has one trigger, so this state holds one kind of look.
+    #[serde(default)]
+    pub dataset: String,
+    #[serde(default)]
+    pub version: Option<String>,
     /// The last run it made, if the Studio has not noted it yet.
     #[serde(default)]
     pub note: Option<RunNote>,
@@ -298,7 +304,7 @@ mod tests {
     fn what_the_clock_saw_is_kept_beside_the_plan_until_the_studio_takes_it() {
         let root = tempfile::tempdir().unwrap();
         assert_eq!(load_state(root.path(), "p1"), None);
-        let state = FileState { folder: "incoming".into(), pattern: "*.csv".into(), seen: Some(vec!["incoming/a.csv".into()]), note: Some(RunNote { at: 5, status: "succeeded".into(), message: "Ran without the Studio: saved out/a.csv.".into() }) };
+        let state = FileState { folder: "incoming".into(), pattern: "*.csv".into(), seen: Some(vec!["incoming/a.csv".into()]), note: Some(RunNote { at: 5, status: "succeeded".into(), message: "Ran without the Studio: saved out/a.csv.".into() }), ..Default::default() };
         save_state(root.path(), "p1", &state).unwrap();
         assert_eq!(load_state(root.path(), "p1"), Some(state.clone()));
         assert_eq!(states(root.path()).get("p1"), Some(&state));

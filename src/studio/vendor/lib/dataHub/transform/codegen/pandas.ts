@@ -93,10 +93,14 @@ def _dh_str(v):
 
 
 def _dh_text_key(v):
-    # What sorting text looks at first: each code point lower-cased on its own, İ as i (the browser's and SQL's order, docs/native-port/19 D1).
+    # What sorting text looks at first: each code point lower-cased on its own, İ as i, then the accents taken off (the browser's and SQL's order, docs/native-port/19 D1).
     if not isinstance(v, str):
         return v
-    return v.lower() if v.isascii() else "".join("i" if c == "İ" else c.lower() for c in v)
+    if v.isascii():
+        return v.lower()
+    import unicodedata
+    s = "".join("i" if c == "İ" else c.lower() for c in v)
+    return unicodedata.normalize("NFC", "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.category(c).startswith("M")))
 
 
 def _dh_eq(v, raw):
@@ -403,7 +407,7 @@ function emitSortRows(step: PipelineStep): PandasStepResult | null {
   // a sequence of single-key *stable* sorts applied last-key-first, so each subsequent (more
   // significant) sort's ties fall back to the previous sort's order — the standard technique for
   // simulating a multi-key sort with per-key options from a single-key primitive.
-  // Text goes ignoring case first and then exactly, by code point (lib/text/compareText.ts): the exact order first, then a stable sort on the lower-cased text.
+  // Text goes ignoring case and accents first and then exactly, by code point (lib/text/compareText.ts): the exact order first, then a stable sort on the lower-cased text without its accents.
   const lines = [...keys].reverse().flatMap((k) => {
     const asc = k.direction !== "desc";
     const naPos = asc ? "first" : "last";

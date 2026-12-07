@@ -166,13 +166,13 @@ function foldSortRows(fromSql: string, step: PipelineStep): FoldResult | null {
   // but the caller negates the comparator for "desc" keys — so a null sorts *first* for asc and
   // *last* for desc, not first unconditionally (found live: only a null row's position differed
   // between the JS and SQL results, everything else matched exactly).
-  // Text goes ignoring case first and then exactly (lib/text/compareText.ts, docs/native-port/19 D1): `lower(col)` and then `col`, whose bytes are in code-point order.
+  // Text goes ignoring case and accents first and then exactly (lib/text/compareText.ts, docs/native-port/19 D1): `strip_accents(lower(col))` and then `col`, whose bytes are in code-point order.
   // A column that is not text keeps its own order: typeof() is the same for every row of a column, so the first key is a constant there and costs nothing.
   const list = keys
     .map((k) => {
       const column = quoteIdent(k.column);
       const direction = k.direction === "desc" ? "DESC NULLS LAST" : "ASC NULLS FIRST";
-      return `(CASE WHEN typeof(${column}) = 'VARCHAR' THEN lower(CAST(${column} AS VARCHAR)) END) ${direction}, ${column} ${direction}`;
+      return `(CASE WHEN typeof(${column}) = 'VARCHAR' THEN strip_accents(lower(CAST(${column} AS VARCHAR))) END) ${direction}, ${column} ${direction}`;
     })
     .join(", ");
   return { sql: `SELECT * FROM (${fromSql}) ORDER BY ${list}` };

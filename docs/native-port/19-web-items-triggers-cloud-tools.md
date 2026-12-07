@@ -2,21 +2,21 @@
 
 Written 6 December 2026 (at the user's request, "build these properly"); **cut down on 7 December 2026 to what is not built.** Built and
 recorded elsewhere, so removed from this file: Part S (sort text, sum of an empty group: D-28), H (`hampel`), T1 and T3 (file arrival without the
-Studio, a Studio run refused while a native one runs: D-30), C (the agent's tools with Ollama, OpenAI and Anthropic wires: D-31), E (the ONNX file of a
-PyTorch run as a deployment, served on this computer, the Python apps checked), L (more layers in the portable IR: D-35, D-36) and, from Part P,
-five more steps in SQL (D-37). Measurements are in `../mvs/spikes.md`, decisions in `../mvs/decisions.md`. The text of the whole plan is in git history
+Studio, a Studio run refused while a native one runs: D-30), T2 (a new dataset version starts its pipeline without the Studio: D-39), C (the agent's tools
+with Ollama, OpenAI and Anthropic wires: D-31), E (the ONNX file of a PyTorch run as a deployment, served on this computer, every Python app run in an
+environment: D-42), L (more layers in the portable IR: D-35, D-36) and, from Part P, the steps in SQL that do not learn from the data (D-37) and the nine
+that learn from the train rows (D-40) and the proof half of step 7 (D-41). Measurements are in `../mvs/spikes.md`, decisions in `../mvs/decisions.md`. The text of the whole plan is in git history
 (`git log --follow -- docs/native-port/19-web-items-triggers-cloud-tools.md`).
 
 The decisions the user left to the defaults (6 December: "go ahead, use the defaults"): D1 text sorts ignoring case, then by code point; D2 the sum of a
-group of empty cells is 0; D3 no cloud keys were given, so the three cloud endpoints were tried only with recorded replies; D4 a layer with no browser twin
+group of empty cells is 0; D3 no cloud keys were given, so the three cloud endpoints were tried only with the real servers' replies to a wrong key (a request that works was never tried); D4 a layer with no browser twin
 trains on PyTorch and deploys as ONNX.
 
 **Delete this file when everything in it is built**, after recording measurements in `docs/mvs/spikes.md` and decisions in `docs/mvs/decisions.md`;
 delete the earlier plan files whose last open items this finishes (03 step 7 with D; 04 steps 4 and 7 with P; 05 steps 1 and 2 with B).
 
-What is still open, in the order to do it: **D** (every dataset a cursor source) and **P** (the SQL tier) are one track, **B** (the Dashboard on SQL) follows
-them, **T2** is a small item that can be done any time. Also open from plan 18 (deleted as built): **X1**, the first
-large request of a window takes about 1 s (0.9–1.4 s in 20 of 25 fresh starts, later calls 0.13–0.3 s; all of it is the command, not the module, the kernels or Rust's pool: spikes, "The first native text call"; not timed in a packaged build). No warm-up was found that removes it.
+What is still open, in the order to do it: **D** (every dataset a cursor source) and **P** (the SQL tier: step 4b, the formulas through SQL in the app, tier 1 is
+54 of 192 steps) are one track, **B** (the Dashboard on SQL) follows them. Plan 18's **X1** (the first large native request of a window takes about 1 s) is closed for the packaged build: seven fresh starts gave 145–213 ms for the first call (spikes, last table of "A dataset's new version run without the Studio…"); in the window with the front end from Vite it was 0.9–1.4 s in 20 of 25 starts and no warm-up removed it. Not re-checked in a window: the Gather fix (D-39) and X5's Train of 10,000 pictures in a packaged build.
 
 Most of this is **web code** (shared by the website and the desktop, decision N-4): edit `../DLWAY`, run the web's own tests (`npx vitest run <files>`,
 `npx tsc --noEmit`, `npx eslint <files>`), then `studio:sync -- --accept` in the desktop and its checks. Every web change keeps the website working.
@@ -100,9 +100,19 @@ the native engine): **Lag / Lead**, **Rolling window** (the last N numbers; a wi
 (`lib/dataHub/transform/foldSeries.ts`, `foldClean.ts`). Tier 1 is now 45 of 192 (was 40). The parity run also found two
 differences in PrepFlow's Python runtime, fixed in the web (`pythonCodeGenerator.ts`: Rolling window named its columns without the
 window and counted rows, not numbers; Explode turned an empty cell into the text `nan` and ignored trim and drop-empty).
-Not done: the rest of step 4a (about 100 steps; the scaling, encoding and imbalance steps fit on the train rows, which a
-fold of the whole table would not do, so each needs its own answer), step 4b, step 7 and the measurement. The target of 90+
+Not done: the rest of step 4a (about 100 steps), step 4b, step 7 and the measurement. The target of 90+
 is **not** reached.
+
+**Status (7 December 2026, later): fit on the train rows answered (D-40), formula proofs run (D-41).** Nine more steps fold: Z-score, Min-max, Outlier clipping,
+Percentile flag, Missing value imputation (statistic), Ordinal, Frequency and One-hot encoding, Rare label grouping (`lib/dataHub/transform/foldFit.ts`: the
+folder asks the engine what the step learns, from the rows of the `split` column marked train, and writes it into the SQL). Tier 1 is **54 of 192** (target
+90+ still not reached; Imbalance steps are random sampling and stay in memory). Proof: `__tests__/live/fitFold.live.test.ts` (12) and
+`prepflowFitOnTrain.live.test.ts` (4) on a real DuckDB, 86 parity cases (JavaScript = DuckDB-WASM = native DuckDB, pandas 0 differ). Step 7, the proof half: the
+formula suites that run on both paths (`formulaSqlParity.live`, `formulaPandasParity.live` and the unit files) found three differences in the web's committed
+state (ALLEXCEPT in a calculated column in SQL and Python, WEEKDAY types in Python), all fixed. **What is still open in P:** step 4b (PrepFlow runs a run of
+folded steps as one query and only the preview and statistics come back: it changes `PipelineRunner` and its fitted states, which hold the learned numbers the
+folds now write into SQL), calculated columns and measures routed through `formulaToSql` in the app (Dashboard and the page), the rest of step 4a, and the
+10,000,000-row measurement.
 
 ## Part B: the Dashboard on SQL (plan 05 steps 1 and 2) (1–2 weeks)
 
@@ -136,22 +146,6 @@ deviation and variance, "don't summarize", the filters of `filterEngine.ts` incl
 **Done when:** both checks pass, and a dashboard over a 10,000,000-row dataset with slicers and three measures
 redraws on a slicer change in under 1 s on the desktop (record).
 
-## Part T2: a new dataset version as a trigger (not built, D-30)
-
-
-New versions are made by the Studio (an import, a pipeline's save, PrepFlow's "Save result"), so the frame is
-usually there when one appears and fires the trigger itself. The native path covers a version made just before the
-Studio closes (the frame's check is debounced), and a `project.db` changed while no frame is loaded (another window on
-the same folder, if plan 01's folder lock allows one, or a copy of the folder synchronised from elsewhere).
-
-1. Lowering: `{ kind: "datasetVersion", datasetId, lastVersionId }`, and the `read` step of that dataset lowered as
-   "the newest version" (today a plan reads the version it was lowered with).
-2. Rust reads the newest version of a dataset from the project's records (`.dlway/project.db`, the records layout of
-   plan 01; add a read-only query in `domain/studio/records.rs`: dataset id → newest version id and its stored file),
-   on the watcher's change events for `project.db` (debounced), when the frame is not running. A newer version than
-   `lastVersionId` (and than the native state's) runs the plan with that version's file.
-3. Adoption: the frame sets the trigger's `lastVersionId` from the native state when it loads.
-
 ## Order and risks
 
 D, P and B are one track (page memory at the source): P step 4b and D's PrepFlow consumer need each other; B needs P step 7 for measures. After each part: the
@@ -161,4 +155,4 @@ web's tests, `studio:sync -- --accept`, the desktop's checks (`npm test`, `npm r
 - **Parts D, P and B are large and touch the busiest web code** (Data Hub, PrepFlow, Dashboard). Other sessions may be editing the same files: check
   `git status` in `../DLWAY` before each change, keep changes small and in separate files where possible.
 - **Lowering `LEGACY_INLINE_MAX_ROWS` before a consumer is moved makes datasets vanish from it** (a consumer sees only what is in the registry).
-- **Fit-on-train steps** (scaling, encoding, imbalance) cannot fold as a whole-table statement once PrepFlow uses the folder (step 4b).
+- **Fit-on-train steps** (scaling, encoding) fold now by asking the engine what they learn from the train rows (D-40); when PrepFlow uses the folder (step 4b) the numbers they learned must still reach `fittedStates` (what the Deployment bundle and a second run of the flow use), which the SQL alone does not hand back. Imbalance steps (random sampling) stay in memory.

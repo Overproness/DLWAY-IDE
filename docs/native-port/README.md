@@ -136,7 +136,7 @@ example `git show 1bf656e:docs/native-port/17-jobs-analytics-formats.md`); what 
 | 16 | [Fitting the Studio into the IDE](16-studio-integration.md) | XL | 13 step 1 | Not started |
 | 17 | Jobs in Rust, the remaining analytics, native file formats (plan deleted) | XL | 03, 05, 07 | Done 6 December (D-25 to D-27); what it left is in 18 and 19 |
 | 18 | The page's memory, and the fixes from the 6 December report (plan deleted) | M to L | — | Done 7 December (D-29 to D-34; its open item X1 moved to 19) |
-| 19 | [What is left of the web items, native triggers and cloud tools](19-web-items-triggers-cloud-tools.md) (written 6 Dec, cut down 7 Dec) | XL | 18 | Built: S, H, T1, T3, C, E, L, part of P. Open: D, the rest of P, B, T2, X1 |
+| 19 | [What is left of the web items, native triggers and cloud tools](19-web-items-triggers-cloud-tools.md) (written 6 Dec, cut down 7 Dec) | XL | 18 | Built: S, H, T1, T2 (D-39: run in a real window by Rust; the Studio's hand-over is proven by tests only), T3, C, E, L, part of P (fit-on-train folds, formula proofs; tier 1 is 54 of 192). Open: D steps 2 and 3, the rest of P (4b, formulas through SQL in the app, 90+), B |
 
 ## Decisions (answered by the user, 3 December 2026)
 

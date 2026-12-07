@@ -13,6 +13,7 @@ import { FORMULA_PYTHON_TEXT } from "../../formula/pythonText";
 import { SIGNAL_PYTHON_RUNTIME } from "./transforms/signal/pythonSteps";
 import { CUSTOM_STEP_PYTHON_RUNTIME } from "./customSteps/pythonRuntime";
 import { getTransform } from "./registry";
+import { COMMON_HELPERS, TOOL_HELPERS } from "../../dataHub/transform/codegen/pandasTools";
 
 export const PREPFLOW_REMOTE_RESULT_MARKER = "__DLWAY_PREPFLOW_GRAPH_RESULT__";
 
@@ -150,6 +151,10 @@ def _train(frame):
     mask = _train_mask(frame)
     return frame if mask is None else frame[mask]
 
+def _js_text(value):
+    # A cell as JavaScript's String() writes it (true and false in lower case), which is what the steps that name categories compare.
+    return ("true" if value else "false") if isinstance(value, (bool, np.bool_)) else str(value)
+
 def _soundex(value):
     value = re.sub(r"[^A-Za-z]", "", str(value)).upper()
     if not value:
@@ -160,13 +165,17 @@ def _soundex(value):
     return (value[0] + tail + "000")[:4]
 
 def _text_key(v):
-    # What sorting text looks at first: each code point lower-cased on its own, İ as i (the browser's and SQL's order).
+    # What sorting text looks at first: each code point lower-cased on its own, İ as i, then the accents taken off (the browser's and SQL's order).
     if not isinstance(v, str):
         return v
-    return v.lower() if v.isascii() else "".join("i" if c == "İ" else c.lower() for c in v)
+    if v.isascii():
+        return v.lower()
+    import unicodedata
+    s = "".join("i" if c == "İ" else c.lower() for c in v)
+    return unicodedata.normalize("NFC", "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.category(c).startswith("M")))
 
 def _sort_one(df, name, ascending):
-    # Text ignoring case first, then exactly by code point; an empty cell first when ascending and last when descending, as the browser sorts.
+    # Text ignoring case and accents first, then exactly by code point; an empty cell first when ascending and last when descending, as the browser sorts.
     na = "first" if ascending else "last"
     df = df.sort_values(name, ascending=ascending, na_position=na, kind="stable")
     return df.sort_values(name, ascending=ascending, na_position=na, kind="stable", key=lambda s: s.map(_text_key) if pd.api.types.is_string_dtype(s) else s)
@@ -624,7 +633,49 @@ def _apply_step(step_id, frames, params, target_columns):
         chosen = _columns(df, params, kind="numeric")
         df[chosen] = df[chosen].interpolate(method=params.get("method", "linear"), limit_direction="both", **({"limit_area": "inside"} if params.get("edges") == "empty" else {}))
         return df, ["Interpolated numeric gaps"]
-    if step_id in ("winsorize", "outlier-treatment"):
+    if step_id == "winsorize":
+        # The same as the step in the browser: the percentiles are fractions (0.05 is the 5th percentile), taken from the train rows' numbers; a number below the lower bound
+        # becomes it, and of the others one above the upper bound becomes that.
+        lower = float(0.05 if params.get("lowerPercentile") is None else params.get("lowerPercentile"))
+        upper = float(0.95 if params.get("upperPercentile") is None else params.get("upperPercentile"))
+        fit = _train(df)
+        for name in _columns(df, params, kind="numeric"):
+            learned = pd.to_numeric(fit[name], errors="coerce").dropna()
+            if learned.empty:
+                continue
+            low, high = learned.quantile(lower), learned.quantile(upper)
+            series = pd.to_numeric(df[name], errors="coerce")
+            df[name] = series.mask(series < low, low).mask((series >= low) & (series > high), high)
+        return df, ["Clipped numeric outliers"]
+    if step_id == "percentile-flag":
+        # Each row is named for how many of the column's percentile cut points (taken from the train rows) its number reaches, as the step in the browser does.
+        name = params.get("column")
+        if name not in df.columns:
+            return df, ["Column " + str(name) + " not found"]
+        asked = params.get("cutoffs")
+        cutoffs = sorted(float(c) for c in (asked or [])) or [0.25, 0.75]
+        given = [str(label) for label in (params.get("labels") or [])]
+        if given and len(given) != len(asked if asked is not None else [0.25, 0.75]) + 1:
+            raise ValueError("Need " + str(len(cutoffs) + 1) + " labels for " + str(len(cutoffs)) + " cutoff(s).")
+        labels = given if len(given) == len(cutoffs) + 1 else ["bucket_" + str(i) for i in range(len(cutoffs) + 1)]
+        output = str(params.get("outputColumn") or "").strip() or (str(name) + "_percentile_flag")
+        learned = pd.to_numeric(_train(df)[name], errors="coerce").dropna()
+        if learned.empty:
+            return df, ["No numeric values found in " + str(name)]
+        bounds = [learned.quantile(cut) for cut in cutoffs]
+        def _bucket(value):
+            if pd.isna(value):
+                return None
+            at = 0
+            for bound in bounds:
+                if value >= bound:
+                    at += 1
+                else:
+                    break
+            return labels[min(at, len(labels) - 1)]
+        df[output] = pd.to_numeric(df[name], errors="coerce").map(_bucket)
+        return df, ["Classified " + str(name) + " into " + str(len(labels)) + " bucket(s)"]
+    if step_id == "outlier-treatment":
         chosen = _columns(df, params, kind="numeric")
         lower = float(params.get("lowerPercentile", params.get("lower", 1))) / 100.0
         upper = float(params.get("upperPercentile", params.get("upper", 99))) / 100.0
@@ -633,29 +684,25 @@ def _apply_step(step_id, frames, params, target_columns):
             low, high = fit[name].quantile([lower, upper])
             df[name] = df[name].clip(low, high)
         return df, ["Clipped numeric outliers"]
-    if step_id in ("outlier-flag", "percentile-flag"):
+    if step_id == "outlier-flag":
         chosen = _columns(df, params, kind="numeric")
         threshold = float(params.get("threshold", 3))
         fit = _train(df)
         for name in chosen:
             series = pd.to_numeric(df[name], errors="coerce")
             learned = pd.to_numeric(fit[name], errors="coerce")
-            if step_id == "outlier-flag":
-                std = learned.std() or 1
-                mask = ((series - learned.mean()).abs() / std) > threshold
-            else:
-                low = learned.quantile(float(params.get("lowerPercentile", 1)) / 100)
-                high = learned.quantile(float(params.get("upperPercentile", 99)) / 100)
-                mask = (series < low) | (series > high)
-            df[str(name) + "_outlier"] = mask
+            std = learned.std() or 1
+            df[str(name) + "_outlier"] = ((series - learned.mean()).abs() / std) > threshold
         return df, ["Added outlier flags"]
     if step_id == "bin":
-        chosen = _columns(df, params, kind="numeric")
-        count = int(params.get("bins", 5))
-        for name in chosen:
-            source = df[name].rank(method="first") if params.get("method") == "equidepth" and params.get("ties") == "split" else df[name]
-            values = pd.qcut(source, count, duplicates="drop") if params.get("method") == "equidepth" else pd.cut(df[name], count)
-            df[name] = values.cat.codes if params.get("returnType", "integer") == "integer" else values.astype(str)
+        # The same helper the Data Hub's pandas code uses (_dh_bin, from lib/dataHub/transform/codegen/pandasTools.ts): the bins, their labels and the new column's name are the browser's.
+        method = params.get("method") or "size"
+        if method == "supervised":
+            raise NotImplementedError("Supervised binning (cut points chosen against a target) is not available in the Python runtime. Run this step in the Browser runtime instead.")
+        if (method == "size" and not float(params.get("binSize") or 0) > 0) or (method != "size" and not float(params.get("bins") or 0) >= 2):
+            return df, ["No bins set"]
+        start = params.get("start")
+        df = _dh_bin(df, method, float(params.get("bins") or 5), float(params.get("binSize") or 0), None if start in (None, "") else float(start), list(params.get("columns") or []), [str(label) for label in (params.get("labels") or [])], (params.get("returnType") or "label") == "label", params.get("labelStyle") or "numbered", params.get("outputMode") or "replace", "split" if method == "equidepth" and params.get("ties") == "split" else "together")
         return df, ["Binned numeric columns"]
     if step_id == "standardize-values":
         mappings = params.get("mappings", [])
@@ -727,41 +774,59 @@ def _apply_step(step_id, frames, params, target_columns):
         return result.reset_index(), ["Aggregated groups"]
 
     if step_id == "one-hot-encode":
-        chosen = _columns(df, params, kind="string")
-        if _train_mask(df) is not None:
-            # The categories are the ones the train rows have; a category only the validation or test rows have is all zeros.
-            fit = _train(df)
-            for name in chosen:
-                df[name] = pd.Categorical(df[name], categories=sorted(fit[name].dropna().unique(), key=str))
-        return pd.get_dummies(df, columns=chosen, drop_first=bool(params.get("dropFirst", False)), dtype=float), ["One-hot encoded columns"]
-    if step_id == "ordinal-encode":
-        chosen = _columns(df, params, kind="string")
+        # As the step in the browser: each chosen column is replaced where it stands by a 0 / 1 column for each category (the train rows' categories as text, in the order JavaScript sorts
+        # text; the first left out when asked); a category the train rows do not have is 0 in all of them, an empty cell is empty in all of them.
         fit = _train(df)
-        for name in chosen:
-            categories = params.get("ordered", {}).get(name) if isinstance(params.get("ordered"), dict) else None
-            if categories:
-                df[name] = pd.Categorical(df[name], categories=categories).codes
-            elif _train_mask(df) is not None:
-                # Numbered in the order of the train rows' categories; one they do not have is the unknown value.
-                codes = pd.Categorical(df[name].astype(str), categories=sorted(fit[name].dropna().astype(str).unique())).codes
-                df[name] = np.where(codes == -1, int(params.get("unknownValue", -1)), codes)
+        first = 1 if params.get("dropFirst") else 0
+        made = {}
+        for name in _columns(df, params, kind="string"):
+            categories = sorted({_js_text(v) for v in fit[name].dropna()}, key=lambda text: text.encode("utf-16-be"))
+            texts = df[name].map(_js_text, na_action="ignore")
+            if params.get("handleUnknown") == "error":
+                present = texts.dropna()
+                outside = present[~present.isin(categories)]
+                if len(outside):
+                    raise ValueError('Unknown category "' + str(outside.iloc[0]) + '" in column "' + str(name) + '"')
+            made[name] = [(str(name) + "_" + category, texts.map(lambda value, category=category: None if pd.isna(value) else (1.0 if value == category else 0.0))) for category in categories[first:]]
+        pieces = []
+        for name in df.columns:
+            if name in made:
+                pieces.extend(pd.to_numeric(series).rename(label) for label, series in made[name])
             else:
-                df[name] = pd.factorize(df[name].astype(str), sort=True)[0]
+                pieces.append(df[name])
+        return pd.concat(pieces, axis=1), ["One-hot encoded columns"]
+    if step_id == "ordinal-encode":
+        # As the step in the browser: the train rows' categories (as text, in the order JavaScript sorts text: by UTF-16 code unit) or the order given, each its place; a category
+        # the train rows do not have is the unknown value; an empty cell stays empty.
+        fit = _train(df)
+        unknown = -1 if params.get("unknownValue") is None else params.get("unknownValue")
+        orders = params.get("ordered") if isinstance(params.get("ordered"), dict) else {}
+        for name in _columns(df, params, kind="string"):
+            given = orders.get(name)
+            categories = [str(c) for c in given] if given else sorted({_js_text(v) for v in fit[name].dropna()}, key=lambda text: text.encode("utf-16-be"))
+            places = {category: place for place, category in enumerate(categories)}
+            df[name] = pd.to_numeric(df[name].map(lambda value: None if pd.isna(value) else places.get(_js_text(value), unknown)))
         return df, ["Ordinal encoded columns"]
     if step_id == "frequency-encode":
+        # As the step in the browser: each category's count (or its share of the train rows, empty cells included), from the train rows; a category they do not have is 0.
         fit = _train(df)
+        normalize = bool(params.get("normalize"))
         for name in _columns(df, params, kind="string"):
-            mapped = df[name].map(fit[name].value_counts(normalize=bool(params.get("normalize", True))))
-            # A value the train rows do not have counts as 0; an empty cell stays empty.
+            counts = fit[name].map(_js_text, na_action="ignore").value_counts()
+            frequencies = counts / float(max(len(fit), 1)) if normalize else counts.astype(float)
+            mapped = df[name].map(_js_text, na_action="ignore").map(frequencies)
             df[name] = mapped.where(df[name].isna() | mapped.notna(), 0)
         return df, ["Frequency encoded columns"]
     if step_id == "rare-label-grouping":
+        # As the step in the browser: a category is rare when its share of the train rows (empty cells counted in the total) or its count is below the threshold.
         threshold = float(params.get("threshold", .01))
         fit = _train(df)
+        label = "Other" if params.get("replacementLabel") is None else params.get("replacementLabel")
         for name in _columns(df, params, kind="string"):
-            counts = fit[name].value_counts(normalize=params.get("thresholdType", "fraction") == "fraction")
-            rare = counts[counts < threshold].index
-            df[name] = df[name].where(~df[name].isin(rare), params.get("replacementLabel", "Other"))
+            counts = fit[name].map(_js_text, na_action="ignore").value_counts()
+            shares = counts / float(max(len(fit), 1)) if params.get("thresholdType") == "fraction" else counts
+            rare = set(shares[shares < threshold].index)
+            df[name] = df[name].where(df[name].isna() | ~df[name].map(_js_text, na_action="ignore").isin(rare), label)
         return df, ["Grouped rare labels"]
     if step_id == "hashing-encode":
         chosen = _columns(df, params, kind="string")
@@ -791,16 +856,31 @@ def _apply_step(step_id, frames, params, target_columns):
         return df, [step_id + " complete"]
 
     if step_id == "min-max-scaling":
+        # As the step in the browser: the train rows' smallest and largest number map to the target range (0 to 1 unless given); a column with one value becomes the range's start.
         fit = _train(df)
+        target_min = float(0 if params.get("targetMin") is None else params.get("targetMin"))
+        target_max = float(1 if params.get("targetMax") is None else params.get("targetMax"))
         for name in _columns(df, params, kind="numeric"):
-            low, high = fit[name].min(), fit[name].max()
-            df[name] = 0.0 if high == low else (df[name] - low) / (high - low)
+            learned = pd.to_numeric(fit[name], errors="coerce").dropna()
+            if learned.empty:
+                continue
+            low, high = learned.min(), learned.max()
+            series = pd.to_numeric(df[name], errors="coerce")
+            df[name] = series.where(series.isna(), target_min) if high - low == 0 else ((series - low) / (high - low)) * (target_max - target_min) + target_min
         return df, ["Min-max scaled numeric columns"]
     if step_id == "z-score-standardization":
+        # As the step in the browser: the train rows' mean and sample standard deviation (n - 1); a column that never changes has a spread of 1; with no centering or no scaling, 0 and 1.
         fit = _train(df)
+        centre_on = True if params.get("withMean") is None else bool(params.get("withMean"))
+        scale_on = True if params.get("withStd") is None else bool(params.get("withStd"))
         for name in _columns(df, params, kind="numeric"):
-            std = fit[name].std(ddof=0)
-            df[name] = 0.0 if not std else (df[name] - fit[name].mean()) / std
+            learned = pd.to_numeric(fit[name], errors="coerce").dropna()
+            if learned.empty:
+                continue
+            std = 0.0 if learned.nunique() <= 1 else float(learned.std())
+            centre = float(learned.mean()) if centre_on else 0.0
+            spread = (std if std else 1.0) if scale_on else 1.0
+            df[name] = (pd.to_numeric(df[name], errors="coerce") - centre) / spread
         return df, ["Z-score standardized numeric columns"]
     if step_id == "pca":
         from sklearn.decomposition import PCA
@@ -1147,7 +1227,11 @@ def _apply_step(step_id, frames, params, target_columns):
   FORMULA_PYTHON_TEXT +
   FORMULA_PYTHON_ROWS +
   SIGNAL_PYTHON_RUNTIME +
-  CUSTOM_STEP_PYTHON_RUNTIME;
+  CUSTOM_STEP_PYTHON_RUNTIME +
+  "\n" +
+  COMMON_HELPERS +
+  "\n\n" +
+  TOOL_HELPERS.bin;
 
 export interface GeneratedPrepFlowPython {
   code: string;

@@ -30,6 +30,14 @@ function configOf(topology: unknown): { config: Record<string, unknown> | null; 
   return { config: asRecord(rawConfig), layers: layers.filter((l): l is LayerJson => !!asRecord(l)), className };
 }
 
+/** How many rows the model's first embedding table has (its `input_dim`): the ids a text may be turned into are 0 up to one less than that. Null when the model has no embedding or it could not be read. */
+export function embeddingRows(topology: unknown): number | null {
+  const { layers } = configOf(topology);
+  const embedding = layers.find((l) => l.class_name === "Embedding");
+  const rows = embedding?.config?.input_dim;
+  return typeof rows === "number" && Number.isInteger(rows) && rows > 0 ? rows : null;
+}
+
 const nameOf = (layer: LayerJson): string | null => (typeof layer.name === "string" ? layer.name : typeof layer.config?.name === "string" ? (layer.config.name as string) : null);
 
 /** The activation a layer ends in: its own `activation`, or what an activation layer is. */

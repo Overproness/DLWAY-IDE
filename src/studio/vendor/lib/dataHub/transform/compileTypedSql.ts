@@ -15,6 +15,7 @@ import { filterWhere, foldStep, translateCondition, type FoldResult } from "./co
 import { foldBin } from "./foldBin";
 import { CLEAN_FOLDERS } from "./foldClean";
 import { foldRowSplit } from "./foldRowSplit";
+import { FIT_FOLDERS } from "./foldFit";
 import { SERIES_FOLDERS } from "./foldSeries";
 import { WRANGLE_FOLDERS } from "./foldWrangle";
 
@@ -258,6 +259,7 @@ const TYPED_FOLDERS: Record<string, TypedFolder> = {
   ...WRANGLE_FOLDERS,
   ...CLEAN_FOLDERS,
   ...SERIES_FOLDERS,
+  ...FIT_FOLDERS,
   "aggregate-group-by": foldGroupBy,
   "edit-cells": foldEditCells,
   "row-split": foldRowSplit,

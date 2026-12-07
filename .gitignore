@@ -144,6 +144,11 @@ assets/
 examples/
 
 *.md
+# ...except the README, the guides it links to, and the page the app imports for Help -> DLWAY Help
+!/README.md
+!/RUN_GUIDE.md
+!/PROJECT_GUIDE.md
+!/docs/desktop-differences.md
 
 src-tauri/binaries/
 public/models/

@@ -401,6 +401,8 @@ class Translator {
   /** The conditions the CALCULATE being translated puts on the rows its summaries work on, as SQL. */
   private calcFilters: string[] = [];
   private inCalculate = false;
+  /** The columns (as SQL values) an ALLEXCEPT of the CALCULATE being translated keeps the filters on: its summaries are worked out over the rows that share the row's own value in each. */
+  private calcPartition: string[] | null = null;
 
   constructor(
     private readonly columns: Readonly<Record<string, SqlColumn>>,
@@ -416,7 +418,7 @@ class Translator {
 
   /** `OVER (...)` for the groups being translated, with an ordering and a frame when asked. `extra` adds keys to this window's groups only. */
   private win(order?: string, frame?: string, extra: string[] = []): string {
-    const keys = [...(this.partition ?? []), ...extra];
+    const keys = [...(this.partition ?? []), ...(this.calcPartition ?? []), ...extra];
     // A window that groups rows or orders them hands them on in its own order, so the table's order has to be put back.
     if (keys.length > 0 || order) this.order();
     return `OVER (${[keys.length > 0 ? `PARTITION BY ${keys.join(", ")}` : "", order ? `ORDER BY ${order}` : "", frame ?? ""].filter(Boolean).join(" ")})`;
@@ -490,6 +492,7 @@ class Translator {
         return refuse("a level of detail ({FIXED …}, {INCLUDE …}, {EXCLUDE …}), which depends on the chart it is drawn in");
       case "over": {
         if (this.partition !== null) return refuse("OVER inside OVER");
+        if (this.calcPartition !== null) return refuse("OVER inside an ALLEXCEPT");
         if (!canBeOver(node.call.name)) return refuse(`OVER after ${node.call.name}`);
         this.partition = node.by.map((name) => this.partitionKey(name));
         try {
@@ -1072,22 +1075,29 @@ class Translator {
   }
 
   /** CALCULATE(measure, filter, ...): the measure's summaries worked out on the rows that meet every filter. ALL() goes back to "every row of the table", which a Custom column's
-   *  engine does not know apart from the rows it was given: the rows of the enclosing CALCULATE, or the whole table; ALLEXCEPT likewise. Anything that looks at a row's place among its rows would have to look among the kept ones, which SQL cannot, so it is refused. */
+   *  engine does not know apart from the rows it was given: the rows of the enclosing CALCULATE, or the whole table. ALLEXCEPT([a], [b]) does the same and then keeps only the rows that share
+   *  the row's own value in each column named (the engine's context transition of a calculated column: `PARTITION BY` those columns); inside another CALCULATE the rows it would keep depend on
+   *  the rows left by the outer one, which SQL cannot tell apart, so that is refused. Anything that looks at a row's place among its rows would have to look among the kept ones, which SQL cannot, so it is refused. */
   private calculate(node: Extract<ExprNode, { t: "call" }>): T {
     if (this.insideAggregate) return refuse("a summary inside a summary's condition");
     if (node.args.length < 1) return refuse("CALCULATE with no measure");
     if (this.partition !== null) return refuse("CALCULATE inside OVER");
     const saved = this.calcFilters;
+    const savedPartition = this.calcPartition;
     let filters = [...saved];
+    let partition: string[] | null = savedPartition;
     for (const filter of node.args.slice(1)) {
       const named = filter.t === "call" ? canonicalFunctionName(filter.name) : "";
       if (named === "ALL") {
         if (filter.t === "call" && filter.args.length > 0) return refuse("ALL with columns");
         filters = [...saved];
+        partition = savedPartition;
       } else if (named === "ALLEXCEPT") {
         if (filter.t !== "call" || filter.args.some((arg) => arg.t !== "field")) return refuse("ALLEXCEPT of something other than columns");
-        // Every row that shares a value with the rows in view, in each column named: those very rows.
+        if (this.inCalculate) return refuse("ALLEXCEPT inside another CALCULATE");
+        // Every row of the table that shares the row's own value in each column named (an ALLEXCEPT after another one replaces it, as in the engine).
         filters = [...saved];
+        partition = filter.args.map((arg) => this.partitionKey((arg as Extract<ExprNode, { t: "field" }>).name));
       } else {
         this.insideAggregate = true;
         try {
@@ -1099,11 +1109,13 @@ class Translator {
     }
     const wasInside = this.inCalculate;
     this.calcFilters = filters;
+    this.calcPartition = partition;
     this.inCalculate = true;
     try {
       return this.translate(node.args[0]);
     } finally {
       this.calcFilters = saved;
+      this.calcPartition = savedPartition;
       this.inCalculate = wasInside;
     }
   }

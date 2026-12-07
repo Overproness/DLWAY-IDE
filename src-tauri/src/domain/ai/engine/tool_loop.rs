@@ -563,4 +563,16 @@ mod tests {
         assert_eq!(error_sentence("OpenAI", StatusCode::BAD_GATEWAY, "<html>bad gateway</html>"), "OpenAI answered 502: <html>bad gateway</html>");
         assert_eq!(provider_name("GEMINI"), "Google");
     }
+
+    /// The replies the three cloud servers really gave on 7 December 2026 to a request with a made-up key (no key was available for a full run): the sentence a person reads.
+    #[test]
+    fn the_real_servers_replies_to_a_wrong_key_are_told_in_their_words() {
+        use reqwest::StatusCode;
+        let openai = "{\n  \"error\": {\n    \"message\": \"Incorrect API key provided: sk-inval*******-key. You can find your API key at https://platform.openai.com/account/api-keys.\",\n    \"type\": \"invalid_request_error\",\n    \"code\": \"invalid_api_key\",\n    \"param\": null\n  },\n  \"status\": 401\n}\n";
+        assert!(error_sentence("OpenAI", StatusCode::UNAUTHORIZED, openai).starts_with("OpenAI answered 401: Incorrect API key provided: sk-inval*******-key."));
+        let anthropic = r#"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"},"request_id":"req_011Chn1AQDzJetP6VJfrm2b4"}"#;
+        assert_eq!(error_sentence("Anthropic", StatusCode::UNAUTHORIZED, anthropic), "Anthropic answered 401: invalid x-api-key");
+        let google = "[{\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"Please pass a valid API key\",\n    \"status\": \"INVALID_ARGUMENT\"\n  }\n}\n]\n";
+        assert_eq!(error_sentence("Google", StatusCode::BAD_REQUEST, google), "Google answered 400: Please pass a valid API key");
+    }
 }

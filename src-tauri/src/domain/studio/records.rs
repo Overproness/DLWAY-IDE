@@ -113,6 +113,36 @@ fn open_existing(root: &Path) -> Result<Option<Connection>, String> {
     }
 }
 
+/// A look at a project's records that takes no lock and changes nothing: for the native clock, which reads a dataset's newest version
+/// while no window has the project open (docs/native-port/19 T2). It sees the file as the last window left it, or as another process
+/// has just written it (a write in progress is waited for a couple of seconds, then the look is given up).
+pub struct Reader {
+    connection: Connection,
+}
+
+impl Reader {
+    /// None when the project has no records file, or it cannot be read (the native clock then has nothing to go on and does nothing).
+    pub fn open(root: &Path) -> Option<Reader> {
+        let path = database_path(root);
+        if !path.is_file() {
+            return None;
+        }
+        let connection = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX).ok()?;
+        connection.busy_timeout(std::time::Duration::from_secs(2)).ok()?;
+        Some(Reader { connection })
+    }
+
+    /// The text of a row (its value as the frame encoded it) by store and key, as `JSON.stringify` wrote the key (`"id"`, or `["tree","path"]`).
+    pub fn value(&self, store: &str, key: &str) -> Option<String> {
+        self.connection.query_row("SELECT value FROM records WHERE store = ?1 AND key = ?2", params![store, key], |row| row.get(0)).optional().ok().flatten()
+    }
+
+    /// The id of the project the records belong to.
+    pub fn project_id(&self) -> Option<String> {
+        meta(&self.connection, "project_id").ok().flatten()
+    }
+}
+
 impl Records {
     /// Takes the folder's lock unless another live process has it. Returns whether this process now holds it.
     fn hold(&self, root: &Path) -> Result<bool, String> {

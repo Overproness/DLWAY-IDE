@@ -16,7 +16,21 @@ export type SaveFormat = 'copy' | 'csv' | 'parquet' | 'ndjson';
 export type OnExisting = 'rename' | 'replace' | 'fail';
 
 export type PlanStep =
-    | { kind: 'read'; id: string; title: string; file: string; format: string; reader: string | null; timeZone?: string; fromTrigger?: boolean }
+    | {
+          kind: 'read';
+          id: string;
+          title: string;
+          file: string;
+          format: string;
+          reader: string | null;
+          timeZone?: string;
+          fromTrigger?: boolean;
+          /** A step that reads the newest version of the dataset a "new version" trigger watches: a run for a new version reads that one's file (`Plan::with_newest_version`). */
+          newestOf?: string;
+          /** That version's stored file, when it is not the file the step reads, and its number (the `{version}` of a save's name). */
+          stored?: string;
+          version?: number;
+      }
     | { kind: 'sql'; id: string; title: string; sql: string }
     | { kind: 'save'; id: string; title: string; from: string; folder: string; name: string; format: SaveFormat; onExisting: OnExisting; source?: string };
 
@@ -97,6 +111,8 @@ export interface LoweringInput {
     /** The trigger's text parameter that receives the arriving file's path, and the folder it arrives in (a file-arrival trigger that is on). */
     fileParameter?: string;
     triggerFolder?: string;
+    /** The dataset a "new version" trigger that is on watches: the steps that read its newest version follow it. */
+    watchedDataset?: string;
     pipelineId: string;
     name: string;
     revisionId: string;
@@ -139,6 +155,9 @@ const NATIVE_FORMATS = new Set(['xlsx', 'sqlite', 'arrow', 'npy']);
 /** In a save step's name, the name of the file that arrived without its extension (`TRIGGER_FILE_NAME` in plan.rs). */
 export const TRIGGER_FILE_NAME = '{file}';
 
+/** In a save step's name, the number of the version of the dataset it saves, for a dataset read as its newest version (`VERSION_NUMBER` in plan.rs). */
+export const VERSION_NUMBER = '{version}';
+
 /** What a lowered step hands on: the plan step that holds its table, and what "Save files" names it by. */
 interface Output {
     stepId: string;
@@ -146,6 +165,8 @@ interface Output {
     datasetName: string;
     versionNumber: number | null;
     stored: DatasetFile['stored'] | null;
+    /** The version's number is the new version's when the plan runs for one: the saved name says `{version}`. */
+    follows?: boolean;
     labels: string[];
 }
 
@@ -219,6 +240,8 @@ export async function lowerPipeline(input: LoweringInput, deps: LoweringDeps, no
             if (typeof datasetId !== 'string' || !datasetId) return stop(node, 'It has no dataset to read.');
             const file = await deps.dataset(datasetId, policy);
             if ('error' in file) return stop(node, file.error);
+            // A step that reads the newest version of the dataset the trigger watches (no version pinned) follows it: a run for a new version reads that version.
+            const follows = input.watchedDataset === datasetId && record(policy).policy !== 'pinned';
             plan.steps.push({
                 kind: 'read',
                 id: stepId,
@@ -227,8 +250,9 @@ export async function lowerPipeline(input: LoweringInput, deps: LoweringDeps, no
                 format: file.format,
                 reader: file.reader,
                 ...(NATIVE_FORMATS.has(file.format) ? { timeZone: deps.timeZone } : {}),
+                ...(follows ? { newestOf: datasetId, version: file.versionNumber, ...(file.stored.file !== file.file ? { stored: file.stored.file } : {}) } : {}),
             });
-            return { stepId, from: 'read', datasetName: file.datasetName, versionNumber: file.versionNumber, stored: file.stored, labels: file.label ? [file.label] : [] };
+            return { stepId, from: 'read', datasetName: file.datasetName, versionNumber: file.versionNumber, stored: file.stored, ...(follows ? { follows: true } : {}), labels: file.label ? [file.label] : [] };
         };
 
         for (const node of order) {
@@ -298,7 +322,7 @@ export async function lowerPipeline(input: LoweringInput, deps: LoweringDeps, no
                 const source = upstream!;
                 // As the step names a dataset version's file: its name without the extension, and the version.
                 const bare = source.datasetName.replace(/\.[a-z0-9]{1,8}$/i, '');
-                const stem = deps.safeFileName(source.versionNumber === null ? bare : `${bare}-v${source.versionNumber}`);
+                const stem = deps.safeFileName(source.versionNumber === null ? bare : `${bare}-v${source.follows ? VERSION_NUMBER : source.versionNumber}`);
                 let format: SaveFormat;
                 let name: string;
                 let copied: string | undefined;

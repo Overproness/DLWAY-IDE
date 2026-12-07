@@ -7,6 +7,7 @@ import type { ChartDataRow } from "./chartGenerators/types";
 import type { DashboardParameter, DashboardWidget, FilterCondition, RelativeDate } from "./types";
 import { dayNumber } from "./chartGenerators/shared/dates";
 import { groupedValue } from "./fieldGrouping";
+import { compareText } from "@/lib/text/compareText";
 
 /** Filters that can be evaluated per-row, before aggregation. `now` is the moment "today" is counted from, for relative dates. */
 export function applyRowFilters(
@@ -115,7 +116,7 @@ function compileCondition(c: FilterCondition, now: Date): (raw: unknown, row: Re
         const b = row[other];
         if (isBlank(raw) || isBlank(b)) return false;
         const na = Number(raw), nb = Number(b);
-        const sign = Number.isFinite(na) && Number.isFinite(nb) ? Math.sign(na - nb) : String(raw).localeCompare(String(b));
+        const sign = Number.isFinite(na) && Number.isFinite(nb) ? Math.sign(na - nb) : compareText(String(raw), String(b));
         return op === "eq" ? sign === 0 : op === "neq" ? sign !== 0 : op === "gt" ? sign > 0 : op === "gte" ? sign >= 0 : op === "lt" ? sign < 0 : sign <= 0;
       };
     }
@@ -135,7 +136,7 @@ export function applyTopNFilters(data: ChartDataRow[], conditions: FilterConditi
     const sign = c.topNDirection === "bottom" ? -1 : 1;
     const ties = c.topNTies ?? "data";
     const value = (r: ChartDataRow): number => Number(r[measure]) || 0;
-    const ranked = [...rows].sort((a, b) => sign * (value(b) - value(a)) || (ties === "name" ? String(a.name).localeCompare(String(b.name)) : 0));
+    const ranked = [...rows].sort((a, b) => sign * (value(b) - value(a)) || (ties === "name" ? compareText(String(a.name), String(b.name)) : 0));
     let kept = c.topN as number;
     // "all": every row tied with the last one that fits stays, so the list can be longer than N
     if (ties === "all" && kept >= 1 && kept < ranked.length) while (kept < ranked.length && value(ranked[kept]) === value(ranked[kept - 1])) kept++;

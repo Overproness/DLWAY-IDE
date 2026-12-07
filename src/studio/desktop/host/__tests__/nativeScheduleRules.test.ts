@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AHEAD, adoptedFileTrigger, adoptedTrigger, MAX_TIMES, scheduleOf, stateFits, type ClockState, type FileState, type FileTriggerLike, type TriggerLike } from '../nativeScheduleRules';
+import { AHEAD, adoptedFileTrigger, adoptedTrigger, adoptedVersionTrigger, MAX_TIMES, scheduleOf, stateFits, versionStateFits, type ClockState, type FileState, type FileTriggerLike, type TriggerLike, type VersionTriggerLike } from '../nativeScheduleRules';
 
 const MINUTE = 60_000;
 const T0 = Date.UTC(2026, 11, 6, 9, 0);
@@ -76,6 +76,8 @@ describe('taking over what the native clock saw and ran for a file trigger', () 
         folder: 'incoming',
         pattern: '*.csv',
         seen: ['incoming/a.csv', 'incoming/b.csv'],
+        dataset: '',
+        version: null,
         note: { at: T0, status: 'succeeded', message: 'Ran without the Studio for incoming/b.csv: saved out/b.csv.' },
         ...extra,
     });
@@ -97,5 +99,40 @@ describe('taking over what the native clock saw and ran for a file trigger', () 
         expect(adoptedFileTrigger(trigger(), undefined)).toBeNull();
         expect(adoptedFileTrigger(undefined, state())).toBeNull();
         expect(stateFits(trigger({ pattern: undefined }), state({ pattern: '' }))).toBe(true);
+    });
+});
+
+describe('taking over what the native clock saw and ran for a dataset-version trigger', () => {
+    const trigger = (extra: Partial<VersionTriggerLike> = {}): VersionTriggerLike => ({ kind: 'datasetVersion', enabled: true, datasetId: 'd1', lastVersionId: 'v2', ...extra });
+    const state = (extra: Partial<FileState> = {}): FileState => ({
+        folder: '',
+        pattern: '',
+        seen: null,
+        dataset: 'd1',
+        version: 'v3',
+        note: { at: T0, status: 'succeeded', message: 'Ran without the Studio for the new version of its dataset: saved out/sales-v3.csv.' },
+        ...extra,
+    });
+
+    it('marks the version it saw last as seen and notes its last run', () => {
+        expect(adoptedVersionTrigger(trigger(), state())).toEqual(trigger({ lastVersionId: 'v3', lastTriggeredAt: T0, lastMessage: 'Ran without the Studio for the new version of its dataset: saved out/sales-v3.csv.' }));
+        // A look that ran nothing still moves the version seen (the first look, or one a pipeline wrote on top of the last).
+        expect(adoptedVersionTrigger(trigger(), state({ note: null }))).toEqual(trigger({ lastVersionId: 'v3' }));
+        // A run it could not make is noted, and the version stays as the Studio had it.
+        expect(adoptedVersionTrigger(trigger(), state({ version: null, note: { at: T0, status: 'failed', message: 'A new version (v3) came, and a run without the Studio cannot read it.' } }))).toEqual(
+            trigger({ lastTriggeredAt: T0, lastMessage: 'A new version (v3) came, and a run without the Studio cannot read it.' }),
+        );
+    });
+
+    it('leaves a trigger alone that is off, is not a version trigger, watches another dataset, or has nothing to take over', () => {
+        expect(adoptedVersionTrigger(trigger({ enabled: false }), state())).toBeNull();
+        expect(adoptedVersionTrigger({ kind: 'fileArrival', enabled: true }, state())).toBeNull();
+        expect(adoptedVersionTrigger(trigger({ datasetId: 'd2' }), state())).toBeNull();
+        expect(adoptedVersionTrigger(trigger(), state({ version: null, note: null }))).toBeNull();
+        expect(adoptedVersionTrigger(trigger(), undefined)).toBeNull();
+        expect(adoptedVersionTrigger(undefined, state())).toBeNull();
+        // The state of a file trigger (no dataset) is not a version trigger's.
+        expect(versionStateFits(trigger(), state({ dataset: '' }))).toBe(false);
+        expect(versionStateFits(trigger(), state())).toBe(true);
     });
 });

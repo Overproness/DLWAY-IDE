@@ -4,6 +4,7 @@ import { applySortOrder } from "../shared/dataOps";
 import type { ChartDataRow, VisualChartConfig } from "../types";
 import { dayNumber, isoDay } from "../shared/dates";
 import { exportSnippet, legendCode, needs, plainFrame } from "./common";
+import { compareText } from "@/lib/text/compareText";
 
 // ── marimekko ───────────────────────────────────────────────────────────────────
 
@@ -68,8 +69,8 @@ svg_.attr("role", "img").attr("aria-label", "Marimekko chart of " + keys.length 
 function sortedByTotal(data: ChartDataRow[], totals: (d: ChartDataRow) => number, cfg: VisualChartConfig): ChartDataRow[] {
   const order = cfg.sortOrder;
   if (order === "asc") return [...data].sort((a, b) => totals(a) - totals(b));
-  if (order === "axis-asc") return [...data].sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  if (order === "axis-desc") return [...data].sort((a, b) => String(b.name).localeCompare(String(a.name)));
+  if (order === "axis-asc") return [...data].sort((a, b) => compareText(String(a.name), String(b.name)));
+  if (order === "axis-desc") return [...data].sort((a, b) => compareText(String(b.name), String(a.name)));
   if (order === "custom" && cfg.customSortValues?.length) return applySortOrder(data, "__total", "custom", cfg.customSortValues);
   return [...data].sort((a, b) => totals(b) - totals(a));
 }

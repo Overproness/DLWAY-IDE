@@ -65,6 +65,29 @@ describe('lowering a pipeline to a native plan', () => {
         expect((await lowerPipeline(exportCleaned({ dataFormat: 'ndjson' }), deps())).steps[2]).toMatchObject({ format: 'ndjson', name: 'sales.csv (transformed).ndjson' });
     });
 
+    it('marks the steps that read the newest version of the dataset a "new version" trigger watches, and names a saved copy by the version that will be new', async () => {
+        const parquet: DatasetFile = { ...sales, datasetName: 'big.parquet', file: '.dlway/store/pq', format: 'parquet', reader: "read_parquet('@file')", stored: { file: '.dlway/store/csv', format: 'csv', extension: '.csv' } };
+        const trigger = { kind: 'datasetVersion', datasetId: 'sales', enabled: true };
+        const plan = await lowerPipeline({ ...exportCleaned({ dataFormat: 'original' }, false), trigger, watchedDataset: 'sales' }, deps({}, { sales: parquet }));
+        expect(plan.blocked).toBeNull();
+        expect(plan.steps[0]).toEqual({ kind: 'read', id: 'read', title: 'Read big.parquet', file: '.dlway/store/pq', format: 'parquet', reader: "read_parquet('@file')", newestOf: 'sales', version: 3, stored: '.dlway/store/csv' });
+        expect(plan.steps[1]).toMatchObject({ kind: 'save', format: 'copy', name: 'big-v{version}.csv', source: '.dlway/store/csv' });
+        // A CSV with no Parquet copy is read and copied from one file: no separate stored file to follow.
+        const csv = await lowerPipeline({ ...exportCleaned({}, false), trigger, watchedDataset: 'sales' }, deps());
+        expect(csv.steps[0]).toMatchObject({ newestOf: 'sales', version: 3 });
+        expect(csv.steps[0]).not.toHaveProperty('stored');
+        expect(csv.steps[1]).toMatchObject({ name: 'sales-v{version}.csv', source: '.dlway/store/aa' });
+        // A recipe's result carries no version number in its name; a pinned version, another dataset, or no such trigger follow nothing.
+        const recipe = await lowerPipeline({ ...exportCleaned(), trigger, watchedDataset: 'sales' }, deps());
+        expect(recipe.steps[0]).toMatchObject({ newestOf: 'sales' });
+        expect(recipe.steps[2]).toMatchObject({ name: 'sales.csv (transformed).csv' });
+        const pinned = exportCleaned({}, false);
+        pinned.nodes[0] = node('read', 'dataHub.readDataset', { datasetId: 'sales', policy: { policy: 'pinned', versionId: 'v1' } });
+        expect((await lowerPipeline({ ...pinned, trigger, watchedDataset: 'sales' }, deps())).steps[0]).not.toHaveProperty('newestOf');
+        expect((await lowerPipeline({ ...exportCleaned({}, false), trigger, watchedDataset: 'other' }, deps())).steps[0]).not.toHaveProperty('newestOf');
+        expect((await lowerPipeline(exportCleaned({}, false), deps())).steps[1]).toMatchObject({ name: 'sales-v3.csv' });
+    });
+
     it('reads a workbook natively in the page\'s time zone, and a recipe step with no input edge reads its own dataset', async () => {
         const book: DatasetFile = { ...sales, datasetName: 'book.xlsx', format: 'xlsx', reader: null, stored: { file: '.dlway/store/cc', format: 'xlsx', extension: '.xlsx' } };
         const input = exportCleaned();

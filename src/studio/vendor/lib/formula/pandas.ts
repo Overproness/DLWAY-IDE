@@ -134,13 +134,15 @@ class Translator {
     }
   }
 
-  /** CALCULATE(measure, filter, ...): the measure worked out with its summaries on the rows that meet every filter. ALL() and ALLEXCEPT() go back to the rows in view before them. */
+  /** CALCULATE(measure, filter, ...): the measure worked out with its summaries on the rows that meet every filter. ALL() goes back to the rows in view before it. */
   private calculate(node: Extract<ExprNode, { t: "call" }>): string {
     if (node.args.length < 1) return refuse("CALCULATE with no measure");
     const conditions = node.args.slice(1).map((filter) => {
       const named = filter.t === "call" ? canonicalFunctionName(filter.name) : "";
       if (named === "ALL") return filter.t === "call" && filter.args.length > 0 ? refuse("ALL with columns") : "None";
-      if (named === "ALLEXCEPT") return filter.t === "call" && filter.args.every((arg) => arg.t === "field") ? "None" : refuse("ALLEXCEPT of something other than columns");
+      // In a calculated column ALLEXCEPT keeps the rows that share the row's own value in the columns named (the engine's context transition), so the answer differs from row to row: SQL writes
+      // that as a window over those columns (lib/formula/sql.ts); this view does not write it, and says so rather than show the answer for every row.
+      if (named === "ALLEXCEPT") return refuse("ALLEXCEPT, which keeps the rows that share a row's own value in the columns named");
       return this.expr(filter);
     });
     const [outerRows, outerKeep] = [this.rows, this.keep];

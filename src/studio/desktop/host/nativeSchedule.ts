@@ -9,7 +9,7 @@ import { nextCronIn, nextDailyIn, nextIntervalIn } from '@/lib/pipelines/schedul
 import { nextDailyOccurrence } from '@/lib/pipelines/triggers';
 import type { PipelineTriggerConfig, TimedTriggerConfig } from '@/lib/pipelines/types';
 import type { PlanSchedule } from './nativePlanLowering';
-import { adoptedFileTrigger, adoptedTrigger, isTimed, scheduleOf as scheduleWith, stateFits, type ClockState, type FileState } from './nativeScheduleRules';
+import { adoptedFileTrigger, adoptedTrigger, adoptedVersionTrigger, isTimed, scheduleOf as scheduleWith, stateFits, versionStateFits, type ClockState, type FileState } from './nativeScheduleRules';
 
 /** When a timed trigger comes due next after `now`, as `nextTime` in lib/pipelines/runtime/scheduler.ts (not exported there). */
 export function nextTime(trigger: PipelineTriggerConfig, now: number): number | null {
@@ -45,7 +45,8 @@ export async function adoptNativeRuns(root: string, projectId: string): Promise<
 }
 
 /** Takes over what the native clock saw and ran for file-arrival triggers (docs/mvs/decisions.md D-30): the files it saw are seen, its last run is the trigger's
- *  last, so a file that arrived while no Studio module was open is not run again. What Rust kept is cleared once it is taken, or if it was for another setting. */
+ *  last, so a file that arrived while no Studio module was open is not run again. The same for dataset-version triggers (D-39): the version it saw last is the
+ *  one the trigger last saw. What Rust kept is cleared once it is taken, or if it was for another setting. */
 export async function adoptNativeFiles(root: string, projectId: string): Promise<number> {
     const states = await invoke<Record<string, FileState>>('pipelines_native_files', { root });
     if (Object.keys(states).length === 0) return 0;
@@ -54,15 +55,30 @@ export async function adoptNativeFiles(root: string, projectId: string): Promise
     const definitions = await listDefinitionsByProject(projectId);
     for (const [pipelineId, state] of Object.entries(states)) {
         const trigger = definitions.find((d) => d.id === pipelineId)?.trigger;
-        const moved = adoptedFileTrigger(trigger, state);
-        if (trigger && moved && trigger.kind === 'fileArrival') {
-            const before = JSON.stringify(trigger.seen ?? null);
-            // Only if no one changed the trigger meanwhile.
-            await setTrigger(pipelineId, moved, { onlyIf: (current) => !!current && current.kind === 'fileArrival' && stateFits(current, state) && JSON.stringify(current.seen ?? null) === before });
-            adopted += 1;
+        let moved = false;
+        let fits = false;
+        if (trigger?.kind === 'fileArrival') {
+            fits = stateFits(trigger, state);
+            const taken = adoptedFileTrigger(trigger, state);
+            if (taken) {
+                const before = JSON.stringify(trigger.seen ?? null);
+                // Only if no one changed the trigger meanwhile.
+                await setTrigger(pipelineId, taken, { onlyIf: (current) => !!current && current.kind === 'fileArrival' && stateFits(current, state) && JSON.stringify(current.seen ?? null) === before });
+                moved = true;
+                adopted += 1;
+            }
+        } else if (trigger?.kind === 'datasetVersion') {
+            fits = versionStateFits(trigger, state);
+            const taken = adoptedVersionTrigger(trigger, state);
+            if (taken) {
+                const before = trigger.lastVersionId ?? null;
+                await setTrigger(pipelineId, taken, { onlyIf: (current) => !!current && current.kind === 'datasetVersion' && versionStateFits(current, state) && (current.lastVersionId ?? null) === before });
+                moved = true;
+                adopted += 1;
+            }
         }
         // Taken, or kept for a trigger that is not there (any more) or was set to something else: either way it is not wanted again.
-        if (!trigger || moved || !stateFits(trigger, state) || trigger.kind !== 'fileArrival') await invoke('pipelines_native_files_taken', { root, pipelineId });
+        if (!trigger || moved || !fits) await invoke('pipelines_native_files_taken', { root, pipelineId });
     }
     return adopted;
 }

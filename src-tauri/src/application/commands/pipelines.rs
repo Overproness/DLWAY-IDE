@@ -208,6 +208,15 @@ fn native_pass_in(app: &AppHandle, jobs: &Arc<crate::domain::jobs::Jobs>, root: 
             }
             continue;
         }
+        if let Some(trigger) = crate::domain::pipelines::versions::version_trigger(&plan) {
+            match version_pass(app, jobs, root, &plan, &trigger, watch) {
+                FilePass::Ran => return Duration::from_millis(500),
+                FilePass::Frame => return NATIVE_IDLE,
+                FilePass::Wait(wait) => soonest = Some(soonest.map_or(now + wait.as_millis() as i64, |s| s.min(now + wait.as_millis() as i64))),
+                FilePass::Nothing => {}
+            }
+            continue;
+        }
         let Some(schedule) = &plan.schedule else { continue };
         let handled = clock::handled(&plan, clock::load_state(root, &plan.pipeline_id).as_ref());
         match clock::due(schedule, handled, now) {
@@ -337,6 +346,80 @@ fn file_arrival_pass(app: &AppHandle, jobs: &Arc<crate::domain::jobs::Jobs>, roo
     keep(&state);
     NATIVE_RUNNING.store(false, Ordering::SeqCst);
     let _ = app.emit("pipelines-native-run", serde_json::json!({ "pipelineId": plan.pipeline_id, "name": plan.name, "file": file, "status": status, "message": message }));
+    FilePass::Ran
+}
+
+/// One look at a plan's dataset-version trigger (docs/native-port/19 T2, docs/mvs/decisions.md D-39): the watched dataset's newest version is read from the
+/// project's records (`.dlway/project.db`, as the last window left it or as another process wrote it) and compared with the version seen last. A new one
+/// runs the plan, whose steps that read the newest version of the dataset read this one's file; one a pipeline wrote on top of the last version seen is only noted.
+/// The version is recorded as seen before its run starts, so a crash does not run it twice; one a native run cannot read (a kind of file the plan was not made for,
+/// partitions, a remote source) is left unrecorded, so the Studio runs it when a module opens.
+fn version_pass(app: &AppHandle, jobs: &Arc<crate::domain::jobs::Jobs>, root: &Path, plan: &crate::domain::pipelines::plan::Plan, trigger: &crate::domain::pipelines::versions::VersionTrigger, watch: &mut Vec<PathBuf>) -> FilePass {
+    use crate::domain::pipelines::files::{self, FileState, RunNote};
+    use crate::domain::pipelines::run::Target;
+    use crate::domain::pipelines::versions::{self, Look};
+    use crate::domain::pipelines::run;
+    // A change of the records file wakes the clock (a copy of the folder synchronised from elsewhere, another process).
+    let records_folder = root.join(".dlway");
+    if records_folder.is_dir() && !watch.contains(&records_folder) {
+        watch.push(records_folder);
+    }
+    let Some(reader) = crate::domain::studio::records::Reader::open(root) else { return FilePass::Nothing };
+    let mut state = files::load_state(root, &plan.pipeline_id).unwrap_or_default();
+    if state.dataset != trigger.dataset_id {
+        state = FileState { dataset: trigger.dataset_id.clone(), ..Default::default() };
+    }
+    let basis = state.version.clone().or_else(|| trigger.last_version_id.clone());
+    let keep = |state: &FileState| {
+        if let Err(error) = files::save_state(root, &plan.pipeline_id, state) {
+            eprintln!("[pipelines] what the native clock saw for {} was not kept: {error}", plan.name);
+        }
+    };
+    let newest = versions::newest(&reader, &trigger.dataset_id);
+    let version = match versions::look(basis.as_deref(), newest.as_ref()) {
+        Look::Gone | Look::Same => return FilePass::Nothing,
+        Look::First(version) | Look::Noted(version) => {
+            state.version = Some(version);
+            keep(&state);
+            return FilePass::Nothing;
+        }
+        Look::New(version) => version,
+    };
+    if run::busy(root, &plan.pipeline_id).ok().flatten().is_some() {
+        return FilePass::Wait(BUSY_RETRY);
+    }
+    // The files a run reads, when its plan follows the dataset's newest version.
+    let files_of = if plan.follows_newest_of(&trigger.dataset_id) { Some(versions::files_of(root, &reader, &trigger.dataset_id, &version)) } else { None };
+    if let Some(Err(why)) = &files_of {
+        // Said once for the version; the Studio runs it when it opens.
+        let message = format!("A new version ({version}) of the dataset came, and a run without the Studio cannot read it: {why}");
+        if state.note.as_ref().map(|n| n.message != message).unwrap_or(true) {
+            state.note = Some(RunNote { at: now_ms(), status: "failed".into(), message: message.clone() });
+            keep(&state);
+            let _ = app.emit("pipelines-native-run", serde_json::json!({ "pipelineId": plan.pipeline_id, "name": plan.name, "version": version, "status": "failed", "message": message }));
+        }
+        return FilePass::Nothing;
+    }
+    drop(reader);
+    state.version = Some(version.clone());
+    keep(&state);
+
+    NATIVE_RUNNING.store(true, Ordering::SeqCst);
+    if frame_running() {
+        NATIVE_RUNNING.store(false, Ordering::SeqCst);
+        return FilePass::Frame;
+    }
+    let imports = crate::domain::studio::dlway_home().join("cache").join("imports");
+    let target = files_of.as_ref().and_then(|f| f.as_ref().ok()).map(Target::Version);
+    let outcome = run::run_as_job_on(jobs, root, &plan.pipeline_id, &imports, target, |_| {}, |_| {});
+    let (status, message) = match &outcome {
+        Ok(report) => ("succeeded", format!("Ran without the Studio for the new version of its dataset: saved {}.", report.files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>().join(", "))),
+        Err(error) => ("failed", format!("Ran without the Studio for the new version of its dataset and failed: {error}")),
+    };
+    state.note = Some(RunNote { at: now_ms(), status: status.into(), message: message.clone() });
+    keep(&state);
+    NATIVE_RUNNING.store(false, Ordering::SeqCst);
+    let _ = app.emit("pipelines-native-run", serde_json::json!({ "pipelineId": plan.pipeline_id, "name": plan.name, "version": version, "status": status, "message": message }));
     FilePass::Ran
 }
 

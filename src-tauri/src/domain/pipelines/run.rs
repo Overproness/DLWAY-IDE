@@ -375,17 +375,40 @@ pub fn run_as_job_for(
     echo: impl Fn(&str) + Send + 'static,
     submitted: impl FnOnce(&str),
 ) -> Result<Report, String> {
+    run_as_job_on(jobs, root, pipeline_id, imports, trigger_file.map(Target::File), echo, submitted)
+}
+
+/// What made a trigger fire, which the plan's steps are given.
+pub enum Target<'a> {
+    /// A file that arrived in a folder (a path inside the project folder).
+    File(&'a str),
+    /// A new version of a dataset (docs/native-port/19 T2): its files.
+    Version(&'a super::versions::VersionFiles),
+}
+
+/// [`run_as_job`] for what made a trigger fire.
+pub fn run_as_job_on(
+    jobs: &Arc<crate::domain::jobs::Jobs>,
+    root: &Path,
+    pipeline_id: &str,
+    imports: &Path,
+    target: Option<Target>,
+    echo: impl Fn(&str) + Send + 'static,
+    submitted: impl FnOnce(&str),
+) -> Result<Report, String> {
     let plan = plan::load(root, pipeline_id)?.ok_or_else(|| format!("The pipeline {pipeline_id} has no native plan. Open the project in DLWAY and publish the pipeline."))?;
     if let Some(blocked) = &plan.blocked {
         return Err(blocked_sentence(&plan, blocked));
     }
-    let (plan, title) = match trigger_file {
-        Some(file) => (plan.with_trigger_file(file)?, format!("Running {} for {file}", plan.name)),
+    let (plan, title) = match target {
+        Some(Target::File(file)) => (plan.with_trigger_file(file)?, format!("Running {} for {file}", plan.name)),
+        Some(Target::Version(files)) => (plan.with_newest_version(files)?, format!("Running {} for the new version of its dataset", plan.name)),
         None => {
             let title = format!("Running {}", plan.name);
             (plan, title)
         }
     };
+    let plan = plan.with_version_names();
     let (root, imports) = (root.to_path_buf(), imports.to_path_buf());
     let project = root.clone();
     let (id, done) = jobs.submit("pipeline-run", &title, Some(&project), move |ctx| {

@@ -23,12 +23,25 @@ export interface ClockState {
     lastMessage: string;
 }
 
-/** `domain::pipelines::files::FileState`: what the native clock saw and ran for a pipeline's file-arrival trigger. */
+/** `domain::pipelines::files::FileState`: what the native clock saw and ran for a pipeline's file-arrival or dataset-version trigger (a pipeline has one trigger). */
 export interface FileState {
     folder: string;
     pattern: string;
     seen: string[] | null;
+    /** For a dataset-version trigger (docs/mvs/decisions.md D-39): the dataset the state was made for, and the version seen at the last look. */
+    dataset: string;
+    version: string | null;
     note: { at: number; status: string; message: string } | null;
+}
+
+/** The part of a dataset-version trigger these rules read (`PipelineTriggerConfig` of kind `datasetVersion`). */
+export interface VersionTriggerLike {
+    kind: string;
+    enabled?: boolean;
+    datasetId?: string;
+    lastVersionId?: string;
+    lastTriggeredAt?: number;
+    lastMessage?: string;
 }
 
 /** The part of a file-arrival trigger these rules read (`PipelineTriggerConfig` of kind `fileArrival`). */
@@ -51,6 +64,17 @@ export function adoptedFileTrigger<T extends FileTriggerLike>(trigger: T | undef
     if (!trigger || !state || trigger.kind !== 'fileArrival' || !trigger.enabled || !stateFits(trigger, state)) return null;
     if (!state.seen && !state.note) return null;
     return { ...trigger, ...(state.seen ? { seen: state.seen } : {}), ...(state.note ? { lastTriggeredAt: state.note.at, lastMessage: state.note.message } : {}) };
+}
+
+/** Whether the state was made for the dataset the trigger watches now. */
+export const versionStateFits = (trigger: VersionTriggerLike, state: FileState): boolean => state.dataset !== '' && state.dataset === (trigger.datasetId ?? '');
+
+/** The dataset-version trigger after what the native clock saw and ran: the version it saw last is the one the trigger last saw, and a run it made is the trigger's
+ *  last, so a version that came while no Studio module was open is not run again. Null when there is nothing to take over. */
+export function adoptedVersionTrigger<T extends VersionTriggerLike>(trigger: T | undefined | null, state: FileState | undefined): T | null {
+    if (!trigger || !state || trigger.kind !== 'datasetVersion' || !trigger.enabled || !versionStateFits(trigger, state)) return null;
+    if (!state.version && !state.note) return null;
+    return { ...trigger, ...(state.version ? { lastVersionId: state.version } : {}), ...(state.note ? { lastTriggeredAt: state.note.at, lastMessage: state.note.message } : {}) };
 }
 
 /** When a timed trigger comes due next after a time; null when it never will. */

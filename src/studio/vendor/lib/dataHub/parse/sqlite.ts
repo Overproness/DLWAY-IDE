@@ -8,7 +8,8 @@ export interface ParsedTable {
   tableNames: string[];
 }
 
-const SQLJS_VERSION = "1.14.1";
+/** The version of the sql.js wasm the web loads from the CDN. It must be the same minor version as the installed package: `__tests__/dataHub/sqlJsVersion.test.ts` fails when they drift apart (the desktop app hit that, decision D-34). */
+export const SQLJS_VERSION = "1.14.1";
 const SQLJS_CDN_BASE = `https://cdn.jsdelivr.net/npm/sql.js@${SQLJS_VERSION}/dist/`;
 const DEFAULT_ROW_LIMIT = 100_000;
 

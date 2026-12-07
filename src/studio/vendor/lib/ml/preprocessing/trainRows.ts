@@ -10,6 +10,9 @@ export const SPLIT_COLUMN = "split";
 
 const TRAIN_WORDS = new Set(["train", "training"]);
 
+/** Whether a cell of the split column marks a train row (the same reading `trainRowsOf` has; the SQL folders of the steps that fit on train rows use it for the values they find). */
+export const isTrainValue = (value: unknown): boolean => typeof value === "string" && TRAIN_WORDS.has(value.trim().toLowerCase());
+
 export interface TrainRows {
   /** The table cut down to its train rows. */
   train: DataFrame;
@@ -24,7 +27,7 @@ export interface TrainRows {
 export function trainRowsOf(df: DataFrame): TrainRows | null {
   const split = df.columns.find((c) => c.name === SPLIT_COLUMN);
   if (!split || df.rowCount === 0) return null;
-  const mask = split.values.map((v) => typeof v === "string" && TRAIN_WORDS.has(v.trim().toLowerCase()));
+  const mask = split.values.map(isTrainValue);
   const trainCount = mask.filter(Boolean).length;
   if (trainCount === 0 || trainCount === df.rowCount) return null;
   return { train: dfFilterRows(df, mask), rest: dfFilterRows(df, mask.map((m) => !m)), trainCount, totalCount: df.rowCount };

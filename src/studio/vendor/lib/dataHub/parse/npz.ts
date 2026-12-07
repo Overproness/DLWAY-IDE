@@ -1,8 +1,8 @@
 import { unzipSync } from "fflate";
-import { parseNpyArray, npyArraysToResult, type NpyParseResult } from "./npy";
+import { DEFAULT_NPY_ROW_LIMIT, parseNpyArray, npyArraysToResult, type NpyParseResult } from "./npy";
 
 /** NPZ is a plain ZIP of one .npy file per array (numpy.savez's own format). */
-export function parseNpz(buffer: ArrayBuffer): NpyParseResult {
+export function parseNpz(buffer: ArrayBuffer, rowLimit: number = DEFAULT_NPY_ROW_LIMIT): NpyParseResult {
   const files = unzipSync(new Uint8Array(buffer));
   const entries = Object.entries(files).filter(([path]) => path.toLowerCase().endsWith(".npy"));
   if (entries.length === 0) {
@@ -13,5 +13,5 @@ export function parseNpz(buffer: ArrayBuffer): NpyParseResult {
     const arrayBuffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
     return parseNpyArray(arrayBuffer, name);
   });
-  return npyArraysToResult(arrays);
+  return npyArraysToResult(arrays, rowLimit);
 }

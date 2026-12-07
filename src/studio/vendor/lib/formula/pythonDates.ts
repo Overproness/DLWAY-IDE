@@ -162,12 +162,25 @@ _f_fn_DAYNAME = _f_part(lambda m: _F_DAYS[_f_js_weekday(m)], "object")
 
 
 def _f_fn_WEEKDAY(x, mode=None):
+    # As the engine: 1 (the default) Sunday is 1, 2 Monday is 1, 3 Monday is 0, 11 to 17 the week starts on Monday ... Sunday; any other type gives an empty cell.
     def one(v, k):
         moment = _f_to_moment(v)
         if moment is None:
             return None
         wd = _f_js_weekday(moment)
-        return float((wd + 6) % 7 + 1 if _f_to_number(k) == 2 else wd + 1)
+        kind = 1 if k is None or _f_blank(k) else _f_to_number(k)
+        if kind is None or kind != kind:
+            return None
+        kind = int(kind)
+        if kind == 1:
+            return float(wd + 1)
+        if kind == 2:
+            return float((wd + 6) % 7 + 1)
+        if kind == 3:
+            return float((wd + 6) % 7)
+        if 11 <= kind <= 17:
+            return float((wd - (kind - 10) + 7) % 7 + 1)
+        return None
     return _f_each(one, x, mode, kind="float")
 
 

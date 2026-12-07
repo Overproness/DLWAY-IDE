@@ -64,6 +64,16 @@ pub enum Step {
         /// arrives in, and the run is given the file ([`Plan::with_trigger_file`]), whose extension picks the reader (unless `reader` is given).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         from_trigger: bool,
+        /// The dataset this step reads the newest version of (its pipeline follows the newest, not a pinned version): a run for a new
+        /// version of it reads that version's file ([`Plan::with_newest_version`]).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        newest_of: Option<String>,
+        /// The dataset version's stored file (what a `copy` save of this dataset writes), when it is not the file the step reads.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stored: Option<String>,
+        /// The number of the version this step reads, for a step that follows the newest: what a save's `{version}` in its name stands for.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        version: Option<i64>,
     },
     /// A table made by SQL over the steps before it, each the view [`view`] of its id.
     Sql { id: String, title: String, sql: String },
@@ -212,6 +222,11 @@ impl Plan {
                         return Err(format!("Step {id}: give a folder inside the project folder to save into."));
                     }
                     check_segment(name).map_err(|e| format!("Step {id}, the file name: {e}"))?;
+                    // A version number in the name is the one of the dataset version the saved table is: the step it saves reads one and follows the newest.
+                    let numbered = self.steps.iter().any(|s| matches!(s, Step::Read { id: read, version: Some(_), .. } if read == from));
+                    if name.contains(VERSION_NUMBER) && !numbered {
+                        return Err(format!("Step {id} names its file by a version number, but the table it saves ({from}) is not a dataset's version."));
+                    }
                     match (format, source) {
                         (SaveFormat::Copy, None) => return Err(format!("Step {id} copies a file but does not say which.")),
                         (_, Some(source)) => check_file_path(source).map_err(|e| format!("Step {id}: {e}"))?,
@@ -271,6 +286,61 @@ impl Plan {
         Ok(plan)
     }
 
+    /// Whether a step reads the newest version of this dataset (a run for a new version of it then reads that version's file).
+    pub fn follows_newest_of(&self, dataset_id: &str) -> bool {
+        self.steps.iter().any(|s| matches!(s, Step::Read { newest_of: Some(d), .. } if d == dataset_id))
+    }
+
+    /// The plan for a new version of a dataset (docs/native-port/19 T2): each step that reads the newest version of that dataset reads the
+    /// version's file, and a `copy` save of its stored file writes the new one. A version of another kind of file than the plan was made
+    /// for is refused: the Studio writes the plan again when it opens, and runs it.
+    pub fn with_newest_version(&self, files: &super::versions::VersionFiles) -> Result<Plan, String> {
+        let mut plan = self.clone();
+        let mut moved: Vec<(String, String)> = Vec::new();
+        for step in &mut plan.steps {
+            if let Step::Read { file, format, title, newest_of: Some(dataset), stored, version, .. } = step {
+                if *dataset != files.dataset_id {
+                    continue;
+                }
+                if *format != files.read_format {
+                    return Err(format!("{title}: the new version is a {} file and this plan reads {format} files. Open the project in DLWAY so the plan is written again.", files.read_format));
+                }
+                // What a `copy` save wrote from this step: its stored file, which is the file it reads when it has no other.
+                moved.push((stored.clone().unwrap_or_else(|| file.clone()), files.stored_file.clone()));
+                if stored.is_some() || files.stored_file != files.read_file {
+                    *stored = Some(files.stored_file.clone());
+                }
+                *file = files.read_file.clone();
+                *version = Some(files.version_number);
+            }
+        }
+        for step in &mut plan.steps {
+            if let Step::Save { source: Some(source), .. } = step {
+                if let Some((_, new)) = moved.iter().find(|(old, _)| old == source) {
+                    *source = new.clone();
+                }
+            }
+        }
+        plan.check()?;
+        Ok(plan)
+    }
+
+    /// The plan with `{version}` in a save's name and title written as the number of the version the saved step reads
+    /// (a step that follows the newest version: the one it was lowered with, or the one a run for a new version gave it).
+    pub fn with_version_names(&self) -> Plan {
+        let mut plan = self.clone();
+        let numbers: Vec<(String, i64)> = plan.steps.iter().filter_map(|s| if let Step::Read { id, version: Some(n), .. } = s { Some((id.clone(), *n)) } else { None }).collect();
+        for step in &mut plan.steps {
+            if let Step::Save { from, name, title, .. } = step {
+                if let Some((_, n)) = numbers.iter().find(|(id, _)| id == from) {
+                    *name = name.replace(VERSION_NUMBER, &n.to_string());
+                    *title = title.replace(VERSION_NUMBER, &n.to_string());
+                }
+            }
+        }
+        plan
+    }
+
     /// The same plan, whenever it was lowered.
     fn same_as(&self, other: &Plan) -> bool {
         Plan { lowered_at: 0, ..self.clone() } == Plan { lowered_at: 0, ..other.clone() }
@@ -279,6 +349,9 @@ impl Plan {
 
 /// In a save step's name: the name of the file that arrived, without its extension.
 pub const TRIGGER_FILE_NAME: &str = "{file}";
+
+/// In a save step's name: the number of the version of the dataset it saves, for a dataset read as its newest version.
+pub const VERSION_NUMBER: &str = "{version}";
 
 /// The reader a file of the project folder is read with, by its extension, as the page's "Read File" step reads it
 /// (`readFolderFileAdapter.ts`): the format's name as the plan holds it and the reader with [`FILE_PLACEHOLDER`] in place of the file.
@@ -530,6 +603,57 @@ mod tests {
         plan.steps.clear();
         plan.blocked = Some(blocked);
         plan.check().unwrap();
+    }
+
+    /// A plan that copies the newest version of a dataset into a folder, named by the version's number.
+    fn copy_newest() -> Plan {
+        serde_json::from_value(serde_json::json!({
+            "format": 1,
+            "pipelineId": "pipelinedef_v",
+            "name": "Copy newest",
+            "revisionId": "rev_1",
+            "revisionNumber": 1,
+            "loweredAt": 1,
+            "trigger": { "kind": "datasetVersion", "datasetId": "d1", "enabled": true },
+            "steps": [
+                { "kind": "read", "id": "read", "title": "Read sales.csv", "file": ".dlway/store/projects/p/blobs/old-pq", "format": "parquet", "reader": "read_parquet('@file')", "newestOf": "d1", "stored": ".dlway/store/projects/p/blobs/old-csv", "version": 3 },
+                { "kind": "save", "id": "save", "title": "Save sales-v{version}.csv to out", "from": "read", "folder": "out", "name": "sales-v{version}.csv", "format": "copy", "onExisting": "rename", "source": ".dlway/store/projects/p/blobs/old-csv" }
+            ],
+            "blocked": null
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_plan_that_follows_the_newest_version_reads_and_names_the_new_one() {
+        let plan = copy_newest();
+        plan.check().unwrap();
+        assert!(plan.follows_newest_of("d1") && !plan.follows_newest_of("d2"));
+        // As lowered: named by the version it was lowered with.
+        let as_lowered = plan.with_version_names();
+        assert!(matches!(&as_lowered.steps[1], Step::Save { name, title, .. } if name == "sales-v3.csv" && title == "Save sales-v3.csv to out"));
+        let files = super::super::versions::VersionFiles {
+            dataset_id: "d1".into(),
+            version_id: "v4".into(),
+            version_number: 4,
+            read_file: ".dlway/store/projects/p/blobs/new-pq".into(),
+            read_format: "parquet".into(),
+            stored_file: ".dlway/store/projects/p/blobs/new-csv".into(),
+        };
+        let next = plan.with_newest_version(&files).unwrap().with_version_names();
+        assert!(matches!(&next.steps[0], Step::Read { file, stored: Some(stored), version: Some(4), .. } if file.ends_with("new-pq") && stored.ends_with("new-csv")));
+        assert!(matches!(&next.steps[1], Step::Save { name, source: Some(source), .. } if name == "sales-v4.csv" && source.ends_with("new-csv")));
+        // A version of another dataset changes nothing; one of another kind of file than the plan reads is refused.
+        let other = super::super::versions::VersionFiles { dataset_id: "d2".into(), ..files.clone() };
+        assert_eq!(plan.with_newest_version(&other).unwrap(), plan);
+        let xlsx = super::super::versions::VersionFiles { read_format: "xlsx".into(), ..files };
+        assert!(plan.with_newest_version(&xlsx).unwrap_err().contains("the new version is a xlsx file"));
+        // A version number in a name needs the saved table to be a dataset's version.
+        let mut loose = export_cleaned();
+        if let Step::Save { name, .. } = loose.steps.last_mut().unwrap() {
+            *name = "sales-v{version}.csv".into();
+        }
+        assert!(loose.check().unwrap_err().contains("not a dataset's version"));
     }
 
     #[test]

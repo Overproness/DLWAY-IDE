@@ -174,6 +174,8 @@ async function refreshPipeline(projectId: string, folder: string, definitionId: 
     const trigger = record(definition.trigger);
     const arrival = trigger.kind === 'fileArrival' && trigger.enabled === true && typeof trigger.fileParameter === 'string' && trigger.fileParameter && typeof trigger.folder === 'string' ? { parameter: trigger.fileParameter, folder: trigger.folder } : null;
     const triggerValues = { ...(trigger.parameterValues as Record<string, unknown> | undefined), ...(arrival ? { [arrival.parameter]: arrival.folder } : {}) };
+    // A "new version" trigger that is on: the steps that read that dataset's newest version follow it (a run without the Studio for a version it never lowered).
+    const watchedDataset = trigger.kind === 'datasetVersion' && trigger.enabled === true && typeof trigger.datasetId === 'string' && trigger.datasetId ? trigger.datasetId : undefined;
     const bound = resolveRunParameters(revision, triggerValues);
     const declared = new Set((revision.parameterSchema ?? []).map((p) => p.name));
     const fromVariable = revision.nodes.find((n) => Object.values(n.parameterBindings ?? {}).some((name) => !declared.has(name)));
@@ -191,6 +193,7 @@ async function refreshPipeline(projectId: string, folder: string, definitionId: 
             trigger: definition.trigger ?? null,
             schedule: scheduleOf(definition.trigger),
             ...(arrival ? { fileParameter: arrival.parameter, triggerFolder: arrival.folder } : {}),
+            ...(watchedDataset ? { watchedDataset } : {}),
             nodes: bound.ok ? bound.nodes : revision.nodes,
             edges: revision.edges,
             parameterProblem,

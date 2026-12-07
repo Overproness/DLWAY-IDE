@@ -12,7 +12,7 @@ import type { ColumnType } from "@/lib/ml/preprocessing/types";
 import type { PrepInput, Lowered } from "../prep/lower";
 import type { PrepTokenizer } from "../prep/tokenizer";
 import type { ModelArtifactFile, ModelHeadInfo } from "@/lib/ml/modelArtifact";
-import { outputForms, type OutputForm } from "./topology";
+import { embeddingRows, outputForms, type OutputForm } from "./topology";
 import type {
   Finding,
   ModelSignature,
@@ -45,6 +45,33 @@ export const DEFAULT_TOP_K = 5;
 export const DEFAULT_BINARY_THRESHOLD = 0.5;
 /** The tokenizer a model without a recorded one is read with (lib/ml/preprocessing/textPreprocess.ts). */
 const DEFAULT_TOKENIZER = { scheme: "hashing-v1", vocabSize: 10000 };
+/** The schemes that turn a word into an id by hashing it into `vocabSize` ids, so a smaller `vocabSize` keeps every id inside a smaller table (`tokenizeWith` in runtime/prep.ts). */
+const HASHING_SCHEMES = new Set(["hashing-v1", "wordpiece-hashing", "character"]);
+
+/**
+ * A tokenizer whose ids all fit the model's embedding table. A model that was never told its tokenizer is read with the default one (10,000 ids); a model with a 20-row table
+ * given an id of 4,813 has no row for it, which ONNX Runtime refuses ("indices element out of data bounds") and TensorFlow.js answers with zeros. A hashing scheme is given the
+ * table's size instead, so every id it makes is a row the model has; any other scheme that makes ids beyond the table is said so, because only the vocabulary's own ids are right.
+ */
+function tokenizerFitting<T extends { scheme: string; vocabSize: number }>(tokenizer: T, rows: number | null, findings: Finding[]): T {
+  if (rows === null || tokenizer.vocabSize <= rows) return tokenizer;
+  if (HASHING_SCHEMES.has(tokenizer.scheme) && rows >= 2) {
+    findings.push({
+      id: "tokenizer-larger-than-model",
+      severity: "warning",
+      message: `The tokenizer makes ids up to ${tokenizer.vocabSize - 1}, but the model's embedding table has ${rows} rows (ids 0 to ${rows - 1}). Typed text is turned into ids within the table instead.`,
+      fix: "Train the model with the vocabulary size its tokenizer has, or prepare the text in PrepFlow so the model and its tokenizer agree.",
+    });
+    return { ...tokenizer, vocabSize: rows };
+  }
+  findings.push({
+    id: "tokenizer-larger-than-model",
+    severity: "warning",
+    message: `The tokenizer's vocabulary has ${tokenizer.vocabSize} ids, but the model's embedding table has ${rows} rows. A word with an id beyond the table cannot be read by the model.`,
+    fix: "Train the model with the vocabulary size its tokenizer has.",
+  });
+  return tokenizer;
+}
 
 const stringList = (value: unknown): string[] | undefined => (Array.isArray(value) && value.every((v) => typeof v === "string") && value.length > 0 ? (value as string[]) : undefined);
 
@@ -185,7 +212,11 @@ function resolveInput(input: ResolveInput, findings: Finding[]): SignatureInput 
       const fitted = input.prep?.tokenizer && (!artifact.tokenizer || artifact.tokenizer.scheme === input.prep.tokenizer.scheme) ? input.prep.tokenizer : undefined;
       if (fitted) {
         findings.push({ id: "tokenizer-from-preparation", severity: "info", message: `Typed text is turned into numbers the way the preparation did it: the "${fitted.scheme}" scheme${fitted.vocab ? `, with its vocabulary of ${Object.keys(fitted.vocab).length} words` : ""}.` });
-        return { kind: "text", maxLength: shape[0] || fitted.sequenceLength || 128, tokenizer: { scheme: fitted.scheme, vocabSize: fitted.vocabSize, ...(fitted.vocab ? { vocab: fitted.vocab } : {}) } };
+        return {
+          kind: "text",
+          maxLength: shape[0] || fitted.sequenceLength || 128,
+          tokenizer: tokenizerFitting({ scheme: fitted.scheme, vocabSize: fitted.vocabSize, ...(fitted.vocab ? { vocab: fitted.vocab } : {}) }, embeddingRows(artifact.topology), findings),
+        };
       }
       if (!artifact.tokenizer) {
         findings.push({
@@ -195,7 +226,7 @@ function resolveInput(input: ResolveInput, findings: Finding[]): SignatureInput 
           fix: "Prepare the text in PrepFlow so the scheme is recorded, or treat answers with care.",
         });
       }
-      return { kind: "text", maxLength: shape[0] || 128, tokenizer: artifact.tokenizer ?? DEFAULT_TOKENIZER };
+      return { kind: "text", maxLength: shape[0] || 128, tokenizer: tokenizerFitting(artifact.tokenizer ?? DEFAULT_TOKENIZER, embeddingRows(artifact.topology), findings) };
     }
     case "audio":
       findings.push({

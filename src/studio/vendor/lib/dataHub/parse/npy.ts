@@ -12,7 +12,12 @@ export interface NpyParseResult {
   kind: "tabular" | "tensor-listing";
   headers: string[];
   rows: DataHubCell[][];
+  /** Set when the array has more rows than the cap and the rest were left out (as for Parquet, Arrow and Avro). */
+  truncated?: boolean;
 }
+
+/** As the Parquet, Arrow, Avro and SQLite readers: a table of this many rows or fewer is read whole. */
+export const DEFAULT_NPY_ROW_LIMIT = 100_000;
 
 const MAGIC = [0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59]; // "\x93NUMPY"
 
@@ -118,16 +123,16 @@ function toTensorEntry(arr: NpyArray): TensorEntry {
 }
 
 /** Renders one or more parsed .npy arrays using the same tabular/tensor-listing rule as HDF5/NetCDF. */
-export function npyArraysToResult(arrays: NpyArray[]): NpyParseResult {
+export function npyArraysToResult(arrays: NpyArray[], rowLimit: number = DEFAULT_NPY_ROW_LIMIT): NpyParseResult {
   if (arrays.length === 1 && arrays[0].shape.length <= 2) {
-    const { headers, rows } = arrayToTable(arrays[0].data, arrays[0].shape, arrays[0].name);
-    return { kind: "tabular", headers, rows };
+    const { headers, rows, truncated } = arrayToTable(arrays[0].data, arrays[0].shape, arrays[0].name, rowLimit);
+    return { kind: "tabular", headers, rows, ...(truncated ? { truncated } : {}) };
   }
   const { headers, rows } = buildTensorListTable(arrays.map(toTensorEntry));
   return { kind: "tensor-listing", headers, rows };
 }
 
-export function parseNpy(buffer: ArrayBuffer, fileName = "value"): NpyParseResult {
+export function parseNpy(buffer: ArrayBuffer, fileName = "value", rowLimit: number = DEFAULT_NPY_ROW_LIMIT): NpyParseResult {
   const name = fileName.replace(/\.npy$/i, "");
-  return npyArraysToResult([parseNpyArray(buffer, name)]);
+  return npyArraysToResult([parseNpyArray(buffer, name)], rowLimit);
 }

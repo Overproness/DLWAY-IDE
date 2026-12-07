@@ -87,13 +87,13 @@ export async function dispatchBinaryParse(
   }
   if (formatId === "npy") {
     const { parseNpy } = await import("../parse/npy");
-    const result = parseNpy(buffer, options?.fileName ?? "value.npy");
-    return { kind: "tabular", headers: result.headers, rows: result.rows };
+    const result = parseNpy(buffer, options?.fileName ?? "value.npy", options?.rowLimit);
+    return { kind: "tabular", headers: result.headers, rows: result.rows, truncated: result.truncated };
   }
   if (formatId === "npz") {
     const { parseNpz } = await import("../parse/npz");
-    const result = parseNpz(buffer);
-    return { kind: "tabular", headers: result.headers, rows: result.rows };
+    const result = parseNpz(buffer, options?.rowLimit);
+    return { kind: "tabular", headers: result.headers, rows: result.rows, truncated: result.truncated };
   }
   if (formatId === "safetensors") {
     const { parseSafetensors } = await import("../parse/safetensors");

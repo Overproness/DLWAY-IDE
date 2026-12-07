@@ -3,6 +3,8 @@ import type { DataHubCell } from "../types";
 export interface ParsedTable {
   headers: string[];
   rows: DataHubCell[][];
+  /** Set when a row cap was hit and rows were left out (as the Parquet, Arrow and Avro readers do). */
+  truncated?: boolean;
 }
 
 export interface TensorEntry {
@@ -34,14 +36,20 @@ function toCell(value: unknown): DataHubCell {
   return String(value);
 }
 
-/** Flattens a 1D or 2D array (typed array, nested array, or array-of-arrays) into a tabular table. */
-export function arrayToTable(data: unknown, shape: number[], name = "value"): ParsedTable {
+/**
+ * Flattens a 1D or 2D array (typed array, nested array, or array-of-arrays) into a tabular table. With a `rowLimit` only that many rows are made (a .npy of a hundred million
+ * numbers would otherwise make a hundred million rows in the page) and `truncated` says rows were left out.
+ */
+export function arrayToTable(data: unknown, shape: number[], name = "value", rowLimit = Number.POSITIVE_INFINITY): ParsedTable {
   if (shape.length <= 1) {
-    const flat = Array.isArray(data) || ArrayBuffer.isView(data) ? Array.from(data as ArrayLike<unknown>) : [data];
-    return { headers: [name], rows: flat.map((v) => [toCell(v)]) };
+    const all = Array.isArray(data) || ArrayBuffer.isView(data) ? (data as ArrayLike<unknown>) : null;
+    const total = all ? all.length : 1;
+    const kept = Math.min(total, rowLimit);
+    const flat = all ? Array.from({ length: kept }, (_, i) => all[i]) : [data];
+    return { headers: [name], rows: flat.map((v) => [toCell(v)]), ...(kept < total ? { truncated: true } : {}) };
   }
 
-  const numRows = shape[0];
+  const numRows = Math.min(shape[0], rowLimit);
   const numCols = shape[1];
   const headers = Array.from({ length: numCols }, (_, i) => `col_${i}`);
   const rows: DataHubCell[][] = [];
@@ -53,10 +61,10 @@ export function arrayToTable(data: unknown, shape: number[], name = "value"): Pa
       rows.push(headers.map((_, c) => toCell(rowArr[c])));
     }
   } else {
-    const flat = Array.isArray(data) || ArrayBuffer.isView(data) ? Array.from(data as ArrayLike<unknown>) : [];
+    const flat: ArrayLike<unknown> = Array.isArray(data) || ArrayBuffer.isView(data) ? (data as ArrayLike<unknown>) : [];
     for (let r = 0; r < numRows; r++) {
       rows.push(headers.map((_, c) => toCell(flat[r * numCols + c])));
     }
   }
-  return { headers, rows };
+  return { headers, rows, ...(numRows < shape[0] ? { truncated: true } : {}) };
 }
