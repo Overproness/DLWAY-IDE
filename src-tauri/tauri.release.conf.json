@@ -1,6 +1,7 @@
 {
   "build": {
-    "beforeBuildCommand": ""
+    "beforeBuildCommand": "",
+    "beforeBundleCommand": "node scripts/bundle-cli.mjs"
   },
   "bundle": {
     "createUpdaterArtifacts": false

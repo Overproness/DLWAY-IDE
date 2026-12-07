@@ -158,22 +158,14 @@ jobs:
           ) | Where-Object { -not (Test-Path $_) }
           if ($missing) { throw "Missing from the installer: $($missing -join ', ')" }
 
-      # The `dlway` command line (src-tauri/src/bin/dlway_cli.rs) goes into the installer as a resource, beside the
-      # language servers; the IDE's terminals have it as `dlway`. The library embeds the front end, so that is built
-      # first, and the installer step below does not build it again (the library is then compiled once).
-      - name: Build the front end and the command line
-        shell: pwsh
-        run: |
-          npm run build
-          Push-Location src-tauri
-          cargo build --release --features tauri/custom-protocol --bin dlway-cli
-          New-Item -ItemType Directory -Force binaries/cli | Out-Null
-          Copy-Item target/release/dlway-cli.exe binaries/cli/dlway-cli.exe
-          Pop-Location
+      - name: Build the front end
+        run: npm run build
 
-      # src-tauri/tauri.release.conf.json: the front end is built above, and the installer is signed in the next step
-      # (scripts/sign-installers.mjs says why). The CLI does not read TAURI_CONFIG, so the overrides go in with --config.
-      - name: Build the installer
+      # src-tauri/tauri.release.conf.json: the front end is built above; the `dlway` command line
+      # (src-tauri/src/bin/dlway_cli.rs) is compiled in the same cargo run and copied into the installer
+      # (scripts/bundle-cli.mjs; a separate cargo run compiled the library twice); the installer is signed in the next
+      # step (scripts/sign-installers.mjs says why). The Tauri CLI does not read TAURI_CONFIG, hence --config.
+      - name: Build the app, the command line and the installer
         run: npx tauri build --bundles nsis --config "$PWD/src-tauri/tauri.release.conf.json"
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -290,13 +282,10 @@ jobs:
           mkdir -p ../dist && [ -f ../dist/index.html ] || echo "<html></html>" > ../dist/index.html
           cargo test --lib -- domain::studio domain::pyenv domain::infer domain::ml domain::workspace::trust domain::services::ai_keys domain::analytics application::portable_cli application::picked_paths
 
-      - name: Build the front end and the command line
-        run: |
-          npm run prebuild:sidecar && npm run build
-          cd src-tauri
-          cargo build --release --features tauri/custom-protocol --bin dlway-cli
-          mkdir -p binaries/cli && cp target/release/dlway-cli binaries/cli/dlway-cli
+      - name: Build the front end
+        run: npm run prebuild:sidecar && npm run build
 
+      # As on Windows: the command line comes out of the same cargo run (scripts/bundle-cli.mjs).
       - name: Build the AppImage and .deb
         run: npx tauri build --bundles appimage,deb --config "$PWD/src-tauri/tauri.release.conf.json"
         env:

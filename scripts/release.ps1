@@ -3,10 +3,16 @@
 #
 #   npm run release -- -Check                     only checks that a release could start; builds and changes nothing
 #   npm run release -- -Version 0.1.2             sets the version, commits it, builds, uploads a DRAFT release
+#                                                 (without GitHub CLI: pushes the tag and opens the website to attach
+#                                                 the files by hand)
 #   npm run release -- -Version 0.1.2 -Publish    the same, and publishes the release straight away
 #   npm run release -- -NoUpload                  trial build of the current version: nothing is committed or uploaded
 #   npm run release -- -Version 0.1.2 -Cloud      has GitHub Actions build it instead (release.yml; uses Actions minutes)
 #   -SkipTests                                    leaves out the type check, the tests and studio:check
+#   -LowMemory                                    for "The paging file is too small" (os error 1455): no link-time
+#                                                 optimisation and at most 2 compile jobs at once (CARGO_BUILD_JOBS, if
+#                                                 not set already). Slower, and the first build after switching
+#                                                 recompiles everything; the app is a little larger.
 #
 # Without -Version, the version already in package.json is released. -Version writes it to package.json,
 # package-lock.json and src-tauri/Cargo.toml/.lock (scripts/set-version.mjs) and commits those four files.
@@ -16,7 +22,9 @@
 # publish it on GitHub (not as a pre-release) once the files are there.
 #
 # Needs, once:
-#   - GitHub CLI, signed in: winget install --id GitHub.cli, then in a new terminal: gh auth login
+#   - Optional, GitHub CLI signed in (winget install --id GitHub.cli, then in a new terminal: gh auth login): it creates
+#     the release and uploads the files. Without it you do that part on github.com; the script says how. Neither way
+#     uses GitHub Actions minutes.
 #   - The updater's private key at %USERPROFILE%\.tauri\dlway.key, or TAURI_SIGNING_PRIVATE_KEY set to its path or text
 #     (and TAURI_SIGNING_PRIVATE_KEY_PASSWORD if the key has a password).
 #   - The web repository next to this one (..\DLWAY) with its packages installed: the Studio's runtime files come from it.
@@ -29,7 +37,8 @@ param(
     [switch]$Check,
     [switch]$NoUpload,
     [switch]$Cloud,
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [switch]$LowMemory
 )
 
 # Native tools write progress to stderr; their exit codes are checked instead.
@@ -62,11 +71,16 @@ foreach ($tool in @('git', 'node', 'npm', 'cargo')) {
 }
 $HaveGh = $false
 if ($Uploads) {
-    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
-        Problem 'GitHub CLI (gh) is missing. Install it with: winget install --id GitHub.cli  then open a new terminal and run: gh auth login'
-    } else {
+    if (Get-Command gh -ErrorAction SilentlyContinue) {
         gh auth status *> $null
-        if ($LASTEXITCODE -ne 0) { Problem 'GitHub CLI is not signed in. Run: gh auth login' } else { Ok 'GitHub CLI signed in'; $HaveGh = $true }
+        if ($LASTEXITCODE -eq 0) { $HaveGh = $true }
+    }
+    if ($HaveGh) {
+        Ok 'GitHub CLI signed in: it will create the release'
+    } elseif ($Cloud) {
+        Problem 'Starting the workflow from here needs GitHub CLI (winget install --id GitHub.cli, then gh auth login). Or use the Actions tab: Release > Run workflow.'
+    } else {
+        Warn 'No signed-in GitHub CLI: at the end you attach the files to the release on github.com (the script opens the page).'
     }
 }
 
@@ -77,14 +91,15 @@ if (-not $endpoint) { Fail 'src-tauri/tauri.conf.json, plugins.updater.endpoints
 $ReleaseRepo = ($endpoint -replace '^https://github\.com/', '') -replace '/releases/latest/download/latest\.json$', ''
 $SourceRepo = ((git remote get-url origin) -replace '^(git@github\.com:|https://github\.com/)', '') -replace '\.git$', ''
 Ok "Source repository $SourceRepo; releases go to $ReleaseRepo (from tauri.conf.json)"
-if ($HaveGh -and -not $Cloud) {
-    $visibility = gh repo view $ReleaseRepo --json visibility -q .visibility 2>$null
-    if ($LASTEXITCODE -ne 0) {
-        Problem "Cannot open the GitHub repository $ReleaseRepo. Create it, or fix plugins.updater.endpoints in tauri.conf.json."
-    } elseif ($visibility -ne 'PUBLIC') {
-        Warn "$ReleaseRepo is $visibility. Installed copies cannot download updates from a private repository: make it public, or point plugins.updater.endpoints at a public one, before people install DLWAY."
-    } else {
+# Asked without signing in, as installed copies ask: a private repository looks missing.
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$GitHubApi = @{ 'User-Agent' = 'dlway-release'; 'Accept' = 'application/vnd.github+json' }
+if (-not $Cloud) {
+    try {
+        $null = Invoke-RestMethod -Uri "https://api.github.com/repos/$ReleaseRepo" -Headers $GitHubApi -TimeoutSec 30
         Ok "$ReleaseRepo is public"
+    } catch {
+        Warn "$ReleaseRepo cannot be seen without signing in to GitHub: it is private or does not exist. Installed copies cannot download updates from it: make it public, or point plugins.updater.endpoints at a public one, before people install DLWAY."
     }
 }
 
@@ -128,6 +143,11 @@ if ($Uploads) {
     if ($HaveGh -and -not $Cloud) {
         gh release view $Tag -R $ReleaseRepo *> $null
         if ($LASTEXITCODE -eq 0) { Problem "$ReleaseRepo already has a release $Tag (maybe a draft). Delete it on GitHub, or release a newer version." }
+    } elseif (-not $Cloud) {
+        # Without signing in only published releases can be seen, not drafts.
+        $published = $true
+        try { $null = Invoke-RestMethod -Uri "https://api.github.com/repos/$ReleaseRepo/releases/tags/$Tag" -Headers $GitHubApi -TimeoutSec 30 } catch { $published = $false }
+        if ($published) { Problem "$ReleaseRepo already has a release $Tag. Release a newer version." }
     }
 }
 
@@ -236,25 +256,27 @@ if ($missing) { Fail "Missing from the installer: $($missing -join ', ')" }
 Step 'Front end'
 Exec 'npm run build' { npm run build }
 
-# The `dlway` command line goes into the installer beside the language servers (release.yml does the same).
-if (Select-String -Path (Join-Path $Root 'src-tauri\Cargo.toml') -Pattern '^name = "dlway-cli"' -Quiet) {
-    Step 'The dlway command line'
-    Push-Location (Join-Path $Root 'src-tauri')
-    Exec 'Building dlway-cli' { cargo build --release --features tauri/custom-protocol --bin dlway-cli }
-    Pop-Location
-    New-Item -ItemType Directory -Force (Join-Path $Root 'src-tauri\binaries\cli') | Out-Null
-    Copy-Item (Join-Path $Target 'release\dlway-cli.exe') (Join-Path $Root 'src-tauri\binaries\cli\dlway-cli.exe') -Force -ErrorAction Stop
+Step 'App, command line and installer (the first build on a PC takes a long time)'
+# src-tauri/tauri.release.conf.json: the front end is built above; the `dlway` command line is compiled in the same cargo
+# run and copied into the installer (scripts/bundle-cli.mjs); signing happens below (scripts/sign-installers.mjs says
+# why). The Tauri CLI does not read TAURI_CONFIG, so the overrides go in with --config. It builds every program in
+# Cargo.toml (cargo --bins; the installer takes them all) and compiles them side by side, which can need more memory
+# than a busy PC has: hence -LowMemory.
+if ($LowMemory) {
+    $env:CARGO_PROFILE_RELEASE_LTO = 'false'
+    if (-not $env:CARGO_BUILD_JOBS) { $env:CARGO_BUILD_JOBS = '2' }
+    Warn "Low-memory build: no link-time optimisation, $($env:CARGO_BUILD_JOBS) compile job(s) at a time."
 }
-
-Step 'Installer (the first build on a PC takes a long time)'
-# src-tauri/tauri.release.conf.json: the front end is built above, and signing happens below
-# (scripts/sign-installers.mjs says why). The CLI does not read TAURI_CONFIG, so the overrides go in with --config.
 $keyForLater = $env:TAURI_SIGNING_PRIVATE_KEY
 $passwordForLater = $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY -ErrorAction SilentlyContinue
 Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD -ErrorAction SilentlyContinue
 $releaseConfig = Join-Path $Root 'src-tauri\tauri.release.conf.json'
-Exec 'npx tauri build' { npx tauri build --bundles nsis --config $releaseConfig }
+npx tauri build --bundles nsis --config $releaseConfig
+if ($LASTEXITCODE -ne 0) {
+    Write-Host 'If the error above says "The paging file is too small": close other programs (browsers, other VS Code windows), or run again with -LowMemory.' -ForegroundColor Yellow
+    Fail "tauri build failed (exit code $LASTEXITCODE)."
+}
 $env:TAURI_SIGNING_PRIVATE_KEY = $keyForLater
 if ($passwordForLater) { $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $passwordForLater }
 
@@ -269,10 +291,25 @@ $installer = Get-ChildItem (Join-Path $Bundle 'nsis') -Filter "*_${Version}_*-se
 if (-not $installer) { Fail "No installer for $Version in $Bundle\nsis." }
 $files = @($installer.FullName, "$($installer.FullName).sig", (Join-Path $Bundle 'latest.json'), $claurstSource)
 
+$NewRelease = "https://github.com/$ReleaseRepo/releases/new?tag=$Tag&title=DLWAY%20$Version"
+function Show-ManualSteps {
+    Write-Host "  1. Open $NewRelease"
+    Write-Host "     (tag $Tag, title DLWAY $Version; if the tag is not pushed yet, pick target commit $(git rev-parse --short HEAD))"
+    Write-Host '  2. Drag these four files into "Attach binaries", and wait until all four finish uploading:'
+    $files | ForEach-Object { Write-Host "       $_" }
+    Write-Host '  3. Leave "Set as a pre-release" unticked, tick "Set as the latest release", and press "Publish release".'
+    Write-Host '     Installed copies then get it from Help > Check for Updates.'
+}
+
 if ($NoUpload) {
     Write-Host ''
     Write-Host 'Built (nothing uploaded):' -ForegroundColor Green
     $files | ForEach-Object { Write-Host "  $_" }
+    if (-not $dirty) {
+        Write-Host ''
+        Write-Host 'Built from a clean, committed tree, so it can be released by hand:'
+        Show-ManualSteps
+    }
     exit 0
 }
 
@@ -281,6 +318,15 @@ Step "Uploading $Tag to $ReleaseRepo"
 Exec 'Pushing the branch' { git push origin $Branch }
 if (-not (git tag --list $Tag)) { Exec 'Tagging' { git tag $Tag } }
 Exec 'Pushing the tag' { git push origin $Tag }
+
+if (-not $HaveGh) {
+    Write-Host ''
+    Write-Host "Pushed $Tag. Now make the release on github.com (the page opens):" -ForegroundColor Green
+    Show-ManualSteps
+    Start-Process $NewRelease
+    Start-Process explorer.exe "/select,`"$($installer.FullName)`""
+    exit 0
+}
 
 $ghArgs = @('release', 'create', $Tag) + $files + @('-R', $ReleaseRepo, '--title', "DLWAY $Version")
 if ($ReleaseRepo -eq $SourceRepo) {
@@ -292,9 +338,8 @@ if (-not $Publish) { $ghArgs += '--draft' }
 gh @ghArgs
 if ($LASTEXITCODE -ne 0) {
     Write-Host ''
-    Write-Host "Stopped: the tag $Tag is pushed, but the release was not created (see above)." -ForegroundColor Red
-    Write-Host "Make it by hand: https://github.com/$ReleaseRepo/releases/new , choose the tag $Tag, attach these files, publish:"
-    $files | ForEach-Object { Write-Host "  $_" }
+    Write-Host "Stopped: the tag $Tag is pushed, but the release was not created (see above). Make it by hand:" -ForegroundColor Red
+    Show-ManualSteps
     exit 1
 }
 
