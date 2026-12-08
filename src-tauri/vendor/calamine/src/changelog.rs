@@ -4,4 +4,4 @@
 
 //! Changelog for `calamine`.
 
-#![doc = include_str!("../Changelog.md")]
+// Changelog omitted from vendored copy (*.md is gitignored).

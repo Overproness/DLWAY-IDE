@@ -197,7 +197,7 @@ impl AiTools {
         .await
     }
 
-    pub(crate) async fn handle_apex_tool(&self, name: &str, arguments: Value) -> Result<Value> {
+    pub(crate) async fn handle_apex_tool(&self, _name: &str, _arguments: Value) -> Result<Value> {
         Err(anyhow!("This tool was removed from this build."))
     }
 

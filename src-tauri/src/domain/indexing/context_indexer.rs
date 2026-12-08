@@ -425,8 +425,8 @@ impl ContextIndexer {
             _ => return Vec::new(),
         };
 
-        parser.set_language(&language.into()).expect("Error loading language");
-        let tree = parser.parse(content, None).expect("Error parsing code");
+        if parser.set_language(&language.into()).is_err() { return Vec::new(); }
+        let Some(tree) = parser.parse(content, None) else { return Vec::new(); };
 
         let query_str = match ext {
             "rs" => "(function_item name: (identifier) @name) @kind_func
@@ -449,7 +449,7 @@ impl ContextIndexer {
             return Vec::new();
         }
 
-        let query = Query::new(&language.into(), query_str).expect("Error creating query");
+        let Ok(query) = Query::new(&language.into(), query_str) else { return Vec::new(); };
         let mut cursor = QueryCursor::new();
         let mut matches = cursor.matches(&query, tree.root_node(), content.as_bytes());
         while let Some(m) = StreamingIterator::next(&mut matches) {

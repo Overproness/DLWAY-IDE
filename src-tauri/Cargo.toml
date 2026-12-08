@@ -255,7 +255,7 @@ features = ["windows-native"]
 
 [target.'cfg(target_os = "linux")'.dependencies.keyring]
 version = "3"
-features = ["sync-secret-service", "crypto-rust", "vendored"]
+features = ["sync-secret-service", "crypto-rust"]
 
 [target.'cfg(target_os = "macos")'.dependencies.keyring]
 version = "3"
