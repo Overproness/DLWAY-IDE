@@ -223,7 +223,17 @@ jobs:
       - name: Build the app and the disk image
         run: |
           set -o pipefail
-          { npm run build && npx tauri build --bundles app,dmg --config "$PWD/src-tauri/tauri.release.conf.json" --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'; } 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+          bundle() { npx tauri build --bundles app,dmg --config "$PWD/src-tauri/tauri.release.conf.json" --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}' "$@"; }
+          # Making the disk image sometimes fails on the hosted Macs (a volume still busy). One more try, which only
+          # repackages, and shows the packaging script's own output if it fails again.
+          retry() {
+            echo "::warning::Packaging failed once; trying again."
+            for volume in /Volumes/DLWAY*; do hdiutil detach "$volume" -force || true; done
+            rm -f src-tauri/target/release/bundle/macos/rw.*.dmg
+            sleep 30
+            bundle --verbose
+          }
+          { npm run build && { bundle || retry; }; } 2>&1 | tee -a "$RUNNER_TEMP/build.log"
         env:
           GITHUB_TOKEN: ${{ github.token }}
           CI: 'true'
