@@ -253,6 +253,12 @@ calamine = { path = "vendor/calamine" }
 version = "3"
 features = ["windows-native"]
 
+# Built into the Linux binaries: they are made on Ubuntu 22.04 (OpenSSL 3), and newer distributions such as Fedora
+# and Arch no longer ship that library.
+[target.'cfg(target_os = "linux")'.dependencies.openssl]
+version = "0.10"
+features = ["vendored"]
+
 [target.'cfg(target_os = "linux")'.dependencies.keyring]
 version = "3"
 features = ["sync-secret-service", "crypto-rust"]

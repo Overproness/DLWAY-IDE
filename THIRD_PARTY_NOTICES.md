@@ -24,6 +24,8 @@ claurst is in the Windows installer only. gopls is included when the computer th
 | gopls | BSD-3-Clause | https://github.com/golang/tools |
 | vscode-langservers-extracted (HTML, CSS and JSON) | MIT | https://github.com/hrsh7th/vscode-langservers-extracted |
 
+The Linux packages also have OpenSSL (Apache-2.0, https://github.com/openssl/openssl) built into the program.
+
 ## Programs DLWAY downloads when the person asks for Python
 
 Not shipped in the installer: downloaded on first use into `~/.dlway/` from the project's own release page, at a pinned version and checked against a SHA-256 written in `src-tauri/src/domain/pyenv/uv.rs`.
@@ -682,7 +684,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | zustand | 5.0.11 | MIT |
 | zwitch | 2.0.4 | MIT |
 
-## Rust crates (1036)
+## Rust crates (1037)
 
 | Package | Version | Licence |
 | --- | --- | --- |
@@ -1187,6 +1189,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | openssl-macros | 0.1.1 | MIT/Apache-2.0 |
 | openssl-probe | 0.1.6 | MIT/Apache-2.0 |
 | openssl-probe | 0.2.1 | MIT OR Apache-2.0 |
+| openssl-src | 300.6.1+3.6.3 | MIT/Apache-2.0 |
 | openssl-sys | 0.9.111 | MIT |
 | option-ext | 0.2.0 | MPL-2.0 |
 | ordered-multimap | 0.7.3 | MIT |

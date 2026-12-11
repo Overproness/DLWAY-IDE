@@ -7,7 +7,7 @@ pkgdesc="A desktop IDE for machine learning"
 arch=('x86_64')
 url="https://dlway.org"
 license=('custom:DLWAY Community License')
-depends=('webkit2gtk-4.1' 'gtk3' 'dbus' 'librsvg' 'libayatana-appindicator' 'openssl')
+depends=('webkit2gtk-4.1' 'gtk3' 'dbus' 'librsvg' 'libayatana-appindicator')
 source=("DLWAY_${pkgver}_amd64.deb")
 sha256sums=('SKIP')
 # The binaries are as built and signed; stripping them again would change them.

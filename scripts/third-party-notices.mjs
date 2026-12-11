@@ -70,6 +70,8 @@ const text = [
     '| gopls | BSD-3-Clause | https://github.com/golang/tools |',
     '| vscode-langservers-extracted (HTML, CSS and JSON) | MIT | https://github.com/hrsh7th/vscode-langservers-extracted |',
     '',
+    'The Linux packages also have OpenSSL (Apache-2.0, https://github.com/openssl/openssl) built into the program.',
+    '',
     '## Programs DLWAY downloads when the person asks for Python',
     '',
     'Not shipped in the installer: downloaded on first use into `~/.dlway/` from the project\'s own release page, at a pinned version and checked against a SHA-256 written in `src-tauri/src/domain/pyenv/uv.rs`.',
