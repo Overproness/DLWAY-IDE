@@ -444,7 +444,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [ "$GITHUB_REF_TYPE" != tag ]; then git tag "$TAG" "$GITHUB_SHA" && git push origin "$TAG"; fi
+          git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null || { git tag "$TAG" "$GITHUB_SHA" && git push origin "$TAG"; }
           mapfile -t files < <(find release -type f)
           gh release view "$TAG" >/dev/null 2>&1 && gh release delete "$TAG" --yes || true
           gh release create "$TAG" "${files[@]}" --draft --verify-tag --title "DLWAY ${TAG#v}" --notes-file "docs/releases/${TAG}.md"
