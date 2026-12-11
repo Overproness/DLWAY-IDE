@@ -17,7 +17,7 @@ const emit = (name, chunk) => chunk.length && console.log(`::error title=${name}
 
 const errors = [];
 for (let i = 0; i < lines.length && errors.length < 60; i++) {
-    if (/(^|\W)(error(\[E\d+\])?:|error TS\d+|FAILED|panicked at|✗|×|ERR!)/.test(lines[i]) && !/warning/.test(lines[i])) errors.push(...lines.slice(i, i + 4));
+    if (/(^|\W)(error(\[E\d+\])?:|error TS\d+|FAILED|panicked at|✗|×|ERR!|WARN:)/.test(lines[i]) && !/warning/.test(lines[i])) errors.push(...lines.slice(i, i + 4));
 }
 emit(`${title}: errors`, errors.slice(0, 40));
 emit(`${title}: more errors`, errors.slice(40, 80));
