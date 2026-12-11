@@ -220,22 +220,37 @@ jobs:
           npm run prebuild:sidecar 2>&1 | tee -a "$RUNNER_TEMP/build.log"
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      - name: Build the app and the disk image
+      - name: Build the app
         run: |
           set -o pipefail
-          bundle() { npx tauri build --bundles app,dmg --config "$PWD/src-tauri/tauri.release.conf.json" --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}' "$@"; }
-          # Making the disk image sometimes fails on the hosted Macs (a volume still busy). One more try, which only
-          # repackages, and shows the packaging script's own output if it fails again.
-          retry() {
-            echo "::warning::Packaging failed once; trying again."
-            for volume in /Volumes/DLWAY*; do hdiutil detach "$volume" -force || true; done
-            rm -f src-tauri/target/release/bundle/macos/rw.*.dmg
-            sleep 30
-            bundle --verbose
-          }
-          { npm run build && { bundle || retry; }; } 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+          { npm run build && npx tauri build --bundles app --config "$PWD/src-tauri/tauri.release.conf.json" --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'; } 2>&1 | tee -a "$RUNNER_TEMP/build.log"
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          CI: 'true'
+      # Tauri's own disk image script failed on the hosted Intel Mac twice, with no usable message. hdiutil is what it
+      # runs underneath; a busy volume is retried. The time limit keeps a stuck step from using up the whole job.
+      - name: Make the disk image
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          exec > >(tee -a "$RUNNER_TEMP/build.log") 2>&1
+          version=$(node -p "require('./package.json').version")
+          app="$PWD/src-tauri/target/release/bundle/macos/DLWAY.app"
+          out="$PWD/src-tauri/target/release/bundle/dmg/DLWAY_${version}_${{ matrix.suffix }}.dmg"
+          stage=$(mktemp -d)
+          ditto "$app" "$stage/DLWAY.app"
+          ln -s /Applications "$stage/Applications"
+          mkdir -p "$(dirname "$out")"
+          for attempt in 1 2 3 4; do
+            for volume in /Volumes/DLWAY*; do hdiutil detach "$volume" -force || true; done
+            rm -f "$out"
+            hdiutil create -volname DLWAY -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$out" && break
+            [ "$attempt" = 4 ] && { echo "error: hdiutil failed four times"; exit 1; }
+            echo "::warning::hdiutil failed (try $attempt); trying again."
+            sleep 30
+          done
+          ls -la "$out"
+        env:
           CI: 'true'
       - name: Pack the app for the updater, and sign it
         run: |
