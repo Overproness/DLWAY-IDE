@@ -42,7 +42,7 @@ function when(ms: number): string {
 
 /** Every version id that something else names, with what names it. The sources are read as text: a version id is unique enough
  *  that finding it anywhere in a definition, a run or an asset means that thing refers to the version. */
-async function findReferences(projectId: string, datasetId: string, candidates: Set<string>): Promise<Map<string, string[]>> {
+export async function findVersionReferences(projectId: string, datasetId: string, candidates: Set<string>, options: { ignore?: ProjectAsset["type"][] } = {}): Promise<Map<string, string[]>> {
   const found = new Map<string, string[]>();
   const note = (id: string, reason: string) => {
     const list = found.get(id) ?? [];
@@ -69,7 +69,7 @@ async function findReferences(projectId: string, datasetId: string, candidates: 
   // Assets: this table's own entries (the table itself and its versions) are the versions' own bookkeeping, not a reference.
   const own = (asset: ProjectAsset) => asset.id === datasetId || (asset.type === "datasetVersion" && asset.metadata?.datasetId === datasetId);
   for (const asset of getProjectAssets(projectId)) {
-    if (own(asset)) continue;
+    if (own(asset) || options.ignore?.includes(asset.type)) continue;
     const label = asset.id === "visual-report-main" ? "pinned by the dashboard" : `used by the ${asset.type.replace(/([A-Z])/g, " $1").toLowerCase()} “${asset.name}”`;
     for (const id of asset.inputs) if (candidates.has(id)) note(id, label);
     scan(asset.metadata, label);
@@ -87,7 +87,7 @@ export async function planCompaction(projectId: string, datasetId: string, optio
   const history = (await store.loadVersionHistory(datasetId)).filter((v) => v.status === "ready");
 
   const candidates = new Set(history.map((v) => v.id));
-  const references = await findReferences(projectId, datasetId, candidates);
+  const references = await findVersionReferences(projectId, datasetId, candidates);
   const kept: KeptVersion[] = [];
   const removable: DatasetVersion[] = [];
   history.forEach((version, index) => {

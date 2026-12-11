@@ -169,7 +169,9 @@ export const StepNode = memo(function StepNode({
             <p className="break-words text-[13px] font-semibold leading-snug">
               {data.label ?? ui.name}
             </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">{ui.group}</p>
+            <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+              {ui.plain.toLowerCase() === (data.label ?? ui.name).toLowerCase() ? ui.group : ui.plain}
+            </p>
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

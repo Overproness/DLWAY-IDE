@@ -200,7 +200,25 @@ export function describeStep(step: Pick<PipelineStep, "transformId" | "params">)
   }
 }
 
-/** The name shown for a step: the one the person gave it, else a sentence about what it does, else the tool's own name. */
+/** The columns a step's settings name. Empty when none are chosen (which, for some tools, means all of them). */
+export function stepColumns(params: Record<string, unknown>): string[] {
+  const named = (value: unknown): string[] => {
+    if (typeof value === "string") return value ? [value] : [];
+    if (Array.isArray(value)) return value.flatMap((v) => (typeof v === "string" ? named(v) : v && typeof v === "object" ? named((v as { column?: unknown }).column) : []));
+    return value && typeof value === "object" ? Object.keys(value) : [];
+  };
+  for (const key of ["columnStrategies", "columns", "column", "groupByColumns", "targetColumn"]) {
+    const found = named(params[key]);
+    if (found.length > 0) return found;
+  }
+  return [];
+}
+
+/** The name shown for a step: the one the person gave it, else a sentence about what it does, else the tool's own name and its columns. */
 export function stepTitle(step: Pick<PipelineStep, "transformId" | "params" | "label">, toolName?: string): string {
-  return step.label ?? describeStep(step) ?? toolName ?? step.transformId;
+  const named = step.label ?? describeStep(step);
+  if (named) return named;
+  const columns = stepColumns(step.params as Record<string, unknown>);
+  const tool = toolName ?? step.transformId;
+  return columns.length > 0 ? `${tool} (${list(columns)})` : tool;
 }

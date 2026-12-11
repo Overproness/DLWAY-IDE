@@ -32,7 +32,7 @@ interface SaveResultDialogProps {
 }
 
 /** Where a PrepFlow result goes. A new version of the dataset it was made from is the first choice (and the default for a workflow that reads one dataset): Versions then shows what the
- *  workflow changed and any earlier version can be restored. A new dataset is there for a workflow that joins several tables, or when the result should stand apart. */
+ *  workflow changed and you can go back to any earlier version. A new dataset is there for a workflow that joins several tables, or when the result should stand apart. */
 export function SaveResultDialog(props: SaveResultDialogProps) {
   // The form's own state starts over each time the dialog opens: it is mounted only while open, so its initial values are read then.
   return (
@@ -84,7 +84,7 @@ function SaveResultBody({ onOpenChange, nodeName, rows, columns, plan, defaultNa
             <span className="text-xs text-muted-foreground">
               {versionable.length === 0
                 ? "None of the datasets this reads can take a version (a live database query has no version history)."
-                : "It becomes the newest version. The earlier versions stay in Versions and any of them can be restored, so nothing is lost and no second copy of the dataset is made."}
+                : "It becomes the newest version. The earlier versions stay in Versions and you can go back to any of them, so nothing is lost and no second copy of the dataset is made."}
             </span>
             {kind === "version" && versionable.length > 1 && (
               <select

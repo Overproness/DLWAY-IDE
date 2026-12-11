@@ -606,8 +606,8 @@ Constraints saved here are also what the [Validate data](/docs/pipeline-steps) p
 
 ## Versions
 Every dataset has a version history. A new import starts at v1, and each transform, re-import or pipeline output adds a version. The **Versions** tab lists them with who made them and how, lets you compare any two with a **diff**, and offers three actions:
-- **Promote** a newer version to be the current one.
-- **Roll back** by making an older version current again; nothing is deleted.
+- **Go back** to an earlier version, or switch to a later one. The dataset simply moves there: nothing is copied or deleted, and your next change starts from it.
+- **Delete** a version, or every version after the one you went back to. This is permanent, and you are told first what still uses them.
 - **Pin for training** to record the version training should read. A new version never replaces a pin silently.
 
 ## Lineage
@@ -720,7 +720,7 @@ Some commands appear on more than one tab. Pick a command, set its options in th
 A recipe can declare **parameters** (text, number, true/false, choice or column) and use them in step settings as \`{{name}}\`. The values used for a particular run are stored with the resulting version, and a recipe is hashed with its references intact, so the same template stays the same however it is applied. Choose **Save as template** to keep a recipe in the project; **Templates in this project** lists them for reuse on other datasets.
 
 ## Saving
-**Save** writes the result as a **new dataset version**; the original version is kept and the new one records which recipe produced it. Open [Versions](/docs/profile-versions-lineage) to compare, promote, roll back or pin. Recipes appear in the lineage graph, and a [pipeline](/docs/pipeline-steps) can apply a saved recipe with **Apply Recipe**.
+**Save** writes the result as a **new dataset version**; the original version is kept and the new one records which recipe produced it. Open [Versions](/docs/profile-versions-lineage) to compare, go back, delete or pin. Recipes appear in the lineage graph, and a [pipeline](/docs/pipeline-steps) can apply a saved recipe with **Apply Recipe**.
 
 ## Limits
 - Some steps work only on the bounded preview; SQL-folded steps and native formats handle far larger tables.
@@ -819,7 +819,7 @@ Undo and redo are available from the toolbar, and the canvas shares the selectio
 Mark the **prediction target** column or columns. The mark feeds the steps that need a label (stratified splitting, SMOTE, target encoding and others) and becomes the Output node(s) in the [Model Builder](/docs/model-builder).
 
 ## Running, saving and reusing
-- **Save result** runs the whole graph, then saves the result in the [Data Hub](/docs/data-hub) as a new version of the dataset it was made from (the first choice when the flow reads one dataset; the earlier versions stay and any can be restored) or as a new dataset. The log panel records what ran. With a Jupyter or Kaggle kernel attached, the same button runs on the kernel instead ("Run on Jupyter"); see [Remote compute](/docs/remote-compute).
+- **Save result** runs the whole graph, then saves the result in the [Data Hub](/docs/data-hub) as a new version of the dataset it was made from (the first choice when the flow reads one dataset; the earlier versions stay and you can go back to any of them) or as a new dataset. The log panel records what ran. With a Jupyter or Kaggle kernel attached, the same button runs on the kernel instead ("Run on Jupyter"); see [Remote compute](/docs/remote-compute).
 - **Python** generates inspectable pandas and scikit-learn code and a requirements file from the graph, so you can read, run or ship what the graph does.
 - **Save** flattens the active chain into a preprocessing artifact the Model Builder can use, so the same steps run on new data at prediction time.
 - **Add to pipeline** puts the workflow into a [pipeline](/docs/pipeline-steps) as a step, so it can run on a schedule.

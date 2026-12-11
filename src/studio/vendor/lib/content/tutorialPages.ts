@@ -157,7 +157,7 @@ Choose **Save as template** and name it. The template is listed under **Template
 
 ## What to try next
 - Add a parameter to the recipe (a minimum fare) and use it in the filter as \`{{min_fare}}\`.
-- Pin v1 for training, then promote v2 and see how the pin behaves.
+- Pin v1 for training, then switch to v2 and see how the pin behaves.
 - Read the [Transform window reference](/docs/transform-window).`,
   },
   {
@@ -297,7 +297,7 @@ Add **Dataset Split (Train / Val / Test)**, set the proportions and a seed, and 
 Click through the nodes from the Source to the end. Any step with a problem lists it, for example a column that no longer exists. Use undo and redo from the toolbar, or open the **outline** view to see the graph as a list.
 
 ## Step 9: Save the result
-Press **Save result**. The log shows what ran, then you choose where the result goes: as a **new version of the dataset it was made from** (the first choice when the flow reads one dataset: the earlier versions stay, and any of them can be restored) or as a new dataset. It is saved as compressed Parquet, ready to train on. If a Jupyter or Kaggle kernel is attached, the button offers to run on it instead.
+Press **Save result**. The log shows what ran, then you choose where the result goes: as a **new version of the dataset it was made from** (the first choice when the flow reads one dataset: the earlier versions stay, and you can go back to any of them) or as a new dataset. It is saved as compressed Parquet, ready to train on. If a Jupyter or Kaggle kernel is attached, the button offers to run on it instead.
 
 ## Step 10: Read and keep the code
 Press **Python** to generate inspectable pandas and scikit-learn code with a requirements file. Read it to confirm it does what you drew. Press **Save** to keep the chain as a preprocessing artifact the Model Builder can use at prediction time.

@@ -1152,6 +1152,8 @@ export const useDatasetStore = create<DatasetStoreState>((set, get) => ({
     const goneHashes = await dropUnusedTrees(db, removed.map((id) => byId.get(id)!.treeId));
 
     removeProjectAssets(removed);
+    // The lineage graph keeps the same chain the version records do.
+    for (const v of reparented) if (v.parentVersionId) recordLineage([v.parentVersionId], v.id, projectId);
 
     // Bytes go only when no remaining file list points at them.
     const freedBytes = await freeUnusedBlobs(db, projectId, goneHashes);

@@ -1,5 +1,5 @@
 // Saving what a PrepFlow workflow produced. The result goes into Data Hub as typed, compressed Parquet like everything Transform and Pipelines make, either as the NEXT VERSION of the
-// dataset it was made from (the default when the workflow reads one dataset: Versions then shows what changed, and any earlier version can be restored) or as a new dataset of its own.
+// dataset it was made from (the default when the workflow reads one dataset: Versions then shows what changed, and you can go back to any earlier one) or as a new dataset of its own.
 //
 // It used to be a new dataset every time, written as an uncompressed JSON copy of every row: a table that was 122 KB as Parquet came out 1.2 MB, had no profile and no version history,
 // and sat in the library beside the dataset it was made from as if it were unrelated.

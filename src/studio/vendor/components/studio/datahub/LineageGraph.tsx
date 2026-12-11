@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { Hint, HubButton, Panel, SectionLabel, Segmented } from "./ui/hub";
 import { ZoomPill } from "./ui/ZoomPill";
 import { ColumnLineageView } from "./lineage/ColumnLineageView";
+import { VersionTrail } from "./lineage/VersionTrail";
 
 const COLUMN_WIDTH = 360;
 const ROW_HEIGHT = 140;
@@ -249,6 +250,7 @@ function LineageCanvas({ datasetId }: { datasetId: string }) {
       </div>
 
       <aside className="flex w-[300px] shrink-0 flex-col gap-[9px] overflow-y-auto border-l border-border/70 p-3.5">
+        <VersionTrail datasetId={datasetId} />
         <SectionLabel>Impact · if this dataset changes</SectionLabel>
         {impactTotal === 0 ? (
           <Panel className="px-[13px] py-[11px] text-[12px] text-muted-foreground">Nothing depends on this dataset yet, changing it breaks nothing downstream.</Panel>
