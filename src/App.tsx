@@ -24,6 +24,8 @@ const CommandPalette = lazy(() => import('./components/CommandPalette'));
 const MultiFileReview = lazy(() => import('./components/agent/MultiFileReview'));
 const OllamaFirstLaunchWizard = lazy(() => import('./components/onboarding/OllamaFirstLaunchWizard'));
 const FirstRunSetup = lazy(() => import('./components/onboarding/FirstRunSetup'));
+const IdeTour = lazy(() => import('./components/onboarding/IdeTour'));
+const UpdateDialog = lazy(() => import('./components/updater/UpdateDialog'));
 const TrajectoryPanel = lazy(() => import('./components/agent/TrajectoryPanel'));
 const QuickOpen = lazy(() => import('./components/QuickOpen'));
 const ColorThemePicker = lazy(() => import('./components/ColorThemePicker'));
@@ -268,6 +270,8 @@ const App: React.FC = () => {
             <Suspense fallback={null}>
                 <ToolPermissionDialog />
                 <FirstRunSetup />
+                <IdeTour />
+                <UpdateDialog />
                 <OllamaFirstLaunchWizard />
                 <MultiFileReview />
                 <TrajectoryPanel />

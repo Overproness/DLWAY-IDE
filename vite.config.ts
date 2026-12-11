@@ -58,21 +58,8 @@ export default defineConfig(({ mode }) => {
           studio: resolve(HERE, 'src/studio.html'),
         },
         output: {
-          manualChunks: {
-            'monaco': ['monaco-editor', '@monaco-editor/react'],
-            'xterm': [
-              '@xterm/xterm',
-              '@xterm/addon-fit',
-              '@xterm/addon-canvas',
-              '@xterm/addon-webgl',
-              '@xterm/addon-search',
-              '@xterm/addon-web-links',
-              '@xterm/addon-unicode11',
-            ],
-            'reactflow': ['reactflow'],
-            'markdown': ['marked', 'react-markdown', 'remark-gfm'],
-            'tauri': ['@tauri-apps/api', '@tauri-apps/plugin-dialog'],
-          },
+          // No manualChunks: naming a package there puts all of it in the build, and at start-up with whatever it was
+          // grouped with. `monaco-editor` was 3.7 MB of that, although the editor is loaded from /vs (monaco_setup.ts).
         },
         onwarn(warning, warn) {
           if (warning.code === 'MODULE_LEVEL_DIRECTIVE') return;

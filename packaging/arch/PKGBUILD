@@ -1,0 +1,18 @@
+# DLWAY Desktop for Arch Linux and its relatives, repackaged from the .deb the release builds, so both carry the same
+# files. The release workflow puts DLWAY_<version>_amd64.deb beside this file and sets pkgver.
+pkgname=dlway
+pkgver=0.0.0
+pkgrel=1
+pkgdesc="A desktop IDE for machine learning"
+arch=('x86_64')
+url="https://dlway.org"
+license=('custom:DLWAY Community License')
+depends=('webkit2gtk-4.1' 'gtk3' 'dbus' 'librsvg' 'libayatana-appindicator' 'openssl')
+source=("DLWAY_${pkgver}_amd64.deb")
+sha256sums=('SKIP')
+# The binaries are as built and signed; stripping them again would change them.
+options=('!strip' '!debug')
+
+package() {
+    bsdtar -xf "$srcdir"/data.tar.* -C "$pkgdir"
+}

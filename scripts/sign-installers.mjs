@@ -116,6 +116,7 @@ const bundle = bundleArg ?? join(root, 'src-tauri', 'target', 'release', 'bundle
 const KINDS = [
     { folder: 'nsis', matches: (name) => name.endsWith('-setup.exe') },
     { folder: 'appimage', matches: (name) => name.endsWith('.AppImage') },
+    { folder: 'macos', matches: (name) => name.endsWith('.app.tar.gz') },
 ];
 
 let signed = 0;

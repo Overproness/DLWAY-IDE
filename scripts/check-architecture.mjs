@@ -60,7 +60,8 @@ for (const dir of CHECKED_DIRS) {
 // The IDE reaches it only through the typed bridge (and the web's help content, which is plain data); the frame's
 // host reaches the IDE's code only through infrastructure adapters. No baseline: this holds today.
 const STUDIO = 'src/studio/';
-const IDE_MAY_IMPORT_FROM_STUDIO = [/^src\/studio\/desktop\/bridge(\.ts)?$/, /^src\/studio\/vendor\/lib\/content\//];
+// lib/notebook and lib/tour are written to be shared: self-contained, with their own styles and no Studio state.
+const IDE_MAY_IMPORT_FROM_STUDIO = [/^src\/studio\/desktop\/bridge(\.ts)?$/, /^src\/studio\/vendor\/lib\/(content|notebook|tour)\//];
 const HOST_MAY_IMPORT_FROM_IDE = [/^src\/infrastructure\//];
 const IMPORT = /(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g;
 

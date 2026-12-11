@@ -75,6 +75,7 @@ export function absoluteUrl(path = "/"): string {
 /** The public pages, for the sitemap and the footer. Studio and the sign-in pages are private and left out. */
 export const PUBLIC_PAGES: { path: string; label: string; priority: number; changeFrequency: "daily" | "weekly" | "monthly" | "yearly" }[] = [
   { path: "/", label: "Home", priority: 1, changeFrequency: "weekly" },
+  { path: "/download", label: "Download DLWAY Desktop", priority: 0.9, changeFrequency: "weekly" },
   { path: "/docs", label: "Documentation", priority: 0.9, changeFrequency: "weekly" },
   { path: "/tutorials", label: "Tutorials", priority: 0.8, changeFrequency: "weekly" },
   // { path: "/pricing", label: "Pricing", priority: 0.8, changeFrequency: "monthly" }, // Pricing is switched off for now.

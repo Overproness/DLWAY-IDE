@@ -22,6 +22,9 @@ const version = tag.replace(/^v/, '');
 const KINDS = [
     { platform: 'windows-x86_64', folder: 'nsis', matches: (name) => name.endsWith('-setup.exe') },
     { platform: 'linux-x86_64', folder: 'appimage', matches: (name) => name.endsWith('.AppImage') },
+    // macOS updates itself from the packed .app, not the .dmg.
+    { platform: 'darwin-aarch64', folder: 'macos', matches: (name) => name.endsWith('_aarch64.app.tar.gz') },
+    { platform: 'darwin-x86_64', folder: 'macos', matches: (name) => name.endsWith('_x64.app.tar.gz') },
 ];
 
 const platforms = {};

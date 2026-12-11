@@ -876,6 +876,7 @@ pub fn run() {
             system_commands::backend_ping,
             system_commands::respond_tool_permission,
             system_commands::get_config_path,
+            system_commands::install_info,
             system_commands::open_ai_login,
             system_commands::get_yolo_mode,
             system_commands::set_yolo_mode,

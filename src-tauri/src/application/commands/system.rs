@@ -73,3 +73,55 @@ pub fn set_yolo_mode(state: State<'_, EditorState>, enabled: bool) {
     state.ai.engine.set_yolo_mode(enabled);
 }
 
+/// What kind of install this is, for the anonymous install count (only sent when the person agreed to it).
+#[derive(serde::Serialize)]
+pub struct InstallInfo {
+    os: &'static str,
+    arch: &'static str,
+    /// nsis, appimage, deb, rpm, pacman or app.
+    package: &'static str,
+    /// The Linux distribution's id (fedora, ubuntu, arch…), empty elsewhere.
+    distro: String,
+}
+
+/// The `ID=` of os-release, and the package family its `ID`/`ID_LIKE` name.
+fn linux_family(os_release: &str) -> (String, &'static str) {
+    let field = |key: &str| os_release.lines().find_map(|l| l.strip_prefix(key)).unwrap_or("").trim_matches('"').to_lowercase();
+    let id = field("ID=");
+    let family = format!("{} {}", id, field("ID_LIKE="));
+    let package = if family.split_whitespace().any(|f| matches!(f, "arch")) {
+        "pacman"
+    } else if family.split_whitespace().any(|f| matches!(f, "fedora" | "rhel" | "suse" | "opensuse")) {
+        "rpm"
+    } else {
+        "deb"
+    };
+    (id, package)
+}
+
+#[tauri::command]
+pub fn install_info() -> InstallInfo {
+    let arch = std::env::consts::ARCH;
+    if cfg!(target_os = "windows") {
+        return InstallInfo { os: "windows", arch, package: "nsis", distro: String::new() };
+    }
+    if cfg!(target_os = "macos") {
+        return InstallInfo { os: "macos", arch, package: "app", distro: String::new() };
+    }
+    let (distro, family) = linux_family(&std::fs::read_to_string("/etc/os-release").unwrap_or_default());
+    let package = if std::env::var_os("APPIMAGE").is_some() { "appimage" } else { family };
+    InstallInfo { os: "linux", arch, package, distro }
+}
+
+#[cfg(test)]
+mod install_info_tests {
+    use super::linux_family;
+
+    #[test]
+    fn names_the_package_family_of_a_distribution() {
+        assert_eq!(linux_family("NAME=Fedora\nID=fedora\n"), ("fedora".into(), "rpm"));
+        assert_eq!(linux_family("ID=ubuntu\nID_LIKE=debian\n"), ("ubuntu".into(), "deb"));
+        assert_eq!(linux_family("ID=manjaro\nID_LIKE=\"arch\"\n"), ("manjaro".into(), "pacman"));
+        assert_eq!(linux_family("ID=\"opensuse-tumbleweed\"\nID_LIKE=\"opensuse suse\"\n").1, "rpm");
+    }
+}

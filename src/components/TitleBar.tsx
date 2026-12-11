@@ -213,6 +213,8 @@ const menus: Menu[] = [
         label: 'Help',
         items: [
             { label: 'Welcome' },
+            { label: 'Getting Started' },
+            { label: 'Take the Tour' },
             { label: 'DLWAY Help' },
             { label: 'Run First-Time Setup...' },
             { label: 'Command Palette...', shortcut: 'Ctrl+Shift+P' },
@@ -497,6 +499,12 @@ function executeMenuAction(item: string) {
             break;
         case 'DLWAY Help':
             exec?.('dlway.help.open');
+            break;
+        case 'Getting Started':
+            exec?.('dlway.help.gettingStarted');
+            break;
+        case 'Take the Tour':
+            exec?.('dlway.help.tour');
             break;
         case 'Run First-Time Setup...':
             exec?.('dlway.setup.firstRun');

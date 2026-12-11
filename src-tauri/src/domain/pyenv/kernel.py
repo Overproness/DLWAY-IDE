@@ -30,6 +30,7 @@ import io
 import json
 import os
 import queue
+import re
 import sys
 import threading
 import traceback
@@ -368,6 +369,72 @@ def _guard_installs():
     _install_guard["on"] = True
 
 
+def _shell(command):
+    """A notebook's `!command`: run in a shell, its output shown in the cell. In the person's own environment the
+    install guard applies, so `!pip install` is refused there as it is from code."""
+    import subprocess
+
+    done = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace")
+    for line in done.stdout:
+        sys.stdout.write(line)
+    done.wait()
+
+
+def _magics(source):
+    """IPython's %magics and !commands, for a cell that is not plain Python."""
+    out = []
+    for line in source.split("\n"):
+        bare = line.lstrip()
+        indent = line[: len(line) - len(bare)]
+        pip = re.match(r"%\s*pip3?\s+(.*)", bare)
+        if pip:
+            out.append(indent + "__dlway_shell(%r)" % ('"%s" -m pip %s' % (sys.executable, pip.group(1))))
+        elif bare.startswith("%%"):
+            continue
+        elif re.match(r"%(time|timeit|prun)\s+", bare):
+            out.append(indent + re.sub(r"%\w+\s+", "", bare, count=1))
+        elif bare.startswith("%"):
+            out.append(indent + "pass")
+        elif bare.startswith("!"):
+            out.append(indent + "__dlway_shell(%r)" % bare[1:])
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+
+def _complete(request):
+    """What could complete the code at the cursor: jedi when this Python has it, else the standard completer."""
+    code, cursor = request.get("code", ""), int(request.get("cursor") or 0)
+    before = code[:cursor]
+    word = re.search(r"[A-Za-z_]\w*$", before)
+    start = cursor - len(word.group()) if word else cursor
+    matches, types = [], []
+    try:
+        if importlib.util.find_spec("jedi") is not None:
+            import jedi
+
+            line = before.count("\n") + 1
+            column = len(before) - (before.rfind("\n") + 1)
+            for i, item in enumerate(jedi.Interpreter(code, [_namespace]).complete(line, column)[:200]):
+                matches.append(item.name)
+                types.append(item.type if i < 60 else "")
+        else:
+            import rlcompleter
+
+            expression = re.search(r"[A-Za-z_][\w\.]*$", before)
+            if expression:
+                completer = rlcompleter.Completer(_namespace)
+                for state in range(200):
+                    found = completer.complete(expression.group(), state)
+                    if found is None:
+                        break
+                    matches.append(found.rstrip("()").split(".")[-1])
+                    types.append("")
+    except Exception:  # completion must never disturb the kernel
+        pass
+    send({"type": "jcomplete-result", "id": request.get("id"), "matches": matches, "types": types, "start": start, "end": cursor})
+
+
 def _jrun(request):
     _current["id"] = request.get("id")
     if not request.get("allowInstall"):
@@ -384,7 +451,11 @@ def _jrun(request):
         if "matplotlib" in code or "plt." in code:
             _patch_matplotlib_jupyter()
         flags = ast.PyCF_ALLOW_TOP_LEVEL_AWAIT
-        tree = ast.parse(code, "<cell>", "exec")
+        try:
+            tree = ast.parse(code, "<cell>", "exec")
+        except SyntaxError:
+            _namespace["__dlway_shell"] = _shell
+            tree = ast.parse(_magics(code), "<cell>", "exec")
         last = None
         if tree.body and isinstance(tree.body[-1], ast.Expr):
             last = ast.Expression(tree.body.pop().value)
@@ -477,6 +548,8 @@ def main():
                 _run(request)
             elif kind == "jrun":
                 _jrun(request)
+            elif kind == "jcomplete":
+                _complete(request)
             elif kind == "parse-dataset":
                 _parse_dataset(request)
         except KeyboardInterrupt:

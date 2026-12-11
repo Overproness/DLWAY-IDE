@@ -149,6 +149,8 @@ examples/
 !/RUN_GUIDE.md
 !/PROJECT_GUIDE.md
 !/docs/desktop-differences.md
+!docs/releases/
+!docs/releases/**
 
 src-tauri/binaries/
 public/models/

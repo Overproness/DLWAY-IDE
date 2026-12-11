@@ -26,6 +26,8 @@ export type JupyterExecutionEvent =
   | { type: "image"; data: string; mediaType: string }
   | { type: "display"; data: Record<string, unknown> }
   | { type: "status"; state: string }
+  /** A message as the kernel sent it, for the notebook editor. */
+  | { type: "message"; msgType: string; content: Record<string, unknown> }
   | { type: "done" }
   | { type: "disconnected"; message: string };
 
