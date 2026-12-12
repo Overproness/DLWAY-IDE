@@ -16,15 +16,33 @@ function comparable(v: CellValue | undefined): number | string {
   return s.toLowerCase();
 }
 
-/** A test for a cell from a criterion. */
-export function criterionTest(criterion: string): CellTest {
+export type Operator = (typeof OPERATORS)[number];
+
+/** A criterion taken apart: its operator, what it is compared with, and which kind of test that makes. `want` is a number when the rest reads as one (`Number()` takes it), else the rest in lower case. */
+export interface Criterion {
+  op: Operator;
+  rest: string;
+  /** `empty`: "=" alone, `not-empty`: "<>" alone, otherwise a comparison with `want`. */
+  kind: "empty" | "not-empty" | "compare";
+  want: number | string;
+  /** The rest has * or ? (or ~) in it, so a text cell is matched against a pattern. */
+  wildcard: boolean;
+}
+
+export function parseCriterion(criterion: string): Criterion {
   const text = criterion.trim();
   const op = OPERATORS.find((o) => text.startsWith(o)) ?? "=";
   const rest = text.startsWith(op) ? text.slice(op.length).trim() : text;
-  if (op === "=" && rest === "" && text.startsWith("=")) return (c) => isEmpty(c);
-  if (op === "<>" && rest === "") return (c) => !isEmpty(c);
   const want = comparable(rest);
-  const wildcard = typeof want === "string" && hasWildcard(rest);
+  const kind = op === "=" && rest === "" && text.startsWith("=") ? "empty" : op === "<>" && rest === "" ? "not-empty" : "compare";
+  return { op, rest, kind, want, wildcard: typeof want === "string" && hasWildcard(rest) };
+}
+
+/** A test for a cell from a criterion. */
+export function criterionTest(criterion: string): CellTest {
+  const { op, rest, kind, want, wildcard } = parseCriterion(criterion);
+  if (kind === "empty") return (c) => isEmpty(c);
+  if (kind === "not-empty") return (c) => !isEmpty(c);
   const matches = wildcard ? wildcardRegex(rest, { whole: true }) : null;
   const equal: CellTest = (c) => (matches ? matches.test(String(c ?? "")) : !isEmpty(c) && comparable(c) === want);
   switch (op) {
@@ -42,8 +60,8 @@ export function criterionTest(criterion: string): CellTest {
 }
 
 export interface CriteriaGroup {
-  /** Every condition of a group must hold (AND). */
-  conditions: { column: string; test: CellTest; text: string }[];
+  /** Every condition of a group must hold (AND). `criterion` is the operator and the value as written, for `parseCriterion`. */
+  conditions: { column: string; test: CellTest; text: string; criterion: string }[];
 }
 
 /** The criteria as lines: each line is one group (the lines are alternatives, OR), each group is conditions joined by ; (all must hold): "region = East; sales > 1000". */
@@ -60,7 +78,7 @@ export function parseCriteria(text: string, columns: readonly string[]): { group
       if (!m) { errors.push(`“${part.trim()}” is not a condition: write a column, an operator and a value, like sales > 1000.`); continue; }
       const column = byLower.get(m[1].toLowerCase());
       if (!column) { errors.push(`There is no column called “${m[1]}”.`); continue; }
-      conditions.push({ column, test: criterionTest(`${m[2]}${m[3]}`), text: part.trim() });
+      conditions.push({ column, test: criterionTest(`${m[2]}${m[3]}`), text: part.trim(), criterion: `${m[2]}${m[3]}` });
     }
     if (conditions.length > 0) groups.push({ conditions });
   }

@@ -8,6 +8,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { TauriDirectoryHandle, diskOriginSettled, folderKnown, joinPath, noteFolder } from '../../../platform/fs/handles';
 import { fsx } from '../../../platform/fs/native';
 import { currentFolder } from '../../../host/project';
+import { nativeSessionOf } from '../../../platform/engine/session';
 
 /** Folders already allowed in fsx this session (an allowed folder stays allowed). */
 const allowed = new Set<string>();
@@ -37,6 +38,8 @@ export async function blobsRoot(fallbackName: string): Promise<FileSystemDirecto
  * patch); null means "not a file on disk": the web's own streaming write runs.
  */
 export async function copyFromDisk(source: unknown, blobsDir: FileSystemDirectoryHandle, key: string): Promise<{ hash: string; size: number } | null> {
+    const held = (source as { engineFile?: { engine: unknown; name: string } } | null)?.engineFile;
+    if (held) return copyFromEngine(held, blobsDir, key);
     if (!(source instanceof Blob)) return null;
     const origin = await diskOriginSettled(source);
     if (!origin || origin.size !== source.size || !(blobsDir instanceof TauriDirectoryHandle)) return null;
@@ -48,6 +51,22 @@ export async function copyFromDisk(source: unknown, blobsDir: FileSystemDirector
         return { hash, size };
     } catch (error) {
         console.warn('[studio] the file could not be copied by Rust; the page copies it', error);
+        return null;
+    }
+}
+
+/**
+ * A file the native data engine wrote (a `COPY (...) TO` result, lib/dataHub/engine/engineFileSource.ts) goes into the store by a copy Rust makes while hashing it
+ * (`engine_store_file`), so the rows' bytes do not come to the page and back (docs/native-port/19, "The saved file"). Null for an engine that is not the native one
+ * (the website's, or the fallback after a query it could not run): the page then reads the file from it and writes it, as it always did.
+ */
+export async function copyFromEngine(held: { engine: unknown; name: string }, blobsDir: FileSystemDirectoryHandle, key: string): Promise<{ hash: string; size: number } | null> {
+    if (nativeSessionOf(held.engine) === null || !(blobsDir instanceof TauriDirectoryHandle)) return null;
+    try {
+        const [hash, size] = await invoke<[string, number]>('engine_store_file', { name: held.name, to: joinPath(blobsDir.path, key) });
+        return { hash, size };
+    } catch (error) {
+        console.warn('[studio] the engine\'s file could not be copied by Rust; the page copies it', error);
         return null;
     }
 }

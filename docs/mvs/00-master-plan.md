@@ -58,8 +58,8 @@ This file holds the strategy, the architecture, the order of work, the timeline 
 | Python environments | None. `portable.rs::python_for` tries the chosen path, `DLWAY_PYTHON`, `.venv`, then `pytorch.rs::resolve_python()` on `PATH` | `commands/portable.rs` |
 | Notebooks | None (no `.ipynb` editor) | search for `ipynb` |
 | Updater | `tauri-plugin-updater` is a dependency, never initialised | `Cargo.toml`, no use in `src-tauri/src` |
-| Experimental code | **Deleted on 1 Dec** (D-3): `src/airi/`, the consciousness/biology/digital-life/sentient-core/cognitive-core/autonomous-agent files, `src/kortex/`, `AiriPanel`, `AiriOverlay`, `AiriConversation`, `ThoughtProcess`, `KortexInferencePanel`, `AimViewer`, `VisionPanel`, `SentientAvatar`, the VRM/three.js packages. Still present: `src/hermes/`, `src/claurst/`, `AneAccelerationPanel`, `GhostRuntimePanel`, `AntigravityHooksPanel`, voice/ElevenLabs, and the Rust kortex code | [01-groundwork.md](01-groundwork.md) G-5 |
-| Licence blockers | kortex crates compiled in, claurst bundled, PortableGit (GPL-2.0) bundled, `claude-map/` | [40-quality-and-release.md](40-quality-and-release.md) Q-5 (closed 2026-12-03 except the owner's steps) |
+| Experimental code | **Deleted on 1 Dec** (D-3): `src/airi/`, the consciousness/biology/digital-life/sentient-core/cognitive-core/autonomous-agent files, `src/kortex/`, `AiriPanel`, `AiriOverlay`, `AiriConversation`, `ThoughtProcess`, `KortexInferencePanel`, `AimViewer`, `VisionPanel`, `SentientAvatar`, the VRM/three.js packages. Still present: `src/hermes/`, `src/claurst/`, `AneAccelerationPanel`, `GhostRuntimePanel`, `AntigravityHooksPanel`, voice/ElevenLabs | [01-groundwork.md](01-groundwork.md) G-5 |
+| Licence blockers | claurst bundled, PortableGit (GPL-2.0) bundled, `claude-map/` | [40-quality-and-release.md](40-quality-and-release.md) Q-5 (closed 2026-12-03 except the owner's steps) |
 | Working tree | 82 uncommitted changes (licensing files, theme work, extensions, keybindings) | `git status` |
 
 ### 2.2 DLWAY web Studio today
@@ -311,7 +311,7 @@ DLWAY-IDE/
 
 | Phase | What | Exit criterion | Plan |
 |---|---|---|---|
-| **P0 Groundwork** | Commit the working tree, branch, CI baseline, licence blockers, hide experimental surfaces, decide the open questions (§10) | CI green on `mvs` branch; nothing experimental visible; kortex out of the build | [01-groundwork.md](01-groundwork.md) |
+| **P0 Groundwork** | Commit the working tree, branch, CI baseline, licence blockers, hide experimental surfaces, decide the open questions (§10) | CI green on `mvs` branch; nothing experimental visible | [01-groundwork.md](01-groundwork.md) |
 | **P1 Studio host** | Sync tool, first vendor drop, build config, shims, theme, FS polyfill, API router skeleton, identity stubs, StudioHost, DLWAY side bar, project binding | Every Studio module opens as a tab in the IDE without crashing; projects open from folders | [02-studio-host.md](02-studio-host.md) |
 | **P2 Native seams** | Rust commands (fsx, secrets, egress, database drivers, environments, Jupyter launcher) and the web routes ported to TS on top of them (Kaggle, HF, databases, AI relay, research); kernel-backed Python worker; portable runner hand-off | Each `/api/studio/*` route the MVS needs has a desktop handler; Python runs natively | [03-native-seams.md](03-native-seams.md) |
 | **P3 Modules** | Bring each module to its "must work" list | All module acceptance tables pass | [modules/](modules/) |
@@ -410,7 +410,7 @@ With a fixed presentation date, count back from it and cut from the top of this 
 | CSP: the Studio's JS sandbox and chart frames need permissions the app-wide CSP cannot scope | Medium | Medium | JS sandbox off on desktop; chart frames load D3 from local assets; test each frame type (02 H-12, spike S-5) |
 | Jupyter Server missing or broken in the user's environment | High on first run | High | Environment manager installs the DLWAY base set (`jupyter_server`, `ipykernel`, `numpy`, `pandas`, `pyarrow`) on project creation, with a one-click repair |
 | Two copilots confuse people | Medium | Low | One chat (the IDE agent); Studio AI shows as actions, not a second chat |
-| Licence work slips and blocks release | Medium | High | It is P0; kortex replaced and removed 2026-12-03 |
+| Licence work slips and blocks release | Medium | High | It is P0; done 2026-12-03 |
 | Scope creep from "comes along for free" features | High | Medium | Only "must work" lists block the MVS; everything else is best effort |
 
 ---

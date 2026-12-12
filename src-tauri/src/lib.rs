@@ -528,6 +528,7 @@ pub fn run() {
             analytics_commands::analytics_vision_step,
             studio_commands::engine_drop,
             studio_commands::engine_read,
+            studio_commands::engine_store_file,
             studio_commands::records_open,
             studio_commands::records_index,
             studio_commands::records_read,

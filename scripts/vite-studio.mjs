@@ -207,17 +207,22 @@ const PATCHES = [
     },
     {
         file: ['lib', 'dataHub', 'model', 'toLegacyDataSource.ts'],
-        find: '  const file = await getBlobByHash(dataset.projectId, (asset.parsedTable ?? asset.blob).hash);',
+        find: '  const file = parsedHit ? null : await getBlobByHash(dataset.projectId, (asset.parsedTable ?? asset.blob).hash);',
         replace: [
-            '  const whole = asset.formatId === "parquet" && !!asset.parquet && !!asset.parsedTable && (version.stats.rowCount ?? asset.rowCount ?? Infinity) <= LEGACY_INLINE_MAX_ROWS;',
-            '  const file = await getBlobByHash(dataset.projectId, (whole ? asset.parquet! : asset.parsedTable ?? asset.blob).hash);',
+            '  const wholeRows = version.stats.rowCount ?? asset.rowCount ?? null;',
+            '  const wholeHeaders = asset.headers?.length ? asset.headers : (asset.schema ?? version.schema)?.columns.map((c) => c.name) ?? [];',
+            '  if (asset.formatId === "parquet" && asset.parquet && asset.parsedTable && wholeRows !== null && wholeRows > LEGACY_INLINE_MAX_ROWS && wholeHeaders.length > 0) {',
+            '    return (await getBlobHandle(dataset.projectId, asset.parquet.hash)) ? engineReadSource(base, asset.parquet.hash, wholeHeaders, wholeRows) : null;',
+            '  }',
+            '  const whole = asset.formatId === "parquet" && !!asset.parquet && !!asset.parsedTable && (wholeRows ?? Infinity) <= LEGACY_INLINE_MAX_ROWS;',
+            '  const file = parsedHit ? null : await getBlobByHash(dataset.projectId, (whole ? asset.parquet! : asset.parsedTable ?? asset.blob).hash);',
         ].join(NEWLINE),
-        why: 'PrepFlow reads a Parquet file kept whole in full (up to its own one-million-row limit), not the first 100,000 rows the page saved (docs/mvs/decisions.md D-25)',
+        why: 'PrepFlow reads a Parquet file kept whole in full (up to the page row limit, LEGACY_INLINE_MAX_ROWS = 50,000, D-52), not the first 100,000 rows the page saved; one over that limit is a cursor the data engine reads whole (the Dashboard draws it there), not the 100,000 rows, and is only checked to be there, not read (docs/mvs/decisions.md D-25, D-43)',
     },
     {
         file: ['lib', 'dataHub', 'model', 'toLegacyDataSource.ts'],
-        find: '  if (asset.parsedTable || isLegacyBlobHash(asset.blob.hash)) {',
-        replace: '  if ((asset.parsedTable && !whole) || isLegacyBlobHash(asset.blob.hash)) {',
+        find: '  } else if (asset.parsedTable || isLegacyBlobHash(asset.blob.hash)) {',
+        replace: '  } else if ((asset.parsedTable && !whole) || isLegacyBlobHash(asset.blob.hash)) {',
         why: 'with the patch above: such a file goes through the engine, as a file the page did not parse does',
     },
     {
@@ -233,6 +238,19 @@ const PATCHES = [
             '      let runDataset: typeof dataset = dataset;',
         ].join(NEWLINE),
         why: 'Train runs PyTorch in the project\'s Python when that is the engine (docs/native-port/02 A)',
+    },
+    {
+        file: ['components', 'studio', 'builder', 'BuilderCanvas.tsx'],
+        find: '      const prepared = await prepareWholeTableRun({',
+        replace: [
+            '      if (!isClassicalGraph(b.graph.nodes) && !pinned) {',
+            '        const saved = persistGraph();',
+            '        const design = saved?.id ? { id: saved.id, name: runModelName.trim() || "Untitled model graph", graph: { nodes: b.graph.nodes, connections: b.graph.connections }, training: { ...b.training, modelName: runModelName, seed: runSeed } } : null;',
+            '        if (design && (await (await import("@/lib/desktop/training/pytorch")).trainHere({ design, dataset: null, wholeTable: { name: tableName, totalRows, headers: source.headers, mlSchema: source.mlSchema, open: source.open }, openDock }))) return;',
+            '      }',
+            '      const prepared = await prepareWholeTableRun({',
+        ].join(NEWLINE),
+        why: 'Train on a table the data engine holds runs PyTorch over every row when that is the engine (the project is written from the table by the engine)',
     },
     {
         file: ['lib', 'dataHub', 'storage', 'opfs.ts'],

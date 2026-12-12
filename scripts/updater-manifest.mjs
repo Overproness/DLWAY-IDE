@@ -5,9 +5,12 @@
 //
 //   node scripts/updater-manifest.mjs <owner/repository> <tag> [bundle folder] [--merge <latest.json>]
 //
-// It lists every platform whose installer the bundle folder holds: the NSIS installer (windows-x86_64) and the
-// AppImage (linux-x86_64; the updater replaces an AppImage, not a .deb). With --merge, the platforms of an existing
-// latest.json of the same version are kept, so the Linux job can add itself to what the Windows job wrote.
+// It lists every platform whose installer the bundle folder holds: the NSIS installer (windows-x86_64) and, for Linux,
+// the AppImage, .deb and .rpm. An installed copy looks for "<os>-<arch>-<its package type>" first and then for
+// "<os>-<arch>" (tauri-plugin-updater), so a copy installed from the .deb gets the next .deb (installed with pkexec or
+// sudo, which asks for the password), and the plain linux-x86_64 names the AppImage, which replaces itself. With --merge,
+// the platforms of an existing latest.json of the same version are kept, so the Linux build adds itself to what the
+// Windows build wrote.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -20,8 +23,11 @@ if (!repository || !tag) throw new Error('usage: node scripts/updater-manifest.m
 
 const version = tag.replace(/^v/, '');
 const KINDS = [
-    { platform: 'windows-x86_64', folder: 'nsis', matches: (name) => name.endsWith('-setup.exe') },
-    { platform: 'linux-x86_64', folder: 'appimage', matches: (name) => name.endsWith('.AppImage') },
+    { platforms: ['windows-x86_64'], folder: 'nsis', matches: (name) => name.includes(`_${version}_`) && name.endsWith('-setup.exe') },
+    { platforms: ['linux-x86_64-appimage', 'linux-x86_64'], folder: 'appimage', matches: (name) => name.includes(`_${version}_`) && name.endsWith('.AppImage') },
+    { platforms: ['linux-x86_64-deb'], folder: 'deb', matches: (name) => name.includes(`_${version}_`) && name.endsWith('.deb') },
+    // The .rpm is named DLWAY-<version>-<release>.<arch>.rpm.
+    { platforms: ['linux-x86_64-rpm'], folder: 'rpm', matches: (name) => (name.includes(`-${version}-`) || name.includes(`_${version}_`)) && name.endsWith('.rpm') },
 ];
 
 const platforms = {};
@@ -33,13 +39,15 @@ if (merge) {
 for (const kind of KINDS) {
     const folder = join(bundle, kind.folder);
     if (!existsSync(folder)) continue;
-    const found = readdirSync(folder).filter((name) => name.includes(`_${version}_`) && kind.matches(name));
+    const found = readdirSync(folder).filter(kind.matches);
     if (found.length === 0) continue;
-    if (found.length > 1) throw new Error(`Expected one ${kind.platform} installer of version ${version} in ${folder}, found ${found.length}.`);
+    if (found.length > 1) throw new Error(`Expected one ${kind.folder} package of version ${version} in ${folder}, found ${found.length}.`);
     const [installer] = found;
     // The signature is the text of the .sig file the build writes when it has the private key.
     const signature = readFileSync(join(folder, `${installer}.sig`), 'utf8').trim();
-    platforms[kind.platform] = { signature, url: `https://github.com/${repository}/releases/download/${tag}/${encodeURIComponent(installer)}` };
+    for (const platform of kind.platforms) {
+        platforms[platform] = { signature, url: `https://github.com/${repository}/releases/download/${tag}/${encodeURIComponent(installer)}` };
+    }
 }
 if (Object.keys(platforms).length === 0) throw new Error(`No installer of version ${version} in ${bundle}.`);
 

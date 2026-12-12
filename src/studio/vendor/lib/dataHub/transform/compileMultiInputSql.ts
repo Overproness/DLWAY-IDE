@@ -201,8 +201,19 @@ function sameKind(a: string, b: string): boolean {
   return ka !== null && ka === kb;
 }
 
+/** Two columns that each hold a moment (a date, or a timestamp of seconds, milliseconds or microseconds): the in-memory table holds either as a number of milliseconds, so a union of
+ *  the two puts the same numbers in one column as SQL does when it widens the date to a timestamp. (A timestamp with a time zone is not: SQL would read the other column in the session's
+ *  zone, and nanoseconds are not milliseconds to the page.) A join on two of them is SQL's own equality: it widens a date or a coarser timestamp to the finer one, so a date meets a
+ *  timestamp at its midnight, and two timestamps are one key when they agree to the microsecond, which is what the page's numbers (milliseconds, with the microseconds as a fraction) do. */
+const isMoment = (type: string): boolean => /^(DATE|TIMESTAMP|TIMESTAMP_S|TIMESTAMP_MS)$/i.test(type.trim());
+
+/** The steps that fold a join or a union of two tables (what the folders below take): the inventory of native steps counts them. */
+export const isMultiInputFoldable = (transformId: string): boolean => transformId === "join" || transformId === "union";
+
+const sameUnionKind = (a: string, b: string): boolean => sameKind(a, b) || (isMoment(a) && isMoment(b));
+
 /** Folds one join step against already-built left and right SELECTs, or null when it cannot be folded: no key pairs, fuzzy matching (no SQL equivalent), a key pair whose two
- *  columns are of kinds SQL would compare differently, or a probe that throws. */
+ *  columns are of kinds SQL would compare differently (a date against text), or a probe that throws. */
 export async function foldJoin(params: Record<string, unknown>, leftSql: string, rightSql: string, engine: EngineHandle): Promise<FoldResult | null> {
   const p = params as { keyPairs?: JoinKeyPair[]; joinType?: JoinType; fuzzyMatch?: boolean; columnConflictResolution?: ConflictStrategy; manualRenames?: Record<string, string> };
   if (p.fuzzyMatch) return null;
@@ -213,8 +224,10 @@ export async function foldJoin(params: Record<string, unknown>, leftSql: string,
     const keyIsText: boolean[] = [];
     for (const pair of keyPairs) {
       const [lt, rt] = [left.types.get(pair.left), right.types.get(pair.right)];
-      if (lt === undefined || rt === undefined || !sameKind(lt, rt)) return null; // a key column that is not there, or of a kind SQL would compare differently
-      keyIsText.push(kindOfType(lt) === "text" || kindOfType(lt) === null);
+      if (lt === undefined || rt === undefined) return null; // a key column that is not there
+      const moments = isMoment(lt) && isMoment(rt);
+      if (!moments && !sameKind(lt, rt)) return null; // a kind SQL would compare differently
+      keyIsText.push(!moments && (kindOfType(lt) === "text" || kindOfType(lt) === null));
     }
     const sql = compileJoinSql({
       leftSql,
@@ -245,11 +258,11 @@ export async function foldUnion(params: Record<string, unknown>, leftSql: string
     const alignment = p.columnAlignment ?? "by_name";
     if (alignment === "by_position") {
       if (left.names.length !== right.names.length) return null;
-      if (left.names.some((name, i) => !sameKind(left.types.get(name)!, right.types.get(right.names[i])!))) return null;
+      if (left.names.some((name, i) => !sameUnionKind(left.types.get(name)!, right.types.get(right.names[i])!))) return null;
     } else {
       for (const name of left.names) {
         const other = right.types.get(name);
-        if (other !== undefined && !sameKind(left.types.get(name)!, other)) return null;
+        if (other !== undefined && !sameUnionKind(left.types.get(name)!, other)) return null;
       }
     }
     const sql = compileUnionSql({

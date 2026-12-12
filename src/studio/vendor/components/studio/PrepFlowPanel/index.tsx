@@ -87,6 +87,7 @@ import {
   saveFlowResult,
   type FlowSavePlan,
 } from "../../../lib/ml/preprocessing/saveFlowResult";
+import { prepFlowEngine } from "../../../lib/ml/preprocessing/graph/engineSteps";
 import { formatBytes } from "../datahub/ui/format";
 import { toast } from "sonner";
 import { SaveResultDialog, type SaveChoice } from "./SaveResultDialog";
@@ -213,6 +214,8 @@ export function PrepFlowPanel({
   const [pendingSave, setPendingSave] = useState<{
     nodeName: string;
     df: DataFrame;
+    /** A result the data engine holds: the query that makes every row (graph/engineSteps.ts). */
+    engineSql?: string;
     plan: FlowSavePlan;
     defaultName: string;
     defaultLabel: string;
@@ -691,6 +694,7 @@ export function PrepFlowPanel({
     setPendingSave({
       nodeName: node ? nameOf(node) : "Result",
       df: freshResult.df,
+      engineSql: freshResult.engine?.sql,
       plan,
       defaultName: nextVersionedName(
         baseName,
@@ -730,7 +734,8 @@ export function PrepFlowPanel({
         })),
         targetColumns: graph.targetColumns,
         label: choice.label || undefined,
-      });
+        engineSql: pendingSave.engineSql,
+      }, pendingSave.engineSql ? await prepFlowEngine() : undefined);
       // A new dataset reaches this panel's list a moment later, when the library re-reads the project; it is added to the canvas then (see the effect above).
       if (saved.created)
         setAttachWhenListed({ id: saved.datasetId, name: saved.datasetName });

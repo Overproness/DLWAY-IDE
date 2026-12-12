@@ -64,6 +64,11 @@ export interface ReferencedFile {
   sha256: string;
   size: number;
   mediaRef: string;
+  /** The file's bytes, for a file the browser holds on its disk and not in the page (the data file of a table too big for the engine's memory, written by the engine to the origin-private
+   *  file system: lib/dataHub/engine/types.ts `DiskFile`). The zip writer streams it; the folder writer does not take it (lib/portable/write.ts). */
+  blob?: Blob;
+  /** Deletes what `blob` is read from. Call it once the project is written, or given up: the Blob stops being readable. */
+  release?: () => Promise<void>;
 }
 
 export interface ExportedDataset {
@@ -80,6 +85,8 @@ export interface ExportedDataset {
 }
 
 const hashRef = (hex: string) => `sha256:${hex}` as const;
+/** The path of a version's folder in the project. */
+export const versionFolder = (slug: string, versionNumber: number | undefined) => `dlway/datasets/${slug}/v${versionNumber ?? 1}`;
 
 function imageExtension(bytes: Uint8Array): string | null {
   const at = (i: number) => bytes[i];
@@ -150,6 +157,15 @@ export async function exportDatasetVersion(input: ExportDatasetInput): Promise<E
     files.push({ path: `${folder}/labels.parquet`, bytes: writeParquet([{ name: "path", type: "string", values: paths }, ...sampleIds, target, splitColumn]) });
   }
 
+  return finishVersion({ ir, dataset, slug, files, references, rows: records.length, splits });
+}
+
+/** What is left to do once a version's files are made: hash them, and write the manifest that lists them. The same for a table the page holds and one the data engine does. */
+export async function finishVersion(input: { ir: Ir; dataset: Pick<DatasetRows, "headers" | "datasetId" | "versionId" | "versionNumber" | "treeId">; slug: string; files: ExportedFile[]; references: ReferencedFile[]; rows: number; splits: Record<SplitLabel, number> }): Promise<ExportedDataset> {
+  const { ir, dataset, slug, files, references, rows, splits } = input;
+  const data = ir.data;
+  const imageData = !Array.isArray(data.features);
+  const versionNumber = dataset.versionNumber ?? 1;
   const hashed = [
     ...(await Promise.all(files.map(async (file) => ({ path: file.path, sha256: hashRef(await sha256(file.bytes)), bytes: file.bytes.byteLength })))),
     ...references.map((file) => ({ path: file.path, sha256: hashRef(file.sha256), bytes: file.size })),
@@ -168,11 +184,11 @@ export async function exportDatasetVersion(input: ExportDatasetInput): Promise<E
     treeId: dataset.treeId ?? versionId,
     contentHash,
     files: hashed,
-    rows: records.length,
+    rows,
     schema: [...featureNames.map((name) => ({ name, type: imageData ? "string" : "double" })), ...(imageData && dataset.headers.includes(SAMPLE_ID) ? [{ name: SAMPLE_ID, type: "string" }] : []), { name: data.target, type: data.task === "regression" ? "double" : "string" }, { name: "__split", type: "string" }],
     roles: { features: featureNames, target: data.target, split: "__split" },
     classes: data.classes,
     source: null,
   };
-  return { files, references, manifest, contentHash, versionId, rows: records.length, splits };
+  return { files, references, manifest, contentHash, versionId, rows, splits };
 }

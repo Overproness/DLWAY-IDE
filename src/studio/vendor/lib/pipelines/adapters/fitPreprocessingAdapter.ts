@@ -17,6 +17,8 @@ import { registerFittedPreprocessing, type FittedPreprocessingFile } from "@/lib
 import { commitAssetId, stepStamp } from "../assets/commitProvenance";
 import type { EngineHandle } from "@/lib/dataHub/engine/types";
 import { columnOf, loadVersionFrame, ML_MAX_ROWS } from "../assets/loadVersionFrame";
+import { publishQueryAsVersion } from "../assets/publishQueryAsVersion";
+import { ENGINE_PREPROCESSING_MAX_ROWS, fitSplitOnEngine, splitPartitions, tooBigReason } from "../ml/preprocessingOnEngine";
 import { getDatasetRow, resolveOutputDataset } from "../assets/outputDataset";
 import { publishDataFrameAsVersion } from "../assets/publishDataFrameAsVersion";
 import { concatFrames, loadLinearPipeline, selectRows } from "../ml/preprocessingSupport";
@@ -35,6 +37,88 @@ type Partition = "train" | "val" | "test";
 function withSplit(df: DataFrame, split: Partition): DataFrame {
   const column: Column = { name: "split", type: "string", values: new Array(df.rowCount).fill(split) };
   return { ...df, columns: [...df.columns, column] };
+}
+
+/** A table past what the page holds: fitted on the train rows and applied to the others without leaving the data engine. */
+async function fitOnEngine(
+  ctx: ExecuteContext<FitPreprocessingAdapterConfig>,
+  workflow: Extract<ReturnType<typeof loadLinearPipeline>, { ok: true }>,
+  big: { version: import("@/lib/dataHub/model/types").DatasetVersion; tableSql: string; rowCount: number },
+): Promise<ExecuteResult> {
+  const { config } = ctx;
+  const engine = ctx.runtimeServices?.engine as EngineHandle;
+  const fail = (reason: string): ExecuteResult => ({ ok: false, outputs: {}, diagnostics: [], reason });
+  if (big.rowCount > ENGINE_PREPROCESSING_MAX_ROWS) return fail(`The data has ${big.rowCount.toLocaleString()} rows; preprocessing is limited to ${ENGINE_PREPROCESSING_MAX_ROWS.toLocaleString()}.`);
+  try {
+    const cut = await splitPartitions(engine, big.tableSql);
+    if (!cut.ok) return fail(cut.message);
+    const run = await fitSplitOnEngine(engine, workflow.pipeline.steps, cut.parts);
+    if (!run.ok) return fail(run.message ?? tooBigReason(big.rowCount, ML_MAX_ROWS, run.failure) + (run.failure.part ? ` (on the ${run.failure.part} rows)` : ""));
+    const { output: ran } = run;
+    const file: FittedPreprocessingFile = {
+      formatVersion: 1,
+      kind: "fittedPreprocessing",
+      pipeline: { ...workflow.pipeline, fittedStates: ran.fittedStates, updatedAt: Date.now() },
+      inputColumns: ran.inputColumns,
+      outputColumns: ran.outputColumns,
+      fit: { partition: "train", rowsFitted: cut.parts.counts.train, sourceVersionId: big.version.id, prepFlowAssetId: config.prepFlowAssetId, targetColumn: workflow.targetColumn },
+      fittedAt: new Date().toISOString(),
+    };
+    const registered = await registerFittedPreprocessing(config.projectId, file, {
+      assetId: commitAssetId("fittedPreprocessing", ctx),
+      name: `${workflow.assetName}, fitted`,
+      inputs: [big.version.id, config.prepFlowAssetId],
+      metadata: { source: "pipeline", ...stepStamp({ runId: ctx.runId, nodeId: ctx.nodeId, attemptId: ctx.attemptId }), prepFlowAssetId: config.prepFlowAssetId },
+    });
+    if (!registered) return fail("The fitted preprocessing could not be registered in the project.");
+
+    const inputName = (await getDatasetRow(config.projectId, ctx.inputs.data.assetId!))?.name ?? "dataset";
+    const resolved = await resolveOutputDataset({
+      projectId: config.projectId,
+      definitionId: ctx.definitionId,
+      nodeId: ctx.nodeId,
+      policy: config.output,
+      origin: "preprocessing_output",
+      defaultName: `${inputName} (preprocessed)`,
+      inputDatasetIds: [ctx.inputs.data.assetId!],
+      inheritMlSchemaFrom: ctx.inputs.data.assetId,
+    });
+    const stepCount = file.pipeline.steps.filter((s) => s.enabled).length;
+    const published = await publishQueryAsVersion({
+      projectId: config.projectId,
+      engine,
+      datasetId: resolved.datasetId,
+      selectSql: ran.sql,
+      createdBy: "prepflow",
+      label: `${stepCount} step(s) fitted on ${cut.parts.counts.train} train row(s)`,
+      inputVersionIds: [big.version.id, registered.asset.id],
+      commit: { runId: ctx.runId, nodeId: ctx.nodeId, attemptId: ctx.attemptId },
+      maxRows: ENGINE_PREPROCESSING_MAX_ROWS,
+    });
+    if (!published.ok) return fail(published.reason === "empty" ? "The steps left no rows." : "The preprocessed rows could not be published.");
+    const label = `${stepCount} step${stepCount === 1 ? "" : "s"} · fitted on ${cut.parts.counts.train} train row${cut.parts.counts.train === 1 ? "" : "s"}`;
+    const output: ArtifactReference = {
+      kind: "DatasetPartitions",
+      projectId: config.projectId,
+      assetId: resolved.datasetId,
+      versionId: published.version.id,
+      producedByOperationId: "ml.fitPreprocessing",
+      completeness: "full",
+      label,
+    };
+    const fittedRef: ArtifactReference = {
+      kind: "FittedPreprocessing",
+      projectId: config.projectId,
+      assetId: registered.asset.id,
+      contentHash: registered.hash,
+      producedByOperationId: "ml.fitPreprocessing",
+      completeness: "full",
+      label,
+    };
+    return { ok: true, outputs: { output, fitted: fittedRef }, diagnostics: [`${label}, run in the data engine over ${big.rowCount.toLocaleString()} rows (more than the ${ML_MAX_ROWS.toLocaleString()} the page holds).`] };
+  } catch (err) {
+    return fail(err instanceof Error ? err.message : String(err));
+  }
 }
 
 export const fitPreprocessingAdapter: OperationAdapter<FitPreprocessingAdapterConfig> = {
@@ -92,7 +176,10 @@ export const fitPreprocessingAdapter: OperationAdapter<FitPreprocessingAdapterCo
       engine,
       tableName: `pipe-fitprep-${ctx.runId}-${ctx.nodeId}`,
       label: 'The "data" input',
+      maxRows: ML_MAX_ROWS,
     });
+    // More rows than the page holds: the steps run in the data engine over the table, and only what they learned and the result's file come back (preprocessingOnEngine.ts).
+    if (!loaded.ok && loaded.tooBig) return fitOnEngine(ctx, workflow, loaded.tooBig);
     if (!loaded.ok) return fail(loaded.message);
     const { df, version: dataVersion } = loaded;
     if (df.rowCount > ML_MAX_ROWS) return fail(`The data has ${df.rowCount.toLocaleString()} rows; preprocessing in the browser is limited to ${ML_MAX_ROWS.toLocaleString()}.`);

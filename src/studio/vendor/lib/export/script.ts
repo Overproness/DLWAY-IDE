@@ -6,7 +6,8 @@ import type { BuiltProject } from "@/lib/portable/export";
 import { RUNNER_FILES } from "@/lib/portable/runner/files.generated";
 import { HOLD_OUT_FRACTION } from "@/lib/portable/data/split";
 
-export type ScriptResult = { ok: true; filename: string; script: string; files: { path: string; bytes: Uint8Array }[] } | { ok: false; reason: string };
+/** `blob` is set on a file the engine wrote to the browser's disk (a table too big for the page): its `bytes` are empty and a download streams it into the zip. */
+export type ScriptResult = { ok: true; filename: string; script: string; files: { path: string; bytes: Uint8Array; blob?: Blob }[] } | { ok: false; reason: string };
 
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
@@ -44,7 +45,9 @@ export function buildScript(built: BuiltProject, options: { title: string; weigh
   const ir = JSON.parse(decoder.decode(irFile.bytes)) as { input: { shape: number[] }; output: { kind: string }; training: Record<string, unknown>; data: { task: string; features: unknown; target: string; classes: string[] } };
   const pictures = !Array.isArray(ir.data.features) && !!(ir.data.features as { image?: unknown } | null)?.image;
   const table = pictures ? "labels.parquet" : "data.parquet";
-  const data = built.files.find((f) => f.path.startsWith(`dlway/datasets/${built.datasetSlug}/`) && f.path.endsWith(`/${table}`));
+  const inPage = built.files.find((f) => f.path.startsWith(`dlway/datasets/${built.datasetSlug}/`) && f.path.endsWith(`/${table}`));
+  const onDisk = inPage ? undefined : built.references.find((r) => r.blob && r.path.startsWith(`dlway/datasets/${built.datasetSlug}/`) && r.path.endsWith(`/${table}`));
+  const data: { path: string; bytes: Uint8Array; blob?: Blob } | undefined = inPage ?? (onDisk ? { path: onDisk.path, bytes: new Uint8Array(0), blob: onDisk.blob } : undefined);
   if ((!Array.isArray(ir.data.features) && !pictures) || !data) return { ok: false, reason: "The single-file script reads a table or a folder of pictures, and this data is neither. Export the project zip instead." };
   const features = pictures ? [] : (ir.data.features as string[]);
   // The pictures stay where the table says they are, relative to it.
@@ -432,7 +435,7 @@ if __name__ == "__main__":
     script,
     files: [
       { path: filename, bytes: encoder.encode(script) },
-      { path: table, bytes: data.bytes },
+      { path: table, bytes: data.bytes, ...(data.blob ? { blob: data.blob } : {}) },
       ...imageFiles,
       { path: "requirements.txt", bytes: encoder.encode(requirements) },
       { path: "README.md", bytes: encoder.encode(readme) },

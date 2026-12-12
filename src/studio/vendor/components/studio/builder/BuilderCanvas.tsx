@@ -74,7 +74,9 @@ import { useSavedModels } from "./useStartingModel";
 import { useTrainingRun } from "./useTrainingRun";
 import { compactShape, type GraphFix, type NodeShapes } from "./shapes";
 import { useShapeCheck } from "./useShapeCheck";
-import { fixesOf, type GraphProblem } from "./validation";
+import { fixesOf, validateGraph, type GraphProblem } from "./validation";
+import { engineLabelValues, wholeTableStandIn, type WholeTable } from "@/lib/portable/data/exportFromEngine";
+import { prepareWholeTableRun } from "@/lib/ml/wholeTableRun";
 
 // The graph's types are used across the Studio (code generators, pipelines, tests) under this
 // module's name.
@@ -428,9 +430,100 @@ function Workspace({ onGenerateCode, sharedDataset, runtimeTarget = "browser", r
   const [embedding, setEmbedding] = useState<string | null>(null);
   const canTrain = !pinned && !empty && !(remoteUnavailable && !b.head) && !running && !training.busyElsewhere && !starting && !hubGraph && !embedding;
 
+  // A table the data engine holds, with more rows than the page does: Train reads every row of it from the engine, a page at a time (lib/ml/wholeTableRun.ts).
+  const { codegenOptions } = b;
+  const trainWholeTable = useCallback(
+    async (source: NonNullable<CursorSource["wholeTable"]>, tableName: string, totalRows: number) => {
+      void totalRows;
+      if (runtimeTarget !== "browser") {
+        toast.error("A table this big is trained in the browser or with PyTorch in this app, not on the attached kernel. Switch the runtime to Browser, or materialize a sample.");
+        return;
+      }
+      if (b.head) {
+        toast.error("A head on an encoder reads each text or picture one at a time, so it is trained on a sample of the table. Materialize a sample first.");
+        return;
+      }
+      const projectId = getActiveProject()?.id;
+      if (!projectId) return;
+      if (problems.some((problem) => problem.severity === "error" || problem.fails) || overBudget) {
+        toast.error("Fix the problems with this model before training.");
+        openDock("problems");
+        return;
+      }
+      const reading = toast.loading(`Reading ${tableName} in the data engine…`);
+      let table: WholeTable;
+      try {
+        await assertDatasetAvailable(projectId, source.datasetId, source.versionId);
+        table = await source.open();
+        // What the data says of the graph (the target is a column, the Input is as wide as the features, the last layer has as many units as there are classes) is checked
+        // against the table's columns and the classes the engine counted: there are no rows here to read them from.
+        const labels = await engineLabelValues(table, b.graph.nodes, tableName);
+        const found = validateGraph(b.graph, wholeTableStandIn({ name: tableName, headers: source.headers, mlSchema: source.mlSchema, labelValues: labels }), {}, undefined, runtimeTarget).filter((problem) => problem.severity === "error" || problem.fails);
+        if (found.length > 0) {
+          toast.error(found[0].message, { description: found.length > 1 ? `And ${found.length - 1} more problem${found.length === 2 ? "" : "s"} with this model.` : undefined, duration: 12000 });
+          return;
+        }
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "The table could not be read.");
+        return;
+      } finally {
+        toast.dismiss(reading);
+      }
+      if (getActiveProject()?.id !== projectId) return;
+      const runModelName = modelNameForVersion(b.training.modelName, source.versionNumber, source.currentVersionNumber);
+      const runSeed = asSeed(b.training.seed) ?? freshSeed();
+      const prepared = await prepareWholeTableRun({
+        table,
+        name: tableName,
+        headers: source.headers,
+        mlSchema: source.mlSchema,
+        nodes: b.graph.nodes,
+        connections: b.graph.connections,
+        options: { ...codegenOptions, modelName: runModelName, seed: runSeed },
+        splitSeed: runSeed,
+        onStage: (label) => toast.loading(`${label}…`, { id: reading }),
+      }).finally(() => toast.dismiss(reading));
+      if (!prepared.ok) {
+        toast.error(prepared.error, { duration: 12000 });
+        openDock("problems");
+        return;
+      }
+      if (getActiveProject()?.id !== projectId) {
+        await prepared.cleanup();
+        return;
+      }
+      onGenerateCode?.(prepared.code, prepared.filename);
+      openDock("run");
+      const saved = persistGraph();
+      const design = { nodes: b.graph.nodes, connections: b.graph.connections, training: { ...b.training, modelName: runModelName, runSeed } };
+      const context = builderRunContext({
+        modelGraphId: saved?.id ?? null,
+        design,
+        datasetId: source.datasetId,
+        datasetName: tableName,
+        datasetVersionId: source.versionId ?? null,
+        datasetVersionNumber: source.versionNumber ?? null,
+        capsule: null,
+      });
+      await shapeCheck.cancel();
+      const started = await start(prepared.code, prepared.filename, { ...prepared.dataset, pull: prepared.pull, release: prepared.cleanup, notes: [...prepared.notes, ...prepared.warnings.map((warning) => `Warning: ${warning}`)] }, { context });
+      if (!started) {
+        await prepared.cleanup();
+        return;
+      }
+      toast.success(`Training in the browser on all ${prepared.totalRows.toLocaleString()} rows, a page at a time.`);
+      if ((b.training.repeats ?? 1) > 1) toast.message("One run was made: several runs from one Train are not made for a table this big.");
+    },
+    [b.graph, b.head, b.training, codegenOptions, onGenerateCode, openDock, overBudget, persistGraph, problems, runtimeTarget, shapeCheck, start],
+  );
+
   const train = useCallback(
     async (confirmed: boolean) => {
       if (!canTrain) return;
+      if (!dataset && cursorSource?.wholeTable) {
+        await trainWholeTable(cursorSource.wholeTable, cursorSource.name, cursorSource.totalRows);
+        return;
+      }
       const dataBlocking = integrity.report ? blockingOf(integrity.report).length > 0 : false;
       const blocked = problems.some((problem) => problem.severity === "error" || problem.fails) || (estimate?.warnings.length ?? 0) > 0 || !dataset || overBudget || (dataBlocking && !confirmed);
       if (blocked && !confirmed) {
@@ -559,7 +652,7 @@ function Workspace({ onGenerateCode, sharedDataset, runtimeTarget = "browser", r
         toast.success(b.head ? "Training the layers on the encoder's vectors, in the browser." : runtimeTarget === "remote" ? "Training sent to the attached Python kernel." : "Training started in the browser.");
       }
     },
-    [b.graph, b.head, prepareHeadRun, persistGraph, b.start.artifact, b.start.name, b.training, canTrain, dataset, estimate, generate, integrity.report, onGenerateCode, openDock, overBudget, problems, runtimeTarget, shapeCheck, start],
+    [b.graph, b.head, prepareHeadRun, persistGraph, b.start.artifact, b.start.name, b.training, canTrain, cursorSource, dataset, estimate, generate, integrity.report, onGenerateCode, openDock, overBudget, problems, runtimeTarget, shapeCheck, start, trainWholeTable],
   );
   const trainNow = useCallback(() => void train(false), [train]);
 
@@ -1414,7 +1507,8 @@ function Workspace({ onGenerateCode, sharedDataset, runtimeTarget = "browser", r
           }
           designNote={pinned ? "This model is a Research architecture, written as code in Research. Export it from there." : !graphId ? "The model is saved as you draw it. Add a layer, then export." : "The canvas has no layers yet."}
           dataset={dataset && dataset.records.length > 0 && !cursorSource ? dataset : null}
-          datasetNote={cursorSource ? "This dataset is read in pages from a database, so its rows are not all here. Bring it in as a table first (Data Hub)." : "Choose a dataset in the Model Builder: the exported project carries the data the model trains on."}
+          wholeTable={cursorSource?.wholeTable ? { name: cursorSource.name, totalRows: cursorSource.totalRows, ...cursorSource.wholeTable } : null}
+          datasetNote={cursorSource && !cursorSource.wholeTable ? "This dataset is read in pages from a database, so its rows are not all here. Bring it in as a table first (Data Hub)." : "Choose a dataset in the Model Builder: the exported project carries the data the model trains on."}
         />
       )}
     </div>

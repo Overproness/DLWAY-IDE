@@ -139,9 +139,14 @@ export function Runner({ activeDataset, root }: { activeDataset: DataSource | nu
 
     const append = useCallback((text: string) => setLines((previous) => [...previous, text]), []);
 
+    // What the run in progress lets go of when it ends (a table the engine holds, for a run that reads it a page at a time: lib/ml/wholeTableRun.ts).
+    const releasing = useRef<RunDataset['release'] | null>(null);
     const finish = useCallback(() => {
         busy.current = false;
         setRunning(false);
+        const release = releasing.current;
+        releasing.current = null;
+        if (release) void Promise.resolve(release()).catch(() => undefined);
     }, []);
 
     /** Python runs in the project's own Python, in a kernel that keeps its variables between runs. */
@@ -203,9 +208,11 @@ export function Runner({ activeDataset, root }: { activeDataset: DataSource | nu
         async (code: string, filename: string, runDataset: RunDataset | null | undefined, extras: RunExtras | undefined) => {
             if (busy.current) {
                 toast.info('A run is already in progress.');
+                void Promise.resolve(runDataset?.release?.()).catch(() => undefined);
                 return;
             }
             busy.current = true;
+            releasing.current = runDataset?.release ?? null;
             setRunning(true);
             const python = filename.endsWith('.py');
             const command = `${python ? 'python' : 'node'} ${filename}`;
@@ -223,7 +230,11 @@ export function Runner({ activeDataset, root }: { activeDataset: DataSource | nu
             } catch (error) {
                 append(`[warn] the dataset could not be read: ${error instanceof Error ? error.message : String(error)}`);
             }
-            if (data) append(`[info] hubData loaded: ${data.records.length} rows · ${data.headers.length} columns from "${data.name}"`);
+            if (data?.pull) {
+                // A table the page does not hold: the code asks for each page of its rows with dlway.pull, answered below (the web editor says the same).
+                append(`[info] ${data.name}: ${data.headers.length} columns, read from the data engine a page at a time`);
+                data.notes?.forEach((note) => append(`[info] ${note}`));
+            } else if (data) append(`[info] hubData loaded: ${data.records.length} rows · ${data.headers.length} columns from "${data.name}"`);
             const start = extras?.startModel ? `const dlwayStartModel = ${JSON.stringify(extras.startModel)};\n` : '';
             const datasetName = data?.name ?? null;
             const projectId = context?.projectId ?? getActiveProjectId();
@@ -272,6 +283,7 @@ export function Runner({ activeDataset, root }: { activeDataset: DataSource | nu
             runCode(
                 preambleFor(data) + start + bundleForWorker(code, filename, { [filename]: code }),
                 {
+                    ...(data?.pull ? { onPull: data.pull } : null),
                     onOutput: (text) => {
                         if (/Epoch\s+\d+/i.test(text) && /loss/i.test(text)) trained = true;
                         append(text);
@@ -289,6 +301,10 @@ export function Runner({ activeDataset, root }: { activeDataset: DataSource | nu
                             }
                             toast.success(`Model "${name}" saved in this project`);
                             if (!data || !projectId || !isValidModelArtifactFile(artifact)) return;
+                            if (data.pull) {
+                                append(`[info] "${name}" was not scored on rows: this table is read a page at a time, so its validation numbers above are the data engine's hold-out.`);
+                                return;
+                            }
                             const s = sources();
                             void recordNeuralRunEvaluations({
                                 projectId,

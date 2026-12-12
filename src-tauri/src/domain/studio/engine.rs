@@ -276,6 +276,13 @@ impl Engine {
         Ok(())
     }
 
+    /// Where a registered file, or one the SQL wrote with `COPY ... TO`, is on disk. For a copy made by this process (`engine_store_file`): the bytes of a large result do not pass through the page.
+    pub fn file_path(&self, name: &str) -> Result<PathBuf, String> {
+        let database = self.database()?;
+        let path = lock(&database.names).get(name).cloned();
+        path.ok_or_else(|| format!("{name} is not a file of the data engine."))
+    }
+
     /// Reads back a registered file, or one the SQL wrote with `COPY ... TO`.
     pub fn read_file(&self, name: &str) -> Result<Vec<u8>, String> {
         let database = self.database()?;
@@ -639,6 +646,40 @@ mod tests {
         }
     }
 
+    /// The statements the Model Builder's whole-table export sends (web `lib/portable/data/exportFromEngine.ts`, docs/mvs/decisions.md D-49), as `exportFromEngine` writes them for a table of
+    /// four columns (captured from a run against DuckDB-WASM): the classes, the two columns the split is decided from, the check for text among the features, and the `COPY` that joins the rows to a
+    /// one-column file of parts by position and writes zstd Parquet. They must do the same on the native engine, including the names it maps (`read_csv`'s file, the `COPY` target).
+    #[test]
+    fn whole_table_export_statements_run_natively() {
+        let f = fixture("export");
+        f.engine.query(f.session, "CREATE TABLE t AS SELECT (i * 1.5)::DOUBLE AS a, CAST(i % 5 AS VARCHAR) AS b, CASE WHEN i % 3 = 0 THEN 'x' ELSE 'y' END AS label, CASE WHEN i % 4 = 0 THEN 'val' ELSE 'train' END AS split FROM range(40) q(i)").unwrap();
+        // the part of each row, one byte and a line break: 1 (validation) for every seventh row, 0 (train) for the others
+        let parts: String = (0..40).map(|i| if i % 7 == 0 { "1\n" } else { "0\n" }).collect();
+        f.engine.copy_in("export-parts.csv", &f.source("export-parts.csv", &parts)).unwrap();
+
+        assert_eq!(f.first_int("SELECT count(*) FROM (SELECT DISTINCT COALESCE(CAST(\"label\" AS VARCHAR), 'null') FROM t LIMIT 1001) q"), 2);
+        assert_eq!(f.first_int("SELECT count(*) FROM (DESCRIBE SELECT * FROM t) q"), 4);
+        assert_eq!(f.first_int("SELECT count(*) FILTER (WHERE \"b\" IS NOT NULL AND trim(\"b\") <> '' AND NOT isfinite(COALESCE(TRY_CAST(\"b\" AS DOUBLE), 'NaN'::DOUBLE))) FROM t"), 0);
+        let deciding = "SELECT CASE CAST(\"split\" AS VARCHAR) WHEN 'train' THEN 0 WHEN 'val' THEN 1 WHEN 'test' THEN 2 ELSE 3 END, CAST(COALESCE(list_position(['x', 'y'], COALESCE(CAST(\"label\" AS VARCHAR), 'null')), 0) - 1 AS INTEGER) FROM t";
+        assert_eq!(f.first_int(&format!("SELECT CAST(sum(c0) AS BIGINT) FROM ({deciding}) q(c0, c1)")), 10, "ten rows are `val`");
+        assert_eq!(f.first_int(&format!("SELECT CAST(sum(c1) AS BIGINT) FROM ({deciding}) q(c0, c1)")), 26, "26 of the 40 rows are class `y`, index 1");
+
+        f.engine
+            .query(
+                f.session,
+                "COPY (SELECT COALESCE(CASE WHEN isnan(CAST(\"a\" AS DOUBLE)) THEN 0.0 ELSE CAST(\"a\" AS DOUBLE) END, 0.0) AS \"a\", COALESCE(CASE WHEN isfinite(TRY_CAST(\"b\" AS DOUBLE)) THEN TRY_CAST(\"b\" AS DOUBLE) END, 0.0) AS \"b\", COALESCE(CAST(\"label\" AS VARCHAR), 'null') AS \"label\", CASE s.\"__dlway_split_code\" WHEN 0 THEN 'train' WHEN 1 THEN 'validation' WHEN 2 THEN 'test' ELSE 'excluded' END AS \"__split\" FROM t AS t POSITIONAL JOIN read_csv('export-parts.csv', header = false, auto_detect = false, columns = {'__dlway_split_code': 'TINYINT'}) AS s) TO 'export-data.parquet' (FORMAT PARQUET, COMPRESSION ZSTD)",
+            )
+            .unwrap();
+        let written = f.engine.read_file("export-data.parquet").unwrap();
+        assert!(written.starts_with(b"PAR1") && written.ends_with(b"PAR1"), "a Parquet file");
+        assert_eq!(f.first_int("SELECT count(*) FROM read_parquet('export-data.parquet')"), 40);
+        assert_eq!(f.first_int("SELECT count(*) FROM read_parquet('export-data.parquet') WHERE \"__split\" = 'validation'"), 6, "rows 0, 7, 14, 21, 28 and 35");
+        assert_eq!(f.first_text("SELECT DISTINCT compression FROM parquet_metadata('export-data.parquet')"), "ZSTD");
+        // row 3: a = 4.5, b = 3 (text read as a number), label x, part train; row 7: a validation row
+        assert_eq!(f.first_int("SELECT count(*) FROM read_parquet('export-data.parquet') WHERE \"a\" = 4.5 AND \"b\" = 3.0 AND \"label\" = 'x' AND \"__split\" = 'train'"), 1);
+        assert_eq!(f.first_text("SELECT CAST(typeof(\"a\") AS VARCHAR) || '/' || CAST(typeof(\"label\") AS VARCHAR) FROM read_parquet('export-data.parquet') LIMIT 1"), "DOUBLE/VARCHAR");
+    }
+
     #[test]
     fn profiles_every_column_in_one_call_with_the_pages_sql() {
         let f = fixture("profile");
@@ -725,6 +766,23 @@ mod tests {
         assert!(String::from_utf8(f.engine.read_file("m.csv").unwrap()).unwrap().contains("true"));
         f.engine.drop_file("out.parquet").unwrap();
         assert!(f.engine.read_file("out.parquet").is_err());
+    }
+
+    /// A result the SQL wrote is copied into the store by Rust, hashed on the way, and is the same bytes the page would have been sent.
+    #[test]
+    fn a_file_the_sql_wrote_is_copied_out_by_its_path_with_the_hash_of_its_bytes() {
+        let f = fixture("store");
+        f.rows("COPY (SELECT range AS n FROM range(1000)) TO 'big.parquet' (FORMAT PARQUET, COMPRESSION ZSTD)").unwrap();
+        let path = f.engine.file_path("big.parquet").unwrap();
+        let target = f.folder.join("stored.bin");
+        let (hash, size) = crate::domain::studio::fsx::copy_hashed_paths(&path, &target).unwrap();
+        let bytes = f.engine.read_file("big.parquet").unwrap();
+        assert_eq!(size as usize, bytes.len());
+        assert_eq!(std::fs::read(&target).unwrap(), bytes);
+        let again = f.folder.join("again.bin");
+        std::fs::write(&again, &bytes).unwrap();
+        assert_eq!(crate::domain::studio::fsx::hash_file(&again).unwrap().0, hash);
+        assert!(f.engine.file_path("nope.parquet").is_err());
     }
 
     #[test]
@@ -814,6 +872,18 @@ mod tests {
             V::Double(n) => n.to_string(),
             V::Decimal(n) => n.to_string(),
             V::Text(bytes) => String::from_utf8_lossy(bytes).to_string(),
+            // A date or a time as the page's table holds it (the harness prints it so): milliseconds since 1970.
+            V::Date32(days) => (i64::from(days) * 86_400_000).to_string(),
+            V::Timestamp(unit, value) => {
+                use duckdb::types::TimeUnit as U;
+                match unit {
+                    U::Second => value * 1_000,
+                    U::Millisecond => value,
+                    U::Microsecond => value / 1_000,
+                    U::Nanosecond => value / 1_000_000,
+                }
+                .to_string()
+            }
             other => format!("{other:?}"),
         })
     }
@@ -838,12 +908,20 @@ mod tests {
         let f = fixture("prep-sql");
         let csv = f.source("fixture.csv", cases["fixtureCsv"].as_str().unwrap());
         f.engine.copy_in("fixture.csv", &csv).unwrap();
+        // The other tables a case can name with `fixture` (scripts/parity/prep-sql-cases.mjs), each a file of its own.
+        if let Some(tables) = cases["fixtures"].as_object() {
+            for (key, content) in tables {
+                let name = format!("fixture-{key}.csv");
+                f.engine.copy_in(&name, &f.source(&name, content.as_str().unwrap())).unwrap();
+            }
+        }
         let mut failures = Vec::new();
         let list = cases["cases"].as_array().unwrap();
         assert!(list.len() >= 30, "the case file has {} cases", list.len());
         for case in list {
             let name = case["name"].as_str().unwrap();
-            let sql = case["sql"].as_str().unwrap().replace("{fixture}", "fixture.csv");
+            let file = case["fixture"].as_str().map_or("fixture.csv".to_string(), |key| format!("fixture-{key}.csv"));
+            let sql = case["sql"].as_str().unwrap().replace("{fixture}", &file);
             let outcome = f.engine.with_session(f.session, |connection, rewrite| {
                 let mut statement = connection.prepare(&rewrite(&sql)).map_err(|e| e.to_string())?;
                 let mut rows = statement.query([]).map_err(|e| e.to_string())?;

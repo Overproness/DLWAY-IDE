@@ -82,6 +82,8 @@ import {
 } from "./dashboard/aggregateCursor";
 import { aggregateDatabaseDataset } from "@/components/studio/dashboard/aggregate";
 import { streamedRequestFor } from "./dashboard/streamedRequests";
+import { DashboardEngine } from "./dashboard/engine/engineTable";
+import { engineSlicerRecords } from "./dashboard/engine/engineChart";
 import { useAccountStore } from "@/lib/account-store";
 import { applyRowFilters, getDistinctValues, slicerRecords } from "./dashboard/filterEngine";
 import type { CalculatedItem } from "./dashboard/calculatedItems";
@@ -1185,6 +1187,13 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
   >({});
   const [aggregating, setAggregating] = useState<Set<string>>(new Set());
 
+  // ── The data engine ─────────────────────────────────────────────────────────
+  // A dataset too big to hold here is read into the data engine (dashboard/engine/engineTable.ts) and every chart on it is worked out there, filters and all;
+  // engineTick counts the answers that came back, so a chart waiting for one is drawn again.
+  const [engineTick, setEngineTick] = useState(0);
+  const [dashboardEngine] = useState(() => new DashboardEngine(getActiveProjectId, () => setEngineTick((tick) => tick + 1)));
+  useEffect(() => () => void dashboardEngine.close(), [dashboardEngine]);
+
   // The dataset version each cached dataset was loaded from. A dataset that gets a new version (an
   // upload, a transform, or a pipeline's dashboard refresh) is dropped from the caches below and
   // loaded again — otherwise an open dashboard would keep drawing the rows it first read.
@@ -1215,14 +1224,23 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
       return; // the state changes above re-run this effect, which then loads the new version
     }
     neededIds.forEach((id) => {
+      const held = sources.find((s) => s.id === id);
+      // the engine let its tables go (the dashboard was closed and opened again): read the table into it again
+      if (held && (held.access === "cursor" || dashboardEngine.takesInline(held)) && datasetCache[id] && !dashboardEngine.knows(held)) void dashboardEngine.load(held);
       if (datasetCache[id] || loadingIds.has(id) || errorIds[id]) return;
       const source = sources.find((s) => s.id === id);
       if (!source) return;
       if (source.versionId) loadedVersionRef.current[id] = source.versionId;
       setLoadingIds((prev) => new Set(prev).add(id));
-      const resolve = assertDataSourceAvailable(source).then(() =>
-        source.access === "inline" ? inlineToShared(source) : cursorToShared(source),
-      );
+      // A table too big for the page is read into the data engine, and the page keeps its first rows as the engine reads them, so a slicer's values and a filter's
+      // matches are the engine's own. The engine is told now, not once the file is found, so the streamed aggregation below (in this same render) leaves the table to it.
+      // A large inline table (the page holds every row) is read into the engine too where the engine is the quicker (takesInline), and the page keeps all its rows.
+      const inEngine = source.access === "cursor" || dashboardEngine.takesInline(source) ? dashboardEngine.load(source) : null;
+      const resolve = assertDataSourceAvailable(source).then(async () => {
+        if (source.access === "inline") return inlineToShared(source);
+        await inEngine;
+        return dashboardEngine.sampleFor(id) ?? cursorToShared(source);
+      });
       const isCurrent = () => latestSources.current.some((item) => item.id === id && item.versionId === source.versionId && item.blobKey === source.blobKey);
       resolve
         .then((ds) => { if (isCurrent()) setDatasetCache((prev) => ({ ...prev, [id]: ds })); })
@@ -1240,7 +1258,7 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
           }),
         );
     });
-  }, [widgets, sources, datasetCache, rawDatasetCache, loadingIds, errorIds]);
+  }, [widgets, sources, datasetCache, rawDatasetCache, loadingIds, errorIds, dashboardEngine]);
 
   // Recheck files on arrival and tab focus as well as on first load. A browser-storage file
   // can disappear while this mounted panel is hidden; cached rows must not keep drawing it.
@@ -1297,7 +1315,8 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
       const out: { id: string; signature: string; data: SharedDataset }[] = [];
       for (const id of ids) {
         const source = ss.find((s) => s.id === id);
-        if (!source || source.access !== "cursor") continue;
+        // A dataset the data engine holds is read again when its version changes (the engine keys its table by version), not probed here.
+        if (!source || source.access !== "cursor" || dashboardEngine.holds(id)) continue;
         const data = await cursorToShared(source);
         out.push({ id, signature: signatureOfRows(data.headers, data.rows), data });
       }
@@ -1365,8 +1384,11 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
     // Visuals that group the same table by the same field are asked for together (dashboard/queryBatching.ts): one question with every measure, each visual cut its own columns from the answer.
     const wanted: (AggregationRequest & { isDb: boolean })[] = [];
     widgets.forEach((widget) => {
+      const widgetSource = sources.find((s) => s.id === widget.datasetId);
+      // a table the data engine holds is worked out there, with every filter (chartData.ts)
+      if (widgetSource?.access === "cursor" && dashboardEngine.holds(widgetSource.id)) return;
       // The question a chart puts to a database or streamed source is worked out in one place (dashboard/streamedRequests.ts), so a pipeline's dashboard refresh asks the same ones.
-      const request = streamedRequestFor(widget, sources.find((s) => s.id === widget.datasetId), calculatedFields);
+      const request = streamedRequestFor(widget, widgetSource, calculatedFields);
       if (!request || aggregateCache[request.key] || aggregating.has(request.key)) return;
       wanted.push(request);
     });
@@ -1398,7 +1420,7 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
           }),
         );
     }
-  }, [widgets, sources, aggregateCache, aggregating, databaseApi, calculatedFields]);
+  }, [widgets, sources, aggregateCache, aggregating, databaseApi, calculatedFields, dashboardEngine, engineTick]);
 
   // ── Selected widget & its dataset ───────────────────────────────────────────
   const selectedWidget = widgets.find((w) => w.id === selectedId);
@@ -2171,8 +2193,8 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
   // ── Chart data per widget ────────────────────────────────────────────────────
   // The computation itself is in dashboard/chartData.ts; this binds it to the data and settings on screen.
   const computeWidgetChartData = useCallback(
-    (rawWidget: DashboardWidget) => computeChartData(rawWidget, { parameters: dataParameters, sources, datasetCache, aggregateCache, calculatedFields, conditionsFor: effectiveConditionsFor }),
-    [datasetCache, aggregateCache, sources, effectiveConditionsFor, calculatedFields, dataParameters],
+    (rawWidget: DashboardWidget) => computeChartData(rawWidget, { parameters: dataParameters, sources, datasetCache, aggregateCache, calculatedFields, conditionsFor: effectiveConditionsFor, engine: dashboardEngine }),
+    [datasetCache, aggregateCache, sources, effectiveConditionsFor, calculatedFields, dataParameters, dashboardEngine],
   );
 
   // The tables behind every chart that reads one dataset, as the dashboard computes them now — what the refresh banner sets a pipeline's stored results against.
@@ -2206,6 +2228,7 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
         datasetCache: typeof datasetCache;
         aggregateCache: typeof aggregateCache;
         calculatedFields: typeof calculatedFields;
+        engineTick: number;
         result: ReturnType<typeof computeWidgetChartData>;
       }
     >
@@ -2232,18 +2255,33 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
         cached.fp === fp &&
         cached.datasetCache === datasetCache &&
         cached.aggregateCache === aggregateCache &&
-        cached.calculatedFields === calculatedFields
+        cached.calculatedFields === calculatedFields &&
+        // a chart still waiting for the data engine is worked out again when an answer comes back
+        (!cached.result.pending || cached.engineTick === engineTick)
       ) {
         return cached.result;
       }
       // not worked out again when the same visual over the same version of the data with the same filters was worked out before (even before this page was opened again)
       const key = resultKey(widget, { conditions: effectiveConditionsFor(widget), parameters: dataParameters.map((p) => [p.currentValue, p.members]), calculatedFields, version: widget.datasetId ? sources.find((s) => s.id === widget.datasetId)?.versionId : null });
-      const result = cachedResult(sharedChartResults, key, widget.datasetId, () => computeWidgetChartData(widget), (value) => value.chartData.length > 0);
-      chartDataMemo.set(widget.id, { fp, datasetCache, aggregateCache, calculatedFields, result });
+      const result = cachedResult(sharedChartResults, key, widget.datasetId, () => computeWidgetChartData(widget), (value) => value.chartData.length > 0 && !value.pending);
+      chartDataMemo.set(widget.id, { fp, datasetCache, aggregateCache, calculatedFields, engineTick, result });
       return result;
     },
-    [chartDataMemo, computeWidgetChartData, effectiveConditionsFor, datasetCache, aggregateCache, calculatedFields, dataParameters, sources],
+    [chartDataMemo, computeWidgetChartData, effectiveConditionsFor, datasetCache, aggregateCache, calculatedFields, dataParameters, sources, engineTick],
   );
+
+  // A slicer on a table the data engine holds offers the values of the whole table, not only those of the first rows the page keeps (a timeline's bars still count
+  // each value once). Undefined while the engine works it out, or when it cannot: the page's rows are used.
+  const engineSlicerRows = (widget: DashboardWidget, conditions: FilterCondition[]): Record<string, unknown>[] | undefined => {
+    const source = sources.find((s) => s.id === widget.datasetId);
+    if (!source || (source.access !== "cursor" && !dashboardEngine.takesInline(source))) return undefined;
+    const table = dashboardEngine.tableFor(source.id);
+    if (!table || "refused" in table) return undefined;
+    const hierarchy = widget.marks.slicerStyle === "hierarchy";
+    const field = hierarchy ? widget.shelves.columns[widget.shelves.columns.length - 1]?.id : widget.shelves.columns[0]?.id;
+    if (!field) return undefined;
+    return engineSlicerRecords(table, field, hierarchy ? widget.shelves.columns[0]?.id : undefined, conditions, new Date(), dashboardEngine.rows) ?? undefined;
+  };
 
   const startPerf = useCallback(() => {
     setPerfRenders({});
@@ -2982,7 +3020,7 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
             </div>
           )}
           {visibleWidgets.map((widget) => {
-            const { chartData, measureKeys, hasConfig, notice, matrix, quotedText, totals } =
+            const { chartData, measureKeys, hasConfig, notice, matrix, quotedText, totals, pending } =
               getWidgetChartData(widget);
             const widgetDataset = widget.datasetId
               ? datasetCache[widget.datasetId]
@@ -3008,7 +3046,7 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
               (isCursor || isDbSource) && groupByField && measureFields.length
                 ? `${widget.id}:${groupByField}:${measureFields.join(",")}`
                 : null;
-            const isAggregating = cacheKey ? aggregating.has(cacheKey) : false;
+            const isAggregating = (cacheKey ? aggregating.has(cacheKey) : false) || !!pending;
 
             return (
               <CanvasWidget
@@ -3041,7 +3079,7 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
                 notice={widget.datasetId && !source ? "Dataset unavailable. Restore it in Data Hub or choose another dataset. Your visualization is preserved." : (widget.datasetId && errorIds[widget.datasetId]) || notice}
                 matrix={widget.datasetId && (!source || errorIds[widget.datasetId]) ? undefined : matrix}
                 totals={widget.datasetId && (!source || errorIds[widget.datasetId]) ? undefined : totals}
-                rawRecords={widget.chartType === "slicer" && widgetDataset ? slicerRecords(widget, widgetDataset.records, effectiveConditionsFor(widget)) : widgetDataset?.records}
+                rawRecords={widget.chartType === "slicer" && widgetDataset ? (engineSlicerRows(widget, widget.marks.slicerRelevantOnly && !widget.marks.slicerStates ? effectiveConditionsFor(widget) : []) ?? slicerRecords(widget, widgetDataset.records, effectiveConditionsFor(widget))) : widgetDataset?.records}
                 researchFiltersActive={!!widget.research && effectiveConditionsFor(widget).length > 0}
                 researchDataSampled={!!widget.research && source?.access === 'cursor' && (source.totalRows ?? 0) > (widgetDataset?.records.length ?? 0)}
                 isAggregating={isAggregating}
@@ -3054,7 +3092,7 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
                   const cf = activePage.crossFilter;
                   return cf && !cf.empty && groupByField === cf.field && crossFilterEffect(widget, cf, activePage.interactionMode) === "highlight" ? { field: cf.field, values: crossFilterValues(cf) } : undefined;
                 })()}
-                slicerAvailable={widget.chartType === "slicer" && widget.marks.slicerStates && widgetDataset ? applyRowFilters(widgetDataset.records, effectiveConditionsFor(widget)) : undefined}
+                slicerAvailable={widget.chartType === "slicer" && widget.marks.slicerStates && widgetDataset ? (engineSlicerRows(widget, effectiveConditionsFor(widget)) ?? applyRowFilters(widgetDataset.records, effectiveConditionsFor(widget))) : undefined}
                 colorField={widget.shelves.color[0]?.id}
                 sizeField={widget.shelves.size[0]?.id}
                 shapeField={widget.shelves.shape[0]?.id}
@@ -3077,7 +3115,7 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
             const source = widgets.find((w) => w.id === tooltipPeek.sourceId);
             const target = source?.tooltipWidgetId ? pivoted.find((w) => w.id === source.tooltipWidgetId) : undefined;
             if (!source || !target || (target.datasetId && !sources.some((item) => item.id === target.datasetId))) return null;
-            const narrowed = tooltipChartData(target, { field: tooltipPeek.field, value: tooltipPeek.value }, { parameters: dataParameters, sources, datasetCache, aggregateCache, calculatedFields, conditionsFor: effectiveConditionsFor });
+            const narrowed = tooltipChartData(target, { field: tooltipPeek.field, value: tooltipPeek.value }, { parameters: dataParameters, sources, datasetCache, aggregateCache, calculatedFields, conditionsFor: effectiveConditionsFor, engine: dashboardEngine });
             const records = target.datasetId ? (datasetCache[target.datasetId]?.records as Record<string, unknown>[] | undefined) : undefined;
             const tipWidth = 280, tipHeight = 190;
             const left = Math.max(0, Math.min(canvasSize.width - tipWidth, source.x + tooltipPeek.x + 14));

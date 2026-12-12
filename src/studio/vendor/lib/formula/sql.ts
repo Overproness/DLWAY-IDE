@@ -59,6 +59,12 @@ export interface FormulaSqlOptions {
   /** The name of a column that holds each row's place in the table: 1, 2, 3, ... in the table's own order. The functions of the rows around a row (ROWNUMBER, RANK,
    *  RUNNINGTOTAL, PREVIOUS, FIRST, RAND, ...) read it; without one they are not translated. The caller picks a name no column of the table has. */
   rowOrder?: string;
+  /** A measure worked out once per group of a GROUP BY (a bar, a slice, a card: the Dashboard's engine path), as evaluateMeasure works it out on the group's rows: each
+   *  summary is a plain aggregate of the group, not a window over the table, and a name outside a summary is a measure or a parameter (`measures`, by name). ALL() in
+   *  CALCULATE goes back to every row of the table before the chart's filters, which is `allRows` (the SQL of a FROM item). `where` is a condition every summary of the
+   *  measure keeps to, as if the group's rows had been narrowed by it (a piece of a bar split by Color). Functions of the rows around a row, OVER and ALLEXCEPT are not
+   *  translated in a measure. */
+  grouped?: { measures?: ReadonlyMap<string, ExprNode>; allRows?: string; where?: string };
 }
 
 export type FormulaSqlOutcome = ({ ok: true } & FormulaSql) | { ok: false; reason: string };
@@ -127,10 +133,10 @@ const NULL_NUM = "CAST(NULL AS DOUBLE)";
 const NULL_STR = "CAST(NULL AS VARCHAR)";
 const NULL_BOOL = "CAST(NULL AS BOOLEAN)";
 
-const trimText = (s: string): string => `regexp_replace(${s}, ${TRIM_PATTERN}, '', 'g')`;
+export const trimText = (s: string): string => `regexp_replace(${s}, ${TRIM_PATTERN}, '', 'g')`;
 /** TRIM: the ends trimmed, and a run of spaces inside made one. */
 const trimFormula = (s: string): string => `regexp_replace(${trimText(s)}, ' {2,}', ' ', 'g')`;
-const blankText = (s: string): string => `(${s} IS NULL OR NOT regexp_matches(${s}, ${NOT_SPACE}))`;
+export const blankText = (s: string): string => `(${s} IS NULL OR NOT regexp_matches(${s}, ${NOT_SPACE}))`;
 /** The SQL for the number a text cell holds (NULL when it is not one), by the engine's rules: see NUMBER_TEXT in values.ts. */
 export const numberText = (s: string): string => {
   const parsed = `TRY_CAST(REPLACE(${trimText(s)}, ',', '') AS DOUBLE)`;
@@ -140,7 +146,7 @@ export const numberText = (s: string): string => {
 /** An empty cell where the arithmetic overflowed (1e300 * 1e300), as the formula engine does; SQL would carry an infinity along. */
 const finite = (e: string): string => `(CASE WHEN isfinite(${e}) THEN ${e} END)`;
 /** parseBooleanLike for text: true, false or NULL. */
-function boolWord(s: string): string {
+export function boolWord(s: string): string {
   const w = `lower(${trimText(s)})`;
   const list = (words: readonly string[]) => words.map(quoteLiteral).join(", ");
   const n = `TRY_CAST(${w} AS DOUBLE)`;
@@ -404,10 +410,31 @@ class Translator {
   /** The columns (as SQL values) an ALLEXCEPT of the CALCULATE being translated keeps the filters on: its summaries are worked out over the rows that share the row's own value in each. */
   private calcPartition: string[] | null = null;
 
+  /** In a measure (options.grouped): true while reading the column a summary summarises; a name read anywhere else is a measure or a parameter. */
+  private summarizing = false;
+  /** In a measure: true inside a CALCULATE whose ALL() went back to every row of the table. */
+  private fromAll = false;
+  /** In a measure: the measures being translated, to refuse one that reads itself. */
+  private readonly expanding = new Set<string>();
+
   constructor(
     private readonly columns: Readonly<Record<string, SqlColumn>>,
     private readonly rowOrder?: string,
-  ) {}
+    private readonly grouped?: FormulaSqlOptions["grouped"],
+  ) {
+    if (grouped?.where) this.calcFilters = [grouped.where];
+  }
+
+  /** Reads the column a summary summarises (in a measure, the only place a column is read). */
+  private summarized<R>(read: () => R): R {
+    const was = this.summarizing;
+    this.summarizing = true;
+    try {
+      return read();
+    } finally {
+      this.summarizing = was;
+    }
+  }
 
   /** The row-order column, which the caller adds as 1, 2, 3, ... in the table's own order. */
   private order(): string {
@@ -419,6 +446,8 @@ class Translator {
   /** `OVER (...)` for the groups being translated, with an ordering and a frame when asked. `extra` adds keys to this window's groups only. */
   private win(order?: string, frame?: string, extra: string[] = []): string {
     const keys = [...(this.partition ?? []), ...(this.calcPartition ?? []), ...extra];
+    // in a measure a summary is an aggregate of the group; anything that orders or splits the rows has no meaning there
+    if (this.grouped) return keys.length > 0 || order ? refuse("a function of the rows around a row, or OVER, in a measure") : "";
     // A window that groups rows or orders them hands them on in its own order, so the table's order has to be put back.
     if (keys.length > 0 || order) this.order();
     return `OVER (${[keys.length > 0 ? `PARTITION BY ${keys.join(", ")}` : "", order ? `ORDER BY ${order}` : "", frame ?? ""].filter(Boolean).join(" ")})`;
@@ -505,6 +534,18 @@ class Translator {
   }
 
   private field(name: string): T {
+    if (this.grouped && !this.summarizing) {
+      // a measure has no row: a name outside a summary is another measure (worked out on the same rows) or a parameter
+      const measure = this.grouped.measures?.get(name);
+      if (!measure) return refuse(`[${name}] outside a summary, in a measure`);
+      if (this.expanding.has(name)) return refuse(`the measure [${name}], which reads itself`);
+      this.expanding.add(name);
+      try {
+        return this.translate(measure);
+      } finally {
+        this.expanding.delete(name);
+      }
+    }
     const column = this.columns[name];
     if (!column) return refuse(`there is no column [${name}] to read`);
     const id = quoteIdent(name);
@@ -592,7 +633,7 @@ class Translator {
     if (name in CONDITIONAL_AGGREGATES) return this.conditionalAggregate(name, node);
     if (name === "COUNTROWS") {
       this.args(node, 0);
-      return this.windowed(`count(*)${this.where()} ${this.win()}`);
+      return this.windowed(this.summarySql("count", "*", []));
     }
     if (name === "CALCULATE") return this.calculate(node);
     if (name in ACROSS_ARITY) return this.acrossRows(name, node);
@@ -915,7 +956,8 @@ class Translator {
         this.args(node, 2);
         if (node.args[0].t !== "field" || node.args[1].t !== "field") return refuse("CORREL of something other than two columns");
         const [x, y] = [this.correlationValue(this.field(node.args[0].name)), this.correlationValue(this.field(node.args[1].name))];
-        const pairs = `count(*) FILTER (WHERE ${x} IS NOT NULL AND ${y} IS NOT NULL) ${this.win()}`;
+        // the condition in the argument, not FILTER: see summarySql
+        const pairs = `count(CASE WHEN ${x} IS NOT NULL AND ${y} IS NOT NULL THEN 1 END) ${this.win()}`;
         // Pearson's r over the rows where both have a value; fewer than three, or a column that never changes, gives an empty cell.
         return { k: "num", sql: `(CASE WHEN ${pairs} < 3 THEN ${NULL_NUM} ELSE least(1, greatest(-1, corr(${x}, ${y}) ${this.win()})) END)` };
       }
@@ -1047,7 +1089,7 @@ class Translator {
     if (this.insideAggregate) refuse("a summary inside a summary's condition");
     const column = node.args[0];
     if (node.args.length !== (name === "PERCENTILE" ? 2 : 1) || column?.t !== "field") return refuse(`${name} of something other than one column`);
-    return this.summary(name, this.field(column.name), node.args[1], "");
+    return this.summary(name, this.summarized(() => this.field(column.name)), node.args[1], "");
   }
 
   private conditionalAggregate(name: string, node: Extract<ExprNode, { t: "call" }>): Num {
@@ -1058,20 +1100,28 @@ class Translator {
     this.insideAggregate = true;
     let condition: string;
     try {
-      condition = truthy(this.translate(node.args[wanted - 1]));
+      condition = this.summarized(() => truthy(this.translate(node.args[wanted - 1])));
     } finally {
       this.insideAggregate = false;
     }
-    if (summary === null) return this.windowed(`count(*)${this.where(condition)} ${this.win()}`);
+    if (summary === null) return this.windowed(this.summarySql("count", "*", [condition]));
     const column = node.args[0];
     if (column.t !== "field") return refuse(`${name} of something other than a column`);
-    return this.summary(summary, this.field(column.name), undefined, condition);
+    return this.summary(summary, this.summarized(() => this.field(column.name)), undefined, condition);
   }
 
-  /** ` FILTER (WHERE ...)` for a summary: the rows CALCULATE keeps, the summary's own condition and what else it asks, or nothing at all. */
-  private where(...conditions: (string | undefined)[]): string {
+  /** `fn(arg)` over the rows CALCULATE keeps and that meet the summary's own conditions, in the window being translated (none in a measure). `rest` follows the argument
+   *  (a percentile's fraction). In a window the conditions go into the argument (`CASE WHEN ... THEN arg END`) instead of `FILTER (WHERE ...)`: DuckDB 1.5 works a windowed
+   *  aggregate with FILTER out row by row (`count(*) FILTER (...) OVER ()` took 4 s on 200,000 rows and did not finish on 10,000,000), and every aggregate written here leaves
+   *  NULL out, so the two give the same. */
+  private summarySql(fn: string, arg: string, conditions: (string | undefined)[], rest = ""): string {
+    const over = this.win();
     const parts = [...this.calcFilters, ...conditions].filter((part): part is string => !!part);
-    return parts.length > 0 ? ` FILTER (WHERE ${parts.join(" AND ")})` : "";
+    if (parts.length === 0) return `${fn}(${arg}${rest}) ${over}`.trim();
+    if (!over) return `${fn}(${arg}${rest}) FILTER (WHERE ${parts.join(" AND ")})`;
+    const distinct = arg.startsWith("DISTINCT ");
+    const value = arg === "*" ? "1" : distinct ? arg.slice("DISTINCT ".length) : arg;
+    return `${fn}(${distinct ? "DISTINCT " : ""}CASE WHEN ${parts.join(" AND ")} THEN ${value} END${rest}) ${over}`;
   }
 
   /** CALCULATE(measure, filter, ...): the measure's summaries worked out on the rows that meet every filter. ALL() goes back to "every row of the table", which a Custom column's
@@ -1084,15 +1134,25 @@ class Translator {
     if (this.partition !== null) return refuse("CALCULATE inside OVER");
     const saved = this.calcFilters;
     const savedPartition = this.calcPartition;
+    const savedAll = this.fromAll;
     let filters = [...saved];
     let partition: string[] | null = savedPartition;
+    let fromAll = savedAll;
     for (const filter of node.args.slice(1)) {
       const named = filter.t === "call" ? canonicalFunctionName(filter.name) : "";
       if (named === "ALL") {
         if (filter.t === "call" && filter.args.length > 0) return refuse("ALL with columns");
+        if (this.grouped) {
+          // every row of the table, before the chart's filters and whatever an enclosing CALCULATE kept (evaluateMeasure's allRows)
+          if (!this.grouped.allRows) return refuse("ALL() without the table's every row");
+          filters = [];
+          fromAll = true;
+          continue;
+        }
         filters = [...saved];
         partition = savedPartition;
       } else if (named === "ALLEXCEPT") {
+        if (this.grouped) return refuse("ALLEXCEPT in a measure");
         if (filter.t !== "call" || filter.args.some((arg) => arg.t !== "field")) return refuse("ALLEXCEPT of something other than columns");
         if (this.inCalculate) return refuse("ALLEXCEPT inside another CALCULATE");
         // Every row of the table that shares the row's own value in each column named (an ALLEXCEPT after another one replaces it, as in the engine).
@@ -1101,7 +1161,8 @@ class Translator {
       } else {
         this.insideAggregate = true;
         try {
-          filters = [...filters, truthy(this.translate(filter))];
+          // a filter is a test of each row, so in a measure it reads the row's columns
+          filters = [...filters, this.summarized(() => truthy(this.translate(filter)))];
         } finally {
           this.insideAggregate = false;
         }
@@ -1110,58 +1171,62 @@ class Translator {
     const wasInside = this.inCalculate;
     this.calcFilters = filters;
     this.calcPartition = partition;
+    this.fromAll = fromAll;
     this.inCalculate = true;
     try {
       return this.translate(node.args[0]);
     } finally {
       this.calcFilters = saved;
       this.calcPartition = savedPartition;
+      this.fromAll = savedAll;
       this.inCalculate = wasInside;
     }
   }
 
   private windowed(sql: string): Num {
+    // in a measure, a summary after ALL() is worked out over every row of the table: a query of its own
+    if (this.grouped && this.fromAll) return { k: "num", sql: `CAST((SELECT ${sql} FROM ${this.grouped.allRows}) AS DOUBLE)` };
     return { k: "num", sql: `CAST(${sql} AS DOUBLE)` };
   }
 
   private summary(name: string, cell: T, argument: ExprNode | undefined, condition: string): Num {
-    const over = this.win();
-    const filter = (extra?: string) => this.where(condition, extra);
-    if (name === "COUNT") return this.windowed(`count(*)${filter(`NOT ${blank(cell)}`)} ${over}`);
-    if (name === "COUNTBLANK") return this.windowed(`count(*)${filter(blank(cell))} ${over}`);
+    this.win();
+    const of = (fn: string, arg: string, extra?: string, rest = "") => this.summarySql(fn, arg, [condition, extra], rest);
+    if (name === "COUNT") return this.windowed(of("count", "*", `NOT ${blank(cell)}`));
+    if (name === "COUNTBLANK") return this.windowed(of("count", "*", blank(cell)));
     if (name === "DISTINCTCOUNT") {
       const key = cell.k === "num" || cell.k === "str" || cell.k === "bcell" ? cell.sql : refuse("DISTINCTCOUNT of this");
-      return this.windowed(`count(DISTINCT ${key})${filter(`NOT ${blank(cell)}`)} ${over}`);
+      return this.windowed(of("count", `DISTINCT ${key}`, `NOT ${blank(cell)}`));
     }
     // Everything else summarises the numbers in the column: a text column mixes numbers, Yes/No words and other text, which only the engine sorts out.
     if (cell.k !== "num" && cell.k !== "bcell") return refuse(`${name} of a text column`);
     const x = num(cell);
-    const n = `count(${x})${filter()} ${over}`;
+    const n = of("count", x);
     switch (name) {
       case "SUM":
-        return this.windowed(`sum(${x})${filter()} ${over}`);
+        return this.windowed(of("sum", x));
       case "AVG":
-        return this.windowed(`avg(${x})${filter()} ${over}`);
+        return this.windowed(of("avg", x));
       case "MIN":
-        return this.windowed(`min(${x})${filter()} ${over}`);
+        return this.windowed(of("min", x));
       case "MAX":
-        return this.windowed(`max(${x})${filter()} ${over}`);
+        return this.windowed(of("max", x));
       case "MEDIAN":
-        return this.windowed(`median(${x})${filter()} ${over}`);
+        return this.windowed(of("median", x));
       case "PRODUCT":
         // The order the rows are multiplied in can change the last digit, and decides the result once it overflows.
-        return this.windowed(`product(${x})${filter()} ${over}`);
+        return this.windowed(of("product", x));
       case "PERCENTILE": {
         const k = argument ? this.translate(argument) : null;
         if (!k || k.k !== "num" || k.lit === undefined) return refuse("PERCENTILE of a fraction that is not written in the formula");
-        return this.windowed(`quantile_cont(${x}, ${Math.min(1, Math.max(0, k.lit))})${filter()} ${over}`);
+        return this.windowed(of("quantile_cont", x, undefined, `, ${Math.min(1, Math.max(0, k.lit))}`));
       }
       case "STDEV":
       case "STDEVP":
       case "VAR":
       case "VARP": {
         const fn = { STDEV: "stddev_samp", STDEVP: "stddev_pop", VAR: "var_samp", VARP: "var_pop" }[name];
-        return this.windowed(`(CASE WHEN ${n} = 0 THEN NULL ELSE COALESCE(${fn}(${x})${filter()} ${over}, 0) END)`);
+        return this.windowed(`(CASE WHEN ${n} = 0 THEN NULL ELSE COALESCE(${of(fn, x)}, 0) END)`);
       }
       default:
         return refuse(`the summary ${name}`);
@@ -1212,7 +1277,7 @@ export function formulaToSql(expression: string, columns: Readonly<Record<string
   } catch (error) {
     return { ok: false, reason: error instanceof Error ? error.message : String(error) };
   }
-  const translator = new Translator(columns, options.rowOrder);
+  const translator = new Translator(columns, options.rowOrder, options.grouped);
   try {
     const result = translator.translate(ast);
     if (result.k === "nil") return { ok: false, reason: "the formula never gives a value" };

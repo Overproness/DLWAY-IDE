@@ -6,7 +6,7 @@
 // then reports DATA_NOT_PRESENT for it instead of failing on a missing file it does not know about.
 
 import { ZipWriter, type ZipSink } from "@/lib/dataHub/bundle/zip";
-import type { ExportedFile } from "./data/exportVersion";
+import type { ExportedFile, ReferencedFile } from "./data/exportVersion";
 import type { BuiltProject } from "./export";
 import { sha256 } from "./hash";
 import { projectSchema } from "./schema";
@@ -18,6 +18,8 @@ export const ZIP_MAX_ENTRIES = 60000;
 export interface ZipPlan {
   /** What goes in the archive, `dlway.json` last. */
   files: ExportedFile[];
+  /** Files the archive takes from a Blob on the browser's disk, a piece at a time (a table's data file too big for the page's memory), and not from `files`. They go in before `dlway.json`. */
+  references: (ReferencedFile & { blob: Blob })[];
   /** Dataset versions left out (their folder), and why. */
   excluded: { path: string; reason: string }[];
 }
@@ -29,25 +31,30 @@ export async function planZip(built: BuiltProject, limits: { dataBytes?: number;
   const excluded: ZipPlan["excluded"] = [];
   const leftOut = new Set<string>();
 
+  const streamed = built.references.filter((r): r is ReferencedFile & { blob: Blob } => !!r.blob);
   const others = built.files.filter((f) => !f.path.startsWith("dlway/datasets/") && f.path !== "dlway.json");
   let entries = others.length + 1;
   for (const dataset of built.project.datasets) {
     for (const version of dataset.versions) {
       const folder = `${version.path}/`;
       const versionFiles = built.files.filter((f) => f.path.startsWith(folder));
-      if (versionFiles.length === 0) continue;
-      const bytes = versionFiles.reduce((sum, f) => sum + f.bytes.byteLength, 0);
+      const versionStreamed = streamed.filter((r) => r.path.startsWith(folder));
+      const count = versionFiles.length + versionStreamed.length;
+      if (count === 0) continue;
+      const bytes = versionFiles.reduce((sum, f) => sum + f.bytes.byteLength, 0) + versionStreamed.reduce((sum, r) => sum + r.size, 0);
       if (bytes > dataLimit) excluded.push({ path: version.path, reason: `${(bytes / 1024 ** 3).toFixed(1)} GB is more than the ${(dataLimit / 1024 ** 3).toFixed(0)} GB a zip carries` });
-      else if (entries + versionFiles.length > entryLimit) excluded.push({ path: version.path, reason: `its ${versionFiles.length.toLocaleString()} files are more than a zip can hold` });
+      else if (entries + count > entryLimit) excluded.push({ path: version.path, reason: `its ${count.toLocaleString()} files are more than a zip can hold` });
       else {
-        entries += versionFiles.length;
+        entries += count;
         continue;
       }
       for (const f of versionFiles) leftOut.add(f.path);
+      for (const r of versionStreamed) leftOut.add(r.path);
     }
   }
 
   const files = built.files.filter((f) => f.path !== "dlway.json" && !leftOut.has(f.path));
+  const references = streamed.filter((r) => !leftOut.has(r.path));
   const excludedPaths = new Set(excluded.map((e) => e.path));
   const files_: Record<string, string> = {};
   for (const [path, hash] of Object.entries(built.project.files)) if (!leftOut.has(path)) files_[path] = hash;
@@ -57,7 +64,7 @@ export async function planZip(built: BuiltProject, limits: { dataBytes?: number;
     datasets: built.project.datasets.map((d) => ({ ...d, versions: d.versions.map((v) => (excludedPaths.has(v.path) ? { ...v, storage: "external" as const } : v)) })),
   });
   files.push({ path: "dlway.json", bytes: new TextEncoder().encode(JSON.stringify(project, null, 2) + "\n") });
-  return { files, excluded };
+  return { files, references, excluded };
 }
 
 /** Writes the archive to `sink` (a stream to a file, or a collector for tests) and returns what it did. */
@@ -65,9 +72,21 @@ export async function writeProjectZip(built: BuiltProject, sink: ZipSink, onProg
   const plan = await planZip(built);
   const zip = new ZipWriter(sink);
   let done = 0;
+  const total = plan.files.length + plan.references.length;
+  // dlway.json goes in last, after the files that are read from disk.
+  const index = plan.files.filter((f) => f.path === "dlway.json");
   for (const file of plan.files) {
+    if (file.path === "dlway.json") continue;
     await zip.addBytes(file.path, file.bytes);
-    onProgress?.(++done, plan.files.length);
+    onProgress?.(++done, total);
+  }
+  for (const file of plan.references) {
+    await zip.addStream(file.path, file.blob.stream());
+    onProgress?.(++done, total);
+  }
+  for (const file of index) {
+    await zip.addBytes(file.path, file.bytes);
+    onProgress?.(++done, total);
   }
   await zip.finish();
   return { ...plan, bytes: zip.bytesWritten };
@@ -75,6 +94,6 @@ export async function writeProjectZip(built: BuiltProject, sink: ZipSink, onProg
 
 /** The hash of what was archived, for a download's checksum line. */
 export async function zipContentHash(plan: ZipPlan): Promise<string> {
-  const lines = plan.files.map((f) => f.path).join("\n");
+  const lines = [...plan.files, ...plan.references].map((f) => f.path).join("\n");
   return `sha256:${await sha256(lines)}`;
 }

@@ -68,11 +68,15 @@ def compare(expected, actual, ordered):
 
 work = tempfile.mkdtemp(prefix="dlway-pandas-parity-")
 open(os.path.join(work, FIXTURE), "w", encoding="utf-8", newline="").write(data["fixtureCsv"])
+for file, csv in data.get("fixtures", {}).items():  # the other tables a case can name (scripts/parity/prep-sql-cases.mjs, `fixture`)
+    open(os.path.join(work, file), "w", encoding="utf-8", newline="").write(csv)
 os.chdir(work)
 runtime = {}
 exec(compile(data["runtime"], "prepflow-runtime", "exec"), runtime)
 
-problems, ran = [], {"Data Hub code": 0, "PrepFlow runtime": 0}
+# The steps whose Python was brought to the step's own table (D-56: Stemming, Regex extraction, Text Tokenization, Phonetic fingerprinting; D-57: IP address conversion, Data type casting): one that stops on a case is a difference, not a skipped step.
+STRICT = {"stem", "regex-extract", "tokenize", "phonetic-fingerprint", "ip-convert", "cast-type"}
+problems, ran, stopped = [], {"Data Hub code": 0, "PrepFlow runtime": 0}, []
 for case in data["cases"]:
     if case["code"]:
         scope = {}
@@ -84,16 +88,28 @@ for case in data["cases"]:
         ran["Data Hub code"] += 1
         if diff:
             problems.append(f"{case['name']}: the Data Hub's pandas code differs from JavaScript: {diff}")
+    if case.get("runtime") is False:
+        continue  # a case that PrepFlow's Python runtime is known to write another way (marked `prepflowPython: false` in prep-sql-cases.mjs, with the reason)
     try:
-        frame, _ = runtime["_apply_step"](case["step"], [pd.read_csv(FIXTURE)], case["params"], [])
+        frame, _ = runtime["_apply_step"](case["step"], [pd.read_csv(case.get("fixture", FIXTURE))], case["params"], [])
         diff = compare(case["expected"], rows_of(frame), case["ordered"])
         ran["PrepFlow runtime"] += 1
         if diff:
             problems.append(f"{case['name']}: PrepFlow's Python differs from JavaScript: {diff}")
-    except Exception:  # noqa: BLE001
-        pass  # a step the runtime does not run in pandas (it is not in the remote target)
+    except NotImplementedError:
+        pass  # a setting the runtime says the Browser runtime must run
+    except Exception as error:  # noqa: BLE001
+        if isinstance(error, NameError) and "CUSTOM_STEPS" in str(error):
+            continue  # a step the runtime does not run in pandas (it is not in the remote target)
+        # the runtime does run the step and it stopped: for the steps held to the step's table on purpose it is a difference; for the others (assertions the fixture breaks, a step that says to use the Browser runtime, and the cases below) it is listed
+        if case["step"] in STRICT:
+            problems.append(f"{case['name']}: PrepFlow's Python failed: {type(error).__name__}: {error}")
+        else:
+            stopped.append(f"{case['name']} ({type(error).__name__})")
 
 print(f"prep-pandas (pandas {pd.__version__}): {ran['Data Hub code']} cases through the Data Hub's code, {ran['PrepFlow runtime']} through PrepFlow's runtime, of {len(data['cases'])}; {len(problems)} differ")
 for p in problems:
     print("  " + p)
+if stopped:
+    print(f"  ({len(stopped)} cases the runtime started and stopped on, not held here: {', '.join(stopped)})")
 sys.exit(1 if problems else 0)

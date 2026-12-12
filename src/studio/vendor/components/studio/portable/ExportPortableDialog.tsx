@@ -13,6 +13,7 @@ import { buildNotebook } from "@/lib/export/notebook";
 import { buildScript } from "@/lib/export/script";
 import { buildKerasExport, kerasWeightsRefusal } from "@/lib/export/keras";
 import { buildNodeExport } from "@/lib/export/node";
+import { NODE_EXPORT_MAX_CELLS, SCRIPT_EXPORT_MAX_CELLS, writeTableFile } from "@/lib/export/wholeTableFile";
 import { loadRuntimeFiles } from "@/lib/deploy/bundle/runtimeFiles";
 import { runOnnxCheck } from "@/lib/deploy/onnx/check";
 import { resolveSignature } from "@/lib/deploy/signature/resolve";
@@ -20,6 +21,8 @@ import { loadClassicalModelOfAsset } from "@/lib/ml/classical/register";
 import { onnxRefusal, toOnnx } from "@/lib/ml/classical/onnx";
 import { loadTf } from "../deployment/studioTf";
 import { zipSync } from "fflate";
+import { ZipWriter } from "@/lib/dataHub/bundle/zip";
+import { createBlobSink } from "@/lib/portable/blobSink";
 import { downloadBlob } from "@/lib/download";
 import { pytorchWeights, tfjsModelFiles } from "@/lib/export/trainedWeights";
 import { asWorkspaceFiles, type ExportFile } from "@/lib/export/workspaceFiles";
@@ -28,13 +31,16 @@ import { listTrainingRuns, type RunSummary } from "@/lib/ml/runHistory";
 import { applyFileChanges, openWorkspaceFile } from "@/lib/workspace-store";
 import { desktopUrl, gpuCommands, launchDesktop, type LaunchResult } from "@/lib/portable/desktop";
 import { buildPortableProject, type BuiltProject, type ExportDesign } from "@/lib/portable/export";
+import { engineLabelValues, wholeTableStandIn, type WholeTable } from "@/lib/portable/data/exportFromEngine";
 import { fromBuilderGraph, portabilityOf, type PortabilityDiagnostic } from "@/lib/portable/ir/fromBuilderGraph";
 import { PortableWriteError, planWrite, readProjectIndex, writePortableProject, type FileDecision, type PlannedFile, type WriteReport } from "@/lib/portable/write";
-import { writeProjectZip, type ZipPlan } from "@/lib/portable/zip";
+import { writeProjectZip, ZIP_DATA_LIMIT_BYTES, type ZipPlan } from "@/lib/portable/zip";
 import { accessProjectFolder, NO_FOLDER_SUPPORT } from "@/lib/pipelines/portability/projectFolder";
 import { getActiveProject, getAsset, noteActivity } from "@/lib/project-store";
 import type { SharedDataset } from "@/components/studio/builder/types";
+import type { DatasetMLSchema } from "@/lib/dataHub/schema/mlSchema";
 import { nonNumericInputs, textColumnsMessage, textReading } from "@/components/studio/builder/datasetHints";
+import { collectOutputHeads } from "@/components/studio/builder/tfCodeGenerator";
 import { cn } from "@/lib/utils";
 import { formatBytes, plural } from "../datahub/ui/format";
 import { HubButton, Segmented } from "../datahub/ui/hub";
@@ -52,6 +58,8 @@ interface ExportPortableDialogProps {
   dataset: SharedDataset | null;
   /** Why there is no `dataset`, when the active one cannot be exported. */
   datasetNote?: string | null;
+  /** A table too big for the page that the data engine holds: with no `dataset`, the portable project is written from it by the engine, over every row (lib/portable/data/exportFromEngine.ts). */
+  wholeTable?: { name: string; totalRows: number; headers: string[]; mlSchema?: DatasetMLSchema; open: () => Promise<WholeTable> } | null;
 }
 
 type Format = "script" | "notebook" | "keras" | "node" | "model" | "onnx" | "project";
@@ -59,7 +67,7 @@ type Format = "script" | "notebook" | "keras" | "node" | "model" | "onnx" | "pro
 const FORMATS: { value: Format; label: string; about: string }[] = [
   { value: "script", label: "PyTorch script", about: "One .py to read and run, with its data and requirements" },
   { value: "notebook", label: "Notebook", about: "A .ipynb for Colab or Jupyter: training, curves and an ONNX check" },
-  { value: "keras", label: "Keras / scikit-learn", about: "A script for TensorFlow or scikit-learn, with the data as CSV. Works for designs the PyTorch path does not carry" },
+  { value: "keras", label: "Keras / scikit-learn", about: "A script for TensorFlow or scikit-learn, with the data as CSV (as Parquet for a table the page does not hold). Works for designs the PyTorch path does not carry" },
   { value: "node", label: "TensorFlow.js (Node)", about: "The Studio's own training code as a Node script, with the data as CSV" },
   { value: "model", label: "Trained model", about: "The model a run trained, as TensorFlow.js writes it: model.json and weights.bin" },
   { value: "onnx", label: "Trained model as ONNX", about: "Checked in ONNX Runtime Web against TensorFlow.js before you get the file; a classical model is written by its own writer" },
@@ -87,7 +95,7 @@ type Phase =
 
 const NO_HASH = `sha256:${"0".repeat(64)}`;
 
-function preflight(design: ExportDesign | null, designNote: string | null | undefined, dataset: SharedDataset | null, datasetNote: string | null | undefined): Check {
+function preflight(design: ExportDesign | null, designNote: string | null | undefined, dataset: SharedDataset | null, datasetNote: string | null | undefined, rows?: number): Check {
   if (!getActiveProject()) return { kind: "stop", title: "Nothing to export", message: "No project is open." };
   if (!design) return { kind: "stop", title: "Nothing to export", message: designNote ?? "Draw a model in the Model Builder first." };
   const portability = portabilityOf(design.graph);
@@ -95,10 +103,13 @@ function preflight(design: ExportDesign | null, designNote: string | null | unde
   if (!dataset) return { kind: "stop", title: "No dataset to train on", message: datasetNote ?? "Choose a dataset in the Model Builder: the exported project carries the data the model trains on." };
   const compiled = fromBuilderGraph({ graph: design.graph, designId: design.id, graphHash: NO_HASH, dataset, training: design.training });
   if (!compiled.ok) return { kind: "data", diagnostics: compiled.diagnostics.filter((d) => d.severity === "blocker") };
-  return { kind: "ready", designName: design.name, datasetName: dataset.name, rows: dataset.records.length, notes: compiled.notes };
+  return { kind: "ready", designName: design.name, datasetName: dataset.name, rows: rows ?? dataset.records.length, notes: compiled.notes };
 }
 
-export function ExportPortableDialog({ intent = "export", open, onOpenChange, design, designNote, dataset, datasetNote }: ExportPortableDialogProps) {
+/** What the data engine says of a whole table before the design is checked against it: the classes of each target. */
+type WholeFacts = { labels: Record<string, string[]> } | { error: string };
+
+export function ExportPortableDialog({ intent = "export", open, onOpenChange, design, designNote, dataset, datasetNote, wholeTable }: ExportPortableDialogProps) {
   const desktop = intent === "desktop";
   const [launch, setLaunch] = useState<"idle" | "opening" | LaunchResult>("idle");
   const mounted = useRef(true);
@@ -107,12 +118,50 @@ export function ExportPortableDialog({ intent = "export", open, onOpenChange, de
     return () => void (mounted.current = false);
   }, []);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  // Files the engine wrote to the browser's disk for a table too big for the page: they live until what was made from them is saved (or given up), then go.
+  const held = useRef<(() => Promise<void>)[]>([]);
+  const releaseHeld = async () => {
+    const releases = held.current;
+    held.current = [];
+    await Promise.all(releases.map((release) => release().catch(() => undefined)));
+  };
+  useEffect(() => () => void releaseHeld(), []);
   const [decisions, setDecisions] = useState<Record<string, FileDecision>>({});
   const [createRun, setCreateRun] = useState(true);
   const [chosenFormat, setFormat] = useState<Format>(intent === "code" ? "script" : "project");
   const [weightsRun, setWeightsRun] = useState("");
   const [dataChoice, setIncludeData] = useState<boolean | null>(null);
-  const check = useMemo(() => (open ? preflight(design, designNote, dataset, datasetNote) : null), [open, design, designNote, dataset, datasetNote]);
+  // A table the engine holds has no rows here to name the target's classes from: the engine reads them (again when the design's targets change).
+  const whole = open && !dataset ? (wholeTable ?? null) : null;
+  const nodesRef = useRef(design?.graph.nodes);
+  useEffect(() => {
+    nodesRef.current = design?.graph.nodes;
+  });
+  const targetsKey = design ? JSON.stringify(collectOutputHeads(design.graph.nodes).map((head) => [head.targetColumn, head.taskType])) : "";
+  const [wholeFacts, setWholeFacts] = useState<WholeFacts | null>(null);
+  const openWhole = whole?.open;
+  const wholeName = whole?.name;
+  useEffect(() => {
+    if (!openWhole || !nodesRef.current) return;
+    let current = true;
+    setWholeFacts(null);
+    openWhole()
+      .then((table) => engineLabelValues(table, nodesRef.current ?? [], wholeName))
+      .then(
+        (labels) => current && setWholeFacts({ labels }),
+        (error) => current && setWholeFacts({ error: error instanceof Error ? error.message : String(error) }),
+      );
+    return () => {
+      current = false;
+    };
+  }, [openWhole, wholeName, targetsKey]);
+  const standIn = useMemo<SharedDataset | null>(() => (whole && wholeFacts && "labels" in wholeFacts ? wholeTableStandIn({ name: whole.name, headers: whole.headers, mlSchema: whole.mlSchema, labelValues: wholeFacts.labels, totalRows: whole.totalRows }) : null), [whole, wholeFacts]);
+  const check = useMemo<Check | null>(() => {
+    if (!open) return null;
+    if (whole && design && !wholeFacts) return { kind: "stop", title: "Reading the table", message: `The data engine is reading the classes of ${whole.name}'s target…` };
+    if (whole && design && wholeFacts && "error" in wholeFacts) return { kind: "stop", title: "This table cannot be exported", message: wholeFacts.error };
+    return preflight(design, designNote, dataset ?? standIn, datasetNote, whole?.totalRows);
+  }, [open, design, designNote, dataset, standIn, datasetNote, whole, wholeFacts]);
   // The runs of this design that kept a model in the browser: where trained weights can come from. ONNX can also come from a classical model.
   const kept = useMemo(() => {
     const projectId = open && design ? getActiveProject()?.id : null;
@@ -122,7 +171,7 @@ export function ExportPortableDialog({ intent = "export", open, onOpenChange, de
   const trained = useMemo(() => kept.filter((run) => !run.classical), [kept]);
   const kerasRefusal = useMemo(() => (design ? kerasWeightsRefusal(design.graph.nodes) : null), [design]);
   const ready = check?.kind === "ready";
-  const available: Record<Format, boolean> = { script: ready, notebook: ready, keras: !!design && !!dataset && check?.kind !== "stop", node: !!design && !!dataset && check?.kind !== "stop", model: trained.length > 0, onnx: kept.length > 0, project: ready };
+  const available: Record<Format, boolean> = { script: ready, notebook: ready, keras: !!design && !!(dataset ?? standIn) && check?.kind !== "stop", node: !!design && !!(dataset ?? standIn) && check?.kind !== "stop", model: trained.length > 0, onnx: kept.length > 0, project: ready };
   const format: Format | null = desktop ? (ready ? "project" : null) : available[chosenFormat] ? chosenFormat : (FORMATS.find((entry) => available[entry.value])?.value ?? null);
   // What is exported trains the way its code is written (Keras in Python, the rest as the browser does): said when a column of text would not be read as it is.
   const reading = open && design && format && format !== "model" && format !== "onnx" ? textReading(design.graph.nodes, format === "keras" ? "remote" : "browser") : null;
@@ -135,8 +184,12 @@ export function ExportPortableDialog({ intent = "export", open, onOpenChange, de
   const includeData = dataChoice ?? dataBytes <= DATA_BY_DEFAULT;
   const canWriteFolder = typeof window !== "undefined" && typeof (window as Window & { showDirectoryPicker?: unknown }).showDirectoryPicker === "function";
 
+  // A table the page does not hold cannot be added to the project's files with its data: they are text, and the Parquet would be read into the page as rows to make one.
+  const bigData = !!whole && includeData && (format === "script" || format === "keras" || format === "node");
+
   const close = (next: boolean) => {
     if (!next) {
+      void releaseHeld();
       setLaunch("idle");
       setPhase({ kind: "idle" });
       setDecisions({});
@@ -145,15 +198,21 @@ export function ExportPortableDialog({ intent = "export", open, onOpenChange, de
     onOpenChange(next);
   };
 
-  /** Builds the files for the open design. Reads the images of an image dataset as it goes. */
-  const build = async (previous: BuiltProject["project"] | null, withRun = createRun || desktop): Promise<BuiltProject> => {
+  /** Builds the files for the open design. Reads the images of an image dataset as it goes. `carry` is for a file that is made from the project's own bytes (the script, the notebook): a table
+   *  the engine holds then comes through the page like any other, not kept where the native engine put it. */
+  const build = async (previous: BuiltProject["project"] | null, withRun = createRun || desktop, carry = false): Promise<BuiltProject> => {
     const project = getActiveProject();
-    if (!project || !design || !dataset) throw new Error("The model or its dataset changed while the export was starting. Try again.");
+    const source = dataset ?? standIn;
+    if (!project || !design || !source) throw new Error("The model or its dataset changed while the export was starting. Try again.");
+    await releaseHeld();
+    const opened = !dataset && whole ? await whole.open() : null;
+    const table = opened && carry ? { engine: opened.engine, reader: opened.reader } : opened;
     const result = await buildPortableProject({
       projectId: project.id,
       projectName: project.name,
       design,
-      dataset,
+      dataset: source,
+      ...(table ? { wholeTable: table, onStage: (label: string) => setPhase({ kind: "working", label }) } : {}),
       previous,
       createRun: withRun,
       readImage: async (ref) => {
@@ -164,10 +223,14 @@ export function ExportPortableDialog({ intent = "export", open, onOpenChange, de
       onProgress: (done, total) => setPhase({ kind: "working", label: `Reading images ${done.toLocaleString()} of ${total.toLocaleString()}` }),
     });
     if (!result.ok) throw new Error(result.diagnostics.map((d) => d.message).join(" "));
+    for (const reference of result.references) if (reference.release) held.current.push(reference.release);
     return result;
   };
 
-  const fail = (error: unknown) => setPhase({ kind: "error", message: error instanceof PortableWriteError || error instanceof Error ? error.message : String(error) });
+  const fail = (error: unknown) => {
+    void releaseHeld();
+    setPhase({ kind: "error", message: error instanceof PortableWriteError || error instanceof Error ? error.message : String(error) });
+  };
 
   // Called from the button's click: the browser only asks for folder permission inside one.
   const toFolder = async () => {
@@ -195,6 +258,7 @@ export function ExportPortableDialog({ intent = "export", open, onOpenChange, de
   const writeIt = async (root: FileSystemDirectoryHandle, built: BuiltProject, previous: Awaited<ReturnType<typeof readProjectIndex>>, chosen: Record<string, FileDecision>) => {
     try {
       const report = await writePortableProject(root, built, previous, chosen, (done, total, path) => setPhase({ kind: "working", label: `Writing ${done + 1} of ${total}: ${path}` }));
+      await releaseHeld();
       setPhase({ kind: "done", built, report, zip: null });
       if (desktop) void openDesktop(built);
     } catch (error) {
@@ -213,22 +277,34 @@ export function ExportPortableDialog({ intent = "export", open, onOpenChange, de
     try {
       setPhase({ kind: "working", label: "Building the project" });
       const built = await build(null);
-      const chunks: BlobPart[] = [];
-      const zip = await writeProjectZip(built, async (chunk) => void chunks.push(chunk.slice()), (done, total) => setPhase({ kind: "working", label: `Packing ${done} of ${total}` }));
-      const url = URL.createObjectURL(new Blob(chunks, { type: "application/zip" }));
+      const out = createBlobSink();
+      const zip = await writeProjectZip(built, out.sink, (done, total) => setPhase({ kind: "working", label: `Packing ${done} of ${total}` }));
+      const url = URL.createObjectURL(out.finish("application/zip"));
       const link = document.createElement("a");
       link.href = url;
       link.download = `${built.designSlug}.dlway-project.zip`;
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 10000);
       noteActivity(getActiveProject()?.id, "export", `Exported ${design?.name ?? "a design"} as a portable project zip`);
+      await releaseHeld();
       setPhase({ kind: "done", built, report: null, zip });
     } catch (error) {
       fail(error);
     }
   };
 
-  const saveZip = (files: ExportFile[], name: string) => downloadBlob(new Blob([zipSync(Object.fromEntries(files.map((f) => [f.path, f.bytes]))) as BlobPart], { type: "application/zip" }), name);
+  const saveZip = async (files: ExportFile[], name: string) => {
+    if (!files.some((file) => file.blob)) return downloadBlob(new Blob([zipSync(Object.fromEntries(files.map((f) => [f.path, f.bytes]))) as BlobPart], { type: "application/zip" }), name);
+    // A file on the browser's disk is streamed into the archive a piece at a time, so the page never holds it.
+    const out = createBlobSink();
+    const zip = new ZipWriter(out.sink);
+    for (const file of files) {
+      if (file.blob) await zip.addStream(file.path, file.blob.stream());
+      else await zip.addBytes(file.path, file.bytes);
+    }
+    await zip.finish();
+    downloadBlob(out.finish("application/zip"), name);
+  };
 
   /** The trained model of the chosen run. */
   const artifactOf = async (run: RunSummary) => {
@@ -263,15 +339,27 @@ export function ExportPortableDialog({ intent = "export", open, onOpenChange, de
   const filesOf = async (kind: Exclude<Format, "project">): Promise<{ files: ExportFile[]; folder: string; zip: string | null; open: string; note: string }> => {
     const title = design?.name ?? "DLWAY design";
     const slug = (title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "model").slice(0, 60);
+    // A table the page does not hold: the engine writes its data file, over every row of its columns.
+    const tableFile = async (format: "parquet" | "csv", maxCells: number, what: string) => {
+      if (!whole) throw new Error("Choose a model and a dataset first.");
+      const file = await writeTableFile(await whole.open(), { name: whole.name, columns: whole.headers, format, maxCells, maxBytes: ZIP_DATA_LIMIT_BYTES, what, onStage: (label) => setPhase({ kind: "working", label }) });
+      if (file.release) held.current.push(file.release);
+      return file;
+    };
     if (kind === "keras") {
-      if (!design || !dataset) throw new Error("Choose a model and a dataset first.");
-      const made = buildKerasExport({ nodes: design.graph.nodes, connections: design.graph.connections, dataset, training: design.training, name: design.name, ...(weights ? { weights: await artifactOf(weights) } : {}) });
+      const source = dataset ?? standIn;
+      if (!design || !source) throw new Error("Choose a model and a dataset first.");
+      const data = dataset || !includeData ? null : await tableFile("parquet", SCRIPT_EXPORT_MAX_CELLS, "script's data file");
+      const made = buildKerasExport({ nodes: design.graph.nodes, connections: design.graph.connections, dataset: source, training: design.training, name: design.name, ...(weights ? { weights: await artifactOf(weights) } : {}), ...(!dataset ? { data: { file: "data.parquet", bytes: data?.bytes ?? new Uint8Array(), ...(data?.blob ? { blob: data.blob } : {}) } } : {}) });
       const files = includeData ? made.files : made.files.filter((f) => !/\.(csv|parquet)$/.test(f.path));
-      return { files, folder: slug, zip: `${made.filename.replace(/\.py$/, "")}.zip`, open: made.filename, note: `${includeData ? "With its data and requirements" : "Without the data: put it beside the script as data.csv"}${weights ? ", and the trained weights" : ""}.` };
+      const dataFile = dataset ? "data.csv" : "data.parquet";
+      return { files, folder: slug, zip: `${made.filename.replace(/\.py$/, "")}.zip`, open: made.filename, note: `${includeData ? "With its data and requirements" : `Without the data: put it beside the script as ${dataFile}`}${weights ? ", and the trained weights" : ""}.` };
     }
     if (kind === "node") {
-      if (!design || !dataset) throw new Error("Choose a model and a dataset first.");
-      const made = buildNodeExport({ nodes: design.graph.nodes, connections: design.graph.connections, dataset, training: design.training, name: design.name });
+      const source = dataset ?? standIn;
+      if (!design || !source) throw new Error("Choose a model and a dataset first.");
+      const data = dataset || !includeData ? null : await tableFile("csv", NODE_EXPORT_MAX_CELLS, "Node script's CSV");
+      const made = buildNodeExport({ nodes: design.graph.nodes, connections: design.graph.connections, dataset: source, training: design.training, name: design.name, ...(!dataset ? { data: { bytes: data?.bytes ?? new Uint8Array() } } : {}) });
       if (!made.ok) throw new Error(made.reason);
       const files = includeData ? made.files : made.files.filter((f) => !f.path.endsWith(".csv"));
       return { files, folder: slug, zip: `${slug}-node.zip`, open: made.filename, note: "npm install, then node train.mjs." };
@@ -285,7 +373,7 @@ export function ExportPortableDialog({ intent = "export", open, onOpenChange, de
       if (!weights) throw new Error("Train this model first: there is no trained run of it.");
       return { files: tfjsModelFiles(await artifactOf(weights)), folder: slug, zip: `${slug}-tfjs-model.zip`, open: "model.json", note: "Load it with tf.loadLayersModel(\"model.json\")." };
     }
-    const built = await build(null, kind === "notebook" ? true : createRun);
+    const built = await build(null, kind === "notebook" ? true : createRun, true);
     if (kind === "notebook") {
       let trained: Uint8Array | undefined;
       if (weights) {
@@ -317,9 +405,11 @@ export function ExportPortableDialog({ intent = "export", open, onOpenChange, de
   const download = async (kind: Exclude<Format, "project">) => {
     try {
       setPhase({ kind: "working", label: "Building the export" });
+      await releaseHeld();
       const made = await filesOf(kind);
       if (made.zip === null) downloadBlob(new Blob([made.files[0].bytes as BlobPart], { type: made.files[0].path.endsWith(".ipynb") ? "application/x-ipynb+json" : "application/octet-stream" }), made.files[0].path);
-      else saveZip(made.files, made.zip);
+      else await saveZip(made.files, made.zip);
+      await releaseHeld();
       note(kind, "downloaded");
       toast.success(`Saved ${made.zip ?? made.files[0].path}`, { description: made.note });
       setPhase({ kind: "idle" });
@@ -416,6 +506,18 @@ export function ExportPortableDialog({ intent = "export", open, onOpenChange, de
                   <code className="font-mono text-[11.5px]">dlway/</code> folder: the model as <code className="font-mono text-[11.5px]">ir.json</code> and PyTorch code, the data as Parquet, the runner, and a run waiting to be started.
                 </p>
               )}
+              {whole && format === "project" && (
+                <p className="text-muted-foreground">
+                  This table is too big for the page, so the data engine writes the data file over every row and the page never holds them. A text column among the inputs, or a date, stops the export with its name; the browser can train on the sample only.
+                </p>
+              )}
+              {whole && (format === "script" || format === "notebook" || format === "keras" || format === "node") && (
+                <p className="text-muted-foreground">
+                  This table is too big for the page, so the data engine writes the data file over every row ({format === "node" ? "a CSV" : "Parquet"}) and its bytes come to the page once, up to{" "}
+                  {(format === "node" ? NODE_EXPORT_MAX_CELLS : SCRIPT_EXPORT_MAX_CELLS).toLocaleString("en-US")} values (rows times columns).
+                  {format === "script" || format === "notebook" ? " A text column among the inputs, or a date, stops the export with its name." : ""}
+                </p>
+              )}
               {check.notes.length > 0 && (
                 <details className="rounded-lg border border-border/70 px-3 py-2">
                   <summary className="cursor-pointer text-muted-foreground">{plural(check.notes.length, "note")} on how the browser differs from the canvas</summary>
@@ -481,7 +583,12 @@ export function ExportPortableDialog({ intent = "export", open, onOpenChange, de
               {format && format !== "project" && (
                 <>
                   {format !== "onnx" && format !== "model" && (
-                    <HubButton variant="outline" disabled={working} onClick={() => void addToProject(format)} title="Into the project's files, ready to run in the Code editor or on an attached kernel">
+                    <HubButton
+                      variant="outline"
+                      disabled={working || bigData}
+                      onClick={() => void addToProject(format)}
+                      title={bigData ? "The project's files are text the editor holds whole: this table's data is too big for that. Download the export, or leave the data out." : "Into the project's files, ready to run in the Code editor or on an attached kernel"}
+                    >
                       <FolderOpen aria-hidden className="mr-1.5 h-3.5 w-3.5" /> Add to the project
                     </HubButton>
                   )}

@@ -18,6 +18,7 @@ import { isRowOpen, rowKey } from "./matrixRows";
 import { applyRowFilters, applyTopNFilters, conditionsForWidget, resolveTopNParameters } from "./filterEngine";
 import { groupedWidget, orderGrouped, parseGroupedFieldId, withGroupedColumns } from "./fieldGrouping";
 import { withCalculatedItems } from "./calculatedItems";
+import { engineCategoryNames, engineChartRows, type DashboardEngineView, type EngineTable } from "./engine/engineChart";
 
 // Chart types whose natural unit is a raw row (a point, a value, a distribution)
 // rather than a value summed per dimension member. These can render with just
@@ -251,6 +252,8 @@ export interface WidgetChartContext {
   conditionsFor: (widget: DashboardWidget) => FilterCondition[];
   /** The moment a relative date (the last 3 months, year to date) is counted from; now when not given. */
   now?: Date;
+  /** The data engine's copies of the tables too big to hold in the page (dashboard/engine/engineTable.ts): their widgets are worked out there. */
+  engine?: DashboardEngineView;
 }
 
 export interface WidgetChartResult {
@@ -267,6 +270,20 @@ export interface WidgetChartResult {
   quotedText?: { title?: string; xAxisTitle?: string; yAxisTitle?: string };
   /** A matrix's Total row, worked out over all of the rows of each column (null: nothing sensible to show). `additive` is whether the values can also be added across a row. */
   totals?: { values: Record<string, number | null>; additive: boolean };
+  /** The data engine is still working part of it out: what is here is not the whole answer yet, and must not be kept as one. */
+  pending?: boolean;
+}
+
+/** The engine's copy of a widget's table, for a table whose rows are not in the page; null when the engine does not hold it (the rows are in the page, or it is an older
+ *  kind of source). */
+function engineTableOf(datasetId: string | null | undefined, ctx: Pick<WidgetChartContext, "engine" | "sources">): EngineTable | { pending: true } | { refused: string } | null {
+  const access = datasetId ? ctx.sources.find((s) => s.id === datasetId)?.access : undefined;
+  if (!ctx.engine || !datasetId || (access !== "cursor" && access !== "inline")) return null;
+  const table = ctx.engine.tableFor(datasetId);
+  if (table === null) return null;
+  // A dataset whose rows are in the page (an inline one the desktop's engine was given too) is drawn from them when the engine cannot read it.
+  if (access === "inline" && table !== undefined && "refused" in table) return null;
+  return table === undefined ? { pending: true } : table;
 }
 
 const AGGREGATE_FILTER_OPS = new Set<FilterCondition["op"]>(["gt", "gte", "lt", "lte"]);
@@ -286,7 +303,8 @@ export function computeWidgetChartData(rawWidget: DashboardWidget, context: Widg
     return { chartData: [], measureKeys: [], hasConfig: false, notice: "Grouping a field needs every row in the browser. This dataset is too large to hold here, so its fields cannot be grouped yet." };
   }
   const withColumns = { ...table, headers: [...table.headers, ...grouped.derived.map((d) => d.id)], records: withGroupedColumns(table.records, grouped.derived) } as SharedDataset;
-  const result = computeUngrouped(grouped.widget, { ...context, datasetCache: { ...context.datasetCache, [rawWidget.datasetId!]: withColumns } });
+  // The columns the grouping adds exist only in these rows, so the page works the chart out (the data engine's table has no such columns).
+  const result = computeUngrouped(grouped.widget, { ...context, engine: undefined, datasetCache: { ...context.datasetCache, [rawWidget.datasetId!]: withColumns } });
   // the first field of the Columns well decides the order of the categories; a hierarchy keeps the order its levels came in
   const first = grouped.widget.shelves.columns.find((f) => f.type === "dimension");
   const grouping = first ? grouped.derived.find((d) => d.id === first.id)?.grouping : undefined;
@@ -324,12 +342,15 @@ export function withExpandedRows(result: WidgetChartResult, widget: DashboardWid
       out.push({ ...row, __depth: depth, __key: key, ...(hasBelow ? { __expandable: 1, __open: open ? 1 : 0 } : {}) });
       if (open) {
         const below = computeWithTopNFirst({ ...widget, drillPath: [...start, ...ancestors, String(row.name)], expandedRows: undefined }, ctx);
+        if (below.pending) pending = true;
         out.push(...level([...ancestors, String(row.name)], below.chartData, depth + 1));
       }
     }
     return out;
   };
-  return { ...result, chartData: level([], result.chartData, 0) };
+  let pending = result.pending;
+  const chartData = level([], result.chartData, 0);
+  return { ...result, chartData, ...(pending ? { pending } : {}) };
 }
 
 /** The titles of a visual that quote a number from its data ({=SUM([sales])}), worked out over the rows the visual shows. Only for rows held in the browser. */
@@ -357,14 +378,25 @@ export function withQuotedTitles(result: WidgetChartResult, widget: DashboardWid
 export function withEmptyCategories(result: WidgetChartResult, widget: DashboardWidget, ctx: WidgetChartContext): WidgetChartResult {
   const field = widget.shelves.columns.filter((f) => f.type === "dimension")[Math.min((widget.drillPath ?? []).length, Math.max(widget.shelves.columns.filter((f) => f.type === "dimension").length - 1, 0))];
   const table = widget.datasetId ? ctx.datasetCache[widget.datasetId] : undefined;
-  if (!field || !table || result.chartData.length === 0 || widget.shelves.color.length > 0) return result;
-  const constants = parameterConstants(ctx.parameters);
-  const records = augmentRecordsWithCalculatedFields(table.records, ctx.calculatedFields.filter((cf) => cf.datasetId === widget.datasetId), constants);
-  const names: string[] = [];
-  const seen = new Set<string>();
-  for (const row of records) {
-    const name = String(row[field.id] ?? "");
-    if (!seen.has(name)) { seen.add(name); names.push(name); }
+  const inEngine = engineTableOf(widget.datasetId, ctx);
+  if (!field || (!table && !inEngine) || result.chartData.length === 0 || widget.shelves.color.length > 0) return result;
+  let names: string[] = [];
+  if (inEngine) {
+    // a table whose rows are not in the page: the engine lists the names of the whole table (a calculated field, or more names than a chart shows, gets none added)
+    if ("pending" in inEngine) return { ...result, pending: true };
+    if ("refused" in inEngine || ctx.calculatedFields.some((cf) => cf.datasetId === widget.datasetId && cf.id === field.id)) return result;
+    const listed = engineCategoryNames(inEngine, field.id, ctx.engine!.rows);
+    if (listed === undefined) return { ...result, pending: true };
+    if (listed === null) return result;
+    names = listed;
+  } else if (table) {
+    const constants = parameterConstants(ctx.parameters);
+    const records = augmentRecordsWithCalculatedFields(table.records, ctx.calculatedFields.filter((cf) => cf.datasetId === widget.datasetId), constants);
+    const seen = new Set<string>();
+    for (const row of records) {
+      const name = String(row[field.id] ?? "");
+      if (!seen.has(name)) { seen.add(name); names.push(name); }
+    }
   }
   const have = new Set(result.chartData.map((r) => String(r.name)));
   const missing = names.filter((n) => !have.has(n));
@@ -391,6 +423,7 @@ function computeWithTopNFirst(rawWidget: DashboardWidget, context: WidgetChartCo
   const others = ranksFirst.find((c) => c.topNOther)?.topNOther;
   if (others) keep.delete(others);
   const result = computeWithMeasureFilters(rawWidget, { ...context, conditionsFor: () => all.filter((c) => !ranksFirst.includes(c)) });
+  if (ranked.pending) return { ...result, chartData: [], pending: true };
   const kept = result.chartData.filter((r) => keep.has(String(r.name)));
   if (others) {
     const rest = result.chartData.filter((r) => !keep.has(String(r.name)));
@@ -477,8 +510,54 @@ function computeChartRows(rawWidget: DashboardWidget, ctx: WidgetChartContext): 
   // Whether a value can be added to the others and across a category's rows to make a total: a sum or a count of a column. An average, a median or a rate cannot.
   const isAdditive = (key: string): boolean => !measures.byId.has(columnOf(key)) && (aggFor(key) === "sum" || aggFor(key) === "count");
 
+  // A table too big to hold in the page is worked out by the data engine (dashboard/engine/engineChart.ts), the same way: the rows that pass the filters, grouped and
+  // added up there, only what the chart draws brought back.
+  const inEngine = engineTableOf(widget.datasetId, ctx);
+  // null: an inline dataset (its rows are in the page) the engine does not work this chart out for yet, so the page's own arithmetic draws it.
+  const viaEngine = (part: "countPlot" | "chart"): WidgetChartResult | null => {
+    if (!inEngine) throw new Error("no engine table");
+    if ("pending" in inEngine) return { chartData: [], measureKeys: measureFields, hasConfig: false, pending: true };
+    const tooLarge = "This dataset is too large to hold in the browser, and the data engine";
+    if ("refused" in inEngine) return { chartData: [], measureKeys: measureFields, hasConfig: false, notice: `${tooLarge} cannot work this chart out: ${inEngine.refused}.` };
+    const drill = drillPath.slice(0, activeLevel).map((value, i): FilterCondition => ({ id: `__drilldown_${i}__`, field: hierarchyDims[i].id, fieldType: "dimension", op: "in", values: [value], scope: "visual" }));
+    const outcome = engineChartRows(
+      {
+        widget,
+        table: inEngine,
+        conditions: [...effectiveConditionsFor(widget), ...drill],
+        widgetConditions: effectiveConditionsFor(widget),
+        groupByField,
+        measureFields,
+        valueFields: measureFieldObjs.map((f) => ({ id: f.id, name: f.name })),
+        columnOf,
+        aggFor,
+        rawKeys,
+        isAdditive,
+        calculated: calculatedFields.filter((cf) => cf.datasetId === widget.datasetId),
+        constants,
+        isFormulaMeasure: (id) => measures.byId.has(id),
+        noDimension: NO_DIMENSION_CHART_TYPES.has(widget.chartType),
+        rowLevel: ROW_LEVEL_CHART_TYPES.has(widget.chartType),
+        sizeChart: SIZE_CHART_TYPES.has(widget.chartType),
+        listing: ROW_LISTING_CHART_TYPES.has(widget.chartType),
+        colorLimit: COLOR_PIVOT_LIMITS[widget.chartType] ?? 10,
+        sampleSize: ROW_LEVEL_SAMPLE_SIZE,
+        now: ctx.now ?? new Date(),
+        rows: ctx.engine!.rows,
+      },
+      part,
+    );
+    if (outcome.ok) return outcome.result;
+    if (source?.access === "inline") return null;
+    return { chartData: [], measureKeys: measureFields, hasConfig: false, notice: `${tooLarge} does not work this chart out yet: ${outcome.reason}.` };
+  };
+
   // A count plot needs no measure: it counts the rows in each category of the Columns dimension.
   if (widget.chartType === "count-plot") {
+    if (inEngine) {
+      const drawn = viaEngine("countPlot");
+      if (drawn) return drawn;
+    }
     const dataset = widget.datasetId ? datasetCache[widget.datasetId] : null;
     if (!groupByField || !dataset) return { chartData: [], measureKeys: [], hasConfig: false };
     const rows = filterRows(
@@ -515,6 +594,10 @@ function computeChartRows(rawWidget: DashboardWidget, ctx: WidgetChartContext): 
   // BI's and Tableau's correlation matrix. A formula measure is a summary, not a column, so it cannot be correlated.
   if (widget.chartType === "heatmap" && !groupByField && widget.shelves.color.length === 0 && measureFieldObjs.length >= 2) {
     const dataset = widget.datasetId ? datasetCache[widget.datasetId] : null;
+    if (inEngine) {
+      const drawn = viaEngine("chart");
+      if (drawn) return drawn;
+    }
     if (source?.access === "cursor" || (source?.access === "inline" && source.queryBacked)) {
       return { chartData: [], measureKeys: measureFields, hasConfig: false, notice: "A correlation matrix needs every row in the browser. This dataset is too large to hold here, so it is not available on it yet." };
     }
@@ -541,6 +624,11 @@ function computeChartRows(rawWidget: DashboardWidget, ctx: WidgetChartContext): 
       ...Object.fromEntries(usable.map((other, j) => [other, result.r[i][j] ?? Number.NaN])),
     }));
     return { chartData, measureKeys: usable, hasConfig: true, matrix: { kind: "correlation", note } };
+  }
+
+  if (inEngine) {
+    const drawn = viaEngine("chart");
+    if (drawn) return drawn;
   }
 
   if (widget.marks.scientific) {

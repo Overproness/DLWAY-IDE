@@ -4,7 +4,7 @@
 // follows the code:
 //
 //   SQL     the Transform folder compiles it to DuckDB SQL (compileSql.ts `isTransformFoldable`, or the typed
-//           compiler compileTypedSql.ts `isTypedFoldable`)
+//           compiler compileTypedSql.ts `isTypedFoldable`, or a join / union of two tables, compileMultiInputSql.ts `isMultiInputFoldable`)
 //   pandas  Transform's pandas generator emits it (codegen/pandas.ts `isTransformPandasFoldable`), or PrepFlow's
 //           Python runtime handles it (pythonCodeGenerator.ts `_apply_step`)
 //   tier    the plan's tier for the native port: 1 SQL when it folds; 2 Python when only pandas has it; 3 Rust when
@@ -37,6 +37,7 @@ try {
     const registry = await load('lib/ml/preprocessing/registry.ts');
     const { isTransformFoldable } = await load('lib/dataHub/transform/compileSql.ts');
     const { isTypedFoldable } = await load('lib/dataHub/transform/compileTypedSql.ts');
+    const { isMultiInputFoldable } = await load('lib/dataHub/transform/compileMultiInputSql.ts');
     const { isTransformPandasFoldable } = await load('lib/dataHub/transform/codegen/pandas.ts');
     const python = readFileSync(join(VENDOR, 'lib', 'ml', 'preprocessing', 'pythonCodeGenerator.ts'), 'utf8');
     const prepFlowPython = new Set([...python.matchAll(/step_id == "([a-z0-9-]+)"/g)].map((m) => m[1]));
@@ -46,7 +47,7 @@ try {
         .getAllTransforms()
         .filter((t) => !registry.customTransformIds().includes(t.id))
         .map((t) => {
-            const sql = isTransformFoldable(t.id) || isTypedFoldable(t.id);
+            const sql = isTransformFoldable(t.id) || isTypedFoldable(t.id) || isMultiInputFoldable(t.id);
             const pandas = isTransformPandasFoldable(t.id) || prepFlowPython.has(t.id);
             return { id: t.id, name: t.name ?? t.label ?? t.id, category: t.category ?? '', sql, pandas, tier: sql ? 1 : pandas ? 2 : 3 };
         })

@@ -78,9 +78,12 @@ export function buildNotebook(built: BuiltProject, options: NotebookOptions): No
 
   const limit = options.dataLimitBytes ?? DEFAULT_DATA_LIMIT;
   const dataFiles = built.files.filter((file) => file.path.startsWith("dlway/datasets/"));
+  // A data file on the browser's disk (a table too big for the page) is never carried: the notebook is one JSON file the page would have to hold, base64 and all.
+  const onDisk = built.references.filter((reference) => reference.blob && reference.path.startsWith("dlway/datasets/"));
   const dataBytes = dataFiles.reduce((sum, file) => sum + file.bytes.byteLength, 0);
-  const carryData = dataBytes <= limit;
-  const leftOut = carryData ? [] : dataFiles.map((file) => file.path);
+  const carryData = onDisk.length === 0 && dataBytes <= limit;
+  const dataPaths = [...dataFiles.map((file) => file.path), ...onDisk.map((reference) => reference.path)];
+  const leftOut = carryData ? [] : [...dataPaths];
 
   // Everything that is not the model's own cell: the rest of the project, as one cell.
   const modelPath = model.path;
@@ -137,7 +140,7 @@ os.makedirs(${JSON.stringify(modelPath.replace(/\/[^/]*$/, ""))}, exist_ok=True)
   if (!carryData) {
     cells.push(
       md("## The data\n\nThe data was too large to carry here. Put the project's `dlway/datasets` folder beside this notebook (upload it, or mount Drive and copy it), then run the next cell to check."),
-      code(["import pathlib", `missing = [p for p in ${JSON.stringify(dataFiles.map((f) => f.path))} if not pathlib.Path(p).exists()]`, 'print("missing:", missing) if missing else print("the data is there")'].join("\n")),
+      code(["import pathlib", `missing = [p for p in ${JSON.stringify(dataPaths)} if not pathlib.Path(p).exists()]`, 'print("missing:", missing) if missing else print("the data is there")'].join("\n")),
     );
   }
   cells.push(

@@ -82,6 +82,10 @@ export interface BoundDataset {
   /** The Schema Editor's saved ML column roles — see DataSource.mlSchema's own doc comment.
    *  Excludes id/timestamp/group/ignore/unresolved columns from featureHeaders below. */
   mlSchema?: DatasetMLSchema;
+  /** The classes of a target the data engine already counted, for a table whose rows are not in the page (see SharedDataset.labelValues). */
+  labelValues?: Record<string, string[]>;
+  /** How many rows such a table has (see SharedDataset.totalRows). */
+  totalRows?: number;
 }
 
 // One entry per "output" node with a real target column configured (Inspector.tsx renders
@@ -572,6 +576,7 @@ export function collectOutputHeads(nodes: BuilderNodeData[]): OutputHeadConfig[]
 }
 
 export function computeLabelValues(dataset: BoundDataset, column: string): string[] {
+  if (dataset.labelValues?.[column]) return dataset.labelValues[column];
   if (!dataset.records?.length) return [];
   return Array.from(new Set(dataset.records.map((r) => String(r[column])))).sort();
 }
@@ -789,7 +794,7 @@ export function generateTFJSCode(
   lines.push("");
 
   if (dataset) {
-    const rowCount = dataset.records ? dataset.records.length : 0;
+    const rowCount = dataset.totalRows ?? (dataset.records ? dataset.records.length : 0);
     lines.push(`// Active dataset: ${dataset.name} (${rowCount} rows × ${dataset.headers.length} cols)`);
     lines.push(`// Columns: ${dataset.headers.slice(0, 8).join(", ")}${dataset.headers.length > 8 ? ` … +${dataset.headers.length - 8} more` : ""}`);
     lines.push("");

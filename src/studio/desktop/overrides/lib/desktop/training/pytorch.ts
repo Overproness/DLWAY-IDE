@@ -7,6 +7,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { toast } from 'sonner';
 import { resolveMediaRef } from '@/lib/dataHub/mediaStore';
 import { buildPortableProject, type ExportDesign } from '@/lib/portable/export';
+import { engineLabelValues, wholeTableStandIn, type WholeTable } from '@/lib/portable/data/exportFromEngine';
+import type { DatasetMLSchema } from '@/lib/dataHub/schema/mlSchema';
 import { fromBuilderGraph } from '@/lib/portable/ir/fromBuilderGraph';
 import { readProjectIndex, writePortableProject } from '@/lib/portable/write';
 import { accessProjectFolder } from '@/lib/pipelines/portability/projectFolder';
@@ -17,7 +19,7 @@ import { currentFolder } from '../../../../host/project';
 import { hostIde } from '../../../../bridge';
 import { checkPyTorch, effectiveEngine, takeDebugNextRun, takeMeasureNextRun } from './engine';
 import { adviceFromProbe, adviceFromRun, applyBatchSize, type Advice, type ProbeResult } from './memory';
-import { pictureStore, writeProjectNatively } from './portableFiles';
+import { keepEngineFile, pictureStore, releaseStaged, writeProjectNatively } from './portableFiles';
 
 interface StartedRun {
     run: { runId: string; designSlug: string; runPath: string; trainScript: string; reused: boolean };
@@ -35,6 +37,8 @@ interface PortableEvent {
 export interface TrainRequest {
     design: ExportDesign;
     dataset: SharedDataset | null;
+    /** A table the data engine holds, too big for the page (a dataset read in pages): the project is written from it by the engine, over every row (lib/portable/data/exportFromEngine.ts). */
+    wholeTable?: { name: string; totalRows: number; headers: string[]; mlSchema?: DatasetMLSchema; open: () => Promise<WholeTable> } | null;
     openDock?: (tab: 'run' | 'problems') => void;
 }
 
@@ -57,12 +61,26 @@ export async function trainHere(request: TrainRequest): Promise<boolean> {
     const root = currentFolder();
     const project = getActiveProject();
     if (!root || !project) return false;
-    const { design, dataset } = request;
+    const { design } = request;
+    let dataset = request.dataset;
+    let table: WholeTable | null = null;
     if (!dataset || dataset.records.length === 0) {
-        // A dataset read in pages (from a database) is not written for the runner yet (docs/native-port/03 step 7).
-        toast.message('Training in this window with TF.js: this dataset is read in pages, which the PyTorch run cannot take yet.');
-        return false;
+        if (!request.wholeTable) {
+            // A dataset read in pages from a database (not by the data engine) has no table to write the project from.
+            toast.message('Training in this window with TF.js: this dataset is read in pages from a database, which the PyTorch run cannot take.');
+            return false;
+        }
+        // A table the data engine holds: the design is checked against its columns and the classes the engine counts, and the project's data is written by the engine.
+        try {
+            table = await request.wholeTable.open();
+            const labelValues = await engineLabelValues(table, design.graph.nodes as never, request.wholeTable.name);
+            dataset = wholeTableStandIn({ name: request.wholeTable.name, headers: request.wholeTable.headers, mlSchema: request.wholeTable.mlSchema, labelValues });
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : String(error));
+            return true;
+        }
     }
+    const rowCount = table && request.wholeTable ? request.wholeTable.totalRows : dataset.records.length;
     const reason = notPortableReason(design, dataset);
     if (reason) {
         toast.message('Training in this window with TF.js: this design cannot run on PyTorch yet.', { description: reason, duration: 12000 });
@@ -85,6 +103,8 @@ export async function trainHere(request: TrainRequest): Promise<boolean> {
         lines.push(line);
         publishRunConsole({ lines: [...lines] });
     };
+    // The store's copies of a whole table's data file (only a way into the folder) are let go when the folder has it, or the export failed.
+    const staged: string[] = [];
     try {
         say('Writing the design, its data and the runner into the project folder…');
         const access = await accessProjectFolder(project.id, { prompt: false });
@@ -99,6 +119,7 @@ export async function trainHere(request: TrainRequest): Promise<boolean> {
             projectName: project.name,
             design,
             dataset,
+            ...(table ? { wholeTable: { ...table, keep: keepEngineFile(project.id, table.engine, pictures.sources, staged) }, onStage: (label: string) => say(`${label}…`) } : {}),
             previous,
             createRun: true,
             knownImages: pictures.knownImages,
@@ -115,6 +136,7 @@ export async function trainHere(request: TrainRequest): Promise<boolean> {
         // every file with no decision, so it is not asked twice (each plan reads every file back).
         const report = built.references.length > 0 ? await writeProjectNatively(root, access.root, built, previous, pictures.sources) : await writePortableProject(access.root, built, previous, {});
         if (report.kept.length > 0) say(`Kept your edits to ${report.kept.join(', ')}.`);
+        await releaseStaged(project.id, staged);
         say(`Wrote ${report.written.length.toLocaleString()} files (${report.unchanged.length.toLocaleString()} unchanged) in ${seconds(writing)} s.`);
         if (!built.run) throw new Error('The run could not be prepared.');
 
@@ -139,7 +161,7 @@ export async function trainHere(request: TrainRequest): Promise<boolean> {
                 return true;
             }
             active = { root, runId: prepared.run.runId };
-            runBatch.set(`${root}::${prepared.run.runId}`, { batchSize: Number(design.training?.batchSize) || 0, rows: dataset.records.length });
+            runBatch.set(`${root}::${prepared.run.runId}`, { batchSize: Number(design.training?.batchSize) || 0, rows: rowCount });
             reportRunInfo({ backend: 'PyTorch (IDE debugger)', engine: 'pytorch', runId: prepared.run.runId });
             say(`$ python ${prepared.run.trainScript} ${prepared.args.join(' ')}  (in the IDE's debugger: breakpoints in train.py stop it)`);
             noteActivity(project.id, 'train', `Started a PyTorch run of ${design.name} in the IDE's debugger`);
@@ -148,13 +170,14 @@ export async function trainHere(request: TrainRequest): Promise<boolean> {
         }
         const started = await invoke<StartedRun>('portable_run_start', { path: root, designId, runId: built.run.id, device: 'auto', resume: false, python: null });
         active = { root, runId: started.run.runId };
-        runBatch.set(`${root}::${started.run.runId}`, { batchSize: Number(design.training?.batchSize) || 0, rows: dataset.records.length });
+        runBatch.set(`${root}::${started.run.runId}`, { batchSize: Number(design.training?.batchSize) || 0, rows: rowCount });
         reportRunInfo({ backend: `PyTorch (${started.device})`, engine: 'pytorch', runId: started.run.runId });
         say(`$ ${started.command}`);
         noteActivity(project.id, 'train', `Started a PyTorch run of ${design.name} on ${started.device}`);
         void follow(root, started.run.runId, project.id, say);
         return true;
     } catch (error) {
+        await releaseStaged(project.id, staged);
         say(`Error: ${error instanceof Error ? error.message : String(error)}`);
         publishRunConsole({ running: false });
         toast.error(error instanceof Error ? error.message : String(error));

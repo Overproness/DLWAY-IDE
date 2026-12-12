@@ -11,6 +11,8 @@ import { ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dot, HubButton } from "../datahub/ui/hub";
 import { inferTaskType, needsTarget, suggestInput, suggestTargets, DEFAULT_LOSS_BY_TASK_TYPE } from "./datasetHints";
+import type { WholeTable } from "@/lib/portable/data/exportFromEngine";
+import type { DatasetMLSchema } from "@/lib/dataHub/schema/mlSchema";
 import type { BuilderNodeData, SharedDataset } from "./types";
 import { Floating, MicroLabel } from "./ui";
 
@@ -19,8 +21,22 @@ export interface CursorSource {
   name: string;
   totalRows: number;
   sampleRows: number;
+  /** The sample is drawn at random from the whole table (the data engine reads it), not the first rows of a file. */
+  random?: boolean;
   materializing: boolean;
   onMaterialize: () => void;
+  /** Set when the data engine holds the whole table: Train reads every row a page at a time (lib/ml/wholeTableRun.ts) and the portable export writes it all
+   *  (lib/portable/data/exportFromEngine.ts), not only the sample. `open` gives the engine and the query that reads it. */
+  wholeTable?: {
+    headers: string[];
+    mlSchema?: DatasetMLSchema;
+    /** The dataset and version this table is, which a run is filed under. */
+    datasetId: string;
+    versionId?: string;
+    versionNumber?: number;
+    currentVersionNumber?: number;
+    open: () => Promise<WholeTable>;
+  };
 }
 
 interface SuggestionsProps {
@@ -62,11 +78,13 @@ export function Suggestions({ dataset, cursor, nodes, disabled, onAddInput, onAd
     rows.push({
       id: "sample",
       tone: "warn",
-      title: "Materialize a sample",
-      detail: `${cursor.name} has ${cursor.totalRows.toLocaleString()} rows and is read in pages, so it cannot be trained on as it is.`,
+      title: cursor.wholeTable ? "Train on every row, or on a sample" : "Materialize a sample",
+      detail: cursor.wholeTable
+        ? `${cursor.name} has ${cursor.totalRows.toLocaleString()} rows, more than the page holds. Train reads every row from the data engine a page at a time. A sample drawn at random from all of it is quicker to try things on.`
+        : `${cursor.name} has ${cursor.totalRows.toLocaleString()} rows and is read in pages, so it cannot be trained on as it is.${cursor.random ? " A sample drawn at random from all of it is trained on instead." : ""}`,
       action: (
         <HubButton size="sm" variant="solid" busy={cursor.materializing} disabled={cursor.materializing} onClick={cursor.onMaterialize}>
-          {cursor.materializing ? "Materializing…" : `Materialize ${take.toLocaleString()} rows`}
+          {cursor.materializing ? "Materializing…" : cursor.random ? `Materialize ${take.toLocaleString()} random rows` : `Materialize ${take.toLocaleString()} rows`}
         </HubButton>
       ),
     });

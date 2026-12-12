@@ -737,6 +737,7 @@ export function useBuilderGraph({ dataset, runtimeTarget, onGenerateCode, runLoc
     hub,
     head,
     prepareHeadRun,
+    codegenOptions,
     memory,
     memoryBudget,
     overBudget,

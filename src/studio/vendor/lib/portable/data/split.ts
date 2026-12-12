@@ -14,8 +14,14 @@ export const HOLD_OUT_FRACTION = 0.2;
 
 type Row = Record<string, unknown>;
 
-/** The positions (in `rows`) of the rows held out for validation. `column` is the label column, or null to draw from one pool. */
-export function holdOutPositions(rows: readonly Row[], column: string | null, fraction: number, seedValue?: number): Set<number> {
+/**
+ * The rows held out for validation, as a mask over `keys` (the label of each row, or the same value for every row to draw from one pool): 1 for a held-out row. The one
+ * implementation behind every split in this file, so a split made from records and one made from a table the data engine holds are the same split.
+ *
+ * Rows are grouped by key in the order each key first appears, each group is shuffled with the seeded generator (one stream across the groups), and the first
+ * `round(group size x fraction)` of each group (at least one, never all of it) are held. A group of one row holds nothing out.
+ */
+export function holdOutMask(keys: ArrayLike<string | number>, fraction: number, seedValue?: number): Uint8Array {
   let seed = seedValue === undefined ? 42 : seedValue | 0;
   const random = () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -23,23 +29,35 @@ export function holdOutPositions(rows: readonly Row[], column: string | null, fr
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const groups = new Map<string, number[]>();
-  rows.forEach((row, index) => {
-    const key = column ? String(row[column]) : "";
-    let group = groups.get(key);
-    if (!group) groups.set(key, (group = []));
-    group.push(index);
-  });
-  const held = new Set<number>();
-  for (const indices of groups.values()) {
+  // Counted first so each group is one typed array of exactly its size (four bytes a row, not an array of boxed numbers).
+  const sizes = new Map<string | number, number>();
+  for (let index = 0; index < keys.length; index++) sizes.set(keys[index], (sizes.get(keys[index]) ?? 0) + 1);
+  const groups = new Map<string | number, { rows: Int32Array; filled: number }>();
+  for (const [key, size] of sizes) groups.set(key, { rows: new Int32Array(size), filled: 0 });
+  for (let index = 0; index < keys.length; index++) {
+    const group = groups.get(keys[index])!;
+    group.rows[group.filled++] = index;
+  }
+  const held = new Uint8Array(keys.length);
+  for (const { rows: indices } of groups.values()) {
     if (indices.length < 2) continue;
     for (let i = indices.length - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
-      [indices[i], indices[j]] = [indices[j], indices[i]];
+      const swap = indices[i];
+      indices[i] = indices[j];
+      indices[j] = swap;
     }
     const count = Math.min(indices.length - 1, Math.max(1, Math.round(indices.length * fraction)));
-    for (const index of indices.slice(0, count)) held.add(index);
+    for (let k = 0; k < count; k++) held[indices[k]] = 1;
   }
+  return held;
+}
+
+/** The positions (in `rows`) of the rows held out for validation. `column` is the label column, or null to draw from one pool. */
+export function holdOutPositions(rows: readonly Row[], column: string | null, fraction: number, seedValue?: number): Set<number> {
+  const mask = holdOutMask(rows.map((row) => (column ? String(row[column]) : "")), fraction, seedValue);
+  const held = new Set<number>();
+  for (let index = 0; index < mask.length; index++) if (mask[index]) held.add(index);
   return held;
 }
 
@@ -55,24 +73,59 @@ export interface SplitInput {
   seed?: number;
 }
 
+/** The parts of a split as the small numbers a table of millions of rows can afford to carry. */
+export const SPLIT_CODES = { train: 0, validation: 1, test: 2, excluded: 3 } as const;
+export const SPLIT_LABELS: readonly SplitLabel[] = ["train", "validation", "test", "excluded"];
+
+export interface SplitColumnsInput {
+  /** How many rows there are. */
+  count: number;
+  /** What each row's `split` column says (`train`, `val`, `test`; anything else, null included, is kept out), or null when the table has no such column. */
+  splitValues: ArrayLike<string | null | undefined> | null;
+  /** The label of each row (any value that tells two labels apart), or null to draw from one pool. */
+  keys: ArrayLike<string | number> | null;
+  image: boolean;
+  fraction?: number;
+  seed?: number;
+}
+
+/** The split of every row, in row order, from the columns that decide it. */
+export function assignSplitCodes({ count, splitValues, keys, image, fraction = HOLD_OUT_FRACTION, seed }: SplitColumnsInput): Uint8Array {
+  const codes = new Uint8Array(count).fill(SPLIT_CODES.excluded);
+  let trainRows = 0;
+  let validating = false;
+  for (let index = 0; index < count; index++) {
+    const value = splitValues ? splitValues[index] : "train";
+    if (value === "train") {
+      codes[index] = SPLIT_CODES.train;
+      trainRows++;
+    } else if (value === "val") {
+      codes[index] = SPLIT_CODES.validation;
+      validating = true;
+    } else if (value === "test") codes[index] = SPLIT_CODES.test;
+  }
+  if (!image && !validating && trainRows > 0) {
+    const trainKeys: (string | number)[] = new Array(trainRows);
+    let at = 0;
+    for (let index = 0; index < count; index++) if (codes[index] === SPLIT_CODES.train) trainKeys[at++] = keys ? keys[index] : "";
+    const held = holdOutMask(trainKeys, fraction, seed);
+    at = 0;
+    for (let index = 0; index < count; index++) {
+      if (codes[index] === SPLIT_CODES.train && held[at++]) codes[index] = SPLIT_CODES.validation;
+    }
+  }
+  return codes;
+}
+
 /** The split of every row, in row order. */
 export function assignSplit({ records, headers, holdOutColumn, image, fraction = HOLD_OUT_FRACTION, seed }: SplitInput): SplitLabel[] {
-  const labels: SplitLabel[] = new Array(records.length).fill("excluded");
-  const hasSplit = headers.includes("split");
-  const train: number[] = [];
-  records.forEach((record, index) => {
-    const value = hasSplit ? String(record.split) : "train";
-    if (value === "train") train.push(index);
-    else if (value === "val") labels[index] = "validation";
-    else if (value === "test") labels[index] = "test";
+  const codes = assignSplitCodes({
+    count: records.length,
+    splitValues: headers.includes("split") ? records.map((record) => String(record.split)) : null,
+    keys: holdOutColumn ? records.map((record) => String(record[holdOutColumn])) : null,
+    image,
+    fraction,
+    seed,
   });
-  for (const index of train) labels[index] = "train";
-  const validating = labels.includes("validation");
-  if (!image && !validating) {
-    const held = holdOutPositions(train.map((index) => records[index]), holdOutColumn, fraction, seed);
-    train.forEach((index, position) => {
-      if (held.has(position)) labels[index] = "validation";
-    });
-  }
-  return labels;
+  return Array.from(codes, (code) => SPLIT_LABELS[code]);
 }

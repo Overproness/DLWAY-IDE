@@ -511,6 +511,15 @@ pub async fn engine_drop(host: State<'_, StudioHost>, name: String) -> Result<()
     on_a_worker(move || engine.drop_file(&name)).await
 }
 
+/// Copies a file the data engine wrote (a `COPY ... TO` result) into the store, hashing it on the way: the bytes of a large result are not sent to the page and back
+/// (docs/native-port/19, "The saved file"). `name` is the engine's own name for the file, which only the engine's files have; `to` is checked as every other path is.
+#[tauri::command]
+pub async fn engine_store_file(host: State<'_, StudioHost>, name: String, to: String) -> Result<(String, u64), String> {
+    let source = host.engine.file_path(&name)?;
+    let target = host.fsx.resolve(&to)?;
+    tauri::async_runtime::spawn_blocking(move || crate::domain::studio::fsx::copy_hashed_paths(&source, &target)).await.map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub async fn engine_read(host: State<'_, StudioHost>, name: String) -> Result<Response, String> {
     let engine = host.engine.clone();

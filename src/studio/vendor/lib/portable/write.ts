@@ -7,9 +7,10 @@
 // as "name (2)"). A file that exists but was never recorded is treated the same way. `dlway.json` is written last, so a write that fails half-way leaves the
 // old index, which is still true of what it lists.
 
-import { describeFolderError, readBytesFrom, writeFileInto, type WrittenFile } from "@/lib/pipelines/portability/projectFolder";
+import { describeFolderError, readBytesFrom, readFileFrom, writeFileInto, type WrittenFile } from "@/lib/pipelines/portability/projectFolder";
 import type { BuiltProject } from "./export";
 import { sha256 } from "./hash";
+import { sha256Blob } from "./sha256Stream";
 import { migrateProject } from "./migrate";
 import { projectCompatibility, projectSchema, type Project } from "./schema";
 
@@ -18,7 +19,10 @@ export type FileDecision = "replace" | "keep" | "keep-both";
 
 export interface PlannedFile {
   path: string;
+  /** Empty when `blob` holds the file. */
   bytes: Uint8Array;
+  /** A file the engine wrote to the browser's disk (a table's data file too big for the page): written to the folder from there, a piece at a time, never read into the page. */
+  blob?: Blob;
   status: FileStatus;
 }
 
@@ -88,6 +92,25 @@ export async function planWrite(root: FileSystemDirectoryHandle, built: BuiltPro
     }
     files.push({ path: file.path, bytes: file.bytes, status });
   }
+  // A data file the engine wrote to the browser's disk is compared with what is in the folder by size and then by a streamed hash, and written from there.
+  for (const reference of built.references) {
+    if (!reference.blob) continue;
+    const [segments, name] = split(reference.path);
+    const existing = await readFileFrom(root, segments, name).catch((error) => {
+      throw new PortableWriteError("WRITE_FAILED", `${reference.path}: ${describeFolderError(error)}`);
+    });
+    let status: FileStatus;
+    if (!existing) status = "new";
+    else {
+      const hash = existing.size === reference.size ? await sha256Blob(existing) : null;
+      if (hash === reference.sha256) status = "same";
+      else {
+        const recorded = previous?.files[reference.path];
+        status = recorded === undefined ? "foreign" : recorded === `sha256:${hash ?? (await sha256Blob(existing))}` ? "ours" : "edited";
+      }
+    }
+    files.push({ path: reference.path, bytes: new Uint8Array(0), blob: reference.blob, status });
+  }
   return { files, conflicts: files.filter((f) => f.status === "edited" || f.status === "foreign") };
 }
 
@@ -139,7 +162,7 @@ export async function writePortableProject(
     }
     const [segments, name] = split(file.path);
     try {
-      const result = await writeFileInto(root, segments, name, file.bytes, decision === "keep-both" ? "rename" : "replace");
+      const result = await writeFileInto(root, segments, name, file.blob ?? file.bytes, decision === "keep-both" ? "rename" : "replace");
       report.written.push(result);
       report.bytes += result.bytes;
       if (decision === "keep-both") {

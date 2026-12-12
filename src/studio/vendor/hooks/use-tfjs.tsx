@@ -2,6 +2,7 @@ import { useRef, useState, useCallback, useEffect } from "react";
 import { runtimeWorkerUrl } from "@/lib/ai/runtime-assets";
 import { describeHolder, tryAcquireTfjs, type TfjsLease } from "@/lib/runtime/tfjsLease";
 import { GPU_LOST_MESSAGE } from "@/lib/training/gpuLoss";
+import { answerPull, type PullHandler } from "@/lib/runtime/answerPull";
 
 export type TFJSStatus = "loading" | "ready" | "running" | "error";
 
@@ -39,6 +40,8 @@ interface RunOptions {
   onMetrics?: (metrics: unknown) => void;
   /** What the run ran on (backend, TensorFlow.js version, flags) and the seed it was seeded with: said by the worker at the start of a run. */
   onRunInfo?: (info: Record<string, unknown>) => void;
+  /** Answers what the script asks with `dlway.pull(request)`: a page of a table the run does not hold (lib/ml/wholeTableRun.ts). */
+  onPull?: PullHandler;
 }
 
 // FileSystemDirectoryHandle isn't fully covered by this project's TS DOM lib
@@ -104,6 +107,8 @@ export function useTFJS() {
         cb?.onMetrics?.(e.data.metrics);
       } else if (type === "run-info") {
         cb?.onRunInfo?.((e.data.info ?? {}) as Record<string, unknown>);
+      } else if (type === "pull") {
+        answerPull(workerRef.current, cb?.onPull, e.data.requestId, e.data.request);
       } else if (type === "device-lost") {
         // Every run in this worker is over: say why, let go of the leases and start a new worker with a fresh backend.
         const reason = String(e.data.message ?? "").slice(0, 200);

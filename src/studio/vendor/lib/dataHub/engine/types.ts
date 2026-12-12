@@ -35,6 +35,16 @@ export interface EngineQueryResult {
   rows: unknown[][];
 }
 
+/** A file on the browser's disk that the engine writes and the page reads back without the engine's heap holding it. */
+export interface DiskFile {
+  /** What to put after `TO` in SQL. */
+  sqlName: string;
+  /** The file as the engine left it, read from disk by whoever takes the Blob (a slice at a time). Ask after the engine has finished writing. */
+  blob(): Promise<Blob>;
+  /** Deletes the file; a Blob taken from it stops being readable. Safe to call twice. */
+  release(): Promise<void>;
+}
+
 export interface EngineHandle {
   query(sql: string): Promise<EngineQueryResult>;
   /** Same query, but the result stays column-oriented and lazy (see ArrowPage) instead of being
@@ -51,5 +61,9 @@ export interface EngineHandle {
    *  small (see PARQUET_CONVERT_MAX_SOURCE_BYTES in convert.ts). */
   readFile(name: string): Promise<Uint8Array>;
   dropFile(name: string): Promise<void>;
+  /** A file the engine can write to the browser's disk instead of to its own memory (`COPY ... TO <sqlName>`), for an output too big for the engine's heap (a file of a few hundred
+   *  megabytes through `readFile` runs it out of memory: 100,000,000 rows of two columns failed in the browser, and went through to disk with 1.1 GB of the browser's memory). Null where
+   *  the browser has no origin-private file system with synchronous access, and absent on the desktop's native engine, which has no such limit. Ask `engine.diskFile?.(...)`. */
+  diskFile?(extension: string): Promise<DiskFile | null>;
   close(): Promise<void>;
 }

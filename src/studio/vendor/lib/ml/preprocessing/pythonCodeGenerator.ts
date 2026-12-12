@@ -12,6 +12,7 @@ import { FORMULA_PYTHON_ROWS } from "../../formula/pythonRows";
 import { FORMULA_PYTHON_TEXT } from "../../formula/pythonText";
 import { SIGNAL_PYTHON_RUNTIME } from "./transforms/signal/pythonSteps";
 import { CUSTOM_STEP_PYTHON_RUNTIME } from "./customSteps/pythonRuntime";
+import { TEXT_STEP_PYTHON_RUNTIME } from "./transforms/text/pythonText";
 import { getTransform } from "./registry";
 import { COMMON_HELPERS, TOOL_HELPERS } from "../../dataHub/transform/codegen/pandasTools";
 
@@ -70,11 +71,10 @@ export const PYTHON_RUNTIME =
   String.raw`
 import base64
 import hashlib
-import ipaddress
 import json
 import math
 import re
-from urllib.parse import urlparse
+from urllib.parse import parse_qsl
 
 import numpy as np
 import pandas as pd
@@ -156,13 +156,23 @@ def _js_text(value):
     return ("true" if value else "false") if isinstance(value, (bool, np.bool_)) else str(value)
 
 def _soundex(value):
-    value = re.sub(r"[^A-Za-z]", "", str(value)).upper()
-    if not value:
-        return ""
-    table = str.maketrans("BFPVCGJKQSXZDTLMNR", "111122222222334556")
-    tail = value[1:].translate(table)
-    tail = re.sub(r"(.)\1+", r"\1", tail).replace(value[0].translate(table), "")
-    return (value[0] + tail + "000")[:4]
+    # The step's own Soundex (phoneticFingerprint.ts): the letters upper-cased, the first kept, a digit for each later letter unless it is the digit before it (H and W do not break a run), four characters.
+    text = str(value)
+    upper = re.sub(r"[^A-Z]", "", text.upper()) if text else ""
+    if not upper:
+        return "0000"
+    digits = {"B": "1", "F": "1", "P": "1", "V": "1", "C": "2", "G": "2", "J": "2", "K": "2", "Q": "2", "S": "2", "X": "2", "Z": "2", "D": "3", "T": "3", "L": "4", "M": "5", "N": "5", "R": "6"}
+    code = upper[0]
+    previous = digits.get(code, "0")
+    for letter in upper[1:]:
+        if len(code) >= 4:
+            break
+        digit = digits.get(letter, "0")
+        if digit != "0" and digit != previous:
+            code += digit
+        if letter not in "HW":
+            previous = digit
+    return (code + "000")[:4]
 
 def _text_key(v):
     # What sorting text looks at first: each code point lower-cased on its own, İ as i, then the accents taken off (the browser's and SQL's order).
@@ -372,6 +382,385 @@ def _dh_aggregate(fn, arg=None):
     return custom.get(fn, fn)
 
 
+def _is_missing(value):
+    # What the browser calls null: an empty cell (an empty text "" is a value there, and is kept).
+    return value is None or value is pd.NA or value is pd.NaT or (isinstance(value, (float, np.floating)) and math.isnan(value))
+
+def _js_string(value):
+    # String(value): true and false in lower case, a whole number without ".0".
+    if isinstance(value, (bool, np.bool_)):
+        return "true" if value else "false"
+    if isinstance(value, (float, np.floating)) and math.isfinite(value) and float(value).is_integer() and abs(value) < 1e21:
+        return str(int(value))
+    return str(value)
+
+def _js_number(value):
+    # Number(value): an empty cell is 0, true is 1, text is read as a number (NaN when it is not one).
+    if _is_missing(value):
+        return 0.0
+    if isinstance(value, (bool, np.bool_)):
+        return 1.0 if value else 0.0
+    if isinstance(value, (int, float, np.integer, np.floating)):
+        return float(value)
+    try:
+        return 0.0 if str(value).strip() == "" else float(str(value))
+    except ValueError:
+        return float("nan")
+
+def _js_trunc(value, otherwise=0):
+    # Math.trunc(Number(value) || otherwise)
+    number = _js_number(value) if value is not None else 0.0
+    return int(number) if math.isfinite(number) and number != 0 else int(otherwise)
+
+def _js_round(value):
+    return int(math.floor(value + 0.5))
+
+_JS_SPACE = " \t\n\r\f\v"
+_BROWSER_RUNTIME = " Run this step in the Browser runtime instead."
+
+def _ascii_only(text, what):
+    if not text.isascii():
+        raise NotImplementedError(what + " with characters outside ASCII is not written in the Python runtime." + _BROWSER_RUNTIME)
+
+def _number_of_text(text):
+    # Number(text) for plain text (castType.ts reads a cell that way): a decimal number, Infinity, or 0x, 0o and 0b digits; NaN for anything else. An empty text is 0, as in JavaScript.
+    _ascii_only(text, "A cast of text")
+    bare = text.strip(_JS_SPACE)
+    if bare == "":
+        return 0.0
+    if re.fullmatch(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?", bare):
+        return float(bare)
+    if re.fullmatch(r"[+-]?Infinity", bare):
+        return float("-inf") if bare[0] == "-" else float("inf")
+    for prefix, base, digits in (("0x", 16, "0-9a-fA-F"), ("0o", 8, "0-7"), ("0b", 2, "01")):
+        if bare[:2].lower() == prefix and re.fullmatch("[" + digits + "]+", bare[2:]):
+            return float(int(bare[2:], base))
+    return float("nan")
+
+def _boolean_like(value):
+    # parseBooleanLike (booleanWords.ts): true, yes, y, t, 1, on and false, no, n, f, 0, off in any case with spaces round them, a 1 or 0 written as a decimal, a number 1 or 0; None for anything else.
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    if isinstance(value, (int, float, np.integer, np.floating)):
+        return True if value == 1 else False if value == 0 else None
+    if not isinstance(value, str):
+        raise NotImplementedError("A cast of a cell that is not text, a number or true/false to true/false is not written in the Python runtime." + _BROWSER_RUNTIME)
+    _ascii_only(value, "A cast of text")
+    word = value.strip(_JS_SPACE).lower()
+    if word == "":
+        return None
+    if word in ("true", "yes", "y", "t", "1", "on"):
+        return True
+    if word in ("false", "no", "n", "f", "0", "off"):
+        return False
+    if not re.fullmatch(r"[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?", word):
+        return None
+    number = float(word)
+    return True if number == 1 else False if number == 0 else None
+
+def _ip_to_int(text):
+    # ipToInt (ipConvert.ts) for an address written plainly: four groups of digits (spaces may surround the address or a group). The whole number, or None where the step finds none.
+    # What JavaScript's Number() would read another way in a group (an empty group, a sign, a fraction, an exponent, 0x digits) is not written here.
+    _ascii_only(text, "An address")
+    parts = text.strip(_JS_SPACE).split(".")
+    if len(parts) != 4:
+        return None
+    numbers = []
+    for part in parts:
+        bare = part.strip(_JS_SPACE)
+        if re.fullmatch(r"[0-9]+", bare):
+            numbers.append(int(bare))
+        elif bare == "" or re.fullmatch(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?|0[xXoObB][0-9a-fA-F]+|[+-]?Infinity", bare):
+            raise NotImplementedError("An address with an empty group, a sign, a fraction, an exponent or hexadecimal digits is not written in the Python runtime." + _BROWSER_RUNTIME)
+        else:
+            return None
+    if any(n > 255 for n in numbers):
+        return None
+    return (numbers[0] << 24) | (numbers[1] << 16) | (numbers[2] << 8) | numbers[3]
+
+def _int_to_ip(value):
+    # intToIp(n >>> 0) (ipConvert.ts): a number, or text read as parseInt reads it (its leading whole number), as four groups; None where the step finds no number.
+    if isinstance(value, (int, float, np.integer, np.floating)) and not isinstance(value, (bool, np.bool_)):
+        number = float(value)
+        if math.isnan(number):
+            return None
+        whole = 0 if math.isinf(number) else int(number) % 4294967296
+    else:
+        text = _js_string(value)
+        _ascii_only(text, "A number")
+        found = re.match(r"[ \t\n\r\f\v]*([+-]?[0-9]+)", text)
+        if not found:
+            return None
+        if len(found.group(1).lstrip("+-")) > 15:
+            raise NotImplementedError("A whole number of more than 15 digits is not written in the Python runtime." + _BROWSER_RUNTIME)
+        whole = int(found.group(1)) % 4294967296
+    return str((whole >> 24) & 255) + "." + str((whole >> 16) & 255) + "." + str((whole >> 8) & 255) + "." + str(whole & 255)
+
+def _numbers_only(series):
+    # The cells that are numbers (not text, not true/false) as floats, every other cell NaN: typeof v === "number" in the browser.
+    if pd.api.types.is_bool_dtype(series):
+        return pd.Series(np.nan, index=series.index, dtype="float64")
+    if pd.api.types.is_numeric_dtype(series):
+        return series.astype("float64")
+    return series.map(lambda v: float(v) if isinstance(v, (int, float, np.integer, np.floating)) and not isinstance(v, (bool, np.bool_)) else float("nan")).astype("float64")
+
+def _numeric_columns(frame, params, key="columns"):
+    # The columns a step works on: the ones named, or every number column, in the table's order.
+    chosen = params.get(key) or []
+    if isinstance(chosen, str):
+        chosen = [chosen]
+    if chosen:
+        return [name for name in frame.columns if name in chosen]
+    return [name for name in frame.columns if pd.api.types.is_numeric_dtype(frame[name]) and not pd.api.types.is_bool_dtype(frame[name])]
+
+def _text_columns(frame, params, leave=None, key="columns"):
+    # The columns a step works on: the ones named, or every text and true/false column (but not the one named leave), in the table's order.
+    chosen = params.get(key) or []
+    if isinstance(chosen, str):
+        chosen = [chosen]
+    if chosen:
+        return [name for name in frame.columns if name in chosen]
+    return [name for name in frame.columns if name != leave and (frame[name].dtype == object or pd.api.types.is_string_dtype(frame[name]) or pd.api.types.is_bool_dtype(frame[name]))]
+
+def _lcg(seed):
+    # The browser's random stream for the splits and the random samplers (imbalance/smote.ts makeLcg): the same numbers for the same seed.
+    state = [int(seed) & 0xFFFFFFFF]
+    def draw():
+        state[0] = (1664525 * state[0] + 1013904223) & 0xFFFFFFFF
+        return state[0] / 4294967296.0
+    return draw
+
+def _mulberry(seed):
+    # The browser's seeded random (stats/optimize.ts seededRandom, mulberry32): the folds of the target encoder.
+    state = [int(seed) & 0xFFFFFFFF]
+    def draw():
+        state[0] = (state[0] + 0x6D2B79F5) & 0xFFFFFFFF
+        t = state[0]
+        t = ((t ^ (t >> 15)) * (t | 1)) & 0xFFFFFFFF
+        t ^= (t + (((t ^ (t >> 7)) * (t | 61)) & 0xFFFFFFFF)) & 0xFFFFFFFF
+        return ((t ^ (t >> 14)) & 0xFFFFFFFF) / 4294967296.0
+    return draw
+
+def _shuffle_in_place(items, draw):
+    # The Fisher-Yates shuffle the steps in the browser write, drawing from the stream above.
+    for i in range(len(items) - 1, 0, -1):
+        j = int(math.floor(draw() * (i + 1)))
+        items[i], items[j] = items[j], items[i]
+    return items
+
+def _js_percentile(ordered, p):
+    # Linear between the two nearest ranks, as the outlier steps in the browser write it.
+    position = p * (len(ordered) - 1)
+    low, high = int(math.floor(position)), int(math.ceil(position))
+    return ordered[low] if low == high else ordered[low] + (ordered[high] - ordered[low]) * (position - low)
+
+def _welford(numbers):
+    # Mean and sample standard deviation in one pass, in the order the browser adds them (the spread is 0 for fewer than two numbers).
+    mean = m2 = 0.0
+    n = 0
+    for v in numbers:
+        n += 1
+        d = v - mean
+        mean += d / n
+        m2 += d * (v - mean)
+    return mean, (math.sqrt(m2 / (n - 1)) if n > 1 else 0.0)
+
+def _outlier_bounds(fit, columns, method, threshold, lower_pct, upper_pct, small_sample_robust):
+    # Each column's lowest and highest acceptable number, learned from the rows given. Z-score on fewer than ten numbers (Outlier Detection only) uses the median
+    # and the median absolute deviation instead, as the step in the browser does, unless the deviation is 0.
+    bounds = {}
+    for name in columns:
+        numbers = [v for v in _numbers_only(fit[name]).tolist() if v == v]
+        if not numbers:
+            continue
+        if method == "zscore":
+            robust = None
+            if small_sample_robust and len(numbers) < 10:
+                ordered = sorted(numbers)
+                median = _js_percentile(ordered, 0.5)
+                mad = _js_percentile(sorted(abs(v - median) for v in numbers), 0.5)
+                if mad != 0:
+                    robust = (median - threshold * 1.4826 * mad, median + threshold * 1.4826 * mad)
+            if robust is not None:
+                bounds[name] = robust
+            else:
+                mean, std = _welford(numbers)
+                spread = 1.0 if std == 0 else std
+                bounds[name] = (mean - threshold * spread, mean + threshold * spread)
+        elif method == "iqr":
+            ordered = sorted(numbers)
+            q1, q3 = _js_percentile(ordered, 0.25), _js_percentile(ordered, 0.75)
+            bounds[name] = (q1 - threshold * (q3 - q1), q3 + threshold * (q3 - q1))
+        else:
+            ordered = sorted(numbers)
+            bounds[name] = (_js_percentile(ordered, lower_pct / 100.0), _js_percentile(ordered, upper_pct / 100.0))
+    return bounds
+
+def _apply_outliers(df, bounds, action):
+    # action "flag": a true/false column <name>_is_outlier beside each column; "remove": the rows with an outlier in any column are dropped; "cap": the numbers are held at the bounds.
+    parts, log = [], []
+    drop = np.zeros(len(df), dtype=bool)
+    for name in df.columns:
+        if name not in bounds:
+            parts.append(df[[name]])
+            continue
+        low, high = bounds[name]
+        numbers = _numbers_only(df[name])
+        outside = ((numbers < low) | (numbers > high)).fillna(False).to_numpy(dtype=bool)
+        if action == "cap":
+            capped = df[name].where(~outside, numbers.clip(low, high))
+            parts.append(pd.DataFrame({name: capped}))
+            log.append('"' + str(name) + '": capped ' + str(int(outside.sum())) + " value(s)")
+            continue
+        parts.append(df[[name]])
+        log.append('"' + str(name) + '": ' + str(int(outside.sum())) + " outlier(s)")
+        if action == "flag":
+            parts.append(pd.DataFrame({str(name) + "_is_outlier": outside}, index=df.index))
+        else:
+            drop |= outside
+    result = pd.concat(parts, axis=1) if parts else df
+    if action == "remove" and drop.any():
+        result = result[~drop].reset_index(drop=True)
+        log.append("Removed " + str(int(drop.sum())) + " outlier row(s)")
+    return result, log
+
+def _djb2_index(text, width):
+    # The browser's hashing trick: h = h * 33 xor the next UTF-16 code unit, from 5381, kept to 32 bits, then h mod width.
+    h = 5381
+    data = text.encode("utf-16-le", "surrogatepass")
+    for i in range(0, len(data), 2):
+        h = (((h << 5) + h) ^ (data[i] | (data[i + 1] << 8))) & 0xFFFFFFFF
+    return h % width
+
+def _category_key(value):
+    # What the encoders file a category under: an empty cell is "__null__", anything else is String(value).
+    return "__null__" if _is_missing(value) else _js_string(value)
+
+def _target_encode(df, params, target_columns):
+    # As the step in the browser: from the train rows, each category's smoothed mean of the target ((n * mean + k * overall mean) / (n + k)); an empty target cell counts as 0
+    # in a category and not at all in the overall mean; a category not seen gets the overall mean. With folds of 2 or more every train row is encoded from the other folds.
+    target = _target(params, target_columns)
+    if not target or target not in df.columns:
+        raise ValueError("target-encode needs a target column selected in PrepFlow")
+    fit = _train(df)
+    k = float(10 if params.get("smoothingK") is None else params.get("smoothingK"))
+    chosen = _text_columns(df, params, leave=target)
+    present = [v for v in _numbers_only(fit[target]).tolist() if v == v]
+    overall = sum(present) / len(present) if present else 0.0
+    tries = [_js_number(v) for v in fit[target].tolist()]
+    folds = _js_trunc(params.get("folds"))
+    fold_of = None
+    if folds >= 2:
+        draw = _mulberry(_js_trunc(params.get("seed"), 1))
+        order = _shuffle_in_place(list(range(len(fit))), draw)
+        fold_of = [0] * len(fit)
+        for rank, row in enumerate(order):
+            fold_of[row] = rank % folds
+    totals = [[0.0, 0] for _ in range(folds)] if fold_of is not None else None
+    all_sum = all_count = 0
+    if fold_of is not None:
+        for row, t in enumerate(tries):
+            if t == t:
+                all_sum += t
+                all_count += 1
+                totals[fold_of[row]][0] += t
+                totals[fold_of[row]][1] += 1
+    encodings, tallies, by_fold = {}, {}, {}
+    for name in chosen:
+        groups = {}
+        folded = [dict() for _ in range(folds)] if fold_of is not None else None
+        for row, (cell, t) in enumerate(zip(fit[name].tolist(), tries)):
+            if t != t:
+                continue
+            tally = groups.setdefault(_category_key(cell), [0.0, 0])
+            tally[0] += t
+            tally[1] += 1
+            if folded is not None:
+                mine = folded[fold_of[row]].setdefault(_category_key(cell), [0.0, 0])
+                mine[0] += t
+                mine[1] += 1
+        encodings[name] = {cat: (count * (total / count) + k * overall) / (count + k) for cat, (total, count) in groups.items()}
+        tallies[name], by_fold[name] = groups, folded
+    learned = None
+    if fold_of is not None:
+        mask = _train_mask(df)
+        learned = {int(row): fold_of[position] for position, row in enumerate(np.flatnonzero(mask.to_numpy()) if mask is not None else range(len(df)))}
+    def out_of_fold(name, category, fold):
+        all_tally = tallies[name].get(category, [0.0, 0])
+        mine = by_fold[name][fold].get(category, [0.0, 0])
+        count = all_tally[1] - mine[1]
+        rest = all_count - totals[fold][1]
+        mean = (all_sum - totals[fold][0]) / rest if rest > 0 else overall
+        return (all_tally[0] - mine[0] + k * mean) / (count + k) if count > 0 else mean
+    for name in chosen:
+        cells = df[name].tolist()
+        df[name] = pd.Series([out_of_fold(name, _category_key(cell), learned[row]) if learned is not None and row in learned else encodings[name].get(_category_key(cell), overall) for row, cell in enumerate(cells)], index=df.index, dtype="float64")
+    return df, ["Target encoded " + str(len(chosen)) + " columns (global mean: " + format(overall, ".4f") + ")"]
+
+def _woe_encode(df, params, target_columns):
+    # As the step in the browser: from the train rows, the log of how a category's share of the events (target 1) compares with its share of the non-events (target 0, and an
+    # empty cell), each share smoothed by epsilon; a category not seen gets the overall weight of evidence.
+    target = _target(params, target_columns)
+    if not target or target not in df.columns:
+        raise ValueError("woe-encode needs a target column selected in PrepFlow")
+    fit = _train(df)
+    eps = float(0.5 if params.get("epsilon") is None else params.get("epsilon"))
+    chosen = _text_columns(df, params, leave=target)
+    tries = [_js_number(v) for v in fit[target].tolist()]
+    events, non_events = sum(1 for t in tries if t == 1), sum(1 for t in tries if t == 0)
+    with np.errstate(all="ignore"):
+        e, n = np.float64(events), np.float64(non_events)
+        overall = float(np.log((e / (e + n) + eps) / (n / (e + n) + eps)))
+        for name in chosen:
+            groups = {}
+            for cell, t in zip(fit[name].tolist(), tries):
+                tally = groups.setdefault(_category_key(cell), [0, 0])
+                if t == 1:
+                    tally[0] += 1
+                elif t == 0:
+                    tally[1] += 1
+            weights = {cat: float(np.log(((np.float64(ev) / e + eps) / (1 + eps)) / ((np.float64(ne) / n + eps) / (1 + eps)))) for cat, (ev, ne) in groups.items()}
+            df[name] = pd.Series([weights.get(_category_key(cell), overall) for cell in df[name].tolist()], index=df.index, dtype="float64")
+    return df, ["WoE encoded " + str(len(chosen)) + " columns"]
+
+def _random_resample(frame, target, params, shrink):
+    # Random under-sampling (shrink) and over-sampling as the steps in the browser do them, drawing from the browser's own stream so the same seed keeps the same rows: shrink
+    # drops majority rows until the majority is the smallest class divided by the ratio; the other duplicates minority rows until the minority is the largest class times the ratio.
+    ratio = float(1.0 if params.get("targetRatio") is None else params.get("targetRatio"))
+    counts = {}
+    values = frame[target].tolist()
+    for value in values:
+        if not _is_missing(value):
+            counts[value] = counts.get(value, 0) + 1
+    if not counts:
+        return frame, ["No class values in " + str(target)]
+    draw = _lcg(42 if params.get("randomSeed") is None else params.get("randomSeed"))
+    if shrink:
+        majority, majority_count = None, 0
+        for value, count in counts.items():
+            if count > majority_count:
+                majority, majority_count = value, count
+        size = _js_round(min(counts.values()) / ratio)
+        if not size:
+            return frame, ["random-undersample: no-op at inference"]
+        major = [i for i, value in enumerate(values) if value == majority]
+        others = [i for i, value in enumerate(values) if not value == majority]
+        kept = sorted(_shuffle_in_place(major, draw)[:size] + others)
+        return frame.iloc[kept].reset_index(drop=True), ["Removed " + str(len(frame) - len(kept)) + " majority-class (" + _js_string(majority) + ") rows"]
+    minority, minority_count = None, float("inf")
+    for value, count in counts.items():
+        if count < minority_count:
+            minority, minority_count = value, count
+    size = _js_round(max(counts.values()) * ratio)
+    if not size:
+        return frame, ["random-oversample: no-op at inference"]
+    minor = [i for i, value in enumerate(values) if value == minority]
+    needed = size - len(minor)
+    if needed <= 0:
+        return frame, ["random-oversample: minority already at target ratio"]
+    extra = [minor[int(math.floor(draw() * len(minor)))] for _ in range(needed)]
+    return pd.concat([frame, frame.iloc[extra]], ignore_index=True), ["Duplicated " + str(needed) + " minority-class (" + _js_string(minority) + ") rows"]
+
 def _apply_step(step_id, frames, params, target_columns):
     if not frames:
         raise ValueError("Step has no resolved input")
@@ -389,24 +778,72 @@ def _apply_step(step_id, frames, params, target_columns):
         ordered = [name for name in params.get("orderedColumns", []) if name in df.columns]
         return df[ordered + [name for name in df.columns if name not in ordered]], ["Reordered columns"]
     if step_id == "cast-type":
+        # Data type casting as the step does it (castType.ts) for numbers, whole numbers, true/false and text: text is trimmed and its commas taken out, an empty text is empty, a number that cannot be read
+        # fails (empty, or the run stops with error), a whole number is the number cut at the point. Dates keep their old reading (not held to the step); the other types, keep_original and rules are not written here.
         specs = params.get("columns", {})
         if isinstance(specs, str):
-            specs = json.loads(specs or "{}")
+            try:
+                specs = json.loads(specs)
+            except ValueError:
+                specs = {}
+        if not isinstance(specs, dict):
+            specs = {}
+        specs = {name: spec for name, spec in specs.items() if isinstance(spec, dict) and isinstance(spec.get("targetType"), str)}
+        if params.get("rules"):
+            raise NotImplementedError("Casting by a rule is not available in the Python runtime." + _BROWSER_RUNTIME)
+        notes = []
         for name, spec in specs.items():
             if name not in df.columns:
+                notes.append('Column "' + str(name) + '" not found')
                 continue
-            target = spec.get("targetType", "string") if isinstance(spec, dict) else str(spec)
-            if target in ("float64", "float", "number"):
-                df[name] = pd.to_numeric(df[name], errors="coerce")
-            elif target in ("int64", "integer", "int"):
-                df[name] = pd.to_numeric(df[name], errors="coerce").astype("Int64")
-            elif target in ("boolean", "bool"):
-                df[name] = df[name].astype("boolean")
-            elif target in ("datetime", "date"):
+            target = spec["targetType"]
+            on_failure = spec.get("onFailure", "null")
+            if target in ("datetime", "date"):
                 df[name] = pd.to_datetime(df[name], errors="coerce")
-            else:
-                df[name] = df[name].astype("string")
-        return df, ["Casted " + str(len(specs)) + " column(s)"]
+                continue
+            if target not in ("float64", "int64", "boolean", "string"):
+                raise NotImplementedError("Casting to " + target + " is not available in the Python runtime." + _BROWSER_RUNTIME)
+            failed = 0
+            made = []
+            for cell in df[name]:
+                if _is_missing(cell):
+                    made.append(None)
+                    continue
+                if target == "string":
+                    if isinstance(cell, (float, np.floating)) and math.isfinite(cell) and not float(cell).is_integer() and abs(cell) < 1e-4:
+                        raise NotImplementedError("A very small decimal as text is not written in the Python runtime." + _BROWSER_RUNTIME)
+                    made.append(_js_string(cell))
+                    continue
+                if target == "boolean":
+                    answer = _boolean_like(cell)
+                else:
+                    if isinstance(cell, str):
+                        _ascii_only(cell, "A cast of text")
+                        cleaned = cell.strip(_JS_SPACE).replace(",", "")
+                        if cleaned == "":
+                            made.append(None)
+                            continue
+                        number = _number_of_text(cleaned)
+                    elif isinstance(cell, (bool, np.bool_, int, float, np.integer, np.floating)):
+                        number = float(cell)
+                    else:
+                        raise NotImplementedError("A cast of a cell that is not text, a number or true/false is not written in the Python runtime." + _BROWSER_RUNTIME)
+                    answer = None if math.isnan(number) else number
+                    if answer is not None and target == "int64":
+                        if not math.isfinite(answer) or abs(answer) >= 2 ** 63:
+                            raise NotImplementedError("A whole number outside what 64 bits hold is not written in the Python runtime." + _BROWSER_RUNTIME)
+                        answer = int(answer)
+                if answer is None:
+                    failed += 1
+                    if on_failure == "keep_original":
+                        raise NotImplementedError("Keeping the original value of a cell that fails a cast is not available in the Python runtime." + _BROWSER_RUNTIME)
+                made.append(answer)
+            if failed and on_failure == "error":
+                raise ValueError('Cast of "' + str(name) + '" failed for ' + str(failed) + " value(s).")
+            df[name] = pd.Series(made, index=df.index, dtype={"float64": "float64", "int64": "Int64", "boolean": "boolean", "string": "object"}[target])
+            if failed:
+                notes.append('"' + str(name) + '": ' + str(failed) + " values failed cast to " + target + " (-> null)")
+        return df, notes or ["Casted " + str(len(specs)) + " column(s)"]
     if step_id == "split-column":
         name = params.get("column")
         mode = params.get("mode", "delimiter")
@@ -512,9 +949,93 @@ def _apply_step(step_id, frames, params, target_columns):
         tall = tall.sort_values("__dlway_row", kind="stable").drop(columns="__dlway_row").reset_index(drop=True)
         return tall, ["Unpivoted columns"]
     if step_id == "pivot":
-        result = df.pivot_table(index=params.get("indexColumn"), columns=params.get("columnsColumn", params.get("pivotColumn")), values=params.get("valueColumn"), aggfunc=params.get("aggFn", params.get("aggregation", "first"))).reset_index()
-        result.columns = [str(value) for value in result.columns]
-        return result, ["Pivoted rows"]
+        # The step's own pivot for one row label, one header column and one value column: a column for each header (sorted as text, named "<header column>_<header>"), the rows in the order their label first appears,
+        # a cell empty (or the fill) where no row has that label and header. More row labels or value columns, totals, a layout and a column for empty headers are the browser's.
+        if params.get("extraIndexColumns") or params.get("extraValueColumns") or params.get("includeBlank") or params.get("grandTotals", "none") != "none" or params.get("layout", "flat") != "flat":
+            raise NotImplementedError("Pivoting with more row labels or value columns, totals, a layout or a column for empty headers is not available in the Python runtime. Run this step in the Browser runtime instead.")
+        index_name, header_name, value_name = params.get("indexColumn"), params.get("pivotColumn"), params.get("valueColumn")
+        agg = params.get("aggFn", params.get("aggregation", "first"))
+        for needed in (index_name, header_name, value_name):
+            if needed not in df.columns:
+                raise ValueError("Column " + str(needed) + " is no longer in the input")
+        def missing(cell):
+            return cell is None or cell is pd.NA or (isinstance(cell, float) and math.isnan(cell))
+        def blank(cell):
+            return missing(cell) or (isinstance(cell, str) and cell.strip() == "")
+        def text_of(cell):
+            if missing(cell):
+                return ""
+            if isinstance(cell, (bool, np.bool_)):
+                return "true" if cell else "false"
+            return _cell_text(cell) if not isinstance(cell, str) else cell
+        def number_of(cell):
+            if isinstance(cell, (bool, np.bool_)):
+                return 1.0 if cell else 0.0
+            if isinstance(cell, (int, float, np.integer, np.floating)):
+                return float(cell) if math.isfinite(float(cell)) else None
+            text = str(cell).replace(",", "").strip()
+            if text == "":
+                return 0.0
+            if re.fullmatch(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?", text):
+                return float(text)
+            for pattern, base in ((r"0[xX][0-9a-fA-F]+", 16), (r"0[bB][01]+", 2), (r"0[oO][0-7]+", 8)):
+                if re.fullmatch(pattern, text):
+                    return float(int(text[2:], base))
+            return None
+        header_cells = df[header_name].tolist()
+        categories = sorted({text_of(cell) for cell in header_cells if not missing(cell)}, key=lambda text: text.encode("utf-16-be", "surrogatepass"))
+        header_of = [text_of(cell) for cell in header_cells]
+        order, labels, rows_of = [], {}, {}
+        for position, cell in enumerate(df[index_name].tolist()):
+            key = text_of(cell)
+            if key not in rows_of:
+                order.append(key)
+                labels[key] = None if missing(cell) else cell
+                rows_of[key] = []
+            rows_of[key].append(position)
+        value_cells = df[value_name].tolist()
+        def summarise(rows):
+            if not rows:
+                return None
+            cells = [value_cells[position] for position in rows]
+            if agg == "first":
+                return next((cell for cell in cells if not blank(cell)), None)
+            if agg == "count":
+                return sum(1 for cell in cells if not blank(cell))
+            numbers = [number for number in (number_of(cell) for cell in cells if not blank(cell)) if number is not None]
+            if not numbers:
+                return None
+            if agg == "min":
+                return min(numbers)
+            if agg == "max":
+                return max(numbers)
+            total = 0.0
+            for number in numbers:
+                total += number
+            return total if agg == "sum" else total / len(numbers)
+        fill_text = str(params.get("fillValue") or "").strip()
+        fill_number = number_of(fill_text) if fill_text != "" else None
+        fill = None if fill_text == "" else (int(fill_number) if fill_number is not None and fill_number.is_integer() else fill_number) if fill_number is not None else fill_text
+        columns = {}
+        label_series = pd.Series([labels[key] for key in order], dtype=df[index_name].dtype)
+        for category in categories:
+            cells = []
+            for key in order:
+                cell = summarise([position for position in rows_of[key] if header_of[position] == category])
+                cells.append(fill if cell is None else cell)
+            present = [cell for cell in cells if cell is not None]
+            if present and all(isinstance(cell, (int, float)) and not isinstance(cell, bool) for cell in present):
+                whole = agg == "count" or all(float(cell).is_integer() for cell in present)
+                series = pd.Series(cells, dtype="Int64" if whole else "float64")
+            elif present and all(isinstance(cell, bool) for cell in present):
+                series = pd.Series(cells, dtype="boolean")
+            elif not present:
+                series = pd.Series(cells, dtype="float64")
+            else:
+                series = pd.Series(cells, dtype="object")
+            columns[str(header_name) + "_" + category] = series
+        result = pd.concat([label_series.rename(index_name)] + [series.rename(name) for name, series in columns.items()], axis=1)
+        return result, ["Pivoted " + str(len(df)) + " rows → " + str(len(order)) + " rows, " + str(len(categories)) + " categories"]
     if step_id == "promote-header":
         index = int(params.get("rowIndex", 0))
         if index >= len(df):
@@ -630,8 +1151,38 @@ def _apply_step(step_id, frames, params, target_columns):
             df[chosen] = df[chosen].bfill(limit=limit)
         return df, ["Filled values " + direction]
     if step_id == "interpolate-numeric":
-        chosen = _columns(df, params, kind="numeric")
-        df[chosen] = df[chosen].interpolate(method=params.get("method", "linear"), limit_direction="both", **({"limit_area": "inside"} if params.get("edges") == "empty" else {}))
+        # The same as the step in the browser, not pandas' interpolate (which carries the first known value back, and fits a spline): each empty cell is filled from the 2 (linear) or
+        # 3 (quadratic) known cells of its column nearest to it by row position (a tie goes to the earlier row); before the first known cell and after the last the line or curve is carried
+        # on, or the cell stays empty when "edges" is "empty". Two points give (y0 * (x1 - i) + y1 * (i - x0)) / (x1 - x0), three the Lagrange sum, term by term.
+        from bisect import bisect_left
+        wanted = 3 if params.get("method") == "quadratic" else 2
+        carry = params.get("edges") != "empty"
+        for name in _columns(df, params, kind="numeric"):
+            values = pd.to_numeric(df[name], errors="coerce").tolist()
+            known = [j for j, v in enumerate(values) if not pd.isna(v)]
+            if not known or len(known) == len(values):
+                continue
+            out = list(values)
+            for i, v in enumerate(values):
+                if not pd.isna(v) or (not carry and (i < known[0] or i > known[-1])):
+                    continue
+                at = bisect_left(known, i)
+                near = sorted(sorted(known[max(0, at - wanted):at + wanted], key=lambda j: abs(j - i))[:wanted])
+                if len(near) == 1:
+                    out[i] = values[near[0]]
+                elif len(near) == 2:
+                    x0, x1 = near
+                    out[i] = (values[x0] * (x1 - i) + values[x1] * (i - x0)) / (x1 - x0)
+                else:
+                    total = 0.0
+                    for a in near:
+                        term = values[a]
+                        for b in near:
+                            if b != a:
+                                term *= (i - b) / (a - b)
+                        total += term
+                    out[i] = total
+            df[name] = out
         return df, ["Interpolated numeric gaps"]
     if step_id == "winsorize":
         # The same as the step in the browser: the percentiles are fractions (0.05 is the 5th percentile), taken from the train rows' numbers; a number below the lower bound
@@ -676,24 +1227,25 @@ def _apply_step(step_id, frames, params, target_columns):
         df[output] = pd.to_numeric(df[name], errors="coerce").map(_bucket)
         return df, ["Classified " + str(name) + " into " + str(len(labels)) + " bucket(s)"]
     if step_id == "outlier-treatment":
-        chosen = _columns(df, params, kind="numeric")
-        lower = float(params.get("lowerPercentile", params.get("lower", 1))) / 100.0
-        upper = float(params.get("upperPercentile", params.get("upper", 99))) / 100.0
-        fit = _train(df)
-        for name in chosen:
-            low, high = fit[name].quantile([lower, upper])
-            df[name] = df[name].clip(low, high)
-        return df, ["Clipped numeric outliers"]
+        # As the step in the browser: bounds learned from the train rows by z-score (the mean and the sample standard deviation), the interquartile range, or two percentiles;
+        # the action takes the rows out, holds the numbers at the bounds, or adds a true/false column <name>_is_outlier (the default).
+        method = params.get("method") or "z_score"
+        kind = {"z_score": "zscore", "iqr": "iqr"}.get(method, "percentile")
+        z, multiplier = params.get("zThreshold"), params.get("iqrMultiplier")
+        threshold = float(3 if z is None else z) if kind == "zscore" else float(1.5 if multiplier is None else multiplier)
+        low_pct = float(1 if params.get("winsorizeLowerPct") is None else params.get("winsorizeLowerPct"))
+        high_pct = float(99 if params.get("winsorizeUpperPct") is None else params.get("winsorizeUpperPct"))
+        bounds = _outlier_bounds(_train(df), _numeric_columns(df, params), kind, threshold, low_pct, high_pct, False)
+        action = {"remove_rows": "remove", "cap_values": "cap"}.get(params.get("action") or "flag_only", "flag")
+        df, log = _apply_outliers(df, bounds, action)
+        return df, log
     if step_id == "outlier-flag":
-        chosen = _columns(df, params, kind="numeric")
-        threshold = float(params.get("threshold", 3))
-        fit = _train(df)
-        for name in chosen:
-            series = pd.to_numeric(df[name], errors="coerce")
-            learned = pd.to_numeric(fit[name], errors="coerce")
-            std = learned.std() or 1
-            df[str(name) + "_outlier"] = ((series - learned.mean()).abs() / std) > threshold
-        return df, ["Added outlier flags"]
+        # As the step in the browser: z-score (on fewer than ten numbers from the median and the median absolute deviation) or interquartile range, learned from the train rows;
+        # "flag" adds a true/false column <name>_is_outlier beside each column, "remove" drops the rows with an outlier in any column.
+        method = "iqr" if params.get("method") == "iqr" else "zscore"
+        bounds = _outlier_bounds(_train(df), _numeric_columns(df, params), method, float(3 if params.get("threshold") is None else params.get("threshold")), 0.0, 0.0, True)
+        df, log = _apply_outliers(df, bounds, "remove" if params.get("mode") == "remove" else "flag")
+        return df, log
     if step_id == "bin":
         # The same helper the Data Hub's pandas code uses (_dh_bin, from lib/dataHub/transform/codegen/pandasTools.ts): the bins, their labels and the new column's name are the browser's.
         method = params.get("method") or "size"
@@ -712,12 +1264,7 @@ def _apply_step(step_id, frames, params, target_columns):
                 df[name] = df[name].replace(sources, mapping.get("toValue"))
         return df, ["Standardized values"]
     if step_id == "normalize-delimited-tokens":
-        name = params.get("column")
-        delimiter = params.get("delimiter", ",")
-        mappings = params.get("mappings", [])
-        lookup = {str(value): item.get("toValue") for item in mappings for value in item.get("fromValues", [])}
-        df[name] = df[name].map(lambda value: delimiter.join(dict.fromkeys(lookup.get(token.strip(), token.strip()) for token in str(value).split(delimiter))))
-        return df, ["Normalized delimited tokens"]
+        return _normalize_tokens(df, params)
 
     if step_id == "filter-rows":
         conditions = params.get("conditions", [])
@@ -829,31 +1376,22 @@ def _apply_step(step_id, frames, params, target_columns):
             df[name] = df[name].where(df[name].isna() | ~df[name].map(_js_text, na_action="ignore").isin(rare), label)
         return df, ["Grouped rare labels"]
     if step_id == "hashing-encode":
-        chosen = _columns(df, params, kind="string")
-        width = 2 ** int(params.get("numBits", 8))
-        for name in chosen:
-            buckets = df[name].map(lambda value: int(hashlib.sha256(str(value).encode()).hexdigest(), 16) % width)
-            for index in range(width):
-                df[str(name) + "_hash_" + str(index)] = (buckets == index).astype(float)
-            df = df.drop(columns=[name])
-        return df, ["Hash encoded columns"]
-    if step_id in ("target-encode", "woe-encode"):
-        target = _target(params, target_columns)
-        if not target or target not in df.columns:
-            raise ValueError(step_id + " needs a target column selected in PrepFlow")
-        chosen = _columns(df, params, kind="string")
-        fit = _train(df)
-        y = pd.to_numeric(fit[target], errors="coerce")
-        for name in chosen:
-            if step_id == "target-encode":
-                means = y.groupby(fit[name]).mean()
-                df[name] = df[name].map(means).fillna(y.mean())
-            else:
-                grouped = pd.DataFrame({"cat": fit[name], "y": y}).groupby("cat")["y"].agg(["sum", "count"])
-                eps = float(params.get("epsilon", .5))
-                woe = np.log((grouped["sum"] + eps) / (grouped["count"] - grouped["sum"] + eps))
-                df[name] = df[name].map(woe).fillna(0)
-        return df, [step_id + " complete"]
+        # As the step in the browser: each text or true/false column becomes 2^numBits columns <name>_hash_0 ... (in its place), 1.0 in the bucket the text hashes to and 0.0 in the others,
+        # all empty for an empty cell.
+        width = int(2 ** int(8 if params.get("numBits") is None else params.get("numBits")))
+        chosen = set(_text_columns(df, params))
+        parts = []
+        for name in df.columns:
+            if name not in chosen:
+                parts.append(df[[name]])
+                continue
+            bucket = df[name].map(lambda value: -1 if _is_missing(value) else _djb2_index(_js_string(value), width)).to_numpy()
+            parts.append(pd.DataFrame({str(name) + "_hash_" + str(index): np.where(bucket < 0, np.nan, (bucket == index).astype(float)) for index in range(width)}, index=df.index))
+        return (pd.concat(parts, axis=1) if parts else df), ["Hashing encoded " + str(len(chosen)) + " columns → " + str(width) + " bins each"]
+    if step_id == "target-encode":
+        return _target_encode(df, params, target_columns)
+    if step_id == "woe-encode":
+        return _woe_encode(df, params, target_columns)
 
     if step_id == "min-max-scaling":
         # As the step in the browser: the train rows' smallest and largest number map to the target range (0 to 1 unless given); a column with one value becomes the range's start.
@@ -895,12 +1433,34 @@ def _apply_step(step_id, frames, params, target_columns):
             df[params.get("outputPrefix", "pca") + "_" + str(index + 1)] = transformed[:, index]
         return df, ["PCA produced " + str(count) + " component(s)"]
     if step_id == "polynomial-features":
-        from sklearn.preprocessing import PolynomialFeatures
-        chosen = _columns(df, params, kind="numeric")
-        poly = PolynomialFeatures(degree=int(params.get("degree", 2)), include_bias=bool(params.get("includeBias", False)), interaction_only=bool(params.get("interactionOnly", False)))
-        values = poly.fit_transform(df[chosen].fillna(0))
-        generated = pd.DataFrame(values, columns=poly.get_feature_names_out(chosen), index=df.index)
-        return pd.concat([df.drop(columns=chosen), generated], axis=1), ["Generated polynomial features"]
+        # As the step in the browser: products of the chosen columns named a_x_b (pairs, then squares unless interactions only; degree 3 adds triples, then a_x_a_x_b and cubes),
+        # the first maxFeatures of them, added after the columns the table has; an empty cell makes an empty product.
+        from itertools import combinations
+        asked = params.get("columns") or []
+        names = [asked] if isinstance(asked, str) else list(asked)
+        if not names:
+            names = _numeric_columns(df, params)
+        only = params.get("interactionOnly") is True
+        pairs = [list(pair) for pair in combinations(names, 2)]
+        if not only:
+            pairs += [[name, name] for name in names]
+        if int(params.get("degree") or 2) >= 3:
+            pairs += [list(triple) for triple in combinations(names, 3)]
+            if not only:
+                for name in names:
+                    pairs += [[name, name, other] for other in names if other != name] + [[name, name, name]]
+        limit = int(200 if params.get("maxFeatures") is None else params.get("maxFeatures"))
+        made = {}
+        for pair in pairs[:limit]:
+            if any(name not in df.columns for name in pair):
+                continue
+            product = None
+            for name in pair:
+                numbers = pd.to_numeric(df[name], errors="coerce").astype("float64")
+                product = numbers if product is None else product * numbers
+            made["_x_".join(pair)] = product
+        result = pd.concat([df, pd.DataFrame(made, index=df.index)], axis=1) if made else df
+        return result, ["Generated " + str(len(pairs[:limit])) + " polynomial/interaction features"]
     if step_id == "cluster-features":
         from sklearn.cluster import KMeans
         chosen = _columns(df, params, kind="numeric")
@@ -994,23 +1554,73 @@ def _apply_step(step_id, frames, params, target_columns):
         df[result_name] = extracted
         return df, ["Extracted regex matches"]
     if step_id == "tokenize":
+        # Text Tokenization as the step does it (tokenize.ts): the words of a cell by JavaScript's white space, each as its place in the vocabulary of the table's words (whitespace), a djb2 hash (wordpiece-hashing) or its code point (character); padded with 0 or cut to the length; a cell with no text stays empty.
         name = params.get("column")
-        length = int(params.get("sequenceLength", 128))
-        df[params.get("newColumnName", "tokens")] = df[name].fillna("").astype(str).str.lower().str.findall(r"\w+").map(lambda values: json.dumps(values[:length]))
+        scheme = str(params.get("scheme") or "whitespace")
+        vocab = int(8192 if params.get("vocabSize") is None else params.get("vocabSize"))
+        length = int(128 if params.get("sequenceLength") is None else params.get("sequenceLength"))
+        result_name = "tokens" if params.get("newColumnName") is None else str(params.get("newColumnName"))
+        def _token_words(value):
+            return [word for word in _JS_SPLIT.split(value.lower()) if word]
+        def _int32(number):
+            number &= 0xFFFFFFFF
+            return number - 0x100000000 if number >= 0x80000000 else number
+        def _djb2(word):
+            h = 5381
+            units = word.encode("utf-16-le", "surrogatepass")
+            for at in range(0, len(units), 2):
+                h = _int32(_int32(h << 5) + h) ^ (units[at] | (units[at + 1] << 8))
+            return h & 0xFFFFFFFF
+        vocabulary = {}
+        if scheme == "whitespace":
+            seen = {}
+            for value in _train(df)[name]:
+                if isinstance(value, str):
+                    for word in _token_words(value):
+                        seen[word] = seen.get(word, 0) + 1
+            for rank, (word, _) in enumerate(sorted(seen.items(), key=lambda item: -item[1])[: vocab - 1]):
+                vocabulary[word] = rank + 1
+        def _token_cell(value):
+            if not isinstance(value, str):
+                return None
+            if scheme == "whitespace":
+                ids = [vocabulary.get(word, 0) for word in _token_words(value)]
+            elif scheme == "wordpiece-hashing":
+                ids = [_djb2(word) % (vocab - 1) + 1 for word in _token_words(value)]
+            else:
+                ids = [ord(letter) % vocab for letter in value]
+            return json.dumps((ids + [0] * length)[:length], separators=(",", ":"))
+        tokens = df[name].map(_token_cell)
         if params.get("removeOriginal", False): df = df.drop(columns=[name])
+        df[result_name] = tokens
         return df, ["Tokenized text"]
     if step_id == "remove-stopwords":
-        from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
-        name = params.get("column")
-        custom = {word.strip().lower() for word in str(params.get("customStopwords", "")).split(",") if word.strip()}
-        stops = set(ENGLISH_STOP_WORDS) | custom
-        df[name] = df[name].fillna("").astype(str).map(lambda value: " ".join(word for word in value.split() if word.lower() not in stops))
-        return df, ["Removed stopwords"]
+        return _remove_stopwords(df, params)
     if step_id == "stem":
         from nltk.stem import PorterStemmer
         stemmer = PorterStemmer()
         name = params.get("column")
-        df[name] = df[name].fillna("").astype(str).map(lambda value: " ".join(stemmer.stem(word) for word in value.split()))
+        # Stemming as the step does it (stem.ts): the words of a cell (or the strings of a JSON list in it) by JavaScript's white space, the Porter or the simple suffix stripper, joined by spaces or written as a JSON list; an empty cell stays empty.
+        simple = str(params.get("algorithm") or "porter") == "simple"
+        listed = str(params.get("outputFormat") or "joined") == "array-json"
+        def _simple_stem(word):
+            w = word.lower()
+            for ending, cut in (("ing", 3), ("tion", 4), ("sion", 4), ("ness", 4), ("ment", 4), ("ed", 2), ("er", 2), ("ly", 2)):
+                if w.endswith(ending):
+                    return w[:-cut] or w
+            return w[:-1] if w.endswith("s") and len(w) > 3 and not w.endswith("ss") else w
+        def _stem_cell(value):
+            if not isinstance(value, str):
+                return None if _is_null(value) else value
+            try:
+                words = json.loads(value) if value.startswith("[") else [word for word in _JS_SPLIT.split(value) if word]
+                if not isinstance(words, list) or not all(isinstance(word, str) for word in words):
+                    raise ValueError("not a list of words")
+            except ValueError:
+                words = [word for word in _JS_SPLIT.split(value) if word]
+            stemmed = [_simple_stem(word) if simple else stemmer.stem(word) for word in words]
+            return json.dumps(stemmed, separators=(",", ":"), ensure_ascii=False) if listed else " ".join(stemmed)
+        df[name] = df[name].map(_stem_cell)
         return df, ["Stemmed text"]
     if step_id == "tfidf-vectorize":
         from sklearn.feature_extraction.text import TfidfVectorizer
@@ -1042,10 +1652,23 @@ def _apply_step(step_id, frames, params, target_columns):
         df[left_key], right[right_key] = pd.to_datetime(df[left_key]), pd.to_datetime(right[right_key])
         return pd.merge_asof(df.sort_values(left_key), right.sort_values(right_key), left_on=left_key, right_on=right_key, direction=params.get("direction", "backward")), ["As-of joined inputs"]
 
-    if step_id in ("smote", "smote-enn", "smote-tomek", "near-miss", "random-oversample", "random-undersample"):
+    if step_id in ("random-oversample", "random-undersample"):
+        # The browser's own samplers (not imbalanced-learn's): the class counts, the stream of random numbers and the rows kept or copied are the step's. A table that has been split
+        # is resampled on its train rows only; the validation and test rows follow as they were.
+        target = _target(params, target_columns)
+        if not target or target not in df.columns:
+            raise ValueError(step_id + " needs a target column selected in PrepFlow")
+        keep = _train_mask(df)
+        train_rows = (df[keep] if keep is not None else df).reset_index(drop=True)
+        result, log = _random_resample(train_rows, target, params, step_id == "random-undersample")
+        if keep is not None:
+            result = pd.concat([result, df[~keep][list(result.columns)]], ignore_index=True)
+            log = ["Resampled the " + str(len(train_rows)) + " train rows (of " + str(len(df)) + "); the validation and test rows are left as they are"] + log
+        return result, log
+    if step_id in ("smote", "smote-enn", "smote-tomek", "near-miss"):
         from imblearn.combine import SMOTEENN, SMOTETomek
-        from imblearn.over_sampling import RandomOverSampler, SMOTE
-        from imblearn.under_sampling import NearMiss, RandomUnderSampler
+        from imblearn.over_sampling import SMOTE
+        from imblearn.under_sampling import NearMiss
         target = _target(params, target_columns)
         if not target or target not in df.columns:
             raise ValueError(step_id + " needs a target column selected in PrepFlow")
@@ -1062,8 +1685,6 @@ def _apply_step(step_id, frames, params, target_columns):
             "smote-enn": SMOTEENN(random_state=seed),
             "smote-tomek": SMOTETomek(random_state=seed),
             "near-miss": NearMiss(version=int(params.get("version", 1)), n_neighbors=int(params.get("n", 3))),
-            "random-oversample": RandomOverSampler(random_state=seed),
-            "random-undersample": RandomUnderSampler(random_state=seed),
         }
         Xr, yr = samplers[step_id].fit_resample(X, y)
         result = pd.DataFrame(Xr, columns=feature_names)
@@ -1074,32 +1695,37 @@ def _apply_step(step_id, frames, params, target_columns):
             return result, [step_id + " resampled the " + str(len(df)) + " train rows (of " + str(len(original)) + ") → " + str(int((result["split"] == "train").sum())) + "; the validation and test rows are unchanged"]
         return result, [step_id + " resampled " + str(len(df)) + " → " + str(len(result)) + " rows"]
     if step_id == "split-dataset":
-        train = float(params.get("trainFraction", .7))
-        val = float(params.get("valFraction", .15))
-        rng = np.random.default_rng(int(params.get("randomSeed", 42)))
+        # As the step in the browser: rows are dealt to train, val and test from the browser's own stream (the same seed gives the same rows); stratified deals each class on its own.
+        train = float(.7 if params.get("trainFraction") is None else params.get("trainFraction"))
+        val = float(.15 if params.get("valFraction") is None else params.get("valFraction"))
+        draw = _lcg(42 if params.get("randomSeed") is None else params.get("randomSeed"))
         labels = np.full(len(df), "test", dtype=object)
-        mode = params.get("splitMode", "random")
+        mode = params.get("splitMode") or "random"
         if mode == "stratified":
             target = _target(params, target_columns)
             if not target or target not in df.columns:
                 raise ValueError("Stratified split needs a target column selected in PrepFlow")
-            grouped_indices = df.groupby(target, dropna=False, sort=False).indices.values()
-            for group_indices in grouped_indices:
-                indices = np.asarray(group_indices, dtype=int).copy()
-                rng.shuffle(indices)
-                train_end = int(math.floor(len(indices) * train + 0.5))
-                val_end = train_end + int(math.floor(len(indices) * val + 0.5))
+            classes = {}
+            for position, value in enumerate(df[target].tolist()):
+                classes.setdefault(None if _is_missing(value) else value, []).append(position)
+            for indices in classes.values():
+                _shuffle_in_place(indices, draw)
+                train_end = _js_round(len(indices) * train)
+                val_end = train_end + _js_round(len(indices) * val)
                 labels[indices[:train_end]] = "train"
                 labels[indices[train_end:val_end]] = "val"
         else:
-            indices = np.arange(len(df))
-            if mode != "sequential": rng.shuffle(indices)
-            train_end = int(math.floor(len(df) * train + 0.5))
-            val_end = train_end + int(math.floor(len(df) * val + 0.5))
+            indices = list(range(len(df)))
+            if mode != "sequential":
+                _shuffle_in_place(indices, draw)
+            train_end = _js_round(len(df) * train)
+            val_end = train_end + _js_round(len(df) * val)
             labels[indices[:train_end]] = "train"
             labels[indices[train_end:val_end]] = "val"
+        if not (labels == "train").any():
+            return df, ["split-dataset: no-op at inference"]
         df["split"] = labels
-        return df, ["Created train/val/test split"]
+        return df, ["Split: train=" + str(int((labels == "train").sum())) + ", val=" + str(int((labels == "val").sum())) + ", test=" + str(int((labels == "test").sum()))]
 
     if step_id == "assert-not-null":
         wanted = params.get("columns") or []
@@ -1159,20 +1785,130 @@ def _apply_step(step_id, frames, params, target_columns):
         return df, ["Added label-noise diagnostics"]
 
     if step_id == "url-parse":
+        # The step's own columns: "<column>_<part>" for each part asked for (hostname, pathname, protocol, port, search, hash, origin, or "param:<key>" for a query value). Web addresses are read the way a browser reads the
+        # plain forms (the scheme and host in lower case, "/" for an empty path, no port when it is the scheme's own); addresses that need rewriting (dot segments, percent codes, IP shorthand, other alphabets) are the browser's.
         name = params.get("column")
-        parsed = df[name].fillna("").astype(str).map(urlparse)
-        prefix = params.get("outputPrefix", "url")
-        df[prefix + "_scheme"] = parsed.map(lambda value: value.scheme)
-        df[prefix + "_host"] = parsed.map(lambda value: value.hostname)
-        df[prefix + "_path"] = parsed.map(lambda value: value.path)
-        return df, ["Parsed URLs"]
+        extract = params.get("extract") or ["hostname"]
+        defaults = {"http": "80", "https": "443", "ftp": "21", "ws": "80", "wss": "443"}
+        def read_url(text):
+            # a browser drops the control characters and spaces around an address, and the tabs and line breaks inside it
+            text = text.strip("\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\x0c\r\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f ")
+            text = text.replace("\t", "").replace("\n", "").replace("\r", "")
+            found = re.match(r"([A-Za-z][A-Za-z0-9+.-]*):(.*)$", text, re.S)
+            if not found:
+                raise ValueError("no scheme")
+            scheme, rest = found.group(1).lower(), found.group(2)
+            special = scheme in defaults
+            query, fragment = "", ""
+            if "#" in rest:
+                rest, fragment = rest.split("#", 1)
+            if "?" in rest:
+                rest, query = rest.split("?", 1)
+            host, port, path = "", "", rest
+            if special:
+                authority, slash, tail = re.sub(r"^[/\\]*", "", rest).partition("/")
+                path = slash + tail
+                host, _, port = authority.rsplit("@", 1)[-1].partition(":")
+                host = host.lower()
+                if host == "":
+                    raise ValueError("no host")
+                if port == defaults[scheme]:
+                    port = ""
+                if path == "":
+                    path = "/"
+            elif rest.startswith("//"):
+                authority, slash, tail = rest[2:].partition("/")
+                host, _, port = authority.rsplit("@", 1)[-1].partition(":")
+                path = slash + tail
+            origin = scheme + "://" + host + (":" + port if port else "") if special else "null"
+            return {"scheme": scheme, "host": host, "port": port, "path": path, "query": query, "fragment": fragment, "origin": origin}
+        def part_of(url, key):
+            if key.startswith("param:"):
+                wanted = key[6:]
+                return next((value for field, value in parse_qsl(url["query"], keep_blank_values=True) if field == wanted), None)
+            if key == "hostname":
+                return url["host"] or None
+            if key == "pathname":
+                return url["path"] or None
+            if key == "protocol":
+                return url["scheme"] or None
+            if key == "port":
+                return url["port"] or None
+            if key == "search":
+                return "?" + url["query"] if url["query"] else None
+            if key == "hash":
+                return "#" + url["fragment"] if url["fragment"] else None
+            if key == "origin":
+                return url["origin"] or None
+            return None
+        found = {key: [] for key in extract}
+        errors = 0
+        for cell in df[name].tolist():
+            url = None
+            if not (cell is None or cell is pd.NA or (isinstance(cell, float) and math.isnan(cell))):
+                try:
+                    url = read_url(str(cell))
+                except ValueError:
+                    errors += 1
+            for key in extract:
+                found[key].append(part_of(url, key) if url else None)
+        stem = re.sub(r"[^a-z0-9_]", "_", str(name), flags=re.I)
+        for key in extract:
+            df[stem + "_" + key.replace(":", "_", 1)] = pd.Series(found[key], index=df.index, dtype="object")
+        return df, ["url-parse: extracted [" + ", ".join(extract) + "]; " + str(errors) + " parse errors"]
     if step_id == "ip-convert":
+        # IP address conversion as the step does it (ipConvert.ts): a dotted address to a whole number (to-int) or a whole number to a dotted address (any other direction), in the same column
+        # or in a new one; a cell the step cannot read becomes empty and is counted. An empty cell stays empty.
         name = params.get("column")
-        df[params.get("outputColumn", str(name) + "_int")] = df[name].map(lambda value: int(ipaddress.ip_address(str(value))) if not pd.isna(value) else None)
-        return df, ["Converted IP addresses"]
+        if name not in df.columns:
+            return df, ['Column "' + str(name) + '" not found']
+        direction = params.get("direction")
+        direction = "to-int" if direction is None else str(direction)
+        fresh = params.get("newColumnName")
+        fresh = fresh if isinstance(fresh, str) and fresh != "" else None
+        if fresh is not None and fresh in df.columns:
+            raise NotImplementedError("A new column named like a column the table has is not written in the Python runtime." + _BROWSER_RUNTIME)
+        failures = 0
+        converted = []
+        for cell in df[name]:
+            if _is_missing(cell):
+                converted.append(None)
+                continue
+            found = _ip_to_int(_js_string(cell)) if direction == "to-int" else _int_to_ip(cell)
+            failures += found is None
+            converted.append(found)
+        df[fresh if fresh is not None else name] = pd.Series(converted, index=df.index, dtype="float64" if direction == "to-int" else "object")
+        return df, ["ip-convert (" + direction + "): " + str(failures) + " parse failures -> null"]
     if step_id == "phonetic-fingerprint":
-        for name in _columns(df, params, kind="string"):
-            df[str(name) + "_phonetic"] = df[name].map(_soundex)
+        # Phonetic fingerprinting as the step does it (phoneticFingerprint.ts): a Soundex column beside each text column (add-column), or the spellings that share a code turned into the commonest of them (cluster).
+        mode = str(params.get("mode") or "add-column")
+        chosen = params.get("columns") or []
+        chosen = [chosen] if isinstance(chosen, str) else list(chosen)
+        targets = [name for name in df.columns if (name in chosen if chosen else True) and (df[name].dtype == object or pd.api.types.is_string_dtype(df[name]))]
+        added = {}
+        for name in targets:
+            if mode == "add-column":
+                added[str(name) + "_soundex"] = df[name].map(lambda value: None if _is_null(value) else _soundex(value))
+                continue
+            counts, groups = {}, {}
+            for value in _train(df)[name]:
+                if _is_null(value):
+                    continue
+                text = str(value)
+                counts[text] = counts.get(text, 0) + 1
+                groups.setdefault(_soundex(text), []).append(text)
+            canonical = {}
+            for group in groups.values():
+                if len(group) <= 1:
+                    continue
+                best = group[0]
+                for member in group[1:]:
+                    best = best if counts[best] >= counts[member] else member
+                canonical.update({member: best for member in group if member != best})
+            if canonical:
+                df[name] = df[name].map(lambda value, canonical=canonical: value if _is_null(value) else canonical.get(str(value), value))
+        for name, codes in added.items():
+            df[name] = codes
         return df, ["Generated phonetic fingerprints"]
     if step_id == "fuzzy-cluster":
         from rapidfuzz import process
@@ -1228,6 +1964,7 @@ def _apply_step(step_id, frames, params, target_columns):
   FORMULA_PYTHON_ROWS +
   SIGNAL_PYTHON_RUNTIME +
   CUSTOM_STEP_PYTHON_RUNTIME +
+  TEXT_STEP_PYTHON_RUNTIME +
   "\n" +
   COMMON_HELPERS +
   "\n\n" +

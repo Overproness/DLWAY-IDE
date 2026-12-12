@@ -1,6 +1,6 @@
 import type { DataHubCell, DataSource, ParsedDataset } from "@/lib/dataHub/types";
 import { useAccountStore } from "@/lib/account-store";
-import { openCursorForSource, type DatasetCursor } from "@/lib/dataHub/cursor";
+import { assertWholeReadable, openCursorForSource, type DatasetCursor } from "@/lib/dataHub/cursor";
 
 export interface ResolvedDatasetSample {
   parsed: ParsedDataset;
@@ -80,7 +80,8 @@ export async function resolveDataSourceSample(
 
   if (source.access === "cursor") {
     // Full read, not a sample — see readCursorFully's doc comment above for the chunking
-    // technique and its limits.
+    // technique and its limits. A table the data engine reads because the page cannot hold it is not read whole.
+    assertWholeReadable(source, "PrepFlow");
     const cursor = await openCursorForSource(source);
     const rows = await readCursorFully(cursor, onProgress);
     return { parsed: { headers: cursor.headers, rows }, totalRows: cursor.totalRows, sourceKind };

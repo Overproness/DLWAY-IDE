@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { studioDefines, studioResolver } from '../vite-studio.mjs';
-import { CASES, FIXTURE_CSV } from './prep-sql-cases.mjs';
+import { CASES, FIXTURE_CSV, FIXTURES } from './prep-sql-cases.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const VENDOR = join(ROOT, 'src', 'studio', 'vendor');
@@ -100,7 +100,10 @@ try {
 
     const db = await wasmDuckDb();
     const connection = db.connect();
-    db.registerFileBuffer(FIXTURE, new TextEncoder().encode(FIXTURE_CSV));
+    // The main table and the others a case can name with `fixture` (prep-sql-cases.mjs): each a file the engine reads.
+    const tables = { main: { file: FIXTURE, csv: FIXTURE_CSV } };
+    for (const [key, csv] of Object.entries(FIXTURES)) tables[key] = { file: `fixture-${key}.csv`, csv };
+    for (const t of Object.values(tables)) db.registerFileBuffer(t.file, new TextEncoder().encode(t.csv));
     const query = (sql) => {
         const table = connection.query(sql);
         const rows = tableRows(table);
@@ -108,13 +111,21 @@ try {
     };
     // The engine the typed folder probes column types with.
     const engine = { query: async (sql) => query(sql), registerFile: async () => {}, close: async () => {} };
-    const base = `read_csv_auto('${FIXTURE}')`;
-    const baseFrame = engineResultToDataFrame(query(`SELECT * FROM ${base}`));
+    for (const t of Object.values(tables)) {
+        t.base = `read_csv_auto('${t.file}')`;
+        t.frame = engineResultToDataFrame(query(`SELECT * FROM ${t.base}`));
+    }
 
     const out = [];
     const pandas = [];
     const problems = [];
     for (const c of CASES) {
+        const table = tables[c.fixture ?? 'main'];
+        if (!table) {
+            problems.push(`${c.name}: there is no table named ${c.fixture}`);
+            continue;
+        }
+        const { base, frame: baseFrame } = table;
         const step = { id: 's1', transformId: c.step, params: { ...registry.defaultParams(c.step), ...c.params }, enabled: true };
         let sql = null;
         const compiled = compileSteps([step], base);
@@ -123,8 +134,14 @@ try {
             const typed = await foldTypedStep(step, `SELECT * FROM ${base}`, engine);
             if (typed?.sql) sql = typed.sql;
         }
-        if (!sql) {
-            problems.push(`${c.name}: does not fold with these settings`);
+        // A case that says `inMemory` is a step that must stay in memory with these settings (it is not folded, so no SQL is held to it); it is still run through pandas.
+        const inMemory = c.inMemory === true;
+        if (inMemory && sql) {
+            problems.push(`${c.name}: folds, though the case says it stays in memory`);
+            continue;
+        }
+        if (!sql && !inMemory) {
+            problems.push(`${c.name}: does not fold with these settings (the table's columns: ${baseFrame.columns.map((col) => `${col.name} ${col.type}`).join(', ')})`);
             continue;
         }
         const pipeline = { id: 'parity', name: 'parity', steps: [step], fittedStates: {}, version: 1, createdAt: 0, updatedAt: 0 };
@@ -134,21 +151,23 @@ try {
             continue;
         }
         const expected = rowsOfFrame(js.df);
-        const wasm = rowsOfFrame(engineResultToDataFrame(query(sql)));
         const ordered = c.ordered !== false;
-        const diff = compare(expected, wasm, ordered);
-        if (diff) problems.push(`${c.name}: DuckDB-WASM differs from JavaScript: ${diff}`);
-        // `expected` is the JavaScript step's result; `wasm` the browser engine's. The native engine is held to `wasm` (same
-        // DuckDB), and to `expected` where the two agree; a JavaScript/SQL difference is the web's to settle (reported above).
-        out.push({ name: c.name, step: c.step, sql: sql.split(FIXTURE).join('{fixture}'), ordered, expected, wasm, wasmMatches: !diff });
+        if (!inMemory) {
+            const wasm = rowsOfFrame(engineResultToDataFrame(query(sql)));
+            const diff = compare(expected, wasm, ordered);
+            if (diff) problems.push(`${c.name}: DuckDB-WASM differs from JavaScript: ${diff}`);
+            // `expected` is the JavaScript step's result; `wasm` the browser engine's. The native engine is held to `wasm` (same
+            // DuckDB), and to `expected` where the two agree; a JavaScript/SQL difference is the web's to settle (reported above).
+            out.push({ name: c.name, step: c.step, sql: sql.split(table.file).join('{fixture}'), ...(c.fixture ? { fixture: c.fixture } : {}), ordered, expected, wasm, wasmMatches: !diff });
+        }
         // The same step as pandas: the Data Hub's generated code (null when it does not write the step), and PrepFlow's runtime, which takes the step's settings.
-        const generated = compilePandasSteps([step], `pd.read_csv("${FIXTURE}")`);
-        pandas.push({ name: c.name, step: c.step, params: step.params, ordered, expected, code: generated.blockedAtStepId === null ? generated.code : null });
+        const generated = compilePandasSteps([step], `pd.read_csv("${table.file}")`);
+        if (c.pandas !== false) pandas.push({ name: c.name, step: c.step, params: step.params, fixture: table.file, ordered, expected, code: generated.blockedAtStepId === null ? generated.code : null, runtime: c.prepflowPython !== false });
     }
     connection.close();
     mkdirSync(dirname(OUT), { recursive: true });
-    writeFileSync(OUT, `${JSON.stringify({ fixtureCsv: FIXTURE_CSV, cases: out }, null, 1)}\n`);
-    writeFileSync(OUT_PANDAS, `${JSON.stringify({ fixtureCsv: FIXTURE_CSV, runtime: PYTHON_RUNTIME, cases: pandas }, null, 1)}\n`);
+    writeFileSync(OUT, `${JSON.stringify({ fixtureCsv: FIXTURE_CSV, fixtures: FIXTURES, cases: out }, null, 1)}\n`);
+    writeFileSync(OUT_PANDAS, `${JSON.stringify({ fixtureCsv: FIXTURE_CSV, fixtures: Object.fromEntries(Object.entries(FIXTURES).map(([key, csv]) => [`fixture-${key}.csv`, csv])), runtime: PYTHON_RUNTIME, cases: pandas }, null, 1)}\n`);
     const steps = new Set(out.map((c) => c.step));
     console.log(`prep-sql: ${out.length} cases over ${steps.size} steps written to ${OUT.slice(ROOT.length)}; ${out.filter((c) => c.wasmMatches).length} agree in DuckDB-WASM`);
     for (const p of problems) console.log(`  ${p}`);

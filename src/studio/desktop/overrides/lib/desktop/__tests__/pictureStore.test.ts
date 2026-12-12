@@ -15,6 +15,7 @@ vi.mock('@tauri-apps/api/core', () => ({
     },
 }));
 vi.mock('@/lib/idb/schema', () => ({ openStudioDb: async () => ({}) }));
+vi.mock('@/lib/dataHub/engine/engineFileSource', () => ({ engineFileSource: () => ({}) }));
 vi.mock('@/lib/idb/db', () => ({
     getAll: async (_db: unknown, _store: string, range: unknown) => {
         rangeSeen = range;

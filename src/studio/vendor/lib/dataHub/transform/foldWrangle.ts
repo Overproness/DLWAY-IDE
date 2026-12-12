@@ -15,7 +15,8 @@ import type { PipelineStep } from "../../ml/preprocessing/types";
 import type { EngineHandle } from "../engine/types";
 import type { FoldResult } from "./compileSql";
 
-export type Folder = (step: PipelineStep, fromSql: string, engine: EngineHandle) => Promise<FoldResult | null>;
+/** `given`: what the step has learned before (a fitted state): a folder of a step that learns then writes it into the SQL instead of learning again, and answers with the same state. */
+export type Folder = (step: PipelineStep, fromSql: string, engine: EngineHandle, given?: Record<string, unknown>) => Promise<FoldResult | null>;
 export type Params = Record<string, unknown>;
 
 export interface Described {
@@ -141,6 +142,26 @@ const foldIndexColumn: Folder = async (step, fromSql, engine) => {
   return { sql: `SELECT ${columns.filter((c) => c !== "").join(", ")} FROM (${numbered(fromSql)}) ORDER BY _rn` };
 };
 
+/** Add the source file and line of each row (lib/ml/preprocessing/transforms/row/addRowOrigin.ts): a column of one text (empty text: empty cells), a column counting on from `firstLine`, put last; a column of either name that is there goes. */
+const foldAddRowOrigin: Folder = async (step, fromSql, engine) => {
+  const p = step.params as Params;
+  const d = await describe(engine, fromSql);
+  if (d.names.length === 0 || d.names.includes("_rn")) return null;
+  const fileName = text(p.fileColumn, "_source_file").trim();
+  const lineName = text(p.lineColumn, "_source_line").trim();
+  const source = text(p.source).trim();
+  // the step reads "firstLine" only as a number, whatever else it is written as it takes 2
+  const first = typeof p.firstLine === "number" ? p.firstLine : 2;
+  if (fileName === "" && lineName === "") return null;
+  if (fileName === lineName || !Number.isInteger(first) || Math.abs(first) > 1e12) return null;
+  const kept = d.names.filter((n) => n !== fileName && n !== lineName).map(quoteIdent);
+  const added = [
+    ...(fileName ? [`${source === "" ? "CAST(NULL AS VARCHAR)" : quoteLiteral(source)} AS ${quoteIdent(fileName)}`] : []),
+    ...(lineName ? [`CAST(${first} + _rn - 1 AS BIGINT) AS ${quoteIdent(lineName)}`] : []),
+  ];
+  return { sql: `SELECT ${[...kept, ...added].join(", ")} FROM (${numbered(fromSql)}) ORDER BY _rn`, notes: [`Added ${[fileName, lineName].filter((n) => n !== "").join(" and ")}`] };
+};
+
 const foldDuplicateColumn: Folder = async (step, fromSql, engine) => {
   const p = step.params as Params;
   const d = await describe(engine, fromSql);
@@ -216,6 +237,14 @@ const foldPercentOfTotal: Folder = async (step, fromSql, engine) => {
   if (!o) return null;
   const scale = o.params.asPercent === false ? 1 : 100;
   const names = o.d.names.map(quoteIdent);
+  if (o.partition === "") {
+    // The whole table's total is asked of the engine once and written in, and the shares are a plain projection, which keeps the rows' order. A window over
+    // the whole table runs on one thread in DuckDB, and the steps under it with it: over a 9,000,000-row flow whose earlier step rounds, 25 s against 3.6 s.
+    const total = Number((await engine.query(`SELECT sum(${o.number}) FROM (${fromSql})`)).rows[0]?.[0] ?? Number.NaN);
+    const t = Number.isNaN(total) ? "CAST(NULL AS DOUBLE)" : `CAST(${quoteLiteral(String(total))} AS DOUBLE)`;
+    const whole = `(CASE WHEN _n IS NULL OR ${t} = 0 THEN NULL ELSE (_n / ${t}) * ${scale} END)`;
+    return { sql: `SELECT ${names.join(", ")}, ${whole} AS ${quoteIdent(o.name)} FROM (SELECT *, ${o.number} AS _n FROM (${fromSql}))` };
+  }
   // Empty when the cell is empty or the group's total is 0; the total is of the numbers the group has.
   const share = `(CASE WHEN _n IS NULL OR sum(_n) OVER (${o.partition}) = 0 THEN NULL ELSE (_n / sum(_n) OVER (${o.partition})) * ${scale} END)`;
   const shares = `SELECT ${names.join(", ")}, _rn, ${share} AS ${quoteIdent(o.name)} FROM (SELECT *, ${o.number} AS _n FROM (${numbered(fromSql)}))`;
@@ -448,6 +477,7 @@ export const WRANGLE_FOLDERS: Record<string, Folder> = {
   "keep-duplicates": foldKeepDuplicates,
   "index-column": foldIndexColumn,
   "duplicate-column": foldDuplicateColumn,
+  "add-row-origin": foldAddRowOrigin,
   "fill-forward-backward": foldFill,
   "rank-column": foldRank,
   "running-total": foldRunningTotal,

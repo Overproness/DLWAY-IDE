@@ -14,7 +14,10 @@ import { resolveDatasetVersion } from "./resolveDatasetVersion";
  *  are copied into JS arrays, and for training into the worker as well). */
 export const ML_MAX_ROWS = 200_000;
 
-export type LoadVersionFrameResult = { ok: true; df: DataFrame; version: DatasetVersion } | { ok: false; message: string };
+export type LoadVersionFrameResult =
+  | { ok: true; df: DataFrame; version: DatasetVersion }
+  /** `tooBig` (only when `maxRows` was given and the version has more): its table is registered with the engine and no row was read, for a step that can run in SQL instead. */
+  | { ok: false; message: string; tooBig?: { version: DatasetVersion; tableSql: string; rowCount: number } };
 
 export async function loadVersionFrame(input: {
   projectId: string;
@@ -24,6 +27,8 @@ export async function loadVersionFrame(input: {
   tableName: string;
   /** How the input is called in error messages, e.g. `the "data" input`. */
   label: string;
+  /** More rows than this are not read into the page: the result says so (`tooBig`) instead. */
+  maxRows?: number;
 }): Promise<LoadVersionFrameResult> {
   const { ref } = input;
   if (!ref?.assetId || !ref.versionId) return { ok: false, message: `${input.label} isn't connected to a step that produced a dataset.` };
@@ -33,6 +38,11 @@ export async function loadVersionFrame(input: {
 
   try {
     const tableSql = await registerDatasetVersionTable(input.projectId, resolved.version, input.engine, input.tableName);
+    if (input.maxRows !== undefined) {
+      const known = resolved.version.stats.rowCount;
+      const rowCount = typeof known === "number" ? known : Number((await input.engine.query(`SELECT count(*) FROM ${tableSql}`)).rows[0]?.[0] ?? 0);
+      if (rowCount > input.maxRows) return { ok: false, message: `${input.label} has ${rowCount.toLocaleString()} rows, more than the ${input.maxRows.toLocaleString()} this step reads into the page.`, tooBig: { version: resolved.version, tableSql, rowCount } };
+    }
     const df = engineResultToDataFrame(await input.engine.query(`SELECT * FROM ${tableSql}`));
     return { ok: true, df, version: resolved.version };
   } catch (err) {

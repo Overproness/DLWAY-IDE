@@ -26,7 +26,7 @@
 //    encountered) and shared across one batch of datasets. The cursor (rowIndex) branch below
 //    never needs DuckDB at all — cursor.ts's own openCursor() reads the raw bytes directly.
 
-import { getBlobByHash } from "@/lib/dataHub/storage/opfs";
+import { getBlobByHash, getBlobHandle } from "@/lib/dataHub/storage/opfs";
 import type { DataHubCell, DataSource, RowIndex } from "@/lib/dataHub/types";
 import { dataRowIndex } from "../lineCursorFormat";
 import type { Dataset, DatasetVersion } from "./types";
@@ -39,12 +39,16 @@ import type { EngineHandle } from "../engine/types";
 import { restoreDatabaseBinding } from "./databaseBinding";
 
 /**
- * The most rows the flat registry will hold for ONE dataset. Every row becomes a JS array AND a JS object (rows, records), all at once, so a table of millions of
- * rows takes gigabytes and crashes the tab on load — and a pipeline's SQL steps are allowed to make tables that big (publishQueryAsVersion). Past this a
- * dataset is simply not in the registry: Data Hub's library, the pipeline steps and every DuckDB-based reader still see it (they read it with the engine, not
- * as JS values); only the readers of this flat shape (Model Builder, Fine-Tune, the Code editor, Dashboard) don't. Matches the "table side" ceiling of the SQL twins.
+ * The most rows the flat registry will hold for ONE dataset. Every row becomes a JS array AND a JS object (rows, records), all at once, so a table of a million
+ * rows takes 400 MB in the page, and a pipeline's SQL steps are allowed to make tables far bigger (publishQueryAsVersion). Past this a dataset is a cursor source the
+ * data engine reads (`engineRead`): the Dashboard works its charts out in the engine (components/studio/dashboard/engine), PrepFlow runs its folded steps there
+ * (lib/ml/preprocessing/graph/engineSteps.ts) and reads the table whole for a step that is not SQL, up to `WHOLE_READ_MAX_ROWS` (lib/dataHub/cursor.ts), Fine-Tune reads it through
+ * the engine up to its own cap, the Model Builder trains on every row the engine pages to it (D-50), and the readers that need every row in the page for one run (a script's
+ * `hubData`) read them from the engine up to the same bound and stop with a message that says so, by name, above it. 50,000 rows hold about 20 MB of page heap (docs/mvs/spikes.md,
+ * "The page's heap for an inline dataset", a fourth of the 80 MB of 200,000), so several datasets can be open at once under the 200 MB target of plan 03. It was 1,000,000 until
+ * 10 December 2026 (D-48) and 200,000 until 11 December (D-52).
  */
-export const LEGACY_INLINE_MAX_ROWS = 1_000_000;
+export const LEGACY_INLINE_MAX_ROWS = 50_000;
 
 /** What reading an engine-parsed blob back as rows gave, by blob content — so a dataset that hasn't changed isn't read in full again at the next sync. */
 export interface LegacyRows {
@@ -81,6 +85,19 @@ function toDataHubCell(value: unknown): DataHubCell {
   if (value === null || value === undefined) return null;
   if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") return value;
   return String(value);
+}
+
+/** A dataset too large to hold in the page, as a cursor the data engine reads a window of rows at a time (lib/dataHub/cursor.ts openEngineCursor). */
+function engineReadSource<B extends object>(base: B, blobHash: string, headers: string[], totalRows: number): DataSource {
+  return {
+    ...base,
+    access: "cursor",
+    engineRead: true,
+    headers,
+    blobKey: legacyBlobKeyFromHash(blobHash) ?? blobHash,
+    rowIndex: { offsets: [], totalRows, headerRows: 0 },
+    totalRows,
+  } as unknown as DataSource;
 }
 
 /**
@@ -130,7 +147,8 @@ export async function datasetToDataSource(
     // and falls back to a literal flat-namespace OPFS key — so blobKey/rowIndexKey here can be
     // either a real content hash or a legacy opfsKey; both resolve correctly on that read path,
     // matching the inline branch below's identical `legacyBlobKeyFromHash(...) ?? hash` fallback.
-    if (!await getBlobByHash(dataset.projectId, asset.blob.hash)) return null;
+    // Only whether the file is there: getBlobByHash reads it, and on the desktop that is the whole file, through the app.
+    if (!await getBlobHandle(dataset.projectId, asset.blob.hash)) return null;
     const storedIndex = await readJsonBlob<RowIndex>(
       await getBlobByHash(dataset.projectId, asset.rowIndex.hash),
     );
@@ -147,15 +165,31 @@ export async function datasetToDataSource(
     };
   }
 
-  const file = await getBlobByHash(dataset.projectId, (asset.parsedTable ?? asset.blob).hash);
-  if (!file) return null;
+  const knownRows = version.stats.rowCount ?? asset.rowCount ?? null;
+  // A table too large to hold here is a cursor the data engine reads (its columns as the version records them), not rows. It is only
+  // checked to be there, not read: on the desktop reading it is the whole file, through the app, each time a dataset is resolved.
+  const knownHeaders = asset.headers?.length ? asset.headers : (asset.schema ?? version.schema)?.columns.map((c) => c.name) ?? [];
+  // A table the page saved parsed (up to 100,000 rows of it) is a cursor over the limit too: the engine reads the file (or, for a format it cannot read, the saved rows) by the version, as for any other.
+  if (!isLegacyBlobHash(asset.blob.hash) && knownRows !== null && knownRows > LEGACY_INLINE_MAX_ROWS && knownHeaders.length > 0) {
+    return (await getBlobHandle(dataset.projectId, asset.blob.hash)) ? engineReadSource(base, asset.blob.hash, knownHeaders, knownRows) : null;
+  }
+
+  // A table the page keeps as parsed JSON is addressed by its content, so a sync that finds the same bytes hands back the arrays the last sync made: a sync runs at every change to the project
+  // (an import of a three-row file included), and without this each one parsed every such table again and the page's heap grew by all of them each time (docs/mvs/spikes.md, "Fifth part").
+  const parsedKey = asset.parsedTable ? `parsed:${asset.parsedTable.hash}:${(asset.headers ?? []).join("\u0001")}` : undefined;
+  const parsedHit = parsedKey ? rowsCache?.get(parsedKey) : undefined;
+  const file = parsedHit ? null : await getBlobByHash(dataset.projectId, (asset.parsedTable ?? asset.blob).hash);
+  if (!file && !parsedHit) return null;
 
   let headers: string[];
   let rows: DataHubCell[][];
   let records: Record<string, DataHubCell>[] | undefined;
   let cacheKey: string | undefined;
 
-  if (asset.parsedTable || isLegacyBlobHash(asset.blob.hash)) {
+  if (parsedHit) {
+    ({ headers, rows, records } = parsedHit);
+    cacheKey = parsedKey;
+  } else if (asset.parsedTable || isLegacyBlobHash(asset.blob.hash)) {
     const payload = await readJsonBlob<{ headers?: unknown; rows?: unknown }>(file);
     if (!payload) return null;
     headers = Array.isArray(payload.headers)
@@ -163,14 +197,13 @@ export async function datasetToDataSource(
       : (asset.headers ?? []);
     rows = Array.isArray(payload.rows) ? (payload.rows as DataHubCell[][]) : [];
     if (!headers.length) return null;
+    cacheKey = parsedKey;
   } else {
     cacheKey = `${asset.blob.hash}:${asset.formatId}:${(asset.headers ?? []).join("\u0001")}`;
     const cached = rowsCache?.get(cacheKey);
     if (cached) {
       ({ headers, rows, records } = cached);
     } else {
-      const knownRows = version.stats.rowCount ?? asset.rowCount ?? null;
-      if (knownRows !== null && knownRows > LEGACY_INLINE_MAX_ROWS) return null;
       const engine = (await getEngine?.()) ?? null;
       if (!engine) return null;
       // A name of its own for each read: the engine's files are shared, and two reads of one version at once would otherwise drop each other's file mid-query.
@@ -184,15 +217,18 @@ export async function datasetToDataSource(
           partitionFiles = registered.names;
           reader = registered.sql;
         } else {
-          const resolved = await readableTable(file, asset.formatId);
+          const resolved = file ? await readableTable(file, asset.formatId) : null;
           if (!resolved) return null;
           await engine.registerFile(registeredName, resolved.file);
           reader = resolved.reader(registeredName);
         }
-        if (knownRows === null) {
-          // A version that doesn't record its row count is counted by the engine (no rows come back) before it is read in full.
-          const counted = await engine.query(`SELECT count(*) AS n FROM ${reader}`);
-          if (Number(counted.rows[0]?.[0] ?? 0) > LEGACY_INLINE_MAX_ROWS) return null;
+        if (knownRows === null || knownRows > LEGACY_INLINE_MAX_ROWS) {
+          // A version that doesn't record its row count is counted by the engine (no rows come back) before it is read in full; one too large is a cursor the engine reads.
+          const counted = knownRows ?? Number((await engine.query(`SELECT count(*) AS n FROM ${reader}`)).rows[0]?.[0] ?? 0);
+          if (counted > LEGACY_INLINE_MAX_ROWS) {
+            const described = await engine.query(`SELECT * FROM ${reader} LIMIT 0`);
+            return engineReadSource(base, asset.blob.hash, asset.headers?.length ? asset.headers : described.columns.map((c) => c.name), counted);
+          }
         }
         const result = await engine.query(`SELECT * FROM ${reader}`);
         headers = asset.headers?.length ? asset.headers : result.columns.map((c) => c.name);

@@ -7,6 +7,7 @@
 import { MAKE_WHEELHOUSE_PY, WHEELHOUSE_FILE } from "./wheelhouse";
 import type { BuilderNodeData, Connection, SharedDataset, TrainingSettings } from "@/components/studio/builder/types";
 import { exportDatasetVersion, type ExportedFile, type KnownImage, type ReferencedFile } from "./data/exportVersion";
+import { engineLabelValues, exportDatasetVersionFromEngine, type WholeTable } from "./data/exportFromEngine";
 import { canonicalJson, sha256 } from "./hash";
 import { fromBuilderGraph, type PortabilityDiagnostic } from "./ir/fromBuilderGraph";
 import { lowerToPyTorch } from "./lower/pytorch";
@@ -49,6 +50,13 @@ export interface ExportInput {
   /** What is known of the pictures without reading them (see `ExportDatasetInput.knownImages`): they come back in `references`, not `files`. */
   knownImages?: (mediaRefs: string[]) => Promise<ReadonlyMap<string, KnownImage>>;
   onProgress?: (done: number, total: number) => void;
+  /**
+   * The dataset's rows are in the data engine, not in `dataset.records` (a table of more rows than the page holds): the data file is written by the engine over every row
+   * (lib/portable/data/exportFromEngine.ts), the split is decided from two columns of it, and the classes are read there. Tables of numbers only.
+   */
+  wholeTable?: WholeTable;
+  /** Called with what a whole-table export is doing, for a progress display. */
+  onStage?: (label: string) => void;
   /** The project's existing `dlway.json`: its other designs, datasets and runs are kept, and `revision` goes up by one. */
   previous?: Project | null;
   /** Make a pending run folder (config.json) so the runner can be started at once. Default true. */
@@ -127,7 +135,9 @@ function designReadme(slug: string, runId: string | null): string {
 }
 
 export async function buildPortableProject(input: ExportInput): Promise<BuildResult> {
-  const { design, dataset } = input;
+  const { design } = input;
+  // A table the engine holds has no rows here to name its classes from: the engine names them.
+  const dataset = input.wholeTable ? { ...input.dataset, labelValues: await engineLabelValues(input.wholeTable, design.graph.nodes, input.dataset.name) } : input.dataset;
   const now = input.now ?? new Date();
   const designSlug = toSlug(design.name, "design");
   const datasetSlug = input.datasetSlug ?? toSlug(dataset.name, "dataset");
@@ -149,7 +159,9 @@ export async function buildPortableProject(input: ExportInput): Promise<BuildRes
     ...Object.entries(RUNNER_FILES).map(([name, text]) => ({ path: `${designFolder}/pytorch/runner/${name}`, bytes: encode(text) })),
   ];
 
-  const exported = await exportDatasetVersion({ ir, dataset, slug: datasetSlug, readImage: input.readImage, knownImages: input.knownImages, onProgress: input.onProgress, holdOutSeed: design.training.seed });
+  const exported = input.wholeTable
+    ? await exportDatasetVersionFromEngine({ ir, dataset, table: input.wholeTable, slug: datasetSlug, holdOutSeed: design.training.seed, onStage: input.onStage })
+    : await exportDatasetVersion({ ir, dataset, slug: datasetSlug, readImage: input.readImage, knownImages: input.knownImages, onProgress: input.onProgress, holdOutSeed: design.training.seed });
   files.push(...exported.files, { path: `dlway/datasets/${datasetSlug}/v${exported.manifest.versionNumber}/manifest.json`, bytes: json(datasetManifestSchema.parse(exported.manifest)) });
 
   const image = !Array.isArray(ir.data.features);

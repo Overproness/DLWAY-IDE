@@ -6,6 +6,9 @@ import { requireTransform } from "../registry";
 import { topologicalSort, inputNodeIdsInOrder } from "./graphUtils";
 import type { PrepFlowNode, NodeResult, PrepFlowNodeStatus } from "./types";
 import type { TransformStepResultData } from "../workerProtocol";
+import { engineRunNote, foldMultiOnEngine, foldOnEngine, notFoldedMessage, prepFlowEngine, previewOf, wholeInputs } from "./engineSteps";
+import { isRowWise } from "../rowWise";
+import { chunking, runStepInChunks } from "./chunkedStep";
 
 export interface GraphRunCallbacks {
   onNodeStart?: (nodeId: string) => void;
@@ -169,15 +172,19 @@ export async function runGraph(
     if (inputIds.length === 0 || inputResults.some((r) => !r || !okResult(r))) {
       continue; // required input(s) missing or unresolved — not configured yet, not an error
     }
-    const inputs = inputResults.map(
+    let inputs = inputResults.map(
       (r) => (r as Extract<NodeResult, { status: "ok" }>).df,
     );
+
+    // A table the data engine holds (engineSteps.ts): its query, not rows.
+    const inEngine = inputResults.map((r) => (r as Extract<NodeResult, { status: "ok" }>).engine);
 
     if (!node.data.enabled) {
       const result: NodeResult = {
         status: "ok",
         df: inputs[0],
         log: ["Step disabled; the first input passes through unchanged."],
+        ...(inEngine[0] ? { engine: inEngine[0] } : {}),
       };
       results[node.id] = result;
       callbacks.onNodeResult(node.id, result);
@@ -197,6 +204,64 @@ export async function runGraph(
     // the module comment above. setTimeout rather than requestAnimationFrame so this keeps
     // making progress even if the user switches away from the PrepFlow tab mid-run.
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+    // The note a step that was run in the page on a table the engine holds starts its log with.
+    let readNote: string | null = null;
+    if (inEngine.some(Boolean)) {
+      // The step is written onto the engine's query when it folds to SQL; the rows never come to the page.
+      let result: NodeResult | null = null;
+      try {
+        const name = node.data.label || transform.name || node.data.transformId;
+        const input = inEngine[0];
+        const engine = await prepFlowEngine();
+        const asStep = { id: node.id, transformId: node.data.transformId, params, enabled: true };
+        let folded;
+        if (transform.multiInput) {
+          // A join or a union of tables of which the engine holds one or both: the page's own table is written into the engine for it.
+          const given = inputs.map((df, i) => ({ df, engine: inEngine[i] }));
+          folded = await foldMultiOnEngine(engine, asStep, given);
+          if (!folded) {
+            const whole = await wholeInputs(engine, given);
+            if (!whole) throw new Error(`${name} does not run in SQL with these settings (a fuzzy join, a column mapping or columns of different kinds), and a table the data engine holds is too big for the page. Change the settings, or put a step that keeps fewer rows before it.`);
+            inputs = whole;
+            readNote = `${name} does not run in SQL with these settings, so the table(s) the data engine holds were read into the page for it.`;
+          }
+        } else {
+          if (!input) throw new Error(`${name} reads a table the page holds.`);
+          folded = await foldOnEngine(engine, asStep, input);
+          if (!folded && isRowWise(node.data.transformId, params)) {
+            // Not SQL, but a step that works on one row at a time: run on slices of the table, each slice's result written back to the engine.
+            const chunked = await runStepInChunks(engine, node.id, name, (slice) => runStepOnMainThread(transform, params, [slice]), input);
+            const first = chunked.notes.length ? ` The first slice said: ${chunked.notes.join("; ")}` : "";
+            folded = { sql: chunked.sql, notes: [`Ran in the page on ${chunked.chunks.toLocaleString("en-US")} slice(s) of up to ${chunking.rows.toLocaleString("en-US")} rows, each written back to the data engine.${first}`], ...(chunked.assertionPassed === undefined ? {} : { assertionPassed: chunked.assertionPassed }) };
+          }
+          if (!folded) {
+            // Not SQL and not one row at a time: the table is read into the page for this step (up to what a page reads for one run), and the step's result is the page's own table from here on.
+            const whole = await wholeInputs(engine, [{ df: inputs[0], engine: input }]);
+            if (!whole) throw new Error(notFoldedMessage(name, input.totalRows));
+            inputs = whole;
+            readNote = `${name} runs in the page: the ${input.totalRows.toLocaleString("en-US")} row(s) the data engine holds were read into it for this step.`;
+          }
+        }
+        if (folded) {
+          const { df, frame } = await previewOf(engine, folded.sql);
+          // A check that failed stops the graph here, or only says so (its setting), as it does in the page.
+          if (stopsTheRun(folded.assertionPassed, params)) throw new Error(folded.notes?.join("; ") || "Assertion failed");
+          result = { status: "ok", df, log: [engineRunNote(frame.totalRows), ...(folded.notes ?? [])], engine: frame };
+          callbacks.onNodeResult(node.id, result);
+          callbacks.onNodeStatus(node.id, "executed");
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        result = { status: "error", error: message };
+        callbacks.onNodeResult(node.id, result);
+        callbacks.onNodeStatus(node.id, "error", message);
+      }
+      if (result) {
+        results[node.id] = result;
+        continue;
+      }
+    }
 
     try {
       let df: DataFrame;
@@ -245,7 +310,7 @@ export async function runGraph(
         log = run.log;
       }
 
-      const result: NodeResult = { status: "ok", df, log };
+      const result: NodeResult = { status: "ok", df, log: readNote ? [readNote, ...log] : log };
       results[node.id] = result;
       callbacks.onNodeResult(node.id, result);
       callbacks.onNodeStatus(node.id, "executed");

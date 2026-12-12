@@ -93,7 +93,8 @@ const { headers: dataHeaders, records: hubData } = readCsv(dataFile);
 if (hubData.length === 0) throw new Error(dataFile + " has no rows");
 `;
 
-export function buildNodeExport(input: { nodes: BuilderNodeData[]; connections: Connection[]; dataset: SharedDataset; training: Partial<TrainingSettings> & { seed?: number }; name: string }): NodeExport {
+/** `data` is the table's own CSV, for a dataset whose rows the page does not hold (lib/export/wholeTableFile.ts): `dataset` is then the stand-in with its columns and classes and no rows. */
+export function buildNodeExport(input: { nodes: BuilderNodeData[]; connections: Connection[]; dataset: SharedDataset; training: Partial<TrainingSettings> & { seed?: number }; name: string; data?: { bytes: Uint8Array } }): NodeExport {
   const { nodes, connections, dataset, training, name } = input;
   if (isClassicalGraph(nodes)) return { ok: false, reason: "The Node script is for neural networks. For a classical model, export the scikit-learn script." };
   if (dataset.headers.includes("media_ref") || nodes.some((n) => n.type === "text_encoder" || n.type.startsWith("hf_"))) return { ok: false, reason: "The Node script reads a table of numbers and labels. Pictures and encoder models are read by the Studio itself: export the PyTorch script." };
@@ -132,7 +133,7 @@ export function buildNodeExport(input: { nodes: BuilderNodeData[]; connections: 
     filename: "train.mjs",
     files: [
       { path: "train.mjs", bytes: encoder.encode(script) },
-      { path: "data.csv", bytes: encoder.encode(datasetCsv(dataset)) },
+      { path: "data.csv", bytes: input.data ? input.data.bytes : encoder.encode(datasetCsv(dataset)) },
       { path: "package.json", bytes: encoder.encode(`${JSON.stringify(pkg, null, 2)}\n`) },
       { path: "README.md", bytes: encoder.encode(readme) },
     ],

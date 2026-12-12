@@ -10,9 +10,11 @@
 #   npm run release -- -Version 0.1.2 -Cloud      has GitHub Actions build it instead (release.yml; uses Actions minutes)
 #   -SkipTests                                    leaves out the type check, the tests and studio:check
 #   -LowMemory                                    for "The paging file is too small" (os error 1455): no link-time
-#                                                 optimisation and at most 2 compile jobs at once (CARGO_BUILD_JOBS, if
-#                                                 not set already). Slower, and the first build after switching
-#                                                 recompiles everything; the app is a little larger.
+#                                                 optimisation and one compile job at a time (CARGO_BUILD_JOBS, if not
+#                                                 set already). The first build after switching recompiles everything,
+#                                                 slowly; after that a release takes about as long as without it.
+#
+# Step by step, and releasing with GitHub Actions instead: docs/releasing.md.
 #
 # Without -Version, the version already in package.json is released. -Version writes it to package.json,
 # package-lock.json and src-tauri/Cargo.toml/.lock (scripts/set-version.mjs) and commits those four files.
@@ -264,7 +266,7 @@ Step 'App, command line and installer (the first build on a PC takes a long time
 # than a busy PC has: hence -LowMemory.
 if ($LowMemory) {
     $env:CARGO_PROFILE_RELEASE_LTO = 'false'
-    if (-not $env:CARGO_BUILD_JOBS) { $env:CARGO_BUILD_JOBS = '2' }
+    if (-not $env:CARGO_BUILD_JOBS) { $env:CARGO_BUILD_JOBS = '1' }
     Warn "Low-memory build: no link-time optimisation, $($env:CARGO_BUILD_JOBS) compile job(s) at a time."
 }
 $keyForLater = $env:TAURI_SIGNING_PRIVATE_KEY

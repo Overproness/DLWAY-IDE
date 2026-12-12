@@ -91,7 +91,7 @@ Roles follow the proposal's work division (Table 7.1): **Wasif** owns the model 
 
 | Day | Date | Wasif (host, modules, env UI) | Muntazar (Rust, runtime, Linux, installers) |
 |---|---|---|---|
-| D1 | Wed 2 Dec | Spikes S-1 (WebView2 capabilities) and S-3 (scoped Tailwind); vendoring script v0 and first copy into `src/studio/vendor/` | Licence: kortex crates out of `Cargo.toml` (todo_urgent §1, `verify_implementation` replaced by a `cargo check` run), claurst unbundled; spike S-8 (uv on Windows and Linux) |
+| D1 | Wed 2 Dec | Spikes S-1 (WebView2 capabilities) and S-3 (scoped Tailwind); vendoring script v0 and first copy into `src/studio/vendor/` | Licence: claurst unbundled; spike S-8 (uv on Windows and Linux) |
 | D2 | Thu 3 Dec | Build config: override-aware resolver, Next.js shims, `NEXT_PUBLIC_*` defines, Tailwind via `@tailwindcss/vite`; PrepFlow renders in a test tab | `fsx` commands + File System Access polyfill + download interception (02 H-8, 03 N-1); `egress` + keychain (03 N-2, N-3) |
 | D3 | Fri 4 Dec | StudioHost, `studio` tab type kept mounted, DLWAY activity bar with the module list, identity/analytics stubs, `fetch` interceptor, project binding (02 H-9, H-10, H-13, H-14) | Managed Python bridge: uv sidecar, Python install, venv create, package list/install/uninstall, environment selection persisted, `PATH`-prepended command builder ([05](05-managed-python.md) §5) |
 | — | Sat 5 – Sun 6 | Catch-up | Catch-up |

@@ -3,7 +3,7 @@
 // each, and checks every signature against the public key in src-tauri/tauri.conf.json (plugins.updater.pubkey). An
 // update signed with any other key is refused by the app, so a release whose signature does not check out stops here.
 //
-//   node scripts/sign-installers.mjs [version] [bundle folder]   the NSIS installer (Windows) and the AppImage (Linux)
+//   node scripts/sign-installers.mjs [version] [bundle folder]   the NSIS installer (Windows); the AppImage, .deb, .rpm (Linux)
 //   node scripts/sign-installers.mjs --probe                    signs a small test file: is the key right, is the password?
 //   node scripts/sign-installers.mjs --verify <file>            checks <file>.sig only, e.g. of a downloaded installer
 //
@@ -114,15 +114,18 @@ const [versionArg, bundleArg] = process.argv.slice(2);
 const version = (versionArg ?? JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version).replace(/^v/, '');
 const bundle = bundleArg ?? join(root, 'src-tauri', 'target', 'release', 'bundle');
 const KINDS = [
-    { folder: 'nsis', matches: (name) => name.endsWith('-setup.exe') },
-    { folder: 'appimage', matches: (name) => name.endsWith('.AppImage') },
+    { folder: 'nsis', matches: (name) => name.includes(`_${version}_`) && name.endsWith('-setup.exe') },
+    { folder: 'appimage', matches: (name) => name.includes(`_${version}_`) && name.endsWith('.AppImage') },
+    { folder: 'deb', matches: (name) => name.includes(`_${version}_`) && name.endsWith('.deb') },
+    // The .rpm is named DLWAY-<version>-<release>.<arch>.rpm.
+    { folder: 'rpm', matches: (name) => (name.includes(`-${version}-`) || name.includes(`_${version}_`)) && name.endsWith('.rpm') },
 ];
 
 let signed = 0;
 for (const kind of KINDS) {
     const folder = join(bundle, kind.folder);
     if (!existsSync(folder)) continue;
-    for (const name of readdirSync(folder).filter((n) => n.includes(`_${version}_`) && kind.matches(n))) {
+    for (const name of readdirSync(folder).filter(kind.matches)) {
         const file = join(folder, name);
         sign(file);
         check(file);
@@ -130,4 +133,4 @@ for (const kind of KINDS) {
         signed += 1;
     }
 }
-if (signed === 0) throw new Error(`No installer of version ${version} in ${bundle} (nsis/*_${version}_*-setup.exe, appimage/*_${version}_*.AppImage).`);
+if (signed === 0) throw new Error(`No installer of version ${version} in ${bundle} (nsis/*_${version}_*-setup.exe, appimage/*.AppImage, deb/*.deb, rpm/*.rpm).`);

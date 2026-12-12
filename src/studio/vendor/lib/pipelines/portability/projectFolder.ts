@@ -114,6 +114,17 @@ export async function readBytesFrom(root: FileSystemDirectoryHandle, segments: s
   }
 }
 
+/** A file inside the folder as a File (read from disk as needed, not all at once), or null when it isn't there. */
+export async function readFileFrom(root: FileSystemDirectoryHandle, segments: string[], fileName: string): Promise<File | null> {
+  try {
+    const dir = await directoryAt(root, segments, false);
+    return await (await dir.getFileHandle(fileName)).getFile();
+  } catch (err) {
+    if (err instanceof DOMException && (err.name === "NotFoundError" || err.name === "TypeMismatchError")) return null;
+    throw err;
+  }
+}
+
 /** The text of a file inside the folder, or null when it isn't there. */
 export async function readTextFrom(root: FileSystemDirectoryHandle, segments: string[], fileName: string): Promise<string | null> {
   try {

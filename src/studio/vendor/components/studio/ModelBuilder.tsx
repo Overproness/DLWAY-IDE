@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { BuilderCanvas, type CursorSource, type SharedDataset as BuilderSharedDataset } from "./builder/BuilderCanvas";
 import { DatasetMenu, RuntimeMenu, VersionMenu } from "./builder/DatasetMenu";
 import { RemoteRuntimeDialog } from "./runtime/RemoteRuntimeDialog";
-import { openCursorForSource } from "@/lib/dataHub/cursor";
+import { engineTableFor, openCursorForSource } from "@/lib/dataHub/cursor";
 import { listDatasetVersions, readDatasetVersionSource, type DatasetVersionChoice } from "@/lib/dataHub/versionSource";
 import { toBuilderDataset, type VersionInfo } from "@/lib/ml/builderDataset";
 import type { DataHubCell, DataSource, DataRegistry } from "@/lib/dataHub/types";
@@ -25,6 +25,11 @@ import { requestOpenView } from "@/lib/studioNavigation";
 // Cap on how many rows a cursor dataset materializes into — enough for real
 // training without pulling an arbitrarily large file fully into memory.
 const MATERIALIZE_SAMPLE_ROWS = 5000;
+// A dataset the data engine reads (more rows than the page holds, toLegacyDataSource.ts) is sampled at random by the engine, which can afford more rows than the
+// first lines of a file: training in the browser reads every row it is given into tensors, and 50,000 rows of numbers is what a browser trains on in minutes.
+const MATERIALIZE_ENGINE_SAMPLE_ROWS = 50_000;
+/** The seed of the sample the engine draws, so the same dataset gives the same sample each time it is materialized. */
+const MATERIALIZE_SEED = 20_241_201;
 
 /** The canvas dataset for a source, or null for one that cannot be trained on as it is.
  *
@@ -161,9 +166,10 @@ export function ModelBuilderView({
     try {
       await assertDataSourceAvailable(activeSource);
       const cursor = await openCursorForSource(activeSource);
-      const sampleRows = await cursor.getSampleRows(
-        Math.min(MATERIALIZE_SAMPLE_ROWS, cursor.totalRows),
-      );
+      // At random from the whole table where the engine reads it; the first rows of the file otherwise.
+      const sampleRows = cursor.getRandomSample
+        ? await cursor.getRandomSample(Math.min(MATERIALIZE_ENGINE_SAMPLE_ROWS, cursor.totalRows), MATERIALIZE_SEED)
+        : await cursor.getSampleRows(Math.min(MATERIALIZE_SAMPLE_ROWS, cursor.totalRows));
       const records: Record<string, DataHubCell>[] = sampleRows.map((row) => {
         const record: Record<string, DataHubCell> = {};
         cursor.headers.forEach((header, index) => {
@@ -216,12 +222,25 @@ export function ModelBuilderView({
         ? {
             name: activeSource.name,
             totalRows: activeSource.totalRows,
-            sampleRows: MATERIALIZE_SAMPLE_ROWS,
+            sampleRows: activeSource.engineRead ? MATERIALIZE_ENGINE_SAMPLE_ROWS : MATERIALIZE_SAMPLE_ROWS,
+            random: !!activeSource.engineRead,
             materializing,
             onMaterialize: () => void handleMaterializeSample(),
+            // The portable export reads the whole table in the engine, not the sample.
+            wholeTable: activeSource.engineRead
+              ? {
+                  headers: activeSource.headers,
+                  mlSchema: activeSource.mlSchema,
+                  datasetId: activeSource.id,
+                  versionId: activeSource.versionId,
+                  versionNumber: versionInfo.number,
+                  currentVersionNumber: versionInfo.current,
+                  open: () => engineTableFor(activeSource),
+                }
+              : undefined,
           }
         : null,
-    [activeSource, handleMaterializeSample, materializing],
+    [activeSource, handleMaterializeSample, materializing, versionInfo],
   );
 
   return (

@@ -13,6 +13,7 @@ import { profileTableSql } from "@/lib/dataHub/engine/profile";
 import { getFormat } from "@/lib/dataHub/formats/registry";
 import { putCachedProfile } from "@/lib/dataHub/profile/profileStore";
 import { putBlob } from "@/lib/dataHub/storage/opfs";
+import { engineFileSource } from "@/lib/dataHub/engine/engineFileSource";
 import { useDatasetStore } from "@/lib/dataHub/store/datasetStore";
 import type { EngineHandle } from "@/lib/dataHub/engine/types";
 import type { DatasetAsset, DatasetVersion } from "@/lib/dataHub/model/types";
@@ -85,57 +86,52 @@ export async function publishQueryAsVersion(input: PublishQueryAsVersionInput): 
   const fileName = "data.parquet";
   const contentType = "application/vnd.apache.parquet";
   const outName = `pipe-query-${crypto.randomUUID()}.parquet`;
-  let bytes: Uint8Array;
-  let columns: string[];
+  // The engine's file is kept until the version is made and profiled (the profile reads it), and dropped whatever happens.
   try {
     await engine.query(`COPY (${body}\n) TO ${quoteLiteral(outName)} (FORMAT PARQUET, COMPRESSION ZSTD)`);
-    bytes = await engine.readFile(outName);
     const probe = await engine.query(`SELECT * FROM (${body}\n) AS pipeline_probe LIMIT 0`);
-    columns = probe.columns.map((c) => c.name);
+    const columns = probe.columns.map((c) => c.name);
+    // Stored from the engine's own file: on the desktop Rust copies it into the project's store while it hashes it, and the bytes never come to the page.
+    const stored = await putBlob(projectId, engineFileSource(engine, outName));
+    const asset: DatasetAsset = {
+      treeId: "", // datasetStore.addVersion recomputes and overwrites this for every asset
+      path: fileName,
+      parentPath: "",
+      name: fileName,
+      nameLower: fileName,
+      kind: "file",
+      role: "primary",
+      formatId: "parquet",
+      blob: { hash: stored.hash, size: stored.size, contentType },
+      headers: columns,
+      rowCount,
+      addedAt: Date.now(),
+    };
+
+    await ensureDatasetStoreLoaded(projectId);
+    const version = await useDatasetStore.getState().addVersion(input.datasetId, {
+      createdBy: input.createdBy,
+      assets: [asset],
+      primaryAssetPath: fileName,
+      stats: { fileCount: 1, totalBytes: stored.size, rowCount, columnCount: columns.length },
+      label: input.label,
+    });
+    if (input.inputVersionIds?.length) recordLineage(input.inputVersionIds, version.id, projectId);
+    if (input.commit) stampPipelineCommit(projectId, version.id, input.commit);
+
+    // Best effort, as applyRecipe does it: a profile for the new version so Data Hub opens it without computing one, read from the file the engine wrote (still there). Failing to is not failing to publish.
+    try {
+      const reader = getFormat("parquet")?.duckdbReader;
+      if (reader) {
+        const tableSql = reader(outName);
+        const probe = await engine.query(`SELECT * FROM ${tableSql} LIMIT 0`);
+        await putCachedProfile(version.id, fileName, await profileTableSql(engine, tableSql, probe.columns));
+      }
+    } catch {
+      /* a later reader computes the profile on demand */
+    }
+    return { ok: true, version, rowCount, columns };
   } finally {
     await engine.dropFile(outName).catch(() => {});
   }
-
-  const stored = await putBlob(projectId, new File([new Uint8Array(bytes)], fileName, { type: contentType }));
-  const asset: DatasetAsset = {
-    treeId: "", // datasetStore.addVersion recomputes and overwrites this for every asset
-    path: fileName,
-    parentPath: "",
-    name: fileName,
-    nameLower: fileName,
-    kind: "file",
-    role: "primary",
-    formatId: "parquet",
-    blob: { hash: stored.hash, size: stored.size, contentType },
-    headers: columns,
-    rowCount,
-    addedAt: Date.now(),
-  };
-
-  await ensureDatasetStoreLoaded(projectId);
-  const version = await useDatasetStore.getState().addVersion(input.datasetId, {
-    createdBy: input.createdBy,
-    assets: [asset],
-    primaryAssetPath: fileName,
-    stats: { fileCount: 1, totalBytes: stored.size, rowCount, columnCount: columns.length },
-    label: input.label,
-  });
-  if (input.inputVersionIds?.length) recordLineage(input.inputVersionIds, version.id, projectId);
-  if (input.commit) stampPipelineCommit(projectId, version.id, input.commit);
-
-  // Best effort, as applyRecipe does it: a profile for the new version so Data Hub opens it without computing one, from the bytes already in hand. Failing to is not failing to publish.
-  try {
-    const reader = getFormat("parquet")?.duckdbReader;
-    if (reader) {
-      const profileName = `profile-${version.id}-${fileName}`;
-      await engine.registerFile(profileName, new File([new Uint8Array(bytes)], profileName));
-      const tableSql = reader(profileName);
-      const probe = await engine.query(`SELECT * FROM ${tableSql} LIMIT 0`);
-      await putCachedProfile(version.id, fileName, await profileTableSql(engine, tableSql, probe.columns));
-      await engine.dropFile(profileName).catch(() => {});
-    }
-  } catch {
-    /* a later reader computes the profile on demand */
-  }
-  return { ok: true, version, rowCount, columns };
 }

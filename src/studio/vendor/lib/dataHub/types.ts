@@ -194,6 +194,9 @@ export interface CursorDataSource extends BaseDataSourceFields {
   blobKey: string;
   rowIndex: RowIndex;
   totalRows: number;
+  /** A dataset too large to hold in the page that has no line index (a Parquet file, a table the engine wrote): read through the data engine, a window of rows at a
+   *  time (lib/dataHub/cursor.ts openEngineCursor). Its `rowIndex` has no offsets. */
+  engineRead?: boolean;
   // rows / records intentionally absent – must go through openCursor()
 }
 

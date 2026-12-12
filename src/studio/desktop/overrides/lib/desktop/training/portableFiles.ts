@@ -8,7 +8,9 @@
 // The decisions are `lib/portable/write.ts` `writePortableProject`'s: a file the person edited, or one the index never heard of, is
 // kept as it is (the Train never asks); a file the exporter wrote is replaced; the index is written last.
 import { invoke } from '@tauri-apps/api/core';
-import { getBlobHandle } from '@/lib/dataHub/storage/opfs';
+import { gcProject, getBlobHandle, putBlob, releaseBlob } from '@/lib/dataHub/storage/opfs';
+import { engineFileSource } from '@/lib/dataHub/engine/engineFileSource';
+import type { EngineHandle } from '@/lib/dataHub/engine/types';
 import { getAll as idbGetAll } from '@/lib/idb/db';
 import { openStudioDb } from '@/lib/idb/schema';
 import type { KnownImage } from '@/lib/portable/data/exportVersion';
@@ -17,6 +19,7 @@ import { describeFolderError, writeFileInto, type WrittenFile } from '@/lib/pipe
 import { projectSchema, type Project } from '@/lib/portable/schema';
 import { PortableWriteError, readProjectIndex, type WriteReport } from '@/lib/portable/write';
 import { TauriFileHandle } from '../../../../platform/fs/handles';
+import { nativeSessionOf } from '../../../../platform/engine/session';
 
 interface ProbedImage {
     size: number;
@@ -97,6 +100,37 @@ export function pictureStore(projectId: string): { knownImages: (refs: string[])
         return found;
     };
     return { knownImages, sources };
+}
+
+/**
+ * `WholeTable.keep` (lib/portable/data/exportFromEngine.ts): a data file the native engine wrote goes into the project's store by a copy Rust makes while it hashes it, and from there into the
+ * folder the way a picture does, so a table of any size is written without its bytes passing through the page. The store's own hash is not the file's SHA-256 (it is a Merkle hash for
+ * a large file), so Rust hashes the stored file once more, as it does a picture. Null for an engine that is not the native one (the page then reads the file, and the export's ceiling holds).
+ * The store's copy is only the way into the folder: `staged` collects its hash, and `releaseStaged` lets it go once the folder has the file.
+ */
+export function keepEngineFile(projectId: string, engine: EngineHandle, sources: Map<string, string>, staged: string[] = []): (name: string) => Promise<{ sha256: string; size: number; mediaRef: string } | null> {
+    return async (name) => {
+        if (nativeSessionOf(engine) === null) return null;
+        const stored = await putBlob(projectId, engineFileSource(engine, name));
+        staged.push(stored.hash);
+        const handle = await getBlobHandle(projectId, stored.hash);
+        if (!(handle instanceof TauriFileHandle)) return null;
+        const [fact] = await invoke<(ProbedImage | null)[]>('fsx_probe_images', { paths: [handle.path] });
+        if (!fact) return null;
+        sources.set(fact.sha256, handle.path);
+        return { sha256: fact.sha256, size: fact.size, mediaRef: fact.sha256 };
+    };
+}
+
+/**
+ * The store's copy of a data file `keepEngineFile` staged is let go (and collected) once the project folder has the file: a table of gigabytes would be kept twice otherwise, and a
+ * changed table again at every Train. Pictures are not staged: they are the dataset itself, and stay.
+ */
+export async function releaseStaged(projectId: string, staged: string[]): Promise<void> {
+    const hashes = staged.splice(0);
+    if (hashes.length === 0) return;
+    for (const hash of hashes) await releaseBlob(projectId, hash).catch(() => undefined);
+    await gcProject(projectId).catch(() => undefined);
 }
 
 const split = (path: string): [string[], string] => {

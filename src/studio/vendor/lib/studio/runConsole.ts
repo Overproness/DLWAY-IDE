@@ -198,6 +198,12 @@ export interface RunDataset {
   queryBacked?: boolean;
   databaseToken?: string;
   serverDatasetId?: string;
+  /** For a table the page does not hold (lib/ml/wholeTableRun.ts): `records` is empty, and the code asks for each page of rows with `dlway.pull`, which this answers. */
+  pull?: (request: unknown) => Promise<{ value: unknown; transfer?: Transferable[] }> | { value: unknown; transfer?: Transferable[] };
+  /** Called once the run has ended (or could not start): lets go of what `pull` read from. */
+  release?: () => void | Promise<void>;
+  /** Lines the run's console says before it starts, for what the person should know of how the data is read. */
+  notes?: string[];
 }
 
 /** What else a run's code reads besides its dataset. */

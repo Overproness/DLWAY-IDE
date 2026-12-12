@@ -1,7 +1,7 @@
 // The filter context: which rows of each table are visible right now. A measure is evaluated in one; CALCULATE makes a new one from the one it is in.
 //
 // A context keeps three kinds of restriction apart, because DAX treats them differently:
-//   - column filters ("Customer[region] is East"): CALCULATE replaces the filter a column has, it does not add to it;
+//   - column filters ("Customer[region] is East"): CALCULATE replaces the filter a column has, it does not add to it (but two filter arguments of one CALCULATE on the same column intersect);
 //   - row masks (the one row an iteration is on, or the rows of a table used as a filter);
 //   - security filters (a role's row filters): nothing in a formula can remove them.
 // The visible rows of every table are worked out from those by following the active relationships: a filter on a dimension flows to the rows of the facts that point at it, and to the
@@ -14,6 +14,12 @@ import { ColRt, RelRt, TableRt, type Model } from "../model";
 export type Mask = Uint8Array;
 
 const colKey = (table: string, column: string): string => `${table.toLowerCase()}\u0000${column.toLowerCase()}`;
+
+/** What one CALCULATE's own filter arguments have set so far: the columns (by `colKey` of helpers.ts) and the tables (lower-cased) whose rows they restrict. */
+export interface Touched {
+  cols: Set<string>;
+  rows: Set<string>;
+}
 
 export interface Resolved {
   /** Visible rows by lower-cased table name; absent or null means nothing restricts the table. */
@@ -80,6 +86,21 @@ export class FilterCtx {
       }
     }
     const rows = this.rows.has(table.toLowerCase()) ? new Map(this.rows as Map<string, Mask>) : undefined;
+    rows?.delete(table.toLowerCase());
+    return !cols && !rows ? this : this.copy({ cols, rows });
+  }
+
+  /** Like withoutTable, but what the same CALCULATE's earlier filter arguments set stays: the columns in `keepCols` (by `colKey`), and the row mask when `keepRows` (its filter arguments intersect, they do not replace one another). */
+  withoutTableExcept(table: string, keepCols: ReadonlySet<string>, keepRows: boolean): FilterCtx {
+    const prefix = `${table.toLowerCase()}\u0000`;
+    let cols: Map<string, Set<Cell>> | undefined;
+    for (const k of this.cols.keys()) {
+      if (k.startsWith(prefix) && !keepCols.has(k)) {
+        cols ??= new Map(this.cols as Map<string, Set<Cell>>);
+        cols.delete(k);
+      }
+    }
+    const rows = !keepRows && this.rows.has(table.toLowerCase()) ? new Map(this.rows as Map<string, Mask>) : undefined;
     rows?.delete(table.toLowerCase());
     return !cols && !rows ? this : this.copy({ cols, rows });
   }

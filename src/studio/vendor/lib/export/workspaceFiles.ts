@@ -5,7 +5,10 @@ import { toCsvText } from "@/lib/ml/csvText";
 
 export interface ExportFile {
   path: string;
+  /** Empty when `blob` holds the file. */
   bytes: Uint8Array;
+  /** The file's bytes, for one on the browser's disk that the page does not hold (a table's data file too big for its memory): a download streams it into the zip. It cannot be added to the project's text files. */
+  blob?: Blob;
 }
 
 async function parquetCsv(bytes: Uint8Array): Promise<string> {
@@ -25,7 +28,7 @@ export async function asWorkspaceFiles(files: readonly ExportFile[], folder: str
   const leftOut: string[] = [];
   const converted = files.some((file) => file.path.endsWith("data.parquet"));
   for (const file of files) {
-    if (BINARY.test(file.path)) {
+    if (file.blob || BINARY.test(file.path)) {
       leftOut.push(file.path);
       continue;
     }

@@ -15,6 +15,7 @@
 /** The worker couldn't load TensorFlow.js or pick a backend (it loads from a CDN). Nothing had run yet, so
  *  trying again is safe, and a dropped connection often mends itself — this is the one failure pipelines retry. */
 import { runtimeWorkerUrl } from "@/lib/ai/runtime-assets";
+import { answerPull } from "./answerPull";
 export class TfjsInitError extends Error {
   constructor(message = "TF.js worker failed to initialize.") {
     super(message);
@@ -205,23 +206,7 @@ export class TfjsClient {
 
   /** The script asked the page for something (dlway.pull): the run's handler answers, or the script is told why it cannot. */
   private answerPull(cb: TfjsRunHandlers | undefined, requestId: unknown, request: unknown): void {
-    const worker = this.worker;
-    if (!worker) return;
-    const reply = (message: Record<string, unknown>, transfer: Transferable[] = []) => {
-      // a worker terminated meanwhile has nobody left to hear it
-      try {
-        (worker as unknown as { postMessage(m: unknown, t?: Transferable[]): void }).postMessage({ type: "pull-result", requestId, ...message }, transfer);
-      } catch {
-        /* the worker is gone */
-      }
-    };
-    if (!cb?.onPull) return reply({ error: "This run has nothing to answer a pull." });
-    void Promise.resolve()
-      .then(() => cb.onPull!(request))
-      .then(
-        (answer) => reply({ value: answer.value }, answer.transfer),
-        (err) => reply({ error: err instanceof Error ? err.message : String(err) }),
-      );
+    answerPull(this.worker as unknown as { postMessage(message: unknown, transfer?: Transferable[]): void } | null, cb?.onPull, requestId, request);
   }
 
   /** Resolves once the worker reports "done" for this run, and rejects with the script's error when

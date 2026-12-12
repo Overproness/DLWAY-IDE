@@ -2,7 +2,7 @@
 
 import type { Cell } from "../../types";
 import type { ColRt, RelRt, TableRt } from "../../model";
-import { FilterCtx, maskOfIds, type Mask } from "../context";
+import { FilterCtx, maskOfIds, type Mask, type Touched } from "../context";
 import { colKey } from "../helpers";
 import { DaxError, Tbl, cellsEqual, compareCells, norm, tupleKey, type TCol, type Value } from "../value";
 import type { Env, Fn, Interp } from "../interp";
@@ -159,12 +159,15 @@ function tupleMask(it: Interp, table: string, cols: ColRt[], tuples: Set<string>
   return mask;
 }
 
-function applyFilterTable(it: Interp, ctx: FilterCtx, tbl: Tbl, keep: boolean): FilterCtx {
-  if (tbl.tag?.clearTable) ctx = ctx.withoutTable(tbl.tag.clearTable);
+/** A table as a filter argument. What an earlier argument of the same CALCULATE set (`done`) is kept and narrowed, not replaced: two filters on one column intersect, as in DAX; what the outer context had on those columns goes. */
+function applyFilterTable(it: Interp, ctx: FilterCtx, tbl: Tbl, keep: boolean, done: Touched): FilterCtx {
+  if (tbl.tag?.clearTable) ctx = ctx.withoutTableExcept(tbl.tag.clearTable, done.cols, done.rows.has(tbl.tag.clearTable.toLowerCase()));
   if (tbl.base) {
     const t = it.model.table(tbl.base.table);
     const mask = maskOfIds(t.n, Array.from({ length: tbl.n }, (_, i) => (tbl.base as { ids: ArrayLike<number> }).ids[i]));
-    return keep ? ctx.withRows(t.name, mask) : ctx.replaceRows(t.name, mask);
+    if (!keep) ctx = ctx.withoutTableExcept(t.name, done.cols, done.rows.has(t.lower));
+    done.rows.add(t.lower);
+    return ctx.withRows(t.name, mask);
   }
   // Group the columns that came from the model by table.
   const byTable = new Map<string, { table: string; idx: number[]; cols: ColRt[] }>();
@@ -180,18 +183,21 @@ function applyFilterTable(it: Interp, ctx: FilterCtx, tbl: Tbl, keep: boolean): 
     if (g.cols.length === 1) {
       const values = new Set<Cell>();
       for (let r = 0; r < tbl.n; r++) values.add(norm(tbl.get(r, g.idx[0])));
-      ctx = keep ? ctx.intersectCol(g.table, g.cols[0].name, values) : ctx.withCol(g.table, g.cols[0].name, values);
+      const key = colKey(g.table, g.cols[0].name);
+      ctx = keep || done.cols.has(key) ? ctx.intersectCol(g.table, g.cols[0].name, values) : ctx.withCol(g.table, g.cols[0].name, values);
+      done.cols.add(key);
     } else {
       const tuples = new Set<string>();
       for (let r = 0; r < tbl.n; r++) tuples.add(tupleKey(g.idx.map((i) => tbl.get(r, i))));
-      if (!keep) for (const c of g.cols) ctx = ctx.withoutCol(g.table, c.name);
+      if (!keep) for (const c of g.cols) if (!done.cols.has(colKey(g.table, c.name))) ctx = ctx.withoutCol(g.table, c.name);
       ctx = ctx.withRows(g.table, tupleMask(it, g.table, g.cols, tuples));
+      done.rows.add(g.table.toLowerCase());
     }
   }
   return ctx;
 }
 
-function applyOp(it: Interp, ctx: FilterCtx, op: Op, env: Env): FilterCtx {
+function applyOp(it: Interp, ctx: FilterCtx, op: Op, env: Env, done: Touched = { cols: new Set(), rows: new Set() }): FilterCtx {
   switch (op.k) {
     case "clearAll":
       return ctx.cleared();
@@ -227,7 +233,7 @@ function applyOp(it: Interp, ctx: FilterCtx, op: Op, env: Env): FilterCtx {
     case "cross":
       return ctx.crossFilter(op.rel.id, op.how);
     case "filter":
-      return applyFilterTable(it, ctx, op.tbl, op.keep);
+      return applyFilterTable(it, ctx, op.tbl, op.keep, done);
   }
 }
 
@@ -239,7 +245,9 @@ export function calculateEnv(it: Interp, env: Env, filters: Node[]): Env {
   const removers = ops.filter((o) => o.k !== "filter" && o.k !== "useRel" && o.k !== "cross");
   for (const op of ops) if (op.k === "useRel" || op.k === "cross") ctx = applyOp(it, ctx, op, e);
   for (const op of removers) ctx = applyOp(it, ctx, op, e);
-  for (const op of ops) if (op.k === "filter") ctx = applyOp(it, ctx, op, e);
+  // The filter arguments of one CALCULATE narrow one another: a second one on the same column keeps the rows both keep.
+  const done: Touched = { cols: new Set(), rows: new Set() };
+  for (const op of ops) if (op.k === "filter") ctx = applyOp(it, ctx, op, e, done);
   return { ...e, ctx };
 }
 

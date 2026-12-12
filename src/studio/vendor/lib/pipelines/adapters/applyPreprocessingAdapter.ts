@@ -12,12 +12,70 @@ import type { EngineHandle } from "@/lib/dataHub/engine/types";
 import { columnOf, loadVersionFrame, ML_MAX_ROWS } from "../assets/loadVersionFrame";
 import { getDatasetRow, resolveOutputDataset } from "../assets/outputDataset";
 import { publishDataFrameAsVersion } from "../assets/publishDataFrameAsVersion";
+import { publishQueryAsVersion } from "../assets/publishQueryAsVersion";
+import { applyOnEngine, ENGINE_PREPROCESSING_MAX_ROWS, tooBigReason } from "../ml/preprocessingOnEngine";
+import type { FittedPreprocessingFile } from "@/lib/ml/fittedPreprocessing";
+import type { DatasetVersion } from "@/lib/dataHub/model/types";
 import { applyPreprocessingAdapterConfigSchema } from "../schemas";
 import type { ArtifactReference, DatasetOutputPolicy, ExecuteContext, ExecuteResult, OperationAdapter, ValidateResult } from "../types";
 
 export interface ApplyPreprocessingAdapterConfig {
   projectId: string;
   output?: DatasetOutputPolicy;
+}
+
+/** A table past what the page holds: what the fitted pipeline learned is applied to it in the data engine, and the result is written out from there. */
+async function applyOnEngineRoute(
+  ctx: ExecuteContext<ApplyPreprocessingAdapterConfig>,
+  file: FittedPreprocessingFile,
+  fittedAssetId: string | undefined,
+  big: { version: DatasetVersion; tableSql: string; rowCount: number },
+): Promise<ExecuteResult> {
+  const { config } = ctx;
+  const engine = ctx.runtimeServices?.engine as EngineHandle;
+  const fail = (reason: string): ExecuteResult => ({ ok: false, outputs: {}, diagnostics: [], reason });
+  if (big.rowCount > ENGINE_PREPROCESSING_MAX_ROWS) return fail(`The data has ${big.rowCount.toLocaleString()} rows; preprocessing is limited to ${ENGINE_PREPROCESSING_MAX_ROWS.toLocaleString()}.`);
+  try {
+    const have = new Set((await engine.query(`SELECT * FROM ${big.tableSql} LIMIT 0`)).columns.map((c) => c.name));
+    const missing = file.inputColumns.filter((c) => !have.has(c.name));
+    if (missing.length > 0) return fail(`The data is missing column(s) the preprocessing was fitted on: ${missing.map((c) => c.name).join(", ")}.`);
+    const applied = await applyOnEngine(engine, file.pipeline.steps, file.pipeline.fittedStates, big.tableSql);
+    if (!applied.ok) return fail(tooBigReason(big.rowCount, ML_MAX_ROWS, applied.failure));
+    const inputName = (await getDatasetRow(config.projectId, ctx.inputs.data.assetId!))?.name ?? "dataset";
+    const resolved = await resolveOutputDataset({
+      projectId: config.projectId,
+      definitionId: ctx.definitionId,
+      nodeId: ctx.nodeId,
+      policy: config.output,
+      origin: "preprocessing_output",
+      defaultName: `${inputName} (preprocessed)`,
+      inputDatasetIds: [ctx.inputs.data.assetId!],
+      inheritMlSchemaFrom: ctx.inputs.data.assetId,
+    });
+    const published = await publishQueryAsVersion({
+      projectId: config.projectId,
+      engine,
+      datasetId: resolved.datasetId,
+      selectSql: applied.sql,
+      createdBy: "prepflow",
+      label: "fitted preprocessing applied",
+      inputVersionIds: fittedAssetId ? [big.version.id, fittedAssetId] : [big.version.id],
+      commit: { runId: ctx.runId, nodeId: ctx.nodeId, attemptId: ctx.attemptId },
+      maxRows: ENGINE_PREPROCESSING_MAX_ROWS,
+    });
+    if (!published.ok) return fail(published.reason === "empty" ? "The steps left no rows." : "The preprocessed rows could not be published.");
+    const output: ArtifactReference = {
+      kind: "Dataset",
+      projectId: config.projectId,
+      assetId: resolved.datasetId,
+      versionId: published.version.id,
+      producedByOperationId: "ml.applyPreprocessing",
+      completeness: "full",
+    };
+    return { ok: true, outputs: { output }, diagnostics: [`Applied ${file.pipeline.steps.filter((s) => s.enabled).length} fitted step(s) to ${big.rowCount.toLocaleString()} row(s) in the data engine.`] };
+  } catch (err) {
+    return fail(err instanceof Error ? err.message : String(err));
+  }
 }
 
 export const applyPreprocessingAdapter: OperationAdapter<ApplyPreprocessingAdapterConfig> = {
@@ -79,7 +137,10 @@ export const applyPreprocessingAdapter: OperationAdapter<ApplyPreprocessingAdapt
       engine,
       tableName: `pipe-applyprep-${ctx.runId}-${ctx.nodeId}`,
       label: 'The "data" input',
+      maxRows: ML_MAX_ROWS,
     });
+    // More rows than the page holds: the fitted steps are written onto the table in the data engine (preprocessingOnEngine.ts).
+    if (!loaded.ok && loaded.tooBig) return applyOnEngineRoute(ctx, file, fittedAsset?.id, loaded.tooBig);
     if (!loaded.ok) return fail(loaded.message);
     const { df, version: dataVersion } = loaded;
     if (df.rowCount > ML_MAX_ROWS) return fail(`The data has ${df.rowCount.toLocaleString()} rows; preprocessing in the browser is limited to ${ML_MAX_ROWS.toLocaleString()}.`);

@@ -16,6 +16,12 @@ import type { Aggregation, FilterCondition, PipelineStep, SortKey, ValueMapping 
 
 export interface FoldResult {
   sql: string;
+  /** What the step learned from the rows, as its own `fit()` returns it (lib/ml/preprocessing/transforms): kept in a pipeline's `fittedStates` to apply the step again without learning. Only the folders of steps that learn give one. */
+  state?: Record<string, unknown>;
+  /** What the step says about the run, as the step in memory words it (a check's PASS and FAIL lines), shown in the step's log. */
+  notes?: string[];
+  /** For a step that checks the table: whether the check held. The rows are the same either way. */
+  assertionPassed?: boolean;
 }
 
 type StepFolder = (fromSql: string, step: PipelineStep) => FoldResult | null;

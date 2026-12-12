@@ -14,7 +14,7 @@ memory.
   - Data read in place over the network (buckets, Hugging Face, links) moves to the WebAssembly engine
     (`platform/engine/remoteFallback.ts`).
 - **Data in the page.**
-  - Datasets up to **1,000,000 rows are held as JavaScript arrays** (`LEGACY_INLINE_MAX_ROWS`,
+  - Datasets up to **200,000 rows are held as JavaScript arrays** (`LEGACY_INLINE_MAX_ROWS`, 1,000,000 until 10 December 2026,
     `lib/dataHub/model/toLegacyDataSource.ts`), in the data registry that `StudioApp.tsx` passes to Data Hub, PrepFlow,
     Model Builder, Dashboard and Fine-Tune.
   - Only larger ones are "cursor" sources that query the engine.
@@ -48,7 +48,7 @@ memory.
 | 4 | **Rust parsers** (`domain/studio/formats/`), each writing Parquet that the engine then reads: xlsx/xls/ods `calamine`; Arrow `arrow-ipc`; Avro `apache-avro`; SQLite `rusqlite`; npy/npz `npyz`; safetensors `safetensors`; docx `zip` + `quick-xml`; meshes `ply-rs`, `tobj`, `stl_io`, `gltf`. HDF5, NetCDF and SPSS need C libraries: use Python (`h5py`, `netCDF4`, `pyreadstat`) through plan 06 when present, else keep the web parser | Each format: same table as the web parser on its test file (`lib/dataHub/parse` fixtures); 1 GB xlsx/Arrow file opens |
 | 5 | **Profile in one call.** `engine_profile(session, from, columns)` runs the aggregate and per-column queries in Rust and returns the same JSON shape `engine/profile.ts` builds (override that file to call it) | Same profile as today on 5 datasets; time on 1M rows recorded |
 | 6 | **Remote data (decision N-7).** Rust fetches through `egress` (allowlist, secrets, SSRF checks) into `~/.dlway/cache/remote/<sha>`, with a size limit and the ETag check `registerRemote.ts` does. Spike first whether DuckDB's own HTTP reader can be allowed for exact URL prefixes while the rest stays locked (`allowed_paths`); if yes, ranged reads without download | Hugging Face Parquet and a public bucket file profile without the WebAssembly engine; remove `remoteFallback.ts` once both pass |
-| 7 | **Every dataset a cursor source.** Lower the inline limit (override `toLegacyDataSource.ts`) step by step, as each consumer reads through the engine instead of `rows`: Data Hub grid (already), Dashboard (plan 05), PrepFlow (plan 04), Model Builder and Fine-Tune (plan 02 sends a dataset reference to the runner, not rows) | Page memory with a 1M-row dataset open stays under 200 MB |
+| 7 | **Every dataset a cursor source.** Lower the inline limit (override `toLegacyDataSource.ts`) step by step, as each consumer reads through the engine instead of `rows`: Data Hub grid (already), Dashboard (plan 05), PrepFlow (plan 04), Model Builder and Fine-Tune (plan 02 sends a dataset reference to the runner, not rows) | Page memory with a 1M-row dataset open stays under 200 MB. **Built 10 December 2026 (D-48):** the limit is 200,000, the Dashboard, PrepFlow, Model Builder (a 50,000-row sample), Fine-Tune and the Code editor read a larger dataset through the engine or stop with the reason, and the heap is 98 MB above an empty project in a window. **Open:** training and export on the whole of a table above 200,000 rows (plan 19 Part D) |
 | 8 | **Cancel and limits.** `engine_cancel(session)` (DuckDB `interrupt`), wired to the Studio's stop buttons where the web has them; memory limit and spill folder already set | A runaway query stops within a second |
 | 9 | **Hashing and garbage collection in Rust:** `fsx_hash(path)` (streaming); the blob GC job (`lib/jobs/handlers/gc.ts`) lists unreferenced blobs from `project.db` (plan 01) | No page hashing on import |
 

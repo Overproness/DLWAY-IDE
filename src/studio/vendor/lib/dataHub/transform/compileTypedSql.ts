@@ -15,11 +15,22 @@ import { filterWhere, foldStep, translateCondition, type FoldResult } from "./co
 import { foldBin } from "./foldBin";
 import { CLEAN_FOLDERS } from "./foldClean";
 import { foldRowSplit } from "./foldRowSplit";
+import { CHECK_FOLDERS } from "./foldChecks";
+import { BUILD_FOLDERS } from "./foldBuild";
+import { STATS_FOLDERS } from "./foldStats";
+import { SPECIAL_FOLDERS } from "./foldSpecial";
+import { COLUMN_FOLDERS } from "./foldColumns";
+import { parseFormulaLines } from "../../ml/preprocessing/transforms/derive/deriveColumns";
 import { FIT_FOLDERS } from "./foldFit";
 import { SERIES_FOLDERS } from "./foldSeries";
 import { WRANGLE_FOLDERS } from "./foldWrangle";
+import { FILTER_FOLDERS } from "./foldFilter";
+import { DATE_FOLDERS } from "./foldDates";
+import { RESHAPE_FOLDERS } from "./foldReshape";
+import { BY_VALUE_FOLDERS } from "./foldByValue";
+import { foldUseRecipe } from "./foldRecipe";
 
-export type TypedFolder = (step: PipelineStep, fromSql: string, engine: EngineHandle) => Promise<FoldResult | null>;
+export type TypedFolder = (step: PipelineStep, fromSql: string, engine: EngineHandle, given?: Record<string, unknown>) => Promise<FoldResult | null>;
 
 /** Every column of `sql` and the ones whose type a formula can be translated on. */
 async function describeColumns(engine: EngineHandle, sql: string): Promise<{ names: string[]; columns: Record<string, SqlColumn> }> {
@@ -63,6 +74,20 @@ const foldDeriveColumn: TypedFolder = async (step, fromSql, engine) => {
   if (!translated.needsOrder) return { sql: `SELECT ${keep}, (${translated.sql}) AS ${out} FROM (${fromSql})` };
   // The rows are numbered once, in the table's own order, and put back in it: a window reads the numbers, and the window operator does not hand rows on in that order.
   return { sql: `SELECT ${keep}, (${translated.sql}) AS ${out} FROM (SELECT *, row_number() OVER () AS ${order} FROM (${fromSql})) ORDER BY ${order}` };
+};
+
+/** Custom columns (derive-columns): one custom column after the other, a line able to use the column the line above made. Each line is a derive-column step, which moves a column of
+ *  the same name to the end as the step in memory does; the table is the same as steps in a row. A line with no name stays in memory (the step says what is wrong with it). */
+const foldDeriveColumns: TypedFolder = async (step, fromSql, engine) => {
+  const lines = parseFormulaLines((step.params as { formulas?: unknown }).formulas);
+  if (lines.length === 0 || lines.some((l) => l.name === "")) return null;
+  let sql = fromSql;
+  for (const line of lines) {
+    const folded = await foldDeriveColumn({ ...step, transformId: "derive-column", params: { outputName: line.name, formulaExpression: line.expression } }, sql, engine);
+    if (!folded) return null;
+    sql = folded.sql;
+  }
+  return { sql };
 };
 
 const DATE_OPERATORS = new Set(["date_before", "date_after", "date_between", "date_in"]);
@@ -260,12 +285,26 @@ const TYPED_FOLDERS: Record<string, TypedFolder> = {
   ...CLEAN_FOLDERS,
   ...SERIES_FOLDERS,
   ...FIT_FOLDERS,
+  ...CHECK_FOLDERS,
+  ...COLUMN_FOLDERS,
+  ...BUILD_FOLDERS,
+  ...STATS_FOLDERS,
+  ...SPECIAL_FOLDERS,
+  ...FILTER_FOLDERS,
+  ...DATE_FOLDERS,
+  ...RESHAPE_FOLDERS,
+  ...BY_VALUE_FOLDERS,
   "aggregate-group-by": foldGroupBy,
   "edit-cells": foldEditCells,
   "row-split": foldRowSplit,
   "derive-column": foldDeriveColumn,
+  "derive-columns": foldDeriveColumns,
   bin: foldBin,
   "filter-rows": foldFilterRowsTyped,
+  "use-recipe": (step, fromSql, engine) => foldUseRecipe(step, fromSql, engine, async (inner, sql, e) => {
+    const typed = await foldTypedStep(inner, sql, e);
+    return typed !== undefined ? typed : foldStep(sql, inner);
+  }),
 };
 
 export function isTypedFoldable(transformId: string): boolean {
@@ -274,11 +313,11 @@ export function isTypedFoldable(transformId: string): boolean {
 
 /** The typed folder's answer for a step: null when it cannot fold, undefined when the transform has no typed folder at all. Never throws: a failed probe just means
  *  "do not fold this step", like every folder. */
-export async function foldTypedStep(step: PipelineStep, fromSql: string, engine: EngineHandle): Promise<FoldResult | null | undefined> {
+export async function foldTypedStep(step: PipelineStep, fromSql: string, engine: EngineHandle, given?: Record<string, unknown>): Promise<FoldResult | null | undefined> {
   const folder = TYPED_FOLDERS[step.transformId];
   if (!folder) return undefined;
   try {
-    return await folder(step, fromSql, engine);
+    return await folder(step, fromSql, engine, given);
   } catch {
     return null;
   }

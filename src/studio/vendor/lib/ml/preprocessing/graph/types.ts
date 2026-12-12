@@ -57,6 +57,8 @@ export type NodeResult =
       log: string[];
       /** On a Source node: the dataset version that was read, so the canvas can say when the dataset has a newer one and a saved result knows what it was made from. */
       version?: { id: string; number?: number };
+      /** A table too big for the page (engineSteps.ts): the whole result is this query in the data engine, and `df` holds its first rows only. */
+      engine?: import("./engineSteps").EngineFrame;
     }
   | { status: "error"; error: string };
 

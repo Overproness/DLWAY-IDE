@@ -3,7 +3,7 @@
 // is used instead. `localStorage['dlway.engine'] = 'wasm'` forces that, for comparing the two.
 import type { EngineHandle } from './types';
 
-export type { EngineColumn, EngineHandle, EngineQueryResult } from './types';
+export type { DiskFile, EngineColumn, EngineHandle, EngineQueryResult } from './types';
 
 async function webEngine(): Promise<EngineHandle> {
     note('wasm');
@@ -51,6 +51,19 @@ export async function createEngine(): Promise<EngineHandle> {
             timer = setTimeout(() => reject(new Error('Loading the data engine timed out. Please retry.')), 60_000);
         }),
     ]).finally(() => clearTimeout(timer));
+}
+
+/** How many queries a view may usefully have run at once, each on a connection of its own (the dashboard's charts). The native engine
+ *  runs them side by side on the machine's cores: the five queries of a dashboard over 7.5 million rows took 730 ms so, against 900 ms
+ *  one after another on one connection (docs/mvs/spikes.md). The WebAssembly engine runs one at a time. */
+export function engineLanes(): number {
+    return nativeWanted() && !nativeFailed ? 4 : 1;
+}
+
+/** From how many rows a dataset whose rows the page holds anyway (an inline one) has its dashboard charts worked out by the engine rather than by the page's own
+ *  arithmetic; null: never. Below this the page's arithmetic is as fast and has no table to read in first (decision D-46). */
+export function inlineEngineMinRows(): number | null {
+    return nativeWanted() && !nativeFailed ? 20_000 : null;
 }
 
 /** Starts the engine ahead of its first use. Safe to call repeatedly. */

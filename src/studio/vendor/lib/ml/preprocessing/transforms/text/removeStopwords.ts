@@ -1,33 +1,21 @@
 import type { Transform, DataFrame, TransformResult } from "../../types";
 import { registerTransform } from "../../registry";
+import { ENGLISH_STOPWORDS } from "./englishStopwords";
 
 interface Params {
   column: string;
   language: "english";
-  customStopwords?: string[];
+  /** The settings field writes the words as one comma-separated string ("a, b"); a list of words is read the same way. */
+  customStopwords?: string[] | string;
   outputFormat: "joined" | "array-json";
 }
 interface State { stopSet: string[]; outputFormat: string; }
 
-// 179 common English stopwords bundled inline
-const ENGLISH_STOPWORDS = [
-  "a","about","above","after","again","against","all","am","an","and","any","are","aren't",
-  "as","at","be","because","been","before","being","below","between","both","but","by",
-  "can't","cannot","could","couldn't","did","didn't","do","does","doesn't","doing","don't",
-  "down","during","each","few","for","from","further","get","got","had","hadn't","has",
-  "hasn't","have","haven't","having","he","he'd","he'll","he's","her","here","here's",
-  "hers","herself","him","himself","his","how","how's","i","i'd","i'll","i'm","i've",
-  "if","in","into","is","isn't","it","it's","its","itself","let's","me","more","most",
-  "mustn't","my","myself","no","nor","not","of","off","on","once","only","or","other",
-  "ought","our","ours","ourselves","out","over","own","same","shan't","she","she'd",
-  "she'll","she's","should","shouldn't","so","some","such","than","that","that's","the",
-  "their","theirs","them","themselves","then","there","there's","these","they","they'd",
-  "they'll","they're","they've","this","those","through","to","too","under","until","up",
-  "very","was","wasn't","we","we'd","we'll","we're","we've","were","weren't","what",
-  "what's","when","when's","where","where's","which","while","who","who's","whom","why",
-  "why's","will","with","won't","would","wouldn't","you","you'd","you'll","you're","you've",
-  "your","yours","yourself","yourselves",
-];
+/** The additional words as given: a comma-separated string or a list, trimmed, empty ones left out. (A string was once spread letter by letter, which made every single-letter word a stopword.) */
+function customWords(value: string[] | string | undefined): string[] {
+  const words = typeof value === "string" ? value.split(",") : Array.isArray(value) ? value : [];
+  return words.map((word) => String(word).trim()).filter(Boolean);
+}
 
 const removeStopwords: Transform<Params, State> = {
   id: "remove-stopwords",
@@ -49,8 +37,7 @@ const removeStopwords: Transform<Params, State> = {
 
   fit(_df: DataFrame, params: Params): State {
     const base = ENGLISH_STOPWORDS;
-    const custom = params.customStopwords ?? [];
-    const combined = [...base, ...custom].map(s => s.toLowerCase());
+    const combined = [...base, ...customWords(params.customStopwords)].map(s => s.toLowerCase());
     return { stopSet: combined, outputFormat: params.outputFormat ?? "joined" };
   },
 
@@ -82,4 +69,4 @@ const removeStopwords: Transform<Params, State> = {
 };
 
 registerTransform(removeStopwords);
-export { removeStopwords, ENGLISH_STOPWORDS };
+export { removeStopwords, ENGLISH_STOPWORDS, customWords };

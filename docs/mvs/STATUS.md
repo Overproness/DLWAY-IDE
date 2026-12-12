@@ -58,7 +58,7 @@ native-port/13 (1 to 4; done 4 December, the plan since deleted: decisions D-15 
 | G-1 commit the tree | Done | No `pre-mvs` tag |
 | G-2 branch and layout | Partly | `.gitattributes` and RUN_GUIDE done; no `mvs` branch, all work is on `master` |
 | G-3 CI | Not built | Triggers do not include `master`; no `baseline.md` |
-| G-4 licence blockers | Partly | Third-party kortex gone; claurst kept (decided). In-tree code still named Kortex is compiled and registered (`kortex_gac/`, `kortex_kvcache/`, `commands/kortex.rs`, two CLI binaries, the `aim_*` agent tools). Owner steps left: the upstream author's confirmation, the purge on GitHub |
+| G-4 licence blockers | Done | claurst kept (decided). Owner step left: the upstream author's confirmation (vscodium-rust) |
 | G-5 experimental code | Done | Hermes, Claurst bridge, ANE, Ghost runtime, Antigravity hooks and voice remain; no `dlway.experimental` setting |
 | G-6 developer setup | Partly | RUN_GUIDE covers both repositories; no single setup command (`--from-lock` does not exist) |
 | G-7 baseline measurements | Not built | |

@@ -14,7 +14,8 @@ import { PYTHON_PINS } from "@/lib/deploy/targets/python/pins";
 export interface KerasExport {
   filename: string;
   script: string;
-  files: { path: string; bytes: Uint8Array }[];
+  /** A file with a `blob` is read from the browser's disk, a piece at a time (the data file of a table too big for the page's memory): `bytes` is then empty. */
+  files: { path: string; bytes: Uint8Array; blob?: Blob }[];
 }
 
 const csvCell = (value: unknown) => {
@@ -57,8 +58,10 @@ export function kerasWeights(artifact: ModelArtifactFile): Uint8Array {
   return zipSync(files, { level: 0 });
 }
 
-export function buildKerasExport(input: { nodes: BuilderNodeData[]; connections: Connection[]; dataset: SharedDataset; training: Partial<TrainingSettings>; name: string; weights?: ModelArtifactFile }): KerasExport {
+/** `data` is the table's own file, for a dataset whose rows the page does not hold (lib/export/wholeTableFile.ts): `dataset` is then the stand-in with its columns and classes and no rows, and the script reads this file. */
+export function buildKerasExport(input: { nodes: BuilderNodeData[]; connections: Connection[]; dataset: SharedDataset; training: Partial<TrainingSettings>; name: string; weights?: ModelArtifactFile; data?: { file: string; bytes: Uint8Array; blob?: Blob } }): KerasExport {
   const { nodes, connections, dataset, training, name } = input;
+  const dataFile = input.data?.file ?? "data.csv";
   const classical = isClassicalGraph(nodes);
   const stem = name.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_|_$/g, "") || "model";
   const generated = generatePythonModelCode(
@@ -72,7 +75,7 @@ export function buildKerasExport(input: { nodes: BuilderNodeData[]; connections:
       modelName: stem,
       earlyStopping: training.earlyStoppingEnabled ? { enabled: true, patience: training.earlyStoppingPatience } : undefined,
     } as never,
-    { standalone: true },
+    { standalone: true, dataFile },
   );
   const filename = classical ? `${stem}_sklearn.py` : `${stem}_keras.py`;
   const requirements = classical
@@ -81,11 +84,11 @@ export function buildKerasExport(input: { nodes: BuilderNodeData[]; connections:
   const readme = [
     `# ${name}`,
     "",
-    classical ? "A scikit-learn script written by DLWAY. Its data is `data.csv` beside it." : "A TensorFlow/Keras script written by DLWAY. Its data is `data.csv` beside it. TensorFlow is in maintenance mode: the PyTorch script is the recommended export.",
+    classical ? `A scikit-learn script written by DLWAY. Its data is \`${dataFile}\` beside it.` : `A TensorFlow/Keras script written by DLWAY. Its data is \`${dataFile}\` beside it. TensorFlow is in maintenance mode: the PyTorch script is the recommended export.`,
     "",
     "```sh",
     "pip install -r requirements.txt",
-    `python ${filename}            # or: python ${filename} other-data.csv`,
+    `python ${filename}            # or: python ${filename} other-${dataFile}`,
     "```",
     "",
     "The classes are numbered in sorted order and, without a `split` column, 20% of the rows are held out with scikit-learn's own generator (seed 42), so the numbers can differ from the Studio's, which holds rows out its own way.",
@@ -104,7 +107,7 @@ export function buildKerasExport(input: { nodes: BuilderNodeData[]; connections:
     script: generated.code,
     files: [
       { path: filename, bytes: encoder.encode(generated.code) },
-      { path: "data.csv", bytes: encoder.encode(datasetCsv(dataset)) },
+      input.data ? { path: dataFile, bytes: input.data.bytes, ...(input.data.blob ? { blob: input.data.blob } : {}) } : { path: dataFile, bytes: encoder.encode(datasetCsv(dataset)) },
       { path: "requirements.txt", bytes: encoder.encode(requirements.join("\n")) },
       { path: "README.md", bytes: encoder.encode(readme.join("\n")) },
       ...(weights ? [{ path: "weights.npz", bytes: weights }] : []),

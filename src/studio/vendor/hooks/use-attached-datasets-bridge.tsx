@@ -6,6 +6,7 @@ import { useDatasetStore } from "@/lib/dataHub/store/datasetStore";
 import { resolveDataSourceSample } from "@/lib/ml/preprocessing/datasetLoader";
 import { inferSchema } from "@/lib/ml/preprocessing/schemaInference";
 import { bridgeToDataFrame } from "@/lib/ml/preprocessing/dataframeBridge";
+import { engineSource, readsInEngine } from "@/lib/ml/preprocessing/graph/engineSteps";
 
 // Cache reads by immutable source identity so settings and the source bridge share the same data.
 const sourceReads = new WeakMap<
@@ -25,6 +26,20 @@ export function readPrepFlowSource(
   const cached = sourceReads.get(source);
   if (cached) return cached;
   const read = (async () => {
+    if (readsInEngine(source)) {
+      // Too big for the page: the Source is the engine's table, and the steps that fold run on it there (engineSteps.ts).
+      const { df, frame } = await engineSource(source);
+      const versionNumber = source.versionId ? useDatasetStore.getState().versions[source.versionId]?.versionNumber : undefined;
+      return {
+        status: "ok" as const,
+        df,
+        log: [
+          `Reading “${source.name}”${versionNumber ? ` (v${versionNumber})` : ""} in the data engine: ${frame.totalRows.toLocaleString()} row(s), more than the page holds. The first ${df.rowCount.toLocaleString()} are shown; the steps that run in SQL run on every row.`,
+        ],
+        engine: frame,
+        ...(source.versionId ? { version: { id: source.versionId, number: versionNumber } } : {}),
+      };
+    }
     const resolved = await resolveDataSourceSample(source);
     if (!resolved) throw new Error("Could not load this dataset.");
     const schema = inferSchema(

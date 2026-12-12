@@ -56,6 +56,36 @@ function matchCase(original: string, replacement: string): string {
   return replacement;
 }
 
+/** What one text becomes under the list: itself, or each value / word replaced by its nearest entry, with the changes made (for the report column). */
+export function correctText(v: string, dictionary: Dictionary, level: "value" | "word", maxDistance: number, minWord: number): { out: string; changes: string[] } {
+  if (v.trim() === "") return { out: v, changes: [] };
+  if (level === "value") {
+    const hit = nearestEntry(dictionary, v, maxDistance);
+    if (!hit || hit.text === v) return { out: v, changes: [] };
+    return { out: hit.text, changes: [`${v} → ${hit.text}`] };
+  }
+  const changes: string[] = [];
+  const out = v.replace(/[\p{L}\p{N}']+/gu, (word) => {
+    if (word.length < minWord || /\d/.test(word)) return word;
+    const hit = nearestEntry(dictionary, word, maxDistance);
+    if (!hit || hit.distance === 0) return word;
+    const fixed = matchCase(word, hit.text);
+    changes.push(`${word} → ${fixed}`);
+    return fixed;
+  });
+  return { out, changes };
+}
+
+/** The list a column of the table makes: its values, trimmed, each with how many rows have it, those seen at least `minCount` times, in the order they first appear. */
+export function listOfColumn(tally: ReadonlyMap<string, number>, minCount: number): { lines: string[]; counts: number[] } {
+  const kept = [...tally].filter(([, n]) => n >= minCount);
+  return { lines: kept.map(([v]) => v), counts: kept.map(([, n]) => n) };
+}
+
+/** The dictionary a list makes at the level asked: whole values, or the words of its entries. */
+export const dictionaryOf = (level: "value" | "word", lines: readonly string[], counts?: readonly number[]): Dictionary =>
+  level === "word" ? buildDictionary(lines.flatMap((l) => l.split(/[^\p{L}\p{N}']+/u)).filter((w) => w.length >= 1)) : buildDictionary(lines, counts);
+
 export const dictionaryReplace = statelessTool({
   id: "dictionary-replace",
   name: "Spell-check against a list",
@@ -107,14 +137,12 @@ export const dictionaryReplace = statelessTool({
       const tally = new Map<string, number>();
       for (const v of source.values) if (v !== null && v !== undefined && String(v).trim() !== "") tally.set(String(v).trim(), (tally.get(String(v).trim()) ?? 0) + 1);
       const minCount = Math.max(1, Math.floor(Number(p.minCount) || 1));
-      const kept = [...tally].filter(([, n]) => n >= minCount);
-      lines = kept.map(([v]) => v);
-      counts = kept.map(([, n]) => n);
+      ({ lines, counts } = listOfColumn(tally, minCount));
     } else {
       lines = text(p.dictionary).split(/\r?\n/);
     }
     // For word-level checks the list is the words of its entries, so a list of phrases checks the words in them.
-    const dictionary = level === "word" ? buildDictionary(lines.flatMap((l) => l.split(/[^\p{L}\p{N}']+/u)).filter((w) => w.length >= 1)) : buildDictionary(lines, counts);
+    const dictionary = dictionaryOf(level, lines, counts);
     if (dictionary.entries.length === 0) return { df, diagnostics: ["The list is empty, so nothing was checked."] };
     const report = text(p.reportColumn).trim();
     const changes: string[][] = Array.from({ length: df.rowCount }, () => []);
@@ -123,23 +151,10 @@ export const dictionaryReplace = statelessTool({
       if (!names(p.columns).includes(c.name)) return c;
       const values: CellValue[] = c.values.map((v, row) => {
         if (v === null || v === undefined || typeof v !== "string" || v.trim() === "") return v ?? null;
-        if (level === "value") {
-          const hit = nearestEntry(dictionary, v, maxDistance);
-          if (!hit || hit.text === v) return v;
-          changes[row].push(`${v} → ${hit.text}`);
-          changed++;
-          return hit.text;
-        }
-        const out = v.replace(/[\p{L}\p{N}']+/gu, (word) => {
-          if (word.length < minWord || /\d/.test(word)) return word;
-          const hit = nearestEntry(dictionary, word, maxDistance);
-          if (!hit || hit.distance === 0) return word;
-          const fixed = matchCase(word, hit.text);
-          changes[row].push(`${word} → ${fixed}`);
-          return fixed;
-        });
-        if (out !== v) changed++;
-        return out;
+        const fixed = correctText(v, dictionary, level, maxDistance, minWord);
+        changes[row].push(...fixed.changes);
+        if (fixed.out !== v) changed++;
+        return fixed.out;
       });
       return { ...c, values };
     });

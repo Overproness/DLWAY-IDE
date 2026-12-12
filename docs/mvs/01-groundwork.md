@@ -1,6 +1,6 @@
 # 01 — Groundwork (P0)
 
-> **Audit, 4 December 2026.** G-1, G-5 and G-8 done; G-2, G-4 and G-6 partly; G-3 and G-7 not done. All items: [STATUS.md](STATUS.md).
+> **Audit, 4 December 2026.** G-1, G-4 (claurst kept by decision), G-5 and G-8 done; G-2 and G-6 partly; G-3 and G-7 not done. All items: [STATUS.md](STATUS.md).
 
 Goal: a clean, committed, CI-checked starting point with the licence blockers out of the way and nothing experimental on screen, before any Studio code arrives. Estimate: **8–10 developer-days**, both developers, sprint S1.
 
@@ -40,7 +40,6 @@ These blocked any installer. Closed on 2026-12-03; what is left is in [40-qualit
 - [x] (2026-12-03, replaced rather than deleted: `domain/workspace/attachment_gist.rs`; the `gist` field stays, "Add Selection to Chat" uses it) `domain/workspace/attachment_manager.rs`: `GistInjector`/`VECTOR_DIM`.
 - [x] Delete the never-called `verify_code_change`, `get_dlway_harness`, the `ReasoningLoop` field in `domain/ai/engine/sentient.rs`, and `execute_agent_step`/`validate_verity` in `domain/ai/dlway_harness.rs`.
 - [x] Remove `libaim`, `daemon` and `dlway-harness` from `src-tauri/Cargo.toml`; delete `kortex/`; fix `.vscode/settings.json` (points into `kortex/llama.cpp`).
-- [ ] Also check the Rust modules `src-tauri/src/kortex_gac/`, `src-tauri/src/kortex_kvcache/`, `commands/kortex.rs` and the frontend `src/kortex/`: if they only serve kortex, delete them in the same change.
 
 **claurst unbundled** (not being done: kept as an optional engine, decided 2026-12-03; the installer carries its GPL text and source):
 
@@ -76,7 +75,7 @@ The upstream project left companion/"digital life" experiments wired into the ID
 
 | What | Where | When |
 |---|---|---|
-| Rust kortex crates and in-tree kortex code (`libaim`, `daemon`, `dlway-harness`, `kortex_gac/`, `kortex_kvcache/`, `commands/kortex.rs`), the AIM agent tools (`aim_query_spans`, `aim_pack_context` in `src/tool_registry.ts` and `domain/ai/engine/sentient.rs`), the Rust `airi_vision_analyze_screen` command | `src-tauri/` | G-4, D1 of the two-week plan (licence blocker) |
+| The AIM agent tools (`aim_query_spans`, `aim_pack_context` in `src/tool_registry.ts` and `domain/ai/engine/sentient.rs`), the Rust `airi_vision_analyze_screen` command | `src-tauri/` | D1 of the two-week plan |
 | Voice/TTS with its anime voice presets ("airi", "kawaii", …), ElevenLabs | `voice.ts`, `chatVoice.ts`, `ChatToolbar.tsx`, `AgentSettingsView.tsx` | Decide after the MVS |
 | Hermes and Claurst bridges, ANE panel, Ghost runtime, Antigravity hooks | `src/hermes/`, `src/claurst/`, `AneAccelerationPanel.tsx`, `GhostRuntimePanel.tsx`, `AntigravityHooksPanel.tsx` | Claurst with G-4; others after the MVS |
 
@@ -102,7 +101,7 @@ Measure on the reference laptop (the RTX 3050 machine the portable runner was te
 | Check | Result |
 |---|---|
 | `mvs` branch exists, CI runs on it and is green (or every skip has a reason) | Not done (4 Dec): no `mvs` branch; the workflows do not trigger on `master` |
-| kortex gone from `Cargo.toml` and the tree; claurst not bundled | Partly (4 Dec): the third-party crates are gone; in-tree `kortex_gac/`, `kortex_kvcache/`, `commands/kortex.rs` still compile. claurst is kept by decision |
-| G-5 deletions done (1 Dec); kortex Rust code gone with G-4 | Partly (4 Dec): G-5 done; the in-tree Kortex code remains |
+| Third-party kortex gone from `Cargo.toml` and the tree; claurst not bundled | Done (3 Dec): `kortex_gac/`, `kortex_kvcache/` and `commands/kortex.rs` are DLWAY's own code and stay. claurst is kept by decision |
+| G-5 deletions done (1 Dec); third-party kortex Rust code gone with G-4 | Done (1 and 3 Dec) |
 | Baseline numbers recorded | Not done |
 | Decisions recorded | Done |

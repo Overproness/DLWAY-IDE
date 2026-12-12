@@ -18,8 +18,9 @@
 //    tables' real schemas, compiled to DuckDB SQL and previewable live. No nested measure references,
 //    iterators or IF/SWITCH; CALCULATE's filter only applies to aggregates over the table it names.
 //    A formula that language cannot read is tried as full DAX (lib/model/): filter context across the
-//    relationships drawn here, iterators, VAR, time intelligence. Its preview runs in memory over the
-//    first DAX_PREVIEW_ROW_LIMIT rows of each table.
+//    relationships drawn here, iterators, VAR, time intelligence. Its preview is worked out in the data
+//    engine where the formula lowers to SQL (lib/model/dax/onEngine.ts), by the JavaScript evaluator
+//    where it does not, over the first DAX_PREVIEW_ROW_LIMIT rows of each table.
 //  - "Export model" produces JSON / SQL DDL / Pandera / Pydantic (lib/dataHub/erd/modelExport.ts).
 //  - The Data tab previews up to DATA_TAB_ROW_LIMIT raw rows of one table on the canvas.
 
@@ -62,6 +63,7 @@ import { parseFormula } from "@/lib/dataHub/measures/parseFormula";
 import { validateFormula, type MeasureTable } from "@/lib/dataHub/measures/validateFormula";
 import { compileFormula, type MeasureTableSql } from "@/lib/dataHub/measures/compileFormula";
 import { SemanticModel as DaxModel } from "@/lib/model/semantic";
+import { DaxOnEngine } from "@/lib/model/dax/onEngine";
 import { validateDax } from "@/lib/model/validate";
 import { modelFromErd } from "@/lib/model/erdBridge";
 import type { ModelDefinition } from "@/lib/model/types";
@@ -92,6 +94,8 @@ import {
   hubSelectClass,
 } from "../ui/hub";
 import { ZoomPill } from "../ui/ZoomPill";
+import { ModelPivotPanel, type PivotAnswer } from "./ModelPivotPanel";
+import { columnReference, modelPivotOnEngine, type ModelPivotSpec } from "@/components/studio/dashboard/modelPivot";
 
 const DATA_TAB_ROW_LIMIT = 1000;
 /** Rows read from each table when a DAX measure is previewed (the engine works in memory). */
@@ -517,46 +521,84 @@ function ERDCanvasInner({ onClose }: { onClose: () => void }) {
 
   // The rows of each table the DAX engine works on, read once per table.
   const daxFrames = useRef<Record<string, { frame: DataFrame; truncated: boolean }>>({});
+  // The model's tables written into the engine for the DAX preview: kept while the tables, the relationships and the measures stay as they were, dropped when they change and on leaving.
+  const daxOnEngine = useRef<{ signature: string; run: DaxOnEngine } | null>(null);
+  useEffect(
+    () => () => {
+      void daxOnEngine.current?.run.dispose();
+      daxOnEngine.current = null;
+    },
+    [],
+  );
+
+  /** The model on the data engine, with its tables read (the first rows of each, DAX_PREVIEW_ROW_LIMIT) and written in; rebuilt only when they, the relationships or the measures changed. Null until the tables are there. */
+  const daxRun = useCallback(
+    async (): Promise<{ run: DaxOnEngine; truncated: boolean } | null> => {
+      const engine = engineRef.current;
+      if (!engine || !model) return null;
+      const inputs: { name: string; df: DataFrame }[] = [];
+      let truncated = false;
+      for (const id of model.datasetIds) {
+        const table = tables[id];
+        const dataset = datasets[id];
+        if (!table || table.loading || table.error || !dataset) continue;
+        let cached = daxFrames.current[table.tableSql];
+        if (!cached) {
+          const result = await engine.query(`SELECT * FROM ${table.tableSql} LIMIT ${DAX_PREVIEW_ROW_LIMIT + 1}`);
+          const frame = engineResultToDataFrame(result);
+          const over = frame.rowCount > DAX_PREVIEW_ROW_LIMIT;
+          cached = { frame: over ? { ...frame, rowCount: DAX_PREVIEW_ROW_LIMIT, columns: frame.columns.map((c) => ({ ...c, values: c.values.slice(0, DAX_PREVIEW_ROW_LIMIT) })) } : frame, truncated: over };
+          daxFrames.current[table.tableSql] = cached;
+        }
+        truncated ||= cached.truncated;
+        inputs.push({ name: dataset.name, df: cached.frame });
+      }
+      const nameOf = (datasetId: string): string => datasets[datasetId]?.name ?? datasetId;
+      const definition = modelFromErd({
+        tables: inputs,
+        relationships: model.relationships
+          .filter((r) => !r.suggested)
+          .map((r) => ({ id: r.id, left: { table: nameOf(r.left.datasetId), column: r.left.column }, right: { table: nameOf(r.right.datasetId), column: r.right.column }, cardinality: r.cardinality })),
+        measures: (model.measures ?? []).map((m) => ({ name: m.name, formula: m.formula })),
+      });
+      const signature = JSON.stringify([inputs.map((i) => [i.name, i.df.rowCount, i.df.columns.map((c) => c.name)]), definition.relationships, definition.measures]);
+      if (daxOnEngine.current?.signature !== signature) {
+        void daxOnEngine.current?.run.dispose();
+        daxOnEngine.current = { signature, run: new DaxOnEngine(new DaxModel(definition), engine) };
+      }
+      return { run: daxOnEngine.current.run, truncated };
+    },
+    [model, tables, datasets],
+  );
 
   const previewDaxMeasure = useCallback(
     async (measure: Measure) => {
-      const engine = engineRef.current;
-      if (!engine || !model) return;
       const checked = validateDax(daxStructure, measure.formula);
       if (!checked.ok) return setMeasurePreview((prev) => ({ ...prev, [measure.id]: { status: "error", message: checked.message } }));
       try {
-        const inputs: { name: string; df: DataFrame }[] = [];
-        let truncated = false;
-        for (const id of model.datasetIds) {
-          const table = tables[id];
-          const dataset = datasets[id];
-          if (!table || table.loading || table.error || !dataset) continue;
-          let cached = daxFrames.current[table.tableSql];
-          if (!cached) {
-            const result = await engine.query(`SELECT * FROM ${table.tableSql} LIMIT ${DAX_PREVIEW_ROW_LIMIT + 1}`);
-            const frame = engineResultToDataFrame(result);
-            const over = frame.rowCount > DAX_PREVIEW_ROW_LIMIT;
-            cached = { frame: over ? { ...frame, rowCount: DAX_PREVIEW_ROW_LIMIT, columns: frame.columns.map((c) => ({ ...c, values: c.values.slice(0, DAX_PREVIEW_ROW_LIMIT) })) } : frame, truncated: over };
-            daxFrames.current[table.tableSql] = cached;
-          }
-          truncated ||= cached.truncated;
-          inputs.push({ name: dataset.name, df: cached.frame });
-        }
-        const nameOf = (datasetId: string): string => datasets[datasetId]?.name ?? datasetId;
-        const definition = modelFromErd({
-          tables: inputs,
-          relationships: model.relationships
-            .filter((r) => !r.suggested)
-            .map((r) => ({ id: r.id, left: { table: nameOf(r.left.datasetId), column: r.left.column }, right: { table: nameOf(r.right.datasetId), column: r.right.column }, cardinality: r.cardinality })),
-          measures: (model.measures ?? []).map((m) => ({ name: m.name, formula: m.formula })),
-        });
-        const value = new DaxModel(definition).scalar(measure.formula);
-        setMeasurePreview((prev) => ({ ...prev, [measure.id]: truncated ? { status: "value", value, note: `first ${DAX_PREVIEW_ROW_LIMIT.toLocaleString()} rows of each table` } : { status: "value", value } }));
+        const made = await daxRun();
+        if (!made) return;
+        const { truncated } = made;
+        const worked = await made.run.scalar(measure.formula);
+        const notes = [...(truncated ? [`first ${DAX_PREVIEW_ROW_LIMIT.toLocaleString()} rows of each table`] : []), ...(worked.via === "sql" ? ["worked out in the data engine"] : [])];
+        setMeasurePreview((prev) => ({ ...prev, [measure.id]: notes.length > 0 ? { status: "value", value: worked.value, note: notes.join("; ") } : { status: "value", value: worked.value } }));
       } catch (err) {
         setMeasurePreview((prev) => ({ ...prev, [measure.id]: { status: "error", message: err instanceof Error ? err.message : String(err) } }));
       }
     },
-    [model, tables, datasets, daxStructure],
+    [daxRun, daxStructure],
+  );
+
+  // A pivot table on the model (components/studio/dashboard/modelPivot.ts), over the same tables on the engine.
+  const [pivotOpen, setPivotOpen] = useState(false);
+  const pivotColumns = useMemo(() => measureTables.flatMap((t) => t.columns.map((c) => columnReference(t.name, c.name))), [measureTables]);
+  const runPivot = useCallback(
+    async (spec: ModelPivotSpec): Promise<PivotAnswer> => {
+      const made = await daxRun();
+      if (!made) throw new Error("The model's tables are not loaded yet.");
+      return { ...(await modelPivotOnEngine(made.run, spec)), truncated: made.truncated };
+    },
+    [daxRun],
   );
 
   const previewMeasure = useCallback(
@@ -943,6 +985,9 @@ function ERDCanvasInner({ onClose }: { onClose: () => void }) {
             <HubButton variant="outline" size="sm" className="self-start" disabled={measureTables.length === 0} onClick={() => setMeasuresOpen(true)} title={measureTables.length === 0 ? "Add a table first" : undefined}>
               ＋ New measure
             </HubButton>
+            <HubButton variant="outline" size="sm" className="self-start" disabled={measureTables.length === 0 || (model?.measures ?? []).length === 0} onClick={() => setPivotOpen(true)} title={(model?.measures ?? []).length === 0 ? "Add a measure first: a pivot shows measures" : "A pivot table of the measures, by the columns you pick"}>
+              Pivot table
+            </HubButton>
 
             <Hint className="mt-auto">Simple measures compile to DuckDB SQL over these tables; DAX measures run in memory. ▶ previews any of them against live data.</Hint>
           </aside>
@@ -972,6 +1017,17 @@ function ERDCanvasInner({ onClose }: { onClose: () => void }) {
             </div>
             <pre className="min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-background p-3 font-mono text-[11px] leading-relaxed">{exportCode}</pre>
             <p className="text-[11px] text-muted-foreground">{EXPORT_FORMAT_NOTE[exportFormat]}</p>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {pivotOpen && (
+        <Dialog open onOpenChange={(open) => !open && setPivotOpen(false)}>
+          <DialogContent className="flex max-h-[85vh] max-w-3xl flex-col gap-3 overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="font-display">Pivot table</DialogTitle>
+            </DialogHeader>
+            <ModelPivotPanel columns={pivotColumns} measures={(model?.measures ?? []).map((m) => m.name)} run={runPivot} />
           </DialogContent>
         </Dialog>
       )}

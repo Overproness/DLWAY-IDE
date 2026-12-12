@@ -4,13 +4,16 @@
 // It used to be a new dataset every time, written as an uncompressed JSON copy of every row: a table that was 122 KB as Parquet came out 1.2 MB, had no profile and no version history,
 // and sat in the library beside the dataset it was made from as if it were unrelated.
 
-import type { Dataset, DatasetVersion } from "../../dataHub/model/types";
+import type { Dataset, DatasetAsset, DatasetVersion } from "../../dataHub/model/types";
 import type { DataSource } from "../../dataHub/types";
 import { createEngine, type EngineHandle } from "../../dataHub/engine";
-import { useDatasetStore } from "../../dataHub/store/datasetStore";
+import { useDatasetStore, type NewVersionInput } from "../../dataHub/store/datasetStore";
 import { track } from "@/lib/analytics/track";
 import { ensureDatasetStoreLoaded } from "../../pipelines/assets/ensureDatasetStoreLoaded";
 import { buildDataFrameVersionInput, publishDataFrameAsVersion } from "../../pipelines/assets/publishDataFrameAsVersion";
+import { quoteLiteral } from "../../dataHub/engine/sql";
+import { putBlob } from "../../dataHub/storage/opfs";
+import { engineFileSource } from "@/lib/dataHub/engine/engineFileSource";
 import { recordLineage } from "../../project-store";
 import type { DataFrame } from "./types";
 
@@ -87,6 +90,49 @@ export interface SaveFlowResultInput {
   targetColumns?: string[];
   /** What the version is called in the history, e.g. "PrepFlow: Data type → Fill missing values". */
   label?: string;
+  /** A result the data engine holds (graph/engineSteps.ts): the query that makes every row, run in `engineOverride`; `df` is then only its first rows. */
+  engineSql?: string;
+}
+
+/** A version made from a query's rows, written as Parquet by the engine (the rows never come to the page), as publishQueryAsVersion writes a pipeline's. */
+async function queryVersionInput(engine: EngineHandle, projectId: string, selectSql: string, label: string | undefined, modelMeta: DatasetVersion["modelMeta"] | undefined): Promise<NewVersionInput> {
+  const counted = await engine.query(`SELECT count(*) AS n FROM (${selectSql}) AS prepflow_count`);
+  const rowCount = Number(counted.rows[0]?.[0] ?? 0);
+  const probe = await engine.query(`SELECT * FROM (${selectSql}) AS prepflow_probe LIMIT 0`);
+  const headers = probe.columns.map((c) => c.name);
+  const fileName = "data.parquet";
+  const contentType = "application/vnd.apache.parquet";
+  const outName = `prepflow-save-${crypto.randomUUID()}.parquet`;
+  let stored: Awaited<ReturnType<typeof putBlob>>;
+  try {
+    await engine.query(`COPY (${selectSql}) TO ${quoteLiteral(outName)} (FORMAT PARQUET, COMPRESSION ZSTD)`);
+    // Stored from the engine's own file: on the desktop Rust copies it into the project's store, and the rows' bytes never come to the page.
+    stored = await putBlob(projectId, engineFileSource(engine, outName));
+  } finally {
+    await engine.dropFile(outName).catch(() => {});
+  }
+  const asset: DatasetAsset = {
+    treeId: "",
+    path: fileName,
+    parentPath: "",
+    name: fileName,
+    nameLower: fileName,
+    kind: "file",
+    role: "primary",
+    formatId: "parquet",
+    blob: { hash: stored.hash, size: stored.size, contentType },
+    headers,
+    rowCount,
+    addedAt: Date.now(),
+  };
+  return {
+    createdBy: "prepflow",
+    assets: [asset],
+    primaryAssetPath: fileName,
+    stats: { fileCount: 1, totalBytes: stored.size, rowCount, columnCount: headers.length },
+    label,
+    ...(modelMeta ? { carryOver: { modelMeta } } : {}),
+  };
 }
 
 export interface SavedFlowResult {
@@ -130,6 +176,25 @@ export async function saveFlowResult(input: SaveFlowResultInput, engineOverride?
   }
   try {
     const modelMeta = modelMetaFor(df, input.targetColumns, previousModelMeta);
+    if (input.engineSql) {
+      // Every row is the engine's: it writes the file, and the page only hands it to the library.
+      if (!engine) throw new Error("The data engine did not start, so a result it holds cannot be saved.");
+      const versionInput = await queryVersionInput(engine, projectId, input.engineSql, input.label, modelMeta);
+      const rowCount = versionInput.stats.rowCount ?? 0;
+      const columnCount = versionInput.stats.columnCount ?? df.columns.length;
+      if (target.kind === "version") {
+        const version = await useDatasetStore.getState().addVersion(target.datasetId, versionInput);
+        if (inputVersionIds.length > 0) recordLineage(inputVersionIds, version.id, projectId);
+        track("flow_saved");
+        return { datasetId: target.datasetId, datasetName: useDatasetStore.getState().datasets[target.datasetId]?.name ?? store.datasets[target.datasetId].name, versionId: version.id, versionNumber: version.versionNumber, created: false, bytes: version.stats.totalBytes, rowCount, columnCount };
+      }
+      const inherits = input.inputs[0] ? store.datasets[input.inputs[0].datasetId]?.mlSchema : undefined;
+      const dataset = await store.addDataset({ name: target.name.trim(), kind: "tabular", origin: "preprocessing_output", mlSchema: inherits, initialVersion: versionInput });
+      recordLineage(input.inputs.map((i) => i.datasetId), dataset.id, projectId);
+      if (inputVersionIds.length > 0) recordLineage(inputVersionIds, dataset.currentVersionId, projectId);
+      track("flow_saved");
+      return { datasetId: dataset.id, datasetName: dataset.name, versionId: dataset.currentVersionId, versionNumber: 1, created: true, bytes: versionInput.stats.totalBytes, rowCount, columnCount };
+    }
     if (target.kind === "version") {
       const version = await publishDataFrameAsVersion({ projectId, datasetId: target.datasetId, df, createdBy: "prepflow", label: input.label, inputVersionIds, engine, modelMeta });
       const dataset = useDatasetStore.getState().datasets[target.datasetId];

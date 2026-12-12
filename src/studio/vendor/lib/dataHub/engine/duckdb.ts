@@ -10,7 +10,7 @@
 // throughput for very large sources, accepted deliberately rather than rediscovered later.
 
 import * as duckdb from "@duckdb/duckdb-wasm";
-import type { ArrowPage, ColumnVector, EngineColumn, EngineHandle, EngineQueryResult } from "./types";
+import type { ArrowPage, ColumnVector, DiskFile, EngineColumn, EngineHandle, EngineQueryResult } from "./types";
 
 // Derived from AsyncDuckDBConnection.query()'s own return type rather than imported from the
 // top-level "apache-arrow" package: duckdb-wasm bundles its own nested apache-arrow dependency,
@@ -148,6 +148,46 @@ function wrapColumn(table: QueryResultTable, index: number): ColumnVector {
   };
 }
 
+/** Where an output too big for the engine's heap goes: the browser's origin-private file system. DuckDB writes it from its worker through a synchronous access handle, which Chrome,
+ *  Edge, Safari (15.2) and Firefox (111) give a worker but not the page, so the page cannot tell from its own scope whether it works; this writes a one-row file once and looks.
+ *  Where it does not (an old browser, a private window with no such storage) the answer is no and the output stays in the engine's memory. Only a yes is remembered. */
+let opfsProbe: Promise<boolean> | null = null;
+function opfsWorks(db: duckdb.AsyncDuckDB, conn: duckdb.AsyncDuckDBConnection): Promise<boolean> {
+  opfsProbe ??= (async () => {
+    if (typeof navigator === "undefined" || typeof navigator.storage?.getDirectory !== "function") return false;
+    const name = `${DISK_PREFIX}probe-${crypto.randomUUID()}.parquet`;
+    let root: FileSystemDirectoryHandle | null = null;
+    try {
+      root = await navigator.storage.getDirectory();
+      await db.registerOPFSFileName(`opfs://${name}`);
+      await conn.query(`COPY (SELECT 1 AS a) TO 'opfs://${name}' (FORMAT PARQUET)`);
+      return (await (await root.getFileHandle(name)).getFile()).size > 0;
+    } catch {
+      return false;
+    } finally {
+      await db.dropFile(`opfs://${name}`).catch(() => undefined);
+      await root?.removeEntry(name).catch(() => undefined);
+    }
+  })().then((ok) => {
+    if (!ok) opfsProbe = null;
+    return ok;
+  });
+  return opfsProbe;
+}
+
+const DISK_PREFIX = "dlway-export-";
+/** A leftover of an export that was closed or crashed mid-way is taken away after this long; one still being written (a big zip takes minutes) is younger. */
+const DISK_FILE_STALE_MS = 60 * 60 * 1000;
+
+async function sweepStaleDiskFiles(root: FileSystemDirectoryHandle): Promise<void> {
+  const entries = (root as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries();
+  for await (const [name, handle] of entries) {
+    if (!name.startsWith(DISK_PREFIX) || handle.kind !== "file") continue;
+    const modified = (await (handle as FileSystemFileHandle).getFile().catch(() => null))?.lastModified ?? 0;
+    if (modified < Date.now() - DISK_FILE_STALE_MS) await root.removeEntry(name).catch(() => undefined);
+  }
+}
+
 /** Opens a new connection against the shared (lazily-instantiated, then memoized) engine
  *  instance. Instantiation compiles a ~36MB wasm module, so callers should hold onto and reuse
  *  the returned handle rather than creating one per query. */
@@ -180,6 +220,30 @@ export async function createEngine(): Promise<EngineHandle> {
     },
     async dropFile(name: string): Promise<void> {
       await db.dropFile(name);
+    },
+    async diskFile(extension: string): Promise<DiskFile | null> {
+      if (!(await opfsWorks(db, conn))) return null;
+      try {
+        const root = await navigator.storage.getDirectory();
+        await sweepStaleDiskFiles(root).catch(() => undefined);
+        const name = `${DISK_PREFIX}${crypto.randomUUID()}.${extension.replace(/[^a-z0-9]/gi, "") || "bin"}`;
+        await db.registerOPFSFileName(`opfs://${name}`);
+        let released = false;
+        return {
+          sqlName: `opfs://${name}`,
+          async blob() {
+            return (await root.getFileHandle(name)).getFile();
+          },
+          async release() {
+            if (released) return;
+            released = true;
+            await db.dropFile(`opfs://${name}`).catch(() => undefined);
+            await root.removeEntry(name).catch(() => undefined);
+          },
+        };
+      } catch {
+        return null;
+      }
     },
     async close(): Promise<void> {
       await conn.close();

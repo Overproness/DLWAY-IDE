@@ -45,6 +45,11 @@ export interface SharedDataset {
    *  PrepFlow's modelMeta hasn't already set one, and by tfCodeGenerator.ts/classicalCodeGenerator.ts
    *  to exclude id/timestamp/group/ignore/unresolved columns from the auto-computed feature set. */
   mlSchema?: DatasetMLSchema;
+  /** The sorted distinct values of a classification target, by column, worked out by the data engine for a table whose rows are not in the page (`records` is empty): what
+   *  `computeLabelValues` would read from the rows. Only the whole-table export (lib/portable/data/exportFromEngine.ts) and whole-table training (lib/ml/wholeTableRun.ts) set it. */
+  labelValues?: Record<string, string[]>;
+  /** How many rows the table has, for a table whose rows are not in the page (`records` is empty); the generated code's comment says it. */
+  totalRows?: number;
 }
 
 export interface ModelGraph {
