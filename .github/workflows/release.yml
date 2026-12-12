@@ -227,31 +227,17 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           CI: 'true'
-      # Tauri's own disk image script failed on the hosted Intel Mac twice, with no usable message. hdiutil is what it
-      # runs underneath; a busy volume is retried. The time limit keeps a stuck step from using up the whole job.
+      # Made with hdiutil directly: Tauri's disk image script failed on the hosted Macs without a usable message.
+      # The Intel Macs are too slow to compress the disk image (past 15 minutes; about 3 on Apple silicon). Its disk
+      # image is made by macos-intel-dmg below, on Apple silicon: a disk image is the same for both kinds of Mac.
       - name: Make the disk image
-        timeout-minutes: 15
+        if: matrix.arch == 'aarch64'
+        timeout-minutes: 35
         run: |
           set -o pipefail
-          exec > >(tee -a "$RUNNER_TEMP/build.log") 2>&1
           version=$(node -p "require('./package.json').version")
-          app="$PWD/src-tauri/target/release/bundle/macos/DLWAY.app"
-          out="$PWD/src-tauri/target/release/bundle/dmg/DLWAY_${version}_${{ matrix.suffix }}.dmg"
-          stage=$(mktemp -d)
-          ditto "$app" "$stage/DLWAY.app"
-          ln -s /Applications "$stage/Applications"
-          mkdir -p "$(dirname "$out")"
-          for attempt in 1 2 3 4; do
-            for volume in /Volumes/DLWAY*; do hdiutil detach "$volume" -force || true; done
-            rm -f "$out"
-            hdiutil create -volname DLWAY -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$out" && break
-            [ "$attempt" = 4 ] && { echo "error: hdiutil failed four times"; exit 1; }
-            echo "::warning::hdiutil failed (try $attempt); trying again."
-            sleep 30
-          done
-          ls -la "$out"
-        env:
-          CI: 'true'
+          bash scripts/macos-dmg.sh "$PWD/src-tauri/target/release/bundle/macos/DLWAY.app" \
+            "$PWD/src-tauri/target/release/bundle/dmg/DLWAY_${version}_${{ matrix.suffix }}.dmg" 2>&1 | tee -a "$RUNNER_TEMP/build.log"
       - name: Pack the app for the updater, and sign it
         run: |
           set -o pipefail
@@ -275,6 +261,46 @@ jobs:
           retention-days: 5
       - if: failure()
         run: node scripts/ci-annotate.mjs "$RUNNER_TEMP/build.log" "macOS ${{ matrix.arch }}"
+
+  # The Intel app's disk image, made on Apple silicon from the app the Intel job built (its updater archive).
+  macos-intel-dmg:
+    name: macOS (x86_64) disk image
+    needs: macos
+    if: ${{ !cancelled() }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: DLWAY-IDE
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: DLWAY-IDE
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-x64
+          path: x64
+      - name: Make the disk image
+        timeout-minutes: 35
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          archives=("$GITHUB_WORKSPACE"/x64/DLWAY_*_x64.app.tar.gz "$GITHUB_WORKSPACE"/x64/*/DLWAY_*_x64.app.tar.gz)
+          [ "${#archives[@]}" -eq 1 ] || { echo "error: expected one Intel app archive in the macos-x64 artifact, found ${#archives[@]}"; exit 1; }
+          stage=$(mktemp -d)
+          tar -xzf "${archives[0]}" -C "$stage"
+          codesign --verify --deep --strict "$stage/DLWAY.app" || echo "::warning::codesign could not verify the Intel app."
+          name=$(basename "${archives[0]}" .app.tar.gz)
+          bash scripts/macos-dmg.sh "$stage/DLWAY.app" "$GITHUB_WORKSPACE/intel-dmg/$name.dmg" 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-x64-dmg
+          path: intel-dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 5
+      - if: failure()
+        run: node scripts/ci-annotate.mjs "$RUNNER_TEMP/build.log" "macOS x86_64 disk image"
 
   # Built on Ubuntu 22.04 so the binary also runs against newer glibc (docs/mvs/06-linux.md §2). No claurst or
   # PortableGit here (Windows-only bundles).
@@ -439,7 +465,7 @@ jobs:
   # The draft release, from whatever was built: a platform that failed is left out and the run says so.
   release:
     name: Draft release
-    needs: [check, windows, macos, linux, arch, smoke]
+    needs: [check, windows, macos, macos-intel-dmg, linux, arch, smoke]
     if: ${{ !cancelled() && needs.check.result == 'success' && (needs.windows.result == 'success' || needs.linux.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
