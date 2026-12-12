@@ -25,7 +25,7 @@ use serde_json::{json, Map, Value};
 use super::json::{n, nm, nv, Args};
 use tokenize::Clean;
 
-fn text(a: Args, i: usize) -> Result<&str, String> {
+fn text(a: Args<'_>, i: usize) -> Result<&str, String> {
     a.get(i).and_then(Value::as_str).ok_or_else(|| format!("argument {} should be a text", i + 1))
 }
 

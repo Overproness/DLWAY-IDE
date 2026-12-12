@@ -17,6 +17,8 @@
 
 import { PipelineRunner } from "../../ml/preprocessing/pipeline";
 import { getTransform } from "../../ml/preprocessing/registry";
+import { dataHubLabel } from "../../ml/preprocessing/surfaces";
+import { stepTitle } from "./stepNames";
 import type { DataFrame, PreprocessingPipeline } from "../../ml/preprocessing/types";
 import { compileSteps } from "./compileSql";
 import { compileStepsWithMultiInput } from "./compileMultiInputSql";
@@ -220,6 +222,18 @@ async function resolveFormatsAgainstResult(
   }
 }
 
+/** What a version made by a recipe is called in the history when nobody named it: what its steps did. */
+function recipeLabel(steps: PreprocessingPipeline["steps"]): string | undefined {
+  const label = steps
+    .filter((step) => step.enabled)
+    .map((step) => {
+      const tool = getTransform(step.transformId);
+      return stepTitle(step, tool ? dataHubLabel(tool) : undefined);
+    })
+    .join(" → ");
+  return label.length > 110 ? `${label.slice(0, 109)}…` : label || undefined;
+}
+
 export async function applyRecipe(input: ApplyRecipeInput): Promise<ApplyRecipeResult> {
   const { values: parameterValues, pipeline: resolvedPipeline, issues } = resolvePipeline(input.pipeline, input.parameterValues);
   if (issues.length > 0) return { ok: false, reason: "parameter-error", message: issues[0].message };
@@ -299,7 +313,7 @@ export async function applyRecipe(input: ApplyRecipeInput): Promise<ApplyRecipeR
       rowCount: executed.rowCount,
       columnCount: executed.columns.length,
     },
-    label: input.label,
+    label: input.label ?? recipeLabel(resolvedPipeline.steps),
     recipeRef,
     columnFormats,
   });

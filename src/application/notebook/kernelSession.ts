@@ -20,7 +20,8 @@ export class NotebookKernel {
     private session = newId();
     displayName = '';
     state: KernelState = 'disconnected';
-    onState: (state: KernelState) => void = () => {};
+    private listeners = new Set<() => void>();
+    private completions = new Map<string, (content: Record<string, unknown>) => void>();
 
     private root: string;
 
@@ -34,7 +35,15 @@ export class NotebookKernel {
 
     private setState(state: KernelState) {
         this.state = state;
-        this.onState(state);
+        this.listeners.forEach((listener) => listener());
+    }
+
+    /** Calls `listener` when the state changes; returns how to stop. */
+    subscribe(listener: () => void): () => void {
+        this.listeners.add(listener);
+        return () => {
+            this.listeners.delete(listener);
+        };
     }
 
     async start(): Promise<void> {
@@ -79,6 +88,10 @@ export class NotebookKernel {
                     const state = String(content.execution_state ?? '');
                     if (state === 'busy' || state === 'idle' || state === 'dead') this.setState(state);
                 }
+                if (type === 'complete_reply') {
+                    this.completions.get(message.parent_header?.msg_id ?? '')?.(content);
+                    return;
+                }
                 const run = this.pending.get(message.parent_header?.msg_id ?? '');
                 if (!run) return;
                 run.handlers.onMessage(type, content);
@@ -104,6 +117,31 @@ export class NotebookKernel {
                     parent_header: {},
                     metadata: {},
                     content: { code, silent: false, store_history: true, user_expressions: {}, allow_stdin: false, stop_on_error: true },
+                }),
+            );
+        });
+    }
+
+    /** The running kernel's completions at `cursor` (in characters); null when it is not running. */
+    complete(code: string, cursor: number): Promise<Record<string, unknown> | null> {
+        const socket = this.socket;
+        if (!socket || socket.readyState !== WebSocket.OPEN) return Promise.resolve(null);
+        const msgId = newId();
+        return new Promise((resolve) => {
+            const done = (content: Record<string, unknown> | null) => {
+                clearTimeout(timer);
+                this.completions.delete(msgId);
+                resolve(content);
+            };
+            const timer = setTimeout(() => done(null), 8000);
+            this.completions.set(msgId, done);
+            socket.send(
+                JSON.stringify({
+                    channel: 'shell',
+                    header: { msg_id: msgId, msg_type: 'complete_request', session: this.session, username: 'dlway', date: new Date().toISOString(), version: '5.3' },
+                    parent_header: {},
+                    metadata: {},
+                    content: { code, cursor_pos: cursor },
                 }),
             );
         });

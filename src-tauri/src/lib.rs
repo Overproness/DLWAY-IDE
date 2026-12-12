@@ -67,7 +67,6 @@ pub(crate) use application::commands::modules_shared as modules_shared_commands;
 pub(crate) use application::commands::performance as performance_commands;
 pub(crate) use application::commands::port as port_commands;
 pub(crate) use application::commands::portable as portable_commands;
-pub(crate) use application::commands::pytorch as pytorch_commands;
 pub(crate) use application::commands::remote as remote_commands;
 pub(crate) use application::commands::specs as specs_commands;
 pub(crate) use application::commands::studio as studio_commands;
@@ -134,13 +133,11 @@ pub use domain::ai::model_manager;
 pub use domain::ai::ollama_offload;
 pub use domain::ai::optimized_inference;
 pub use domain::ai::tool_aliases;
-pub(crate) use domain::ai::agent_harness;
 pub(crate) use domain::ai::ai_prompts;
 pub(crate) use domain::ai::dlway_harness;
 pub(crate) use domain::ai::dlway_vision;
 pub(crate) use domain::ai::image_gen;
 pub(crate) use domain::ai::rules_engine;
-pub(crate) use domain::ai::streaming_tool_executor;
 pub(crate) use domain::ai::task_planner;
 pub(crate) use domain::ai::tool_invoker;
 pub(crate) use domain::ai::vision;
@@ -880,6 +877,7 @@ pub fn run() {
             system_commands::backend_ping,
             system_commands::respond_tool_permission,
             system_commands::get_config_path,
+            system_commands::install_info,
             system_commands::open_ai_login,
             system_commands::get_yolo_mode,
             system_commands::set_yolo_mode,

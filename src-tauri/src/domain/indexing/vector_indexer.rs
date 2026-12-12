@@ -298,8 +298,23 @@ impl VectorIndexer {
             crate::cursor_compat::IgnoreScope::Indexing,
         );
 
+        // Never index the home directory or filesystem root: it walks
+        // millions of files (caches, browsers, other projects) and has
+        // coincided with native crashes in the index worker threads.
+        let is_home = std::env::var_os("HOME").map_or(false, |h| PathBuf::from(h) == *root);
+        if is_home || root.parent().is_none() {
+            eprintln!("[VECTOR_INDEX] Refusing to index {:?}: open a project folder instead", root);
+            return Ok(());
+        }
+
         let files: Vec<PathBuf> = WalkDir::new(root.as_path())
             .into_iter()
+            .filter_entry(|e| {
+                let n = e.file_name().to_string_lossy();
+                !(e.depth() > 0
+                    && e.file_type().is_dir()
+                    && (n.starts_with('.') || matches!(n.as_ref(), "node_modules" | "target" | "dist" | "build" | "__pycache__" | "venv")))
+            })
             .filter_map(|e| e.ok())
             .filter(|e| {
                 e.file_type().is_file() &&

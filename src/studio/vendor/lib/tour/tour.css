@@ -1,0 +1,71 @@
+.dlway-tour[data-host="web"] {
+  --tour-bg: hsl(var(--popover));
+  --tour-fg: hsl(var(--popover-foreground));
+  --tour-muted: hsl(var(--muted-foreground));
+  --tour-border: hsl(var(--border));
+  --tour-accent: hsl(var(--primary));
+  --tour-accent-fg: hsl(var(--primary-foreground));
+}
+.dlway-tour[data-host="ide"] {
+  --tour-bg: var(--vscode-editorWidget-background, var(--vscode-editor-background, #1c1c22));
+  --tour-fg: var(--vscode-foreground, #ddd);
+  --tour-muted: var(--vscode-descriptionForeground, #999);
+  --tour-border: var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+  --tour-accent: var(--brand-primary, var(--vscode-focusBorder, #7c5cff));
+  --tour-accent-fg: #fff;
+}
+
+.dlway-tour { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; font-size: 13px; line-height: 1.5; text-align: left; }
+.tour-block { position: absolute; inset: 0; pointer-events: auto; }
+.tour-block[data-dim="true"] { background: rgba(8, 8, 14, 0.68); }
+.tour-clear { background: rgba(8, 8, 14, 0.25); }
+.tour-light { position: fixed; pointer-events: none; border-radius: 10px; box-shadow: 0 0 0 2px var(--tour-accent), 0 0 24px 4px color-mix(in srgb, var(--tour-accent) 55%, transparent), 0 0 0 9999px rgba(8, 8, 14, 0.68); transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease; }
+.tour-card { position: fixed; pointer-events: auto; width: 360px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow: auto; box-sizing: border-box; padding: 18px 20px 14px; background: var(--tour-bg); color: var(--tour-fg); border: 1px solid var(--tour-border); border-radius: 14px; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.45); transition: top 0.25s ease, left 0.25s ease; animation: tour-in 0.22s ease; }
+.tour-welcome { width: 640px; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 28px 30px 20px; animation: tour-fade 0.3s ease; }
+.tour-card h2 { margin: 0 0 6px; font-size: 17px; font-weight: 650; line-height: 1.3; }
+.tour-welcome h2 { font-size: 24px; }
+.tour-card p { margin: 0 0 10px; color: var(--tour-muted); }
+.tour-card ul { margin: 0 0 12px; padding-left: 18px; list-style: disc; }
+.tour-card li { margin: 2px 0; }
+.tour-x { position: absolute; top: 8px; right: 10px; background: none; border: 0; color: var(--tour-muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 4px; }
+.tour-x:hover { color: var(--tour-fg); }
+.tour-progress { display: flex; gap: 4px; margin: 0 24px 12px 0; }
+.tour-progress button { flex: 1; height: 4px; padding: 0; border: 0; border-radius: 2px; background: var(--tour-border); cursor: pointer; }
+.tour-progress button[data-state="done"] { background: color-mix(in srgb, var(--tour-accent) 55%, transparent); }
+.tour-progress button[data-state="now"] { background: var(--tour-accent); }
+.tour-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.tour-count { margin-right: auto; font-size: 11px; color: var(--tour-muted); }
+.tour-button { background: transparent; color: inherit; border: 1px solid var(--tour-border); border-radius: 8px; padding: 6px 13px; font-size: 12px; line-height: 18px; cursor: pointer; }
+.tour-button:hover { border-color: var(--tour-accent); }
+.tour-button:focus-visible, .tour-journey button:focus-visible, .tour-guide li button:focus-visible { outline: 2px solid var(--tour-accent); outline-offset: 2px; }
+.tour-primary { background: var(--tour-accent); border-color: var(--tour-accent); color: var(--tour-accent-fg); font-weight: 600; }
+
+.tour-journey { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0 8px; padding: 0; list-style: none; }
+.tour-journey li { animation: tour-rise 0.4s ease backwards; }
+.tour-journey button { display: flex; flex-direction: column; gap: 3px; width: 100%; height: 100%; text-align: left; padding: 11px 12px; background: color-mix(in srgb, var(--tour-accent) 7%, transparent); color: inherit; border: 1px solid var(--tour-border); border-radius: 10px; cursor: pointer; transition: transform 0.15s, border-color 0.15s; }
+.tour-journey button:hover { transform: translateY(-2px); border-color: var(--tour-accent); }
+.tour-number { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--tour-accent); color: var(--tour-accent-fg); font-size: 11px; font-weight: 700; }
+.tour-journey strong { font-size: 13px; }
+.tour-journey small { font-size: 11px; color: var(--tour-muted); line-height: 1.4; }
+
+.tour-guide { position: fixed; top: 12px; right: 12px; bottom: 12px; width: 340px; max-width: calc(100vw - 24px); pointer-events: auto; display: flex; flex-direction: column; background: var(--tour-bg); color: var(--tour-fg); border: 1px solid var(--tour-border); border-radius: 14px; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.45); animation: tour-slide 0.22s ease; }
+.tour-guide header { position: relative; padding: 16px 18px 8px; }
+.tour-guide h2 { margin: 0; font-size: 16px; font-weight: 650; }
+.tour-guide header p { margin: 2px 0 0; font-size: 12px; color: var(--tour-muted); }
+.tour-bar { margin: 0 18px 8px; height: 5px; border-radius: 3px; background: var(--tour-border); overflow: hidden; }
+.tour-bar span { display: block; height: 100%; background: var(--tour-accent); transition: width 0.3s; }
+.tour-guide ul { flex: 1; overflow: auto; margin: 0; padding: 4px 10px; list-style: none; }
+.tour-guide li button { display: flex; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; color: inherit; padding: 9px 8px; cursor: pointer; }
+.tour-guide li button:hover { background: color-mix(in srgb, var(--tour-accent) 9%, transparent); }
+.tour-check { flex-shrink: 0; display: grid; place-items: center; width: 18px; height: 18px; margin-top: 1px; border: 1.5px solid var(--tour-border); border-radius: 50%; font-size: 11px; }
+.tour-guide li[data-done="true"] .tour-check { background: var(--tour-accent); border-color: var(--tour-accent); color: var(--tour-accent-fg); }
+.tour-guide li strong { display: block; font-size: 13px; font-weight: 550; }
+.tour-guide li small { display: block; font-size: 11px; color: var(--tour-muted); }
+.tour-guide footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 18px 16px; border-top: 1px solid var(--tour-border); }
+
+@keyframes tour-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes tour-fade { from { opacity: 0; } }
+@keyframes tour-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes tour-slide { from { opacity: 0; transform: translateX(16px); } }
+@media (max-width: 700px) { .tour-journey { grid-template-columns: repeat(2, 1fr); } .tour-welcome { width: calc(100vw - 24px); } }
+@media (prefers-reduced-motion: reduce) { .dlway-tour * { animation: none !important; transition: none !important; } }

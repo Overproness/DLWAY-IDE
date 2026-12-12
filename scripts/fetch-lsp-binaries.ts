@@ -60,19 +60,23 @@ async function downloadTo(url: string, dest: string): Promise<void> {
     await pipeline(res.body, createWriteStream(dest));
 }
 
-/** Extract zip / tar.gz / tar.xz using the system tar (bsdtar everywhere except GNU/Linux zips → unzip). */
+/**
+ * Extract zip / tar.gz / tar.xz with the system tar, falling back to unzip for zips on GNU/Linux.
+ * On Windows the full path matters: a bare `tar` can be Git's, which cannot read zip files.
+ */
 function extract(archive: string, destDir: string): void {
     mkdirSync(destDir, { recursive: true });
+    const tar = IS_WIN ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
     if (archive.endsWith('.zip')) {
         try {
-            execFileSync('tar', ['-xf', archive, '-C', destDir], { stdio: 'pipe' });
+            execFileSync(tar, ['-xf', archive, '-C', destDir], { stdio: 'pipe' });
             return;
         } catch {
             execFileSync('unzip', ['-oq', archive, '-d', destDir], { stdio: 'pipe' });
             return;
         }
     }
-    execFileSync('tar', ['-xf', archive, '-C', destDir], { stdio: 'pipe' });
+    execFileSync(tar, ['-xf', archive, '-C', destDir], { stdio: 'pipe' });
 }
 
 function findFile(dir: string, predicate: (name: string, path: string) => boolean): string | null {

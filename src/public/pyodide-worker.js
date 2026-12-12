@@ -269,8 +269,257 @@ loadPyodideInstance().catch((err) => {
   self.postMessage({ type: "init-error", text: String(err) });
 });
 
+// ── Notebooks ───────────────────────────────────────────────────────────────────────────────────
+// Each open notebook has variables of its own. Messages go back in Jupyter's shapes (stream, display_data,
+// execute_result, error), so the notebook editor reads this worker and a Jupyter server the same way.
+const NOTEBOOK_PY = String.raw`
+import ast, asyncio, base64, builtins, inspect, io, json, re, sys, traceback
+import warnings
+
+# Pyodide's pandas prints this on its first import; nobody running a notebook here can act on it.
+warnings.filterwarnings("ignore", message=r"(?s).*Pyarrow will become a required dependency.*")
+
+_dlway_nb = {}
+_dlway_count = {}
+
+def _dlway_ns(key):
+    if key not in _dlway_nb:
+        _dlway_nb[key] = {"__name__": "__main__", "__builtins__": builtins}
+    return _dlway_nb[key]
+
+class _DlwayStream(io.TextIOBase):
+    def __init__(self, name, emit):
+        self.name, self.emit, self.pending = name, emit, ""
+    def writable(self):
+        return True
+    def write(self, text):
+        if text:
+            self.pending += text
+            if "\n" in self.pending or len(self.pending) > 4096:
+                self.flush()
+        return len(text)
+    def flush(self):
+        if self.pending:
+            text, self.pending = self.pending, ""
+            self.emit("stream", json.dumps({"name": self.name, "text": text}))
+
+def _dlway_bundle(value):
+    data = {}
+    try:
+        data["text/plain"] = repr(value)
+    except Exception as error:
+        data["text/plain"] = "<%s: repr failed: %s>" % (type(value).__name__, error)
+    for method, mime in (("_repr_html_", "text/html"), ("_repr_markdown_", "text/markdown"), ("_repr_svg_", "image/svg+xml")):
+        maker = getattr(value, method, None)
+        if callable(maker) and not inspect.isclass(value):
+            try:
+                made = maker()
+                if made is not None:
+                    data[mime] = made
+            except Exception:
+                pass
+    maker = getattr(value, "_repr_png_", None)
+    png = None
+    if callable(maker) and not inspect.isclass(value):
+        try:
+            png = maker()
+        except Exception:
+            pass
+    if png is None and type(value).__module__.startswith("matplotlib") and hasattr(value, "savefig"):
+        buffer = io.BytesIO()
+        value.savefig(buffer, format="png", bbox_inches="tight", dpi=100)
+        png = buffer.getvalue()
+    if isinstance(png, (bytes, bytearray)):
+        data["image/png"] = base64.b64encode(bytes(png)).decode("ascii")
+    return data
+
+def _dlway_figures(emit):
+    if "matplotlib.pyplot" not in sys.modules:
+        return
+    plt = sys.modules["matplotlib.pyplot"]
+    for number in plt.get_fignums():
+        buffer = io.BytesIO()
+        plt.figure(number).savefig(buffer, format="png", bbox_inches="tight", dpi=100)
+        emit("display_data", json.dumps({"data": {"image/png": base64.b64encode(buffer.getvalue()).decode("ascii")}, "metadata": {}}))
+    plt.close("all")
+
+async def _dlway_pip_install(*packages):
+    import micropip
+    print("Installing " + " ".join(packages) + " …")
+    await micropip.install([p for p in packages if not p.startswith("-")])
+    print("Installed.")
+
+def _dlway_magics(source):
+    """IPython's %magics and !commands, for a cell that is not plain Python."""
+    out = []
+    for line in source.split("\n"):
+        bare = line.lstrip()
+        indent = line[: len(line) - len(bare)]
+        pip = re.match(r"[%!]\s*pip3?\s+install\s+(.*)", bare)
+        if pip:
+            names = [n for n in pip.group(1).split() if not n.startswith("-")]
+            out.append(indent + "await __dlway_pip_install(" + ", ".join(json.dumps(n.strip("'\"")) for n in names) + ")")
+        elif bare.startswith("%%"):
+            continue
+        elif re.match(r"%(time|timeit|prun)\s+", bare):
+            out.append(indent + re.sub(r"%\w+\s+", "", bare, count=1))
+        elif bare.startswith("%"):
+            out.append(indent + "pass")
+        elif bare.startswith("!"):
+            out.append(indent + "raise RuntimeError('Shell commands do not run in the browser. Use %pip install, or run this in DLWAY Desktop.')")
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+async def _dlway_nb_run(key, source, emit):
+    ns = _dlway_ns(key)
+    _dlway_count[key] = _dlway_count.get(key, 0) + 1
+    count = _dlway_count[key]
+    out, err = _DlwayStream("stdout", emit), _DlwayStream("stderr", emit)
+    saved = sys.stdout, sys.stderr
+    sys.stdout, sys.stderr = out, err
+
+    def display(*values, **_kwargs):
+        out.flush()
+        for value in values:
+            emit("display_data", json.dumps({"data": _dlway_bundle(value), "metadata": {}}, default=str))
+
+    ns["display"] = display
+    ns["__dlway_pip_install"] = _dlway_pip_install
+    try:
+        if "matplotlib" in source or "plt." in source:
+            try:
+                import matplotlib
+                matplotlib.use("Agg")
+                import matplotlib.pyplot as plt
+                plt.show = lambda *a, **k: _dlway_figures(emit)
+            except ImportError:
+                pass
+        try:
+            tree = ast.parse(source, "<cell>", "exec")
+        except SyntaxError:
+            tree = ast.parse(_dlway_magics(source), "<cell>", "exec")
+        flags = ast.PyCF_ALLOW_TOP_LEVEL_AWAIT
+        last = None
+        if tree.body and isinstance(tree.body[-1], ast.Expr) and not source.rstrip().endswith(";"):
+            last = ast.Expression(tree.body.pop().value)
+        body = compile(tree, "<cell>", "exec", flags=flags)
+        outcome = eval(body, ns)
+        if body.co_flags & inspect.CO_COROUTINE:
+            await outcome
+        if last is not None:
+            expression = compile(last, "<cell>", "eval", flags=flags)
+            value = eval(expression, ns)
+            if expression.co_flags & inspect.CO_COROUTINE:
+                value = await value
+            if value is not None:
+                ns["_"] = value
+                out.flush()
+                emit("execute_result", json.dumps({"data": _dlway_bundle(value), "metadata": {}, "execution_count": count}, default=str))
+        out.flush()
+        _dlway_figures(emit)
+    except BaseException as error:
+        out.flush()
+        err.flush()
+        if isinstance(error, SyntaxError):
+            lines = traceback.format_exception_only(type(error), error)
+        else:
+            frames = [f for f in traceback.extract_tb(error.__traceback__) if f.filename == "<cell>"]
+            lines = (["Traceback (most recent call last):\n"] + traceback.format_list(frames) if frames else []) + traceback.format_exception_only(type(error), error)
+        emit("error", json.dumps({"ename": type(error).__name__, "evalue": str(error), "traceback": "".join(lines).rstrip("\n").split("\n")}))
+    finally:
+        out.flush()
+        err.flush()
+        sys.stdout, sys.stderr = saved
+        emit("execute_reply", json.dumps({"execution_count": count}))
+
+def _dlway_nb_complete(key, code, cursor):
+    ns = _dlway_ns(key)
+    before = code[:cursor]
+    word = re.search(r"[A-Za-z_]\w*$", before)
+    start = cursor - len(word.group()) if word else cursor
+    matches, types = [], []
+    try:
+        import jedi
+        line = before.count("\n") + 1
+        column = len(before) - (before.rfind("\n") + 1)
+        for i, item in enumerate(jedi.Interpreter(code, [ns]).complete(line, column)[:200]):
+            matches.append(item.name)
+            types.append(item.type if i < 60 else "")
+    except ImportError:
+        import rlcompleter
+        expression = re.search(r"[A-Za-z_][\w\.]*$", before)
+        if expression:
+            completer, state = rlcompleter.Completer(ns), 0
+            text = expression.group()
+            while state < 200:
+                found = completer.complete(text, state)
+                if found is None:
+                    break
+                matches.append(found.rstrip("(").split(".")[-1])
+                types.append("")
+                state += 1
+    except Exception:
+        pass
+    return json.dumps({"matches": matches, "types": types, "start": start, "end": cursor})
+`;
+
+let notebookReady = false;
+let jediRequested = false;
+async function ensureNotebook() {
+  if (notebookReady) return;
+  await pyodide.runPythonAsync(NOTEBOOK_PY);
+  notebookReady = true;
+}
+
+async function handleNotebook(data) {
+  const { type, id, key, code, cursor } = data;
+  const emit = (msgType, json) => self.postMessage({ type: "nb-message", id, msgType, content: JSON.parse(json) });
+  if (!pyodide) {
+    if (type === "nb-run") emit("error", JSON.stringify({ ename: "Error", evalue: "Python is not ready yet.", traceback: ["Python is not ready yet."] }));
+    self.postMessage({ type: "nb-done", id });
+    return;
+  }
+  try {
+    await ensureNotebook();
+    if (type === "nb-reset") {
+      pyodide.globals.set("_dlway_key", key);
+      await pyodide.runPythonAsync("_dlway_nb.pop(_dlway_key, None); _dlway_count.pop(_dlway_key, None)");
+    } else if (type === "nb-complete") {
+      // Fetched once, in the background: until it is here the plainer completer answers.
+      if (!jediRequested) {
+        jediRequested = true;
+        pyodide.loadPackage("jedi").catch(() => {});
+      }
+      const complete = pyodide.globals.get("_dlway_nb_complete");
+      const result = complete(key, code, cursor);
+      complete.destroy();
+      self.postMessage({ type: "nb-done", id, result: JSON.parse(result) });
+      return;
+    } else {
+      // The packages the cell imports are fetched before it runs.
+      await pyodide.loadPackagesFromImports(code).catch((err) => emit("stream", JSON.stringify({ name: "stderr", text: `Could not load a package: ${err}\n` })));
+      if (/^\s*[%!]\s*pip3?\s+install/m.test(code)) await pyodide.loadPackage("micropip");
+      const run = pyodide.globals.get("_dlway_nb_run");
+      try {
+        await run(key, code, emit);
+      } finally {
+        run.destroy();
+      }
+    }
+  } catch (err) {
+    emit("error", JSON.stringify({ ename: "Error", evalue: String(err), traceback: [String(err)] }));
+  }
+  self.postMessage({ type: "nb-done", id });
+}
+
 self.onmessage = async (e) => {
   const { type, code, id, packages, dataIn, dataInName, captureVar, loadPackages } = e.data;
+
+  if (type === "nb-run" || type === "nb-complete" || type === "nb-reset") {
+    await handleNotebook(e.data);
+    return;
+  }
 
   if (type === "run") {
     interrupted = false;

@@ -5,7 +5,9 @@ DLWAY uses the software below. Each keeps its own licence. This file is generate
 
 Packages whose licence offers a choice (for example `MIT OR Apache-2.0`) are used under the permissive option.
 
-## Programs shipped inside the Windows installer
+## Programs shipped inside the installers
+
+claurst is in the Windows installer only. gopls is included when the computer that builds the installer has Go.
 
 | Program | Licence | Source |
 | --- | --- | --- |
@@ -17,6 +19,12 @@ Packages whose licence offers a choice (for example `MIT OR Apache-2.0`) are use
 | Pyright | MIT | https://github.com/microsoft/pyright |
 | bash-language-server | MIT | https://github.com/bash-lsp/bash-language-server |
 | lua-language-server | MIT | https://github.com/LuaLS/lua-language-server |
+| clangd | Apache-2.0 with LLVM exception | https://github.com/clangd/clangd |
+| zls | MIT | https://github.com/zigtools/zls |
+| gopls | BSD-3-Clause | https://github.com/golang/tools |
+| vscode-langservers-extracted (HTML, CSS and JSON) | MIT | https://github.com/hrsh7th/vscode-langservers-extracted |
+
+The Linux packages also have OpenSSL (Apache-2.0, https://github.com/openssl/openssl) built into the program.
 
 ## Programs DLWAY downloads when the person asks for Python
 
@@ -366,7 +374,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | diff3 | 0.0.3 | MIT |
 | dingbat-to-unicode | 1.0.2 | BSD-2-Clause |
 | dom-helpers | 5.2.1 | MIT |
-| dompurify | 3.4.2 | (MPL-2.0 OR Apache-2.0) |
+| dompurify | 3.5.1 | (MPL-2.0 OR Apache-2.0) |
 | duck | 0.1.12 | BSD |
 | dunder-proto | 1.0.1 | MIT |
 | electron-to-chromium | 1.5.307 | ISC |
@@ -676,7 +684,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | zustand | 5.0.11 | MIT |
 | zwitch | 2.0.4 | MIT |
 
-## Rust crates (1038)
+## Rust crates (1037)
 
 | Package | Version | Licence |
 | --- | --- | --- |
@@ -770,7 +778,6 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | bzip2-sys | 0.1.13+1.0.8 | MIT/Apache-2.0 |
 | cairo-rs | 0.18.5 | MIT |
 | cairo-sys-rs | 0.18.2 | MIT |
-| calamine | 0.39.0 | MIT |
 | camino | 1.2.2 | MIT OR Apache-2.0 |
 | candle-core | 0.7.1 | MIT OR Apache-2.0 |
 | cargo_metadata | 0.19.2 | MIT |

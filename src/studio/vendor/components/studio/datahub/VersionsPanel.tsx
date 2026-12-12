@@ -7,15 +7,14 @@
 // The diff is lib/dataHub/versionDiff.ts: files (added / removed / changed by content hash), schema
 // at column-name level (no per-version column type model exists, so "age: int64 → int8" style type
 // changes can't be shown), stats drift (only when both versions have a cached profile — says so
-// otherwise), and the recipe that produced the newer version. Going back to an earlier version is
-// "Restore as new version": it makes the next version with that version's files and makes it current,
-// so the newest version is always the current one and the history stays a straight line (the old
-// Rollback / Promote buttons moved a pointer and left a hidden branch). The pin is stored and
-// displayed; nothing downstream resolves against it yet, and the button says so.
+// otherwise), and the recipe that produced the newer version. "Go back to vN" makes that version the
+// current one: nothing is copied, later versions stay, and the next change is built from it (drawn as
+// a branch). Versions can be deleted one at a time, or all those after the current one. The pin is
+// stored and displayed; nothing downstream resolves against it yet, and the button says so.
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Trash2, Undo2 } from "lucide-react";
 import { buildVersionGraph, type GraphRow } from "@/lib/dataHub/versionGraph";
 import { useDatasetStore } from "@/lib/dataHub/store/datasetStore";
 import { computeVersionDiff, isSameContentSmaller, type VersionDiff } from "@/lib/dataHub/versionDiff";
@@ -24,6 +23,13 @@ import { cn } from "@/lib/utils";
 import { Callout, CenterMessage, HubButton, Tag } from "./ui/hub";
 import { formatBytes, formatCompact, formatNumber, formatPctDelta, formatVersionDate } from "./ui/format";
 import { IntegrityPill } from "./IntegrityPill";
+import { DeleteVersionsDialog, versionNames } from "./DeleteVersionsDialog";
+import { describeVersion } from "./versionText";
+import { stepTitle } from "@/lib/dataHub/transform/stepNames";
+// The recipe step list names steps by their tool, so the tools must be registered.
+import "@/lib/ml/preprocessing/transforms/index";
+import { standardName } from "@/lib/ml/preprocessing/nodePresentation";
+import { getTransform } from "@/lib/ml/preprocessing/registry";
 
 /** What a version was made from, in words, when that isn't simply "the version before it": a restored copy says which version it holds, and a
  *  version built on an older one than the one just before it (a branch) says so. Undefined for an ordinary step forward. */
@@ -35,22 +41,6 @@ export function describeParentage(version: DatasetVersion, byId: Map<string, Dat
   const parent = version.parentVersionId ? byId.get(version.parentVersionId) : undefined;
   if (parent && parent.versionNumber !== version.versionNumber - 1) return `from v${parent.versionNumber}`;
   return undefined;
-}
-
-function describeVersion(version: DatasetVersion): string {
-  if (version.label) return version.label;
-  switch (version.createdBy) {
-    case "import":
-      return version.parentVersionId ? "re-import" : "original upload";
-    case "transform":
-      return "transform recipe applied";
-    case "prepflow":
-      return "PrepFlow output";
-    case "sync":
-      return "upstream sync";
-    default:
-      return "structure / manual change";
-  }
 }
 
 export function VersionsPanel({
@@ -66,7 +56,10 @@ export function VersionsPanel({
 }) {
   const dataset = useDatasetStore((s) => s.datasets[datasetId]);
   const loadVersionHistory = useDatasetStore((s) => s.loadVersionHistory);
-  const restoreVersionAsNew = useDatasetStore((s) => s.restoreVersionAsNew);
+  const promoteVersion = useDatasetStore((s) => s.promoteVersion);
+  // Changes when versions are deleted, which leaves the dataset row itself as it was.
+  // A string, not the list: loading the history writes a new list each time, which would load it again for ever.
+  const versionIds = useDatasetStore((s) => s.versionIdsByDataset[datasetId]?.join());
   const setPinnedVersion = useDatasetStore((s) => s.setPinnedVersion);
 
   const [history, setHistory] = useState<DatasetVersion[]>([]);
@@ -76,19 +69,30 @@ export function VersionsPanel({
   const [diffKey, setDiffKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // Tagged with the version that was current when it was said, so it goes away once the dataset moves on.
+  const [notice, setNotice] = useState<{ text: string; at: string } | null>(null);
+  const [deleting, setDeleting] = useState<string[] | null>(null);
 
   useEffect(() => {
     if (!dataset) return;
     let cancelled = false;
     void loadVersionHistory(dataset.id).then((h) => {
-      if (!cancelled) setHistory(h);
+      if (cancelled) return;
+      setHistory(h);
+      // A selected version that was deleted, or a version made since: choose again.
+      const gone = (id: string | null) => id !== null && !h.some((x) => x.id === id);
+      const added = history.length > 0 && h.some((x) => !history.some((y) => y.id === x.id));
+      if (added || gone(toId) || gone(fromId)) {
+        setToId(null);
+        setFromId(null);
+      }
     });
     return () => {
       cancelled = true;
     };
-    // `dataset` (not just its id): re-runs after a promote/rollback or a new Transform version.
-  }, [dataset, loadVersionHistory]);
+    // `dataset` (not just its id): re-runs after going back or a new version. The selection is only read, not a reason to reload.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataset, versionIds, loadVersionHistory]);
 
   const sortedHistory = useMemo(() => [...history].sort((a, b) => b.versionNumber - a.versionNumber), [history]);
   // Where each version sits on the timeline: a straight line, with a version built on an older one drawn as a branch.
@@ -127,10 +131,8 @@ export function VersionsPanel({
   const isToCurrent = !!toVersion && toVersion.id === dataset?.currentVersionId;
   const isPinned = !!toVersion && dataset?.pinnedVersionId === toVersion.id;
   const versionsById = useMemo(() => new Map(history.map((v) => [v.id, v])), [history]);
-  const newest = sortedHistory[0] ?? null;
-  // A dataset whose current version isn't its newest was rolled back under the old Rollback / Promote buttons. Nothing is wrong with it,
-  // but a new version made now would grow from the current one, not from the newest, which is what that history made confusing.
-  const currentIsNewest = !newest || !currentVersion || currentVersion.id === newest.id;
+  /** Versions made after the current one: still there after going back, and what "delete later versions" removes. */
+  const later = currentVersion ? sortedHistory.filter((v) => v.versionNumber > currentVersion.versionNumber).reverse() : [];
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -145,19 +147,19 @@ export function VersionsPanel({
     }
   };
 
-  /** Makes a new current version holding `version`'s files. Nothing is deleted. */
-  const restore = (version: DatasetVersion) =>
+  /** Makes `version` the current one. Nothing is copied or deleted. */
+  const goTo = (version: DatasetVersion) =>
     run(async () => {
       const previous = currentVersion;
-      const restored = await restoreVersionAsNew(dataset!.id, version);
-      setToId(restored.id);
-      setFromId(previous?.id ?? version.id);
-      setNotice(`Restored v${version.versionNumber} as v${restored.versionNumber}. ${previous ? `v${previous.versionNumber} and every earlier version are kept.` : "Every earlier version is kept."}`);
+      await promoteVersion(dataset!.id, version);
+      setToId(version.id);
+      setFromId(previous?.id ?? null);
+      setNotice({ text: `You're on v${version.versionNumber} now. Nothing was copied or deleted${previous ? `, so you can switch back to v${previous.versionNumber} at any time` : ""}.`, at: version.id });
     });
+  const goLabel = (version: DatasetVersion) => `${currentVersion && version.versionNumber > currentVersion.versionNumber ? "Switch" : "Go back"} to v${version.versionNumber}`;
 
   if (!dataset) return null;
 
-  const nothingToRestore = !toVersion || (isToCurrent && currentIsNewest);
   const actions = (
     <>
       <HubButton
@@ -169,20 +171,11 @@ export function VersionsPanel({
       >
         {isPinned ? `Unpin v${toVersion?.versionNumber}` : "Pin (recorded only)"}
       </HubButton>
-      <HubButton
-        variant="ghost"
-        disabled={busy || nothingToRestore}
-        onClick={() => toVersion && void restore(toVersion)}
-        title={
-          nothingToRestore
-            ? isToCurrent
-              ? "This is already the newest version"
-              : "Pick a version"
-            : `Makes a new version v${(newest?.versionNumber ?? 0) + 1} with the files of v${toVersion?.versionNumber}. Nothing is deleted.`
-        }
-      >
-        Restore as new version
-      </HubButton>
+      {toVersion && !isToCurrent && (
+        <HubButton variant="solid" disabled={busy || toVersion.status !== "ready"} onClick={() => void goTo(toVersion)} title={`Makes v${toVersion.versionNumber} the current version. Nothing is copied or deleted.`}>
+          {goLabel(toVersion)}
+        </HubButton>
+      )}
     </>
   );
 
@@ -249,6 +242,27 @@ export function VersionsPanel({
                     {v.status === "building" && <Tag tone="warn">building…</Tag>}
                   </div>
                 )}
+                <div className="mt-1.5 flex items-center gap-3">
+                  {!isCurrent && v.status === "ready" && (
+                    <HubButton variant="text" size="xs" disabled={busy} onClick={() => void goTo(v)}>
+                      <Undo2 className="mr-1 h-3 w-3" aria-hidden="true" />
+                      {goLabel(v)}
+                    </HubButton>
+                  )}
+                  {sortedHistory.length > 1 && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setDeleting([v.id])}
+                      aria-label={`Delete v${v.versionNumber}`}
+                      title={`Delete v${v.versionNumber}`}
+                      className="inline-flex items-center gap-1 font-mono text-[10px] text-muted-foreground/70 hover:text-hub-danger"
+                    >
+                      <Trash2 className="h-3 w-3" aria-hidden="true" />
+                      delete
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           );
@@ -266,24 +280,40 @@ export function VersionsPanel({
             {actionError}
           </Callout>
         )}
-        {notice && (
+        {notice && notice.at === dataset.currentVersionId && (
           <Callout tone="success" className="mb-4">
-            {notice}
+            {notice.text}
           </Callout>
         )}
-        {!currentIsNewest && currentVersion && newest && (
+        {later.length > 0 && currentVersion && (
           <Callout
             tone="warn"
             className="mb-4"
             actions={
-              <HubButton variant="text" size="xs" disabled={busy} onClick={() => void restore(currentVersion)}>
-                Restore v{currentVersion.versionNumber} as new version
-              </HubButton>
+              <>
+                <HubButton variant="text" size="xs" disabled={busy} onClick={() => void goTo(later[later.length - 1])}>
+                  Return to v{later[later.length - 1].versionNumber}
+                </HubButton>
+                <HubButton variant="text" size="xs" disabled={busy} onClick={() => setDeleting(later.map((v) => v.id))}>
+                  Delete {later.length === 1 ? `v${later[0].versionNumber}` : "later versions"}
+                </HubButton>
+              </>
             }
           >
-            The current version is v{currentVersion.versionNumber}, but v{newest.versionNumber} is newer, so new work grows from v{currentVersion.versionNumber}. Restoring v{currentVersion.versionNumber} as a new version
-            puts the current one at the end of the history. Nothing is deleted.
+            You&apos;re on v{currentVersion.versionNumber}. {versionNames(later.map((v) => v.versionNumber))} {later.length === 1 ? "is" : "are"} still saved, and your next change builds on v{currentVersion.versionNumber}.
           </Callout>
+        )}
+        {deleting && (
+          <DeleteVersionsDialog
+            key={deleting.join()}
+            datasetId={dataset.id}
+            versionIds={deleting}
+            onClose={() => setDeleting(null)}
+            onDeleted={(message) => {
+              setActionError(null);
+              setNotice({ text: message, at: useDatasetStore.getState().datasets[dataset.id].currentVersionId });
+            }}
+          />
         )}
 
         <div className="flex flex-wrap items-end gap-[26px]">
@@ -414,7 +444,7 @@ export function VersionsPanel({
                 shownDiff.recipeSteps.map(({ step }) => (
                   <span key={step.id} className="flex gap-3">
                     <span className={cn("w-3 shrink-0", step.enabled ? "text-hub-success" : "text-muted-foreground")}>{step.enabled ? "+" : "○"}</span>
-                    <span className={step.enabled ? "text-foreground/90" : "text-muted-foreground"}>{step.label ?? step.transformId}</span>
+                    <span className={step.enabled ? "text-foreground/90" : "text-muted-foreground"}>{stepTitle(step, toolName(step.transformId))}</span>
                     {!step.enabled && <span className="text-muted-foreground/70">disabled</span>}
                   </span>
                 ))
@@ -437,6 +467,11 @@ export function VersionsPanel({
     </div>
   );
 }
+
+const toolName = (transformId: string) => {
+  const tool = getTransform(transformId);
+  return tool ? standardName(tool) : undefined;
+};
 
 const LANE_WIDTH = 18;
 /** How far down a version's row its dot is centred. */

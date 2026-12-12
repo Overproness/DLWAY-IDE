@@ -5,6 +5,8 @@ import { useStore } from '../../store';
 import { applyColorTheme, getCurrentColorThemeId } from '../../application/theme/themeService';
 import { getKeymapPreset, KEYMAP_PRESETS, setKeymapPreset, type KeymapPreset } from '../../application/keybindings/keybindingService';
 import { pyenv, type PyEnvironment } from '../../infrastructure/pyenv/api';
+import { FIRST_RUN_CLOSED_EVENT } from '../../application/onboarding/tour';
+import { sendInstallPing, setSharingInstallCount } from '../../application/telemetry/installPing';
 import { gitInfo, ollamaModels as listOllamaModels, ollamaRunning, saveProviderKey, type GitInfo } from '../../infrastructure/onboarding/setupRepository';
 import {
     aiSkipped,
@@ -43,6 +45,7 @@ const FirstRunSetup: React.FC = () => {
     const [ai, setAi] = useState<AiChoice>(() => (aiSkipped() ? 'none' : 'ollama'));
     const [provider, setProvider] = useState(CLOUD_PROVIDERS[0].id);
     const [key, setKey] = useState('');
+    const [share, setShare] = useState(true);
     const [aiNote, setAiNote] = useState('');
 
     const [pythons, setPythons] = useState<PyEnvironment[] | null>(null);
@@ -105,7 +108,11 @@ const FirstRunSetup: React.FC = () => {
 
     const close = () => {
         markFirstRunDone();
+        // The choice was on the screen the whole time: it is recorded however the setup ends.
+        setSharingInstallCount(share);
+        void sendInstallPing();
         setOpen(false);
+        window.dispatchEvent(new Event(FIRST_RUN_CLOSED_EVENT));
     };
 
     const chooseTheme = (id: string) => {
@@ -448,6 +455,10 @@ const FirstRunSetup: React.FC = () => {
                         </p>
                     </div>
                 )}
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '10px 4px 0', fontSize: 11, opacity: 0.75 }}>
+                    <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
+                    <span>Share an anonymous install count: the version, system and package type with a random id. Nothing about your files or projects. You can change this under Help → Check for Updates.</span>
+                </label>
             </div>
         </div>
     );

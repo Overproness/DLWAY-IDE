@@ -124,6 +124,10 @@ impl JKernel {
                 *self.python.lock().unwrap() = event["python"].as_str().unwrap_or("").to_string();
                 self.set_state("idle", &json!({}));
             }
+            "jcomplete-result" => {
+                self.parents.lock().unwrap().remove(&id);
+                self.publish("complete_reply", &parent, json!({ "status": "ok", "matches": event["matches"], "cursor_start": event["start"], "cursor_end": event["end"], "metadata": { "types": event["types"] } }), "shell");
+            }
             "jstream" => self.publish("stream", &parent, json!({ "name": event["name"], "text": event["text"] }), "iopub"),
             "jdisplay" => {
                 if event["result"].as_bool().unwrap_or(false) {
@@ -584,8 +588,13 @@ fn handle_request(state: &ServerState, kernel: &JKernel, request: Value) {
             kernel.set_state("idle", &header);
         }
         "complete_request" => {
+            let msg_id = header["msg_id"].as_str().unwrap_or("").to_string();
             let cursor = content["cursor_pos"].clone();
-            reply("complete_reply", json!({ "status": "ok", "matches": [], "cursor_start": cursor, "cursor_end": cursor, "metadata": {} }), "shell");
+            kernel.parents.lock().unwrap().insert(msg_id.clone(), header.clone());
+            if state.send(kernel, json!({ "type": "jcomplete", "id": msg_id, "code": content["code"], "cursor": cursor })).is_err() {
+                kernel.parents.lock().unwrap().remove(&msg_id);
+                reply("complete_reply", json!({ "status": "ok", "matches": [], "cursor_start": cursor, "cursor_end": cursor, "metadata": {} }), "shell");
+            }
         }
         "inspect_request" => reply("inspect_reply", json!({ "status": "ok", "found": false, "data": {}, "metadata": {} }), "shell"),
         "is_complete_request" => reply("is_complete_reply", json!({ "status": "unknown" }), "shell"),
@@ -779,6 +788,44 @@ mod tests {
 
         assert_eq!(http.delete(format!("{url}/api/kernels/{id}")).header("Authorization", &auth).send().await.unwrap().status(), 204);
         assert_eq!(server.kernel_count(), 0);
+        server.stop();
+        let _ = std::fs::remove_dir_all(root);
+        let _ = std::fs::remove_dir_all(home);
+    }
+
+    /// What the notebook editor needs beyond running cells: completion from the running kernel, and IPython's
+    /// `%magics` and `!commands`.
+    #[tokio::test]
+    async fn a_notebook_gets_completions_and_runs_magics() {
+        let Some(env) = system_env() else { return };
+        let home = std::env::temp_dir().join(format!("dlway-jupyter-home-{}", new_id()));
+        let root = std::env::temp_dir().join(format!("dlway-jupyter-root-{}", new_id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let server = JupyterServer::start(&root, &env, &home, "Python (test)").await.unwrap();
+        let http = reqwest::Client::new();
+        let kernel: Value = http.post(format!("{}/api/kernels", server.url())).header("Authorization", format!("token {}", server.token)).json(&json!({})).send().await.unwrap().json().await.unwrap();
+        let id = kernel["id"].as_str().unwrap();
+
+        // A magic is skipped, a shell line runs and its output comes back with the cell's.
+        let messages = run(&server.url(), &server.token, id, "%matplotlib inline\n!echo from-the-shell\nalpha_value = 1").await;
+        let text: String = of_type(&messages, "stream").iter().map(|m| m["content"]["text"].as_str().unwrap().to_string()).collect();
+        assert_eq!(text.trim(), "from-the-shell", "{messages:#?}");
+        assert_eq!(of_type(&messages, "execute_reply")[0]["content"]["status"], "ok");
+
+        let ws = format!("ws://{}/api/kernels/{id}/channels?session_id=s&token={}", server.url().trim_start_matches("http://"), server.token);
+        let (mut socket, _) = tokio_tungstenite::connect_async(ws).await.expect("the channels open");
+        let msg_id = new_id();
+        let request = json!({ "channel": "shell", "header": { "msg_id": msg_id, "msg_type": "complete_request", "session": "s", "username": "t", "version": "5.3" }, "parent_header": {}, "metadata": {}, "content": { "code": "alpha_", "cursor_pos": 6 } });
+        socket.send(Client::Binary(frame(&request))).await.unwrap();
+        let reply = loop {
+            let Some(Ok(Client::Text(text))) = tokio::time::timeout(std::time::Duration::from_secs(30), socket.next()).await.expect("an answer in time") else { panic!("the channel closed") };
+            let message: Value = serde_json::from_str(&text).unwrap();
+            if message["header"]["msg_type"] == "complete_reply" && message["parent_header"]["msg_id"] == msg_id {
+                break message;
+            }
+        };
+        assert!(reply["content"]["matches"].as_array().unwrap().iter().any(|m| m == "alpha_value"), "{reply:#?}");
+        assert_eq!(reply["content"]["cursor_start"], 0);
         server.stop();
         let _ = std::fs::remove_dir_all(root);
         let _ = std::fs::remove_dir_all(home);

@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const WEB = resolve(ROOT, process.env.DLWAY_WEB_DIR || '../DLWAY');
@@ -30,9 +30,19 @@ if (!existsSync(FROM)) {
     process.exit(0);
 }
 
+// The web serves DuckDB from a folder named after its contents (public/duckdb/<version>/, its
+// scripts/duckdb-bundle.mjs); the desktop serves it from duckdb/ itself. Only that version is taken: an older checkout
+// can still hold earlier files directly under duckdb/.
+const duckdbBundle = join(WEB, 'scripts', 'duckdb-bundle.mjs');
+let duckdbFolder = 'duckdb';
+if (existsSync(duckdbBundle) && existsSync(join(WEB, 'node_modules', '@duckdb', 'duckdb-wasm'))) {
+    const { duckdbBundleVersion } = await import(pathToFileURL(duckdbBundle).href);
+    duckdbFolder = `duckdb/${duckdbBundleVersion(WEB)}`;
+}
+
 const items = [
-    'duckdb/duckdb-eh.wasm',
-    'duckdb/duckdb-browser-eh.worker.js',
+    ['duckdb/duckdb-eh.wasm', `${duckdbFolder}/duckdb-eh.wasm`],
+    ['duckdb/duckdb-browser-eh.worker.js', `${duckdbFolder}/duckdb-browser-eh.worker.js`],
     'pdfjs',
     'runtime-assets/cdn.jsdelivr.net/npm/@tensorflow',
     'runtime-assets/cdn.jsdelivr.net/npm/d3@7.9.2',
@@ -48,10 +58,12 @@ const items = [
 rmSync(join(TO, 'runtime-assets'), { recursive: true, force: true });
 let copied = 0;
 const missing = [];
-for (const item of items) {
-    const source = join(FROM, item);
+for (const entry of items) {
+    // [where it goes, where it comes from], or one path for both.
+    const [item, from] = Array.isArray(entry) ? entry : [entry, entry];
+    const source = join(FROM, from);
     if (!existsSync(source)) {
-        missing.push(item);
+        missing.push(from);
         continue;
     }
     mkdirSync(join(TO, item, '..'), { recursive: true });

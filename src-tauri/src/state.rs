@@ -100,6 +100,15 @@ fn resolve_startup_root(config_dir: &PathBuf) -> PathBuf {
         }
     }
 
+    // Launched from a desktop menu the cwd is $HOME (or /): never treat that
+    // as the project. Use an empty sandbox until the user opens a folder.
+    let is_home = std::env::var_os("HOME").map_or(false, |h| paths_same(&root, &PathBuf::from(h)));
+    if is_home || root.parent().is_none() {
+        let fb = config_dir.join("default_workspace");
+        let _ = fs::create_dir_all(&fb);
+        return fb;
+    }
+
     let exe_install = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.to_path_buf()));

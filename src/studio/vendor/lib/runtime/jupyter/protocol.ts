@@ -76,6 +76,23 @@ export function executeRequest(code: string, sessionId: string, msgId = newMessa
   };
 }
 
+export function completeRequest(code: string, cursor: number, sessionId: string, msgId = newMessageId()): JupyterMessage {
+  return {
+    channel: "shell",
+    header: { msg_id: msgId, username: "dlway", session: sessionId, date: new Date().toISOString(), msg_type: "complete_request", version: "5.3" },
+    parent_header: {},
+    metadata: {},
+    content: { code, cursor_pos: cursor },
+  };
+}
+
+/** What a notebook shows of an iopub message; null for the rest. The execution count comes with `execute_input`. */
+export function notebookMessage(msgType: string, content: Record<string, unknown>): { msgType: string; content: Record<string, unknown> } | null {
+  if (msgType === "execute_input") return { msgType: "execute_reply", content: { execution_count: content.execution_count } };
+  if (["stream", "display_data", "execute_result", "error", "clear_output"].includes(msgType)) return { msgType, content };
+  return null;
+}
+
 export function textFromMimeBundle(data: unknown): string | null {
   if (!data || typeof data !== "object") return null;
   const value = (data as Record<string, unknown>)["text/plain"];

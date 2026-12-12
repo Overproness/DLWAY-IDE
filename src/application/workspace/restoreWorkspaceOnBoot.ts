@@ -2,6 +2,7 @@ import type { IWorkspaceRepository } from '../../domain/workspace/IWorkspaceRepo
 import { parseWorkspacePath, workspacePathToString } from '../../domain/workspace/WorkspacePath';
 import { workspaceRepository } from '../../infrastructure/workspace/TauriWorkspaceRepository';
 import { useStore } from '../../store';
+import { userHome } from '../../lib/hostPaths';
 
 export interface RestoreWorkspaceCallbacks {
     setActiveRoot: (path: string | null) => void;
@@ -17,13 +18,19 @@ export async function restoreWorkspaceOnBoot(
     callbacks: RestoreWorkspaceCallbacks,
     repo: IWorkspaceRepository = workspaceRepository,
 ): Promise<void> {
-    const fallback = async () => {
-        const backend = await repo.getBackendRoot();
-        if (backend) {
-            callbacks.setActiveRoot(workspacePathToString(backend));
-            await callbacks.refreshFileTree();
-        }
-    };
+    // Like VS Code: with no valid remembered folder, open nothing and show the
+    // welcome screen. The user picks a folder; indexing starts only then.
+    const fallback = async () => {};
+
+    // Never auto-open the home directory or filesystem root (huge, and it
+    // used to get indexed). Users can still open them explicitly.
+    const home = (await userHome()).replace(/\\/g, '/');
+    const norm = (persistedRoot ?? '').replace(/\\/g, '/').replace(/\/+$/, '');
+    if (norm === '' || norm === home) {
+        if (persistedRoot) callbacks.clearPersistedRoot();
+        await fallback();
+        return;
+    }
 
     const parsed = parseWorkspacePath(persistedRoot);
     if (!parsed) {

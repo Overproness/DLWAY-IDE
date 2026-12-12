@@ -128,6 +128,16 @@ function registerCoreCommands() {
             run: () => void import('./application/notebook/notebookCommands').then((m) => { if (!m.notebookCommand(action)) showToast('Open a notebook first.', 'info'); }),
         })),
         {
+            id: 'dlway.help.tour',
+            label: 'Help: Take the Tour',
+            run: () => void import('./application/onboarding/tour').then((m) => m.openTour()),
+        },
+        {
+            id: 'dlway.help.gettingStarted',
+            label: 'Help: Getting Started',
+            run: () => void import('./application/onboarding/tour').then((m) => m.openGuide()),
+        },
+        {
             id: 'dlway.help.checkForUpdates',
             label: 'Help: Check for Updates...',
             run: () => void import('./application/updater/checkForUpdates').then((m) => m.checkForUpdates()),

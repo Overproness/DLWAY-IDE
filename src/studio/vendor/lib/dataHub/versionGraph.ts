@@ -1,6 +1,6 @@
-// Where each version sits on the Versions timeline. History is a straight line now (a new version always follows the newest, and Restore makes a new version rather than moving
-// a pointer), but a dataset that was Rolled back or Promoted before that holds versions built on an OLDER one than the one just before them. Those are drawn as a branch: the
-// version that is current, and everything it was built from, is the main line; every other chain of versions leaves the main line (or another branch) at the version it was built
+// Where each version sits on the Versions timeline. Going back to an earlier version moves the current pointer, so a later change builds on an OLDER version than the one just
+// before it, and versions made after the current one hang off to the side. Those are drawn as a branch: the version that is current, and everything it was built from, is the
+// main line; every other chain of versions leaves the main line (or another branch) at the version it was built
 // from, in a lane of its own. Pure, so the drawing can be tested without a screen.
 
 export interface GraphVersion {

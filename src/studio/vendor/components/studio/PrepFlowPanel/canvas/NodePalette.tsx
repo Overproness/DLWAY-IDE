@@ -36,7 +36,7 @@ export function NodePalette({
   const items = transforms.filter(
     ({ transform, ui }) =>
       (!group || ui.group === group) &&
-      `${ui.name} ${ui.purpose} ${ui.group} ${transform.name} ${transform.id} ${transform.description}`
+      `${ui.name} ${ui.plain} ${ui.purpose} ${ui.group} ${transform.name} ${transform.id} ${transform.description}`
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
@@ -137,7 +137,7 @@ export function NodePalette({
                         e.dataTransfer.effectAllowed = "move";
                       }}
                       onClick={() => add(transform.id)}
-                      title={`${transform.name}\n${ui.purpose}`}
+                      title={`${ui.name}\n${ui.purpose}`}
                       className="group flex w-full items-start gap-2 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-primary/[0.06] focus-visible:outline focus-visible:outline-primary"
                     >
                       <div className="min-w-0 flex-1">
@@ -145,7 +145,7 @@ export function NodePalette({
                           {ui.name}
                         </span>
                         <span className="mt-1 line-clamp-2 block text-xs leading-relaxed text-muted-foreground">
-                          {ui.purpose}
+                          {ui.plain.toLowerCase() === ui.name.toLowerCase() ? ui.purpose : ui.plain}
                         </span>
                       </div>
                       <Plus className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" />

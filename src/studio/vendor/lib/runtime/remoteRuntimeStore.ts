@@ -14,8 +14,10 @@ import {
 import {
   decodeJupyterMessage,
   encodeJupyterMessage,
+  completeRequest,
   executeRequest,
   newMessageId,
+  notebookMessage,
   textFromMimeBundle,
 } from "./jupyter/protocol";
 import type {
@@ -34,6 +36,8 @@ export interface RemoteRunHandlers {
   onOutput: (text: string) => void;
   onError: (text: string) => void;
   onImage?: (base64: string, mediaType?: string) => void;
+  /** Given by the notebook editor: the kernel's messages as they are, instead of text and pictures. */
+  onMessage?: (msgType: string, content: Record<string, unknown>) => void;
   onDone: () => void;
 }
 
@@ -61,6 +65,8 @@ interface RemoteRuntimeState {
   setSyncProject(enabled: boolean): void;
   execute(code: string, handlers: RemoteRunHandlers, timeoutMs?: number, options?: { syncProject?: boolean }): string;
   pullFile(remotePath: string, localPath: string): Promise<void>;
+  /** What could complete `code` at `cursor` (characters), or null when the kernel cannot say. */
+  complete(code: string, cursor: number): Promise<{ matches: string[]; cursor_start: number; cursor_end: number } | null>;
 }
 
 let activeAbortController: AbortController | null = null;
@@ -280,6 +286,7 @@ function directExecute(
   signal: AbortSignal,
   onEvent: (event: JupyterExecutionEvent) => void,
   timeoutMs: number,
+  messages = false,
 ): Promise<void> {
   return new Promise((resolve) => {
     const sessionId = newMessageId();
@@ -317,6 +324,9 @@ function directExecute(
         onEvent({ type: "status", state });
         if (state === "busy") sawBusy = true;
         if (state === "idle" && sawBusy) finish({ type: "done" });
+      } else if (messages) {
+        const shown = notebookMessage(type, content);
+        if (shown) onEvent({ type: "message", ...shown });
       } else if (type === "stream") {
         const value = content.text;
         onEvent({ type: "output", text: Array.isArray(value) ? value.join("") : String(value ?? "") });
@@ -345,11 +355,12 @@ async function relayExecute(
   signal: AbortSignal,
   onEvent: (event: JupyterExecutionEvent) => void,
   timeoutMs: number,
+  messages = false,
 ) {
   const response = await fetch("/api/studio/runtime/jupyter", {
     method: "POST",
     headers: await appAuthHeaders(),
-    body: JSON.stringify({ action: "execute", connection: publicConnectionConfig(config), kernelId, code, timeoutMs }),
+    body: JSON.stringify({ action: "execute", connection: publicConnectionConfig(config), kernelId, code, timeoutMs, messages }),
     signal,
   });
   if (!response.ok) {
@@ -507,6 +518,7 @@ export const useRemoteRuntimeStore = create<RemoteRuntimeState>((set, get) => ({
           if (event.type === "output") handlers.onOutput(event.text);
           else if (event.type === "error") handlers.onError(event.text);
           else if (event.type === "image") handlers.onImage?.(event.data, event.mediaType);
+          else if (event.type === "message") handlers.onMessage?.(event.msgType, event.content);
           else if (event.type === "done") reportedDone = true;
           else if (event.type === "disconnected") {
             disconnected = true;
@@ -514,9 +526,9 @@ export const useRemoteRuntimeStore = create<RemoteRuntimeState>((set, get) => ({
           }
         };
         if (config.transport === "relay") {
-          await relayExecute(config, kernel.id, preparedCode, controller.signal, onEvent, timeoutMs);
+          await relayExecute(config, kernel.id, preparedCode, controller.signal, onEvent, timeoutMs, !!handlers.onMessage);
         } else {
-          await directExecute(config, kernel.id, preparedCode, controller.signal, onEvent, timeoutMs);
+          await directExecute(config, kernel.id, preparedCode, controller.signal, onEvent, timeoutMs, !!handlers.onMessage);
         }
         if (!disconnected) {
           set({ status: "ready", activeRunId: null, lastActivityAt: Date.now() });
@@ -541,6 +553,40 @@ export const useRemoteRuntimeStore = create<RemoteRuntimeState>((set, get) => ({
       }
     })();
     return runId;
+  },
+
+  async complete(code, cursor) {
+    const { config, kernel, status } = get();
+    if (!config || !kernel || status !== "ready") return null;
+    type Reply = { matches?: string[]; cursor_start?: number; cursor_end?: number };
+    let reply: Reply;
+    if (config.transport === "relay") {
+      reply = await relayRequest<Reply>("complete", config, { kernelId: kernel.id, code, cursor });
+    } else {
+      reply = await new Promise<Reply>((resolve) => {
+        const sessionId = newMessageId();
+        const msgId = newMessageId();
+        const socket = new WebSocket(jupyterWebSocketEndpoint(config, kernel.id, sessionId));
+        socket.binaryType = "arraybuffer";
+        const finish = (content: Reply) => {
+          clearTimeout(timer);
+          try { socket.close(); } catch {}
+          resolve(content);
+        };
+        const timer = setTimeout(() => finish({}), 8_000);
+        socket.onopen = () => socket.send(encodeJupyterMessage(completeRequest(code, cursor, sessionId, msgId)));
+        socket.onmessage = (event) => {
+          try {
+            const message = decodeJupyterMessage(event.data as ArrayBuffer);
+            if (message.parent_header.msg_id === msgId && message.header.msg_type === "complete_reply") finish(message.content as Reply);
+          } catch {
+            finish({});
+          }
+        };
+        socket.onerror = () => finish({});
+      });
+    }
+    return reply.matches ? { matches: reply.matches, cursor_start: reply.cursor_start ?? cursor, cursor_end: reply.cursor_end ?? cursor } : null;
   },
 
   async pullFile(remotePath, localPath) {

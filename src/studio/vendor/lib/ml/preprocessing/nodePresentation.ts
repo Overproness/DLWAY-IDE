@@ -13,7 +13,8 @@ export type EvidenceKind =
   | "media"
   | "code";
 export interface NodeDefinition {
-  name: string;
+  /** What the step does in everyday words, shown under its name. */
+  plain: string;
   purpose: string;
   evidence: EvidenceKind;
 }
@@ -25,6 +26,8 @@ export interface FieldGuide {
   example?: string;
 }
 export interface NodePresentation extends NodeDefinition {
+  /** The step's standard name, the term a practitioner searches for ("One-Hot Encoding"). */
+  name: string;
   group: string;
   fields: Record<string, FieldGuide>;
   references: string[];
@@ -229,7 +232,7 @@ export const NODE_DEFINITIONS: Readonly<Record<string, NodeDefinition>> =
   Object.fromEntries(
     definitions.split("\n").map((line) => {
       const [id, name, purpose, evidence] = line.split("|");
-      return [id, { name, purpose, evidence: evidence as EvidenceKind }];
+      return [id, { plain: name, purpose, evidence: evidence as EvidenceKind }];
     }),
   );
 
@@ -368,7 +371,7 @@ export function fieldGuide(
   let help = field.description || HELP[key];
   if (!help) {
     if (field.type === "select" || field.enum)
-      help = `Choose the ${field.label.toLowerCase()} used to ${node.name.toLowerCase()}. The output preview lets you inspect the effect of your choice.`;
+      help = `Choose the ${field.label.toLowerCase()} used to ${node.plain.toLowerCase()}. The output preview lets you inspect the effect of your choice.`;
     else if (field.type === "number")
       help = `Set ${field.label.toLowerCase()} for this calculation.${field.minimum !== undefined ? ` Minimum: ${field.minimum}.` : ""}${field.maximum !== undefined ? ` Maximum: ${field.maximum}.` : ""}`;
     else if (isColumn)
@@ -407,17 +410,49 @@ export function fieldGuide(
       field.options?.find((o) => o.hint)?.hint,
   };
 }
+// Where the tool's own name is wordier or stranger than the term people use.
+const TERMS: Record<string, string> = {
+  "add-row-origin": "Row Origin Columns",
+  "add-rows": "Add Rows",
+  "cast-type": "Type Casting",
+  "column-select": "Select Columns",
+  "deduplicate-rows": "Deduplication",
+  "demote-header": "Demote Headers",
+  "drop-constant-columns": "Drop Constant Columns",
+  "drop-empty-records": "Drop Empty Rows and Columns",
+  "drop-missing-rows": "Drop Missing Rows",
+  "edit-cells": "Edit Cells",
+  "explode-to-rows": "Explode to Rows",
+  "geocode-places": "Geocoding",
+  "impute-constant": "Constant Imputation",
+  "impute-model": "Model-Based Imputation",
+  "impute-statistic": "Statistical Imputation",
+  melt: "Unpivot (Melt)",
+  "normalize-delimited-tokens": "Delimited List Cleanup",
+  pca: "PCA / SVD",
+  pivot: "Pivot",
+  "promote-header": "Promote Header Row",
+  "split-dataset": "Train / Validation / Test Split",
+  "z-score-standardization": "Standard Scaling (Z-Score)",
+};
+
+/** The standard name of a step's tool. */
+export function standardName(transform: Pick<Transform, "id" | "name">): string {
+  return TERMS[transform.id] ?? transform.name;
+}
+
 const presentationCache = new WeakMap<Transform, NodePresentation>();
 export function presentationFor(transform: Transform): NodePresentation {
   const cached = presentationCache.get(transform);
   if (cached) return cached;
   const definition = NODE_DEFINITIONS[transform.id] ?? {
-    name: transform.name,
+    plain: transform.name,
     purpose: transform.description ?? "Configure this saved operation.",
     evidence: "shape" as const,
   };
   const presentation: NodePresentation = {
     ...definition,
+    name: standardName(transform),
     group: GROUPS[transform.category],
     fields: Object.fromEntries(
       Object.entries(transform.paramsSchema.properties).map(([key, schema]) => [

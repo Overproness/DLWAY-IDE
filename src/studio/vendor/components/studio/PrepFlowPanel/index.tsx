@@ -59,6 +59,7 @@ import {
 import { isSourceNode } from "../../../lib/ml/preprocessing/graph/types";
 import { getTransform } from "../../../lib/ml/preprocessing/registry";
 import { presentationFor } from "../../../lib/ml/preprocessing/nodePresentation";
+import { stepTitle } from "../../../lib/dataHub/transform/stepNames";
 import { serializeGraph } from "../../../lib/ml/preprocessing/graph/graphSerialization";
 import { dataFrameToSchema } from "../../../lib/ml/preprocessing/graph/schemaAtNode";
 import { flattenGraphToPipeline } from "../../../lib/ml/preprocessing/graph/flatten";
@@ -645,7 +646,7 @@ export function PrepFlowPanel({
       return;
     }
 
-    // The name the canvas shows for the step (StepNode), not the transform's technical one.
+    // The name the canvas shows for the step (StepNode).
     const stepName = (transformId: string) => {
       const transform = getTransform(transformId);
       return transform ? presentationFor(transform).name : transformId;
@@ -680,11 +681,15 @@ export function PrepFlowPanel({
       readVersionIds,
       readVersionNumbers,
     });
+    // The history names say what each step did and to which columns, in the words the Transform window uses.
     const stepNames = stepNamesLeadingTo(
       graph.nodes,
       graph.edges,
       targetNodeId,
-      nameOf,
+      (n) =>
+        n.data.kind === "step"
+          ? stepTitle(n.data, stepName(n.data.transformId))
+          : nameOf(n),
     );
     const baseName = plan.sources[0]
       ? `${plan.sources[0].name.replace(/\.[^.]+$/, "")} (prepared)`

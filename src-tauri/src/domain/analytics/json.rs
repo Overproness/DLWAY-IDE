@@ -76,7 +76,7 @@ pub fn matrix(args: Args, i: usize) -> Result<Vec<Vec<f64>>, String> {
 }
 
 /// An object argument.
-pub fn object(args: Args, i: usize) -> Result<&Map<String, Value>, String> {
+pub fn object(args: Args<'_>, i: usize) -> Result<&Map<String, Value>, String> {
     args.get(i).and_then(Value::as_object).ok_or_else(|| missing(i, "an object"))
 }
 

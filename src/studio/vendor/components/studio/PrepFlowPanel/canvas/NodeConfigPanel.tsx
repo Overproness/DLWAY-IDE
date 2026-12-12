@@ -333,6 +333,9 @@ function NodeEditor({
                 {data.label ?? presentation.name}
               </DialogTitle>
               <DialogDescription className="mt-1.5 max-w-3xl text-[13px] leading-relaxed">
+                {presentation.plain.toLowerCase() !== presentation.name.toLowerCase() && (
+                  <span className="font-medium text-foreground">{presentation.plain}. </span>
+                )}
                 {presentation.purpose}
               </DialogDescription>
             </div>

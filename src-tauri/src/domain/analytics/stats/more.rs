@@ -39,7 +39,7 @@ fn text_or(a: Args, i: usize, default: &str) -> String {
     a.get(i).and_then(Value::as_str).unwrap_or(default).to_string()
 }
 
-fn callback(a: Args, i: usize) -> Result<&str, String> {
+fn callback(a: Args<'_>, i: usize) -> Result<&str, String> {
     callbacks::name_of(a.get(i)).ok_or_else(|| format!("argument {} should name a function", i + 1))
 }
 

@@ -11,47 +11,83 @@
 // sudo, which asks for the password), and the plain linux-x86_64 names the AppImage, which replaces itself. With --merge,
 // the platforms of an existing latest.json of the same version are kept, so the Linux build adds itself to what the
 // Windows build wrote.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 const args = process.argv.slice(2);
-const mergeAt = args.indexOf('--merge');
+const mergeAt = args.indexOf("--merge");
 const merge = mergeAt >= 0 ? args[mergeAt + 1] : null;
-const positional = mergeAt >= 0 ? args.filter((_, i) => i !== mergeAt && i !== mergeAt + 1) : args;
-const [repository, tag, bundle = 'src-tauri/target/release/bundle'] = positional;
-if (!repository || !tag) throw new Error('usage: node scripts/updater-manifest.mjs <owner/repository> <tag> [bundle folder] [--merge <latest.json>]');
+const positional =
+  mergeAt >= 0
+    ? args.filter((_, i) => i !== mergeAt && i !== mergeAt + 1)
+    : args;
+const [repository, tag, bundle = "src-tauri/target/release/bundle"] =
+  positional;
+if (!repository || !tag)
+  throw new Error(
+    "usage: node scripts/updater-manifest.mjs <owner/repository> <tag> [bundle folder] [--merge <latest.json>]",
+  );
 
-const version = tag.replace(/^v/, '');
+const version = tag.replace(/^v/, "");
 const KINDS = [
-    { platforms: ['windows-x86_64'], folder: 'nsis', matches: (name) => name.includes(`_${version}_`) && name.endsWith('-setup.exe') },
-    { platforms: ['linux-x86_64-appimage', 'linux-x86_64'], folder: 'appimage', matches: (name) => name.includes(`_${version}_`) && name.endsWith('.AppImage') },
-    { platforms: ['linux-x86_64-deb'], folder: 'deb', matches: (name) => name.includes(`_${version}_`) && name.endsWith('.deb') },
-    // The .rpm is named DLWAY-<version>-<release>.<arch>.rpm.
-    { platforms: ['linux-x86_64-rpm'], folder: 'rpm', matches: (name) => (name.includes(`-${version}-`) || name.includes(`_${version}_`)) && name.endsWith('.rpm') },
+  {
+    platform: "windows-x86_64",
+    folder: "nsis",
+    matches: (name) => name.endsWith("-setup.exe"),
+  },
+  {
+    platform: "linux-x86_64",
+    folder: "appimage",
+    matches: (name) => name.endsWith(".AppImage"),
+  },
+  // macOS updates itself from the packed .app, not the .dmg.
+  {
+    platform: "darwin-aarch64",
+    folder: "macos",
+    matches: (name) => name.endsWith("_aarch64.app.tar.gz"),
+  },
+  {
+    platform: "darwin-x86_64",
+    folder: "macos",
+    matches: (name) => name.endsWith("_x64.app.tar.gz"),
+  },
 ];
 
 const platforms = {};
 if (merge) {
-    const existing = JSON.parse(readFileSync(merge, 'utf8'));
-    if (existing.version !== version) throw new Error(`${merge} is for version ${existing.version}, not ${version}.`);
-    Object.assign(platforms, existing.platforms ?? {});
+  const existing = JSON.parse(readFileSync(merge, "utf8"));
+  if (existing.version !== version)
+    throw new Error(
+      `${merge} is for version ${existing.version}, not ${version}.`,
+    );
+  Object.assign(platforms, existing.platforms ?? {});
 }
 for (const kind of KINDS) {
-    const folder = join(bundle, kind.folder);
-    if (!existsSync(folder)) continue;
-    const found = readdirSync(folder).filter(kind.matches);
-    if (found.length === 0) continue;
-    if (found.length > 1) throw new Error(`Expected one ${kind.folder} package of version ${version} in ${folder}, found ${found.length}.`);
-    const [installer] = found;
-    // The signature is the text of the .sig file the build writes when it has the private key.
-    const signature = readFileSync(join(folder, `${installer}.sig`), 'utf8').trim();
-    for (const platform of kind.platforms) {
-        platforms[platform] = { signature, url: `https://github.com/${repository}/releases/download/${tag}/${encodeURIComponent(installer)}` };
-    }
+  const folder = join(bundle, kind.folder);
+  if (!existsSync(folder)) continue;
+  const found = readdirSync(folder).filter(kind.matches);
+  if (found.length === 0) continue;
+  if (found.length > 1)
+    throw new Error(
+      `Expected one ${kind.folder} package of version ${version} in ${folder}, found ${found.length}.`,
+    );
+  const [installer] = found;
+  // The signature is the text of the .sig file the build writes when it has the private key.
+  const signature = readFileSync(
+    join(folder, `${installer}.sig`),
+    "utf8",
+  ).trim();
+  for (const platform of kind.platforms) {
+    platforms[platform] = {
+      signature,
+      url: `https://github.com/${repository}/releases/download/${tag}/${encodeURIComponent(installer)}`,
+    };
+  }
 }
-if (Object.keys(platforms).length === 0) throw new Error(`No installer of version ${version} in ${bundle}.`);
+if (Object.keys(platforms).length === 0)
+  throw new Error(`No installer of version ${version} in ${bundle}.`);
 
 const manifest = { version, pub_date: new Date().toISOString(), platforms };
-const out = join(bundle, 'latest.json');
+const out = join(bundle, "latest.json");
 writeFileSync(out, `${JSON.stringify(manifest, null, 2)}\n`);
-console.log(`${out}: version ${version}, ${Object.keys(platforms).join(', ')}`);
+console.log(`${out}: version ${version}, ${Object.keys(platforms).join(", ")}`);

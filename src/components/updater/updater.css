@@ -1,0 +1,33 @@
+.upd-back { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; background: rgba(8, 8, 14, 0.55); animation: upd-fade 0.18s ease; }
+.upd, .upd-toast { background: var(--vscode-editorWidget-background, var(--vscode-editor-background, #1c1c22)); color: var(--vscode-foreground, #ddd); border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.35)); box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5); }
+.upd { width: 480px; max-width: calc(100vw - 32px); max-height: calc(100vh - 48px); display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; animation: upd-rise 0.22s ease; }
+.upd header { display: flex; gap: 14px; align-items: center; padding: 20px 20px 14px; position: relative; }
+.upd h2 { margin: 0; font-size: 17px; font-weight: 650; }
+.upd header p { margin: 4px 0 0; font-size: 12px; color: var(--vscode-descriptionForeground, #999); }
+.upd-mark { flex-shrink: 0; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; font-size: 20px; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--brand-primary, #7c5cff), #c04ee0); }
+.upd-mark[data-phase="latest"] { background: #2ea043; }
+.upd-mark[data-phase="error"] { background: var(--vscode-errorForeground, #f14c4c); }
+.upd-chip { display: inline-block; padding: 0 7px; border-radius: 9px; border: 1px solid var(--vscode-panel-border, #444); font-family: monospace; }
+.upd-new { border-color: var(--brand-primary, #7c5cff); color: var(--vscode-foreground, #fff); }
+.upd-notes { margin: 0 20px 12px; padding: 10px 14px; overflow: auto; min-height: 60px; max-height: 260px; font-size: 12px; line-height: 1.55; border: 1px solid var(--vscode-panel-border, #444); border-radius: 8px; }
+.upd-notes h1, .upd-notes h2, .upd-notes h3 { font-size: 13px; margin: 8px 0 4px; }
+.upd-notes ul { margin: 4px 0; padding-left: 18px; list-style: disc; }
+.upd-notes a { color: var(--brand-primary, #7c5cff); }
+.upd-bar { margin: 0 20px 8px; height: 6px; border-radius: 3px; background: var(--vscode-panel-border, #333); overflow: hidden; }
+.upd-bar span { display: block; height: 100%; background: var(--brand-primary, #7c5cff); transition: width 0.2s; }
+.upd-endless::after { content: ""; display: block; height: 100%; width: 40%; background: var(--brand-primary, #7c5cff); animation: upd-slide 1.1s ease-in-out infinite; }
+.upd-note, .upd-error { margin: 0 20px 12px; font-size: 12px; color: var(--vscode-descriptionForeground, #999); }
+.upd-error { color: var(--vscode-errorForeground, #f14c4c); overflow-wrap: anywhere; }
+.upd footer { display: flex; flex-direction: column; gap: 6px; padding: 12px 20px 16px; border-top: 1px solid var(--vscode-panel-border, #333); font-size: 12px; }
+.upd label { display: flex; align-items: center; gap: 7px; color: var(--vscode-descriptionForeground, #999); cursor: pointer; }
+.upd-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.upd-button { background: transparent; color: inherit; border: 1px solid var(--vscode-panel-border, #555); border-radius: 8px; padding: 6px 14px; font-size: 12px; cursor: pointer; }
+.upd-button:hover { border-color: var(--brand-primary, #7c5cff); }
+.upd-primary { background: var(--brand-primary, #7c5cff); border-color: var(--brand-primary, #7c5cff); color: #fff; font-weight: 600; }
+.upd-x { background: none; border: 0; color: var(--vscode-descriptionForeground, #999); font-size: 18px; cursor: pointer; }
+.upd header .upd-x { position: absolute; top: 10px; right: 12px; }
+.upd-toast { position: fixed; right: 16px; bottom: 36px; z-index: 99999; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 10px; font-size: 12px; animation: upd-rise 0.25s ease; }
+@keyframes upd-fade { from { opacity: 0; } }
+@keyframes upd-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes upd-slide { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+@media (prefers-reduced-motion: reduce) { .upd-back, .upd, .upd-toast, .upd-endless::after { animation: none !important; } }

@@ -3,7 +3,6 @@
 //! drill-mode state persistence.
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 const RUNBOOKS_DIR: &str = "docs/runbooks";
