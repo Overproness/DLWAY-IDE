@@ -1,7 +1,7 @@
 import type { Transform, DataFrame, TransformResult, Column, CellValue } from "../../types";
 import { dfReplaceColumn } from "../../types";
 import { registerTransform } from "../../registry";
-import { decodeImagePixels, storeProcessedMedia } from "./imageIO";
+import { columnNameOf, decodeImagePixels, storeProcessedMedia } from "./imageIO";
 import { encodeNpyFloat32 } from "@/lib/dataHub/npyWriter";
 
 interface Params { column: string; channelMeans?: number[]; channelStds?: number[]; }
@@ -36,8 +36,8 @@ const imageNormalize: Transform<Params, State> = {
   },
 
   transform(df: DataFrame, params: Params, state: State): TransformResult {
-    const col = df.columns.find(c => c.name === params.column);
-    if (!col) return { df, diagnostics: [`Column "${params.column}" not found`] };
+    const col = df.columns.find(c => c.name === columnNameOf(params.column));
+    if (!col) return { df, diagnostics: [`Column "${columnNameOf(params.column)}" not found`] };
     return {
       df,
       diagnostics: [
@@ -59,8 +59,8 @@ const imageNormalize: Transform<Params, State> = {
   // round-trip through a standard 0–255 image codec the way imageAugment's output can; stored
   // as a .npy float32 tensor blob instead, same as imageResize's output.
   async transformAsync(df: DataFrame, params: Params, state: State): Promise<TransformResult> {
-    const col = df.columns.find((c) => c.name === params.column);
-    if (!col) return { df, diagnostics: [`Column "${params.column}" not found`] };
+    const col = df.columns.find((c) => c.name === columnNameOf(params.column));
+    if (!col) return { df, diagnostics: [`Column "${columnNameOf(params.column)}" not found`] };
     const numChannels = state.channelMeans.length;
     const newValues: CellValue[] = [];
     let failed = 0;

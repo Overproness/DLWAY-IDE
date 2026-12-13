@@ -22,6 +22,8 @@ export interface FoldResult {
   notes?: string[];
   /** For a step that checks the table: whether the check held. The rows are the same either way. */
   assertionPassed?: boolean;
+  /** What the step writes into the table's `metadata` (the picture shape Resize sets for the model builder): a query cannot carry it, so the caller adds it to what the table already carried. */
+  metadata?: Record<string, unknown>;
 }
 
 type StepFolder = (fromSql: string, step: PipelineStep) => FoldResult | null;

@@ -302,25 +302,25 @@ const PATCHES = [
     },
     {
         file: ['lib', 'ml', 'preprocessing', 'pipeline.ts'],
-        find: ['  if (t.fitAsync) return t.fitAsync(df, params as never);', '  return t.fitTransform(df, params as never);'].join(NEWLINE),
-        replace: ['  if (t.fitAsync) return t.fitAsync(df, params as never);', '  return (await import("@/lib/desktop/textKernels")).runPrepared(t.id, df, params, () => t.fitTransform(df, params as never));'].join(NEWLINE),
+        find: ['  if (t.fitAsync) return fitOnce(t, df, params);', '  return t.fitTransform(df, params as never);'].join(NEWLINE),
+        replace: ['  if (t.fitAsync) return fitOnce(t, df, params);', '  return (await import("@/lib/desktop/textKernels")).runPrepared(t.id, df, params, () => t.fitTransform(df, params as never));'].join(NEWLINE),
         why: 'a text step over a large column asks Rust first (docs/mvs/decisions.md D-27)',
     },
     {
         file: ['lib', 'ml', 'preprocessing', 'pipeline.ts'],
-        find: ['  if (t.transformAsync) return t.transformAsync(df, params as never, state as never);', '  return t.transform(df, params as never, state as never);'].join(NEWLINE),
+        find: ['  if (t.transformAsync) return transformOnce(t, df, params, state);', '  return t.transform(df, params as never, state as never);'].join(NEWLINE),
         replace: [
-            '  if (t.transformAsync) return t.transformAsync(df, params as never, state as never);',
+            '  if (t.transformAsync) return transformOnce(t, df, params, state);',
             '  return (await import("@/lib/desktop/textKernels")).runPrepared(t.id, df, params, () => t.transform(df, params as never, state as never));',
         ].join(NEWLINE),
         why: 'a text step over a large column asks Rust first (docs/mvs/decisions.md D-27)',
     },
     {
         file: ['lib', 'ml', 'preprocessing', 'graph', 'graphRunner.ts'],
-        find: ['    : transform.fitAsync', '      ? await transform.fitAsync(input, params as never)', '      : transform.fitTransform(input, params as never);'].join(NEWLINE),
+        find: ['    : transform.fitAsync', '      ? await fitOnce(transform, input, params)', '      : transform.fitTransform(input, params as never);'].join(NEWLINE),
         replace: [
             '    : transform.fitAsync',
-            '      ? await transform.fitAsync(input, params as never)',
+            '      ? await fitOnce(transform, input, params)',
             '      : await (await import("@/lib/desktop/textKernels")).runPrepared(transform.id, input, params, () => transform.fitTransform(input, params as never));',
         ].join(NEWLINE),
         why: 'a text step over a large column asks Rust first (docs/mvs/decisions.md D-27)',

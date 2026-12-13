@@ -1,7 +1,7 @@
 import type { Transform, DataFrame, TransformResult, Column, CellValue } from "../../types";
 import { dfReplaceColumn } from "../../types";
 import { registerTransform } from "../../registry";
-import { decodeImagePixels, storeProcessedMedia } from "./imageIO";
+import { columnNameOf, decodeImagePixels, storeProcessedMedia } from "./imageIO";
 import { encodeNpyFloat32 } from "@/lib/dataHub/npyWriter";
 
 interface Params { column: string; targetHeight: number; targetWidth: number; channels: 1 | 3 | 4; method: "bilinear" | "nearest"; }
@@ -68,8 +68,8 @@ const imageResize: Transform<Params, State> = {
 
   transform(df: DataFrame, params: Params, state: State): TransformResult {
     // In browser/worker: uses OffscreenCanvas; in Node/test: skip and return placeholder
-    const col = df.columns.find(c => c.name === params.column);
-    if (!col) return { df, diagnostics: [`Column "${params.column}" not found`] };
+    const col = df.columns.find(c => c.name === columnNameOf(params.column));
+    if (!col) return { df, diagnostics: [`Column "${columnNameOf(params.column)}" not found`] };
 
     // Store resize params; actual rasterization happens when the UI processes the tensor
     // The column values remain as data URL strings with resize metadata attached. `imageShape`
@@ -91,8 +91,8 @@ const imageResize: Transform<Params, State> = {
   // re-encoded image — the resize helpers can target 1/3/4 channels, which doesn't map
   // cleanly onto canvas ImageData's fixed RGBA layout the way imageAugment's output does).
   async transformAsync(df: DataFrame, params: Params, state: State): Promise<TransformResult> {
-    const col = df.columns.find((c) => c.name === params.column);
-    if (!col) return { df, diagnostics: [`Column "${params.column}" not found`] };
+    const col = df.columns.find((c) => c.name === columnNameOf(params.column));
+    if (!col) return { df, diagnostics: [`Column "${columnNameOf(params.column)}" not found`] };
     const resizeFn = state.method === "nearest" ? nearestResize : bilinearResize;
     const newValues: CellValue[] = [];
     let failed = 0;

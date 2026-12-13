@@ -24,14 +24,14 @@ vi.stubGlobal('window', {
 describe('prepflowRuntime', () => {
     it('names the packages PrepFlow needs that the environment lacks, whatever their spelling', async () => {
         const { missingPackages } = await import('../prepflowRuntime');
-        expect(missingPackages(['NumPy', 'pandas', 'scikit_learn', 'scipy'])).toEqual(['imbalanced-learn', 'nltk', 'rapidfuzz']);
-        expect(missingPackages(['numpy', 'pandas', 'scikit-learn', 'Imbalanced_Learn', 'scipy', 'nltk', 'RapidFuzz'])).toEqual([]);
+        expect(missingPackages(['NumPy', 'pandas', 'scikit_learn', 'scipy'])).toEqual(['nltk', 'rapidfuzz']);
+        expect(missingPackages(['numpy', 'pandas', 'scikit-learn', 'scipy', 'nltk', 'RapidFuzz'])).toEqual([]);
     });
 
     it('offers to install what is missing, remembers "Use the browser" per environment, and runs in Python after installing', async () => {
         const runtime = await import('../prepflowRuntime');
         await runtime.check('D:\\proj');
-        expect(runtime.prepFlowPython().check).toMatchObject({ target: 'browser', env: { name: 'pytorch' }, missing: ['scikit-learn', 'imbalanced-learn', 'scipy', 'nltk', 'rapidfuzz'] });
+        expect(runtime.prepFlowPython().check).toMatchObject({ target: 'browser', env: { name: 'pytorch' }, missing: ['scikit-learn', 'scipy', 'nltk', 'rapidfuzz'] });
 
         expect(runtime.declinedInstall('D:\\envs\\pytorch\\python.exe')).toBe(false);
         runtime.declineInstall('D:\\envs\\pytorch\\python.exe');
@@ -39,7 +39,7 @@ describe('prepflowRuntime', () => {
         expect(runtime.declinedInstall('D:\\envs\\other\\python.exe')).toBe(false);
 
         expect(await runtime.installPrepFlowPackages()).toBe(true);
-        expect(state.installed).toEqual([['scikit-learn', 'imbalanced-learn', 'scipy', 'nltk', 'rapidfuzz']]);
+        expect(state.installed).toEqual([['scikit-learn', 'scipy', 'nltk', 'rapidfuzz']]);
         expect(runtime.prepFlowPython().check).toMatchObject({ target: 'remote', missing: [] });
         expect(runtime.prepFlowPython().installing).toBeNull();
     });

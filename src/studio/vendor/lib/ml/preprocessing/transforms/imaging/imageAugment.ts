@@ -1,7 +1,7 @@
 import type { Transform, DataFrame, TransformResult, Column, CellValue } from "../../types";
 import { dfReplaceColumn } from "../../types";
 import { registerTransform } from "../../registry";
-import { decodeImageBitmap, storeProcessedMedia, mulberry32 } from "./imageIO";
+import { columnNameOf, decodeImageBitmap, storeProcessedMedia, mulberry32 } from "./imageIO";
 
 interface Params {
   column: string;
@@ -58,8 +58,8 @@ const imageAugment: Transform<Params, State> = {
   },
 
   transform(df: DataFrame, params: Params, state: State): TransformResult {
-    const col = df.columns.find(c => c.name === params.column);
-    if (!col) return { df, diagnostics: [`Column "${params.column}" not found`] };
+    const col = df.columns.find(c => c.name === columnNameOf(params.column));
+    if (!col) return { df, diagnostics: [`Column "${columnNameOf(params.column)}" not found`] };
 
     // Actual augmentation uses TF.js image ops in the worker at render-time
     // For the pipeline runner, record the config and defer pixel-level ops
@@ -81,8 +81,8 @@ const imageAugment: Transform<Params, State> = {
   // call), then brightness is applied as a per-pixel RGB delta. Seeded per-row (randomSeed + row
   // index) so a fixed seed reproduces the same augmentations across runs.
   async transformAsync(df: DataFrame, params: Params, state: State): Promise<TransformResult> {
-    const col = df.columns.find((c) => c.name === params.column);
-    if (!col) return { df, diagnostics: [`Column "${params.column}" not found`] };
+    const col = df.columns.find((c) => c.name === columnNameOf(params.column));
+    if (!col) return { df, diagnostics: [`Column "${columnNameOf(params.column)}" not found`] };
     const newValues: CellValue[] = [];
     let failed = 0;
     for (let i = 0; i < col.values.length; i++) {

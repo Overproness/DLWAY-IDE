@@ -8,6 +8,7 @@ import type {
 } from "./types";
 import { requireTransform } from "./registry";
 import { appendRowsByName, resampledNote, trainRowsOf } from "./trainRows";
+import { fitOnce, transformOnce } from "./heldRuns";
 
 /** What one step said about its own run: the messages it gave, and whether an assertion it makes failed. */
 export interface StepNote {
@@ -126,24 +127,24 @@ async function transformStep(
   return runTransform(t, currentDf, step.params, fittedState);
 }
 
-/** Prefers fitAsync (mainThreadOnly transforms) over the synchronous fitTransform. */
+/** Prefers fitAsync (mainThreadOnly transforms) over the synchronous fitTransform. A fitAsync a fold already ran on this very table is not run again (heldRuns.ts). */
 async function runFitTransform(
   t: Transform,
   df: DataFrame,
   params: unknown,
 ): Promise<{ result: TransformResult; state: unknown }> {
-  if (t.fitAsync) return t.fitAsync(df, params as never);
+  if (t.fitAsync) return fitOnce(t, df, params);
   return t.fitTransform(df, params as never);
 }
 
-/** Prefers transformAsync (mainThreadOnly transforms) over the synchronous transform. */
+/** Prefers transformAsync (mainThreadOnly transforms) over the synchronous transform (and takes one a fold ran on this table with this state, as above). */
 async function runTransform(
   t: Transform,
   df: DataFrame,
   params: unknown,
   state: unknown,
 ): Promise<TransformResult> {
-  if (t.transformAsync) return t.transformAsync(df, params as never, state as never);
+  if (t.transformAsync) return transformOnce(t, df, params, state);
   return t.transform(df, params as never, state as never);
 }
 

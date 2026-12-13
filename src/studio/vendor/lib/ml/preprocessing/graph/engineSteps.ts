@@ -3,11 +3,12 @@
 // lib/dataHub/transform/compileSql.ts and compileTypedSql.ts, proven equal to the JavaScript steps by the parity harness) is written onto that SQL. The rows stay in
 // the engine (native DuckDB on the desktop, DuckDB-WASM on the website); only the first rows of each step come back to be shown, with the step's row count. A step
 // that does not fold says so: it would need every row in the page. Saving the result writes the query's rows straight from the engine (saveFlowResult.ts).
-import { createEngine } from "@/lib/dataHub/engine";
+import { createEngine, inlineFlowEngineMinRows } from "@/lib/dataHub/engine";
 import { WHOLE_READ_MAX_ROWS } from "@/lib/dataHub/cursor";
 import type { EngineHandle } from "@/lib/dataHub/engine/types";
 import { foldStep, type FoldResult } from "@/lib/dataHub/transform/compileSql";
 import { foldJoin, foldUnion } from "@/lib/dataHub/transform/compileMultiInputSql";
+import { MULTI_REPORT_STEPS, foldMultiReport } from "@/lib/dataHub/transform/foldReport";
 import { dataFrameToParquet } from "@/lib/dataHub/engine/dataFrameToParquet";
 import { quoteLiteral } from "@/lib/dataHub/engine/sql";
 import { foldTypedStep } from "@/lib/dataHub/transform/compileTypedSql";
@@ -25,6 +26,8 @@ export interface EngineFrame {
   /** A complete SELECT over the tables registered with `prepFlowEngine()`. */
   sql: string;
   totalRows: number;
+  /** What the steps that made the table wrote into its metadata (the picture shape of a resize), which the query itself cannot hold. */
+  metadata?: Record<string, unknown>;
 }
 
 let shared: Promise<EngineHandle> | null = null;
@@ -40,6 +43,12 @@ export function prepFlowEngine(): Promise<EngineHandle> {
   return shared;
 }
 
+/** What a table carried in its metadata and what the step that made it from that table adds (the later setting wins): undefined when neither has anything. */
+export function mergedMetadata(before: Record<string, unknown> | undefined, added: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+  const merged = { ...before, ...added };
+  return Object.keys(merged).length > 0 ? merged : undefined;
+}
+
 /** The first rows of a query and how many it has, as a step's result shows them. */
 export async function previewOf(engine: EngineHandle, sql: string): Promise<{ df: DataFrame; frame: EngineFrame }> {
   const counted = await engine.query(`SELECT count(*) AS n FROM (${sql}) AS prepflow_count`);
@@ -51,6 +60,23 @@ export async function previewOf(engine: EngineHandle, sql: string): Promise<{ df
 /** Whether PrepFlow reads a dataset in the engine instead of into the page: one too big for the page (toLegacyDataSource.ts `engineRead`). */
 export function readsInEngine(source: DataSource): boolean {
   return source.access === "cursor" && !!source.engineRead;
+}
+
+/**
+ * Whether PrepFlow reads a dataset in the engine although the page holds its rows: an inline dataset of a Data Hub version that has at least `inlineFlowEngineMinRows()` rows (null: never).
+ * One that only previews a larger table, or is a live database query, is not the engine's: the version it would read is not the rows the page has (the Dashboard's rule, D-46).
+ */
+export function readsInlineInEngine(source: DataSource, minRows: number | null = inlineFlowEngineMinRows()): boolean {
+  return (
+    minRows !== null &&
+    source.access === "inline" &&
+    !!source.versionId &&
+    !source.queryBacked &&
+    !source.databaseToken &&
+    source.sourceKind !== "databaseQuery" &&
+    !source.inlineSpillKey &&
+    source.rows.length >= minRows
+  );
 }
 
 /** A dataset's version registered with PrepFlow's engine, as a Source node's result: its first rows and the query that reads it all. */
@@ -88,6 +114,8 @@ async function frameSql(engine: EngineHandle, df: DataFrame): Promise<string> {
 
 /** A join or a union of two tables, one or both held by the engine (the other, if the page holds it, is written into the engine first), as one query. Null when it does not fold. */
 export async function foldMultiOnEngine(engine: EngineHandle, step: PipelineStep, inputs: { df: DataFrame; engine?: EngineFrame }[]): Promise<FoldResult | null> {
+  // a step that reads two or more tables and writes a table of its own: each table the engine holds is read whole and the step's own code runs on them (foldReport.ts)
+  if (MULTI_REPORT_STEPS.has(step.transformId)) return foldMultiReport(step, inputs.map((i) => (i.engine ? { sql: i.engine.sql } : { df: i.df })), engine);
   if (inputs.length !== 2 || (step.transformId !== "join" && step.transformId !== "union")) return null;
   const [left, right] = await Promise.all(inputs.map((i) => (i.engine ? i.engine.sql : frameSql(engine, i.df))));
   return step.transformId === "join" ? foldJoin(step.params as Record<string, unknown>, left, right, engine) : foldUnion(step.params as Record<string, unknown>, left, right, engine);
@@ -96,7 +124,11 @@ export async function foldMultiOnEngine(engine: EngineHandle, step: PipelineStep
 /** The tables a step that is not SQL is run on, in the page: each input the engine holds is read whole (up to `WHOLE_READ_MAX_ROWS`), the others are the page's own. Null when one is too big. */
 export async function wholeInputs(engine: EngineHandle, inputs: { df: DataFrame; engine?: EngineFrame }[]): Promise<DataFrame[] | null> {
   if (inputs.some((i) => i.engine && i.engine.totalRows > WHOLE_READ_MAX_ROWS)) return null;
-  return Promise.all(inputs.map(async (i) => (i.engine ? engineResultToDataFrame(await engine.query(`SELECT * FROM (${i.engine.sql}) AS prepflow_whole`)) : i.df)));
+  return Promise.all(inputs.map(async (i) => {
+    if (!i.engine) return i.df;
+    const read = engineResultToDataFrame(await engine.query(`SELECT * FROM (${i.engine.sql}) AS prepflow_whole`));
+    return i.engine.metadata ? { ...read, metadata: { ...read.metadata, ...i.engine.metadata } } : read;
+  }));
 }
 
 /** Why a step cannot run on a table the engine holds. */

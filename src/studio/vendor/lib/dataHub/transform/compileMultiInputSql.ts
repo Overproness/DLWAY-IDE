@@ -17,6 +17,7 @@ import { quoteIdent } from "../engine/sql";
 import { foldStep, type FoldResult } from "./compileSql";
 import { foldTypedStep } from "./compileTypedSql";
 import { loadDatasetSource } from "./loadDatasetSource";
+import { MULTI_REPORT_STEPS, foldMultiReport } from "./foldReport";
 import { columnFromDuckType } from "../../formula/sql";
 import { getTransform } from "../../ml/preprocessing/registry";
 import { joinManualRenames, unionColumnMappings } from "../../ml/preprocessing/recordParam";
@@ -208,7 +209,7 @@ function sameKind(a: string, b: string): boolean {
 const isMoment = (type: string): boolean => /^(DATE|TIMESTAMP|TIMESTAMP_S|TIMESTAMP_MS)$/i.test(type.trim());
 
 /** The steps that fold a join or a union of two tables (what the folders below take): the inventory of native steps counts them. */
-export const isMultiInputFoldable = (transformId: string): boolean => transformId === "join" || transformId === "union";
+export const isMultiInputFoldable = (transformId: string): boolean => transformId === "join" || transformId === "union" || MULTI_REPORT_STEPS.has(transformId);
 
 const sameUnionKind = (a: string, b: string): boolean => sameKind(a, b) || (isMoment(a) && isMoment(b));
 
@@ -287,7 +288,8 @@ interface MultiInputContext {
 async function foldMultiInputStep(step: PipelineStep, leftSql: string, ctx: MultiInputContext): Promise<FoldResult | null> {
   const secondaryDatasetId = (step.params as { secondaryDatasetId?: string }).secondaryDatasetId;
   if (!secondaryDatasetId) return null;
-  if (step.transformId !== "join" && step.transformId !== "union") return null;
+  const report = MULTI_REPORT_STEPS.has(step.transformId);
+  if (step.transformId !== "join" && step.transformId !== "union" && !report) return null;
   // What can be told from the settings alone is decided before the other table is even opened.
   const params = step.params as { fuzzyMatch?: boolean; keyPairs?: unknown[]; columnMappings?: unknown; matchMode?: string; sourceColumnName?: string };
   // A union that adds a column naming the table each row came from is worked out in memory.
@@ -299,6 +301,8 @@ async function foldMultiInputStep(step: PipelineStep, leftSql: string, ctx: Mult
     const secondary = await loadDatasetSource(ctx.projectId, secondaryDatasetId, ctx.engine, 0);
     if (!secondary) return null;
     const rightSql = `SELECT * FROM ${secondary.tableSql}`;
+    // a step that reads the other table whole and writes a table of its own (foldReport.ts)
+    if (report) return await foldMultiReport(step, [{ sql: leftSql }, { sql: rightSql }], ctx.engine);
     return step.transformId === "join" ? await foldJoin(step.params, leftSql, rightSql, ctx.engine) : await foldUnion(step.params, leftSql, rightSql, ctx.engine);
   } catch {
     return null; // a probe/registration failure just means "don't fold this step"

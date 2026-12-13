@@ -21,7 +21,7 @@ has since been deleted), the app itself, any installer.
 
 All five were read from the code. None was reproduced in the running app. Plans:
 native-port/13 (1 to 4; done 4 December, the plan since deleted: decisions D-15 and D-16) and
-[native-port/14](../native-port/14-studio-ai-and-settings.md) (5).
+native-port/14 (plan 14, deleted 13 December 2026: see ../native-port/README.md) (5).
 
 1. **Opening someone else's project folder can run their code.** `.dlway/project.db` carries pipelines with their
    schedules and their "trusted" mark (a hash stored in the step's own settings). `platform/records/sync.ts` `load()`
@@ -157,4 +157,4 @@ native-port/13 (1 to 4; done 4 December, the plan since deleted: decisions D-15 
 | 40 Quality and release | Vendored web tests, bundle check, QA records, demo run from an installer, budgets, `README.md`, `docs/desktop-differences.md`, updater files, Linux release |
 
 Each acceptance table now has a result per check. Rows marked **Not checked** are the list of checks to run before a
-module is called finished ([native-port/11](../native-port/11-verification.md) says how to run the real app).
+module is called finished (native-port/11 (plan 11, deleted 13 December 2026: see ../native-port/README.md) says how to run the real app).

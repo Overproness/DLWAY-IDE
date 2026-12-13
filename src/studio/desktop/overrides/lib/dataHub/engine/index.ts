@@ -66,6 +66,23 @@ export function inlineEngineMinRows(): number | null {
     return nativeWanted() && !nativeFailed ? 20_000 : null;
 }
 
+/** The setting that turns on `inlineFlowEngineMinRows`: a number of rows, kept in the webview's local storage. */
+export const INLINE_FLOW_ENGINE_KEY = 'dlway.prepflow.inlineEngineMinRows';
+
+/** From how many rows a PrepFlow flow whose Source the page holds in full (an inline dataset of a Data Hub version) is read by the data engine and run there as one query; null: never,
+ *  which it is until a person asks (decision D-64). Off by default because it is slower: the same ten-step flow over 20,000 to 50,000 rows took 150-220 ms in the page and 480-560 ms through
+ *  DuckDB's own Node build, as the native engine is DuckDB too (every step's first rows and count are one more query). A person turns it on with the number of rows in
+ *  `localStorage["dlway.prepflow.inlineEngineMinRows"]`. */
+export function inlineFlowEngineMinRows(): number | null {
+    try {
+        const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(INLINE_FLOW_ENGINE_KEY);
+        const rows = raw === null ? Number.NaN : Number(raw);
+        return Number.isFinite(rows) && rows >= 1 ? Math.floor(rows) : null;
+    } catch {
+        return null;
+    }
+}
+
 /** Starts the engine ahead of its first use. Safe to call repeatedly. */
 let warming: Promise<void> | null = null;
 export function warmEngine(): Promise<void> {

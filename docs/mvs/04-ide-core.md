@@ -1,6 +1,6 @@
 # 04 — IDE core: making it a proper Python/ML IDE (P4)
 
-> **Audit, 4 December 2026.** Only C-1 (environments and packages) is built; C-4 partly (one command-palette run). C-2, C-3, C-5, C-6, C-7, C-8, C-10, C-11 and C-13 are not built. The work is planned in [../native-port/15-ide-core.md](../native-port/15-ide-core.md). All items: [STATUS.md](STATUS.md).
+> **Audit, 4 December 2026.** Only C-1 (environments and packages) is built; C-4 partly (one command-palette run). C-2, C-3, C-5, C-6, C-7, C-8, C-10, C-11 and C-13 are not built. The work is planned in plan 15 (deleted 13 December 2026: see ../native-port/README.md). All items: [STATUS.md](STATUS.md).
 
 What the IDE itself needs, apart from the Studio modules, to be a credible daily tool for a data or ML practitioner. Estimate: **28–31 developer-days**, mostly developer B, sprints S3–S7.
 

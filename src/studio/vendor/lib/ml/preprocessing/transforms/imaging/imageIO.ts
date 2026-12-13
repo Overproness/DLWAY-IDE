@@ -33,6 +33,11 @@ export interface DecodedImagePixels {
   data: Uint8ClampedArray;
 }
 
+/** The column a step's "column" setting names: a text, or a list of one (what a column picker keeps). */
+export function columnNameOf(value: unknown): string {
+  return Array.isArray(value) ? String(value[0] ?? "") : typeof value === "string" ? value : "";
+}
+
 /** Decodes a media_ref/data-URL cell into raw RGBA pixels. */
 export async function decodeImagePixels(ref: string): Promise<DecodedImagePixels | null> {
   if (!canDecodeImages()) return null;

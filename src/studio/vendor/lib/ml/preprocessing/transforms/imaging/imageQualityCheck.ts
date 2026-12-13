@@ -1,7 +1,7 @@
 import type { Transform, DataFrame, TransformResult, CellValue } from "../../types";
 import { dfAddColumn, dfFilterRows } from "../../types";
 import { registerTransform } from "../../registry";
-import { decodeImagePixels } from "./imageIO";
+import { columnNameOf, decodeImagePixels } from "./imageIO";
 
 function toGrayscale(data: Uint8ClampedArray, width: number, height: number): Float32Array {
   const gray = new Float32Array(width * height);
@@ -51,8 +51,8 @@ const imageQualityCheck: Transform<Params, State> = {
   },
 
   transform(df: DataFrame, params: Params, state: State): TransformResult {
-    const col = df.columns.find(c => c.name === params.column);
-    if (!col) return { df, diagnostics: [`Column "${params.column}" not found`] };
+    const col = df.columns.find(c => c.name === columnNameOf(params.column));
+    if (!col) return { df, diagnostics: [`Column "${columnNameOf(params.column)}" not found`] };
     // Pixel-level Laplacian convolution requires TF.js conv2d in worker
     // This stub records config; actual blur detection executed by the worker at runtime
     return {
@@ -70,8 +70,8 @@ const imageQualityCheck: Transform<Params, State> = {
   // varianceThreshold. Rows that fail to decode are left un-flagged (null) rather than assumed
   // sharp or blurry, and are kept even in "remove" mode.
   async transformAsync(df: DataFrame, params: Params, state: State): Promise<TransformResult> {
-    const col = df.columns.find((c) => c.name === params.column);
-    if (!col) return { df, diagnostics: [`Column "${params.column}" not found`] };
+    const col = df.columns.find((c) => c.name === columnNameOf(params.column));
+    if (!col) return { df, diagnostics: [`Column "${columnNameOf(params.column)}" not found`] };
     const blurryFlags: CellValue[] = [];
     let failed = 0;
     for (const cell of col.values) {

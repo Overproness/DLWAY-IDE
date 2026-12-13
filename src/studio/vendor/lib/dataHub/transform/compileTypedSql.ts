@@ -28,6 +28,8 @@ import { FILTER_FOLDERS } from "./foldFilter";
 import { DATE_FOLDERS } from "./foldDates";
 import { RESHAPE_FOLDERS } from "./foldReshape";
 import { BY_VALUE_FOLDERS } from "./foldByValue";
+import { REPORT_FOLDERS } from "./foldReport";
+import { SCHEMA_FOLDERS } from "./foldSchema";
 import { foldUseRecipe } from "./foldRecipe";
 
 export type TypedFolder = (step: PipelineStep, fromSql: string, engine: EngineHandle, given?: Record<string, unknown>) => Promise<FoldResult | null>;
@@ -294,6 +296,8 @@ const TYPED_FOLDERS: Record<string, TypedFolder> = {
   ...DATE_FOLDERS,
   ...RESHAPE_FOLDERS,
   ...BY_VALUE_FOLDERS,
+  ...REPORT_FOLDERS,
+  ...SCHEMA_FOLDERS,
   "aggregate-group-by": foldGroupBy,
   "edit-cells": foldEditCells,
   "row-split": foldRowSplit,

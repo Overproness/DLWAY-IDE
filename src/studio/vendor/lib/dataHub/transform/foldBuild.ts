@@ -292,9 +292,9 @@ const MAX_VALUE_CELLS = 200_000;
 const VALUE_TYPES: Partial<Record<ColumnType, string>> = { string: "VARCHAR", int64: "BIGINT", float64: "DOUBLE", boolean: "BOOLEAN", datetime: "VARCHAR" };
 
 /** One cell written as SQL, or undefined when it is not what its column's type holds (the table is then left to the step in memory). */
-function valueLiteral(value: unknown, type: ColumnType): string | undefined {
+export function valueLiteral(value: unknown, type: ColumnType): string | undefined {
   if (value === null || value === undefined) return "NULL";
-  if (type === "string" || type === "datetime") return typeof value === "string" ? quoteLiteral(value) : undefined;
+  if (type === "string" || type === "datetime" || type === "text" || type === "json") return typeof value === "string" ? quoteLiteral(value) : undefined;
   if (type === "boolean") return typeof value === "boolean" ? (value ? "TRUE" : "FALSE") : undefined;
   if (typeof value !== "number") return undefined;
   if (type === "int64") return Number.isSafeInteger(value) && !Object.is(value, -0) ? String(value) : undefined;

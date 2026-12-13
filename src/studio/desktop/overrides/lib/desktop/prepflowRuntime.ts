@@ -1,9 +1,9 @@
 // Where PrepFlow runs a flow on the desktop (docs/native-port/04 step 3). The web's rule is "on Jupyter whenever a
 // kernel is attached", and the desktop attaches "This computer" (the project's Python) at start-up, so every flow went
-// to Python. The code PrepFlow writes for Python needs numpy, pandas, scikit-learn, imbalanced-learn, scipy, nltk and
-// rapidfuzz, whatever the flow's steps (`CORE_REQUIREMENTS` in the web's pythonCodeGenerator.ts), and installs what is
+// to Python. The code PrepFlow writes for Python needs numpy, pandas, scikit-learn, scipy, nltk and
+// rapidfuzz (imbalanced-learn was dropped when the resamplers' Python came to follow the steps, D-63), whatever the flow's steps (`CORE_REQUIREMENTS` in the web's pythonCodeGenerator.ts), and installs what is
 // missing; the desktop does not install into a person's own environment without asking (kernel.py refuses), so in an
-// environment without all seven every run stopped with that refusal. Now Python is the default only when the
+// environment without all six every run stopped with that refusal. Now Python is the default only when the
 // project's Python has all of them, else the browser; the person can still choose "Jupyter · Python" in the menu.
 //
 // When some are missing, PrepFlow asks once per environment (PrepFlowInstallOffer.tsx): install them there, which makes
@@ -15,7 +15,7 @@ import { listen } from '@tauri-apps/api/event';
 import { currentFolder } from '../../../host/project';
 
 /** What the generated PrepFlow code needs (pythonCodeGenerator.ts `CORE_REQUIREMENTS`, by pip name). */
-export const PREPFLOW_PACKAGES = ['numpy', 'pandas', 'scikit-learn', 'imbalanced-learn', 'scipy', 'nltk', 'rapidfuzz'];
+export const PREPFLOW_PACKAGES = ['numpy', 'pandas', 'scikit-learn', 'scipy', 'nltk', 'rapidfuzz'];
 
 const normal = (name: string) => name.toLowerCase().replace(/[-_.]+/g, '-');
 

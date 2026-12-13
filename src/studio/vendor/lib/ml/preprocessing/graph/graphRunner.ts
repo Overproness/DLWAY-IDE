@@ -6,8 +6,9 @@ import { requireTransform } from "../registry";
 import { topologicalSort, inputNodeIdsInOrder } from "./graphUtils";
 import type { PrepFlowNode, NodeResult, PrepFlowNodeStatus } from "./types";
 import type { TransformStepResultData } from "../workerProtocol";
-import { engineRunNote, foldMultiOnEngine, foldOnEngine, notFoldedMessage, prepFlowEngine, previewOf, wholeInputs } from "./engineSteps";
+import { engineRunNote, foldMultiOnEngine, foldOnEngine, mergedMetadata, notFoldedMessage, prepFlowEngine, previewOf, wholeInputs } from "./engineSteps";
 import { isRowWise } from "../rowWise";
+import { fitOnce } from "../heldRuns";
 import { chunking, runStepInChunks } from "./chunkedStep";
 
 export interface GraphRunCallbacks {
@@ -117,7 +118,7 @@ export async function runStepOnMainThread(
   if (resampleFrom) {
     // Resampling on the main thread: the train rows alone, then the rest as they were.
     const { result } = transform.fitAsync
-      ? await transform.fitAsync(resampleFrom.train, params as never)
+      ? await fitOnce(transform, resampleFrom.train, params)
       : transform.fitTransform(resampleFrom.train, params as never);
     return {
       df: appendRowsByName(result.df, resampleFrom.rest),
@@ -139,7 +140,7 @@ export async function runStepOnMainThread(
         ),
       }
     : transform.fitAsync
-      ? await transform.fitAsync(input, params as never)
+      ? await fitOnce(transform, input, params)
       : transform.fitTransform(input, params as never);
   return {
     df: result.df,
@@ -244,7 +245,11 @@ export async function runGraph(
           }
         }
         if (folded) {
-          const { df, frame } = await previewOf(engine, folded.sql);
+          const previewed = await previewOf(engine, folded.sql);
+          // what the steps before wrote into the table's metadata, and what this one does, ride along with the table (a query holds neither)
+          const metadata = transform.multiInput ? undefined : mergedMetadata(input?.metadata, folded.metadata);
+          const frame = metadata ? { ...previewed.frame, metadata } : previewed.frame;
+          const df = metadata ? { ...previewed.df, metadata: { ...previewed.df.metadata, ...metadata } } : previewed.df;
           // A check that failed stops the graph here, or only says so (its setting), as it does in the page.
           if (stopsTheRun(folded.assertionPassed, params)) throw new Error(folded.notes?.join("; ") || "Assertion failed");
           result = { status: "ok", df, log: [engineRunNote(frame.totalRows), ...(folded.notes ?? [])], engine: frame };

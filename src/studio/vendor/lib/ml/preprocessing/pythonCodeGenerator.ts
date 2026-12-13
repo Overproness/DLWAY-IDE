@@ -22,7 +22,6 @@ const CORE_REQUIREMENTS = [
   "numpy>=1.26",
   "pandas>=2.1",
   "scikit-learn>=1.4",
-  "imbalanced-learn>=0.12",
   "scipy>=1.11",
   "nltk>=3.8",
   "rapidfuzz>=3.6",
@@ -47,7 +46,6 @@ const REMOTE_UNSUPPORTED = new Set([
 function packageBootstrap(packages: string[]): string {
   const names: Record<string, string> = {
     "scikit-learn": "sklearn",
-    "imbalanced-learn": "imblearn",
   };
   const importNames = packages.map((entry) => {
     const packageName = entry.split(/[<>=]/)[0];
@@ -458,6 +456,623 @@ def _boolean_like(value):
     number = float(word)
     return True if number == 1 else False if number == 0 else None
 
+def _cast_values(cells, target, on_failure):
+    # castType.ts for numbers, whole numbers, true/false and text, a column at a time: (the cells cast, how many could not be). A cell that cannot be is empty; where the step keeps the original or stops the run, the caller says.
+    failed = 0
+    made = []
+    for cell in cells:
+        if _is_missing(cell):
+            made.append(None)
+            continue
+        if target == "string":
+            if isinstance(cell, (float, np.floating)) and math.isfinite(cell) and not float(cell).is_integer() and abs(cell) < 1e-4:
+                raise NotImplementedError("A very small decimal as text is not written in the Python runtime." + _BROWSER_RUNTIME)
+            made.append(_js_string(cell))
+            continue
+        if target == "boolean":
+            answer = _boolean_like(cell)
+        else:
+            if isinstance(cell, str):
+                _ascii_only(cell, "A cast of text")
+                cleaned = cell.strip(_JS_SPACE).replace(",", "")
+                if cleaned == "":
+                    made.append(None)
+                    continue
+                number = _number_of_text(cleaned)
+            elif isinstance(cell, (bool, np.bool_, int, float, np.integer, np.floating)):
+                number = float(cell)
+            else:
+                raise NotImplementedError("A cast of a cell that is not text, a number or true/false is not written in the Python runtime." + _BROWSER_RUNTIME)
+            answer = None if math.isnan(number) else number
+            if answer is not None and target == "int64":
+                if not math.isfinite(answer) or abs(answer) >= 2 ** 63:
+                    raise NotImplementedError("A whole number outside what 64 bits hold is not written in the Python runtime." + _BROWSER_RUNTIME)
+                answer = int(answer)
+        if answer is None:
+            failed += 1
+            if on_failure == "keep_original":
+                raise NotImplementedError("Keeping the original value of a cell that fails a cast is not available in the Python runtime." + _BROWSER_RUNTIME)
+        made.append(answer)
+    return made, failed
+
+# What JavaScript's trim() takes off the ends of a text.
+_JS_WHITESPACE = " \t\n\r\f\v\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+
+def _looks_numeric(text):
+    # looksNumeric (database/rows.ts): plain digits with an optional sign and decimal point; no exponent, no hex, no Infinity.
+    return re.fullmatch(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)", text.strip(_JS_WHITESPACE)) is not None
+
+def _unsafe_integer_text(text):
+    # isUnsafeIntegerText: a whole number of 16 digits or more that a JavaScript number cannot hold exactly (an identifier, which stays text).
+    bare = text.strip(_JS_WHITESPACE)
+    return re.fullmatch(r"[+-]?[0-9]{16,}", bare) is not None and abs(int(bare)) > 2 ** 53 - 1
+
+# ---- the date reader of a browser (V8's Date.parse), for the texts a column's type is worked out from ----
+# Date.parse(text) of Chrome, Edge, Node and the desktop window: the ES5 date and time string, then V8's legacy reader (an unknown word before the first number is ignored, a month is any word that starts
+# with the first three letters of one, a number followed by a colon is a time, and so on). It says whether a text is a date (the result is not NaN) and, for the reader PrepFlow's date steps use
+# (_moment_kind), whether it is a moment of the years 1 to 9999. Firefox's and Safari's readers are other code, so a column of unusual texts may be typed differently there (the browser check in Firefox found no difference on the texts it uses); this follows V8's.
+
+_DP_KEYWORDS = [
+    ("jan", "month", 1), ("feb", "month", 2), ("mar", "month", 3), ("apr", "month", 4), ("may", "month", 5), ("jun", "month", 6),
+    ("jul", "month", 7), ("aug", "month", 8), ("sep", "month", 9), ("oct", "month", 10), ("nov", "month", 11), ("dec", "month", 12),
+    ("am\0", "ampm", 0), ("pm\0", "ampm", 12),
+    ("ut\0", "zone", 0), ("utc", "zone", 0), ("z\0\0", "zone", 0), ("gmt", "zone", 0),
+    ("cdt", "zone", -5), ("cst", "zone", -6), ("edt", "zone", -4), ("est", "zone", -5), ("mdt", "zone", -6), ("mst", "zone", -7), ("pdt", "zone", -7), ("pst", "zone", -8),
+    ("t\0\0", "separator", 0),
+]
+_DP_NONE = 2147483647
+# What JavaScript calls white space or a line terminator.
+_DP_SPACE = frozenset([9, 10, 11, 12, 13, 32, 0xA0, 0x1680, 0x202F, 0x205F, 0x3000, 0xFEFF] + list(range(0x2000, 0x200B)))
+
+class _DateScanner:
+    def __init__(self, text):
+        raw = text.encode("utf-16-le", "surrogatepass")
+        self.units = [raw[i] | (raw[i + 1] << 8) for i in range(0, len(raw), 2)]
+        self.index = 0
+        self.ch = 0
+        self._advance()
+        self.next_token = self._scan()
+
+    def _advance(self):
+        self.ch = self.units[self.index] if self.index < len(self.units) else 0
+        self.index += 1
+
+    def _scan(self):
+        before = self.index
+        ch = self.ch
+        if ch == 0:
+            return ("end",)
+        if 48 <= ch <= 57:
+            while self.ch == 48:
+                self._advance()
+            value, digits = 0, 0
+            while 48 <= self.ch <= 57:
+                if digits < 9:
+                    value = value * 10 + self.ch - 48
+                digits += 1
+                self._advance()
+            return ("number", value, self.index - before)
+        if ch in (58, 45, 43, 46, 41):  # : - + . )
+            self._advance()
+            return ("symbol", chr(ch))
+        if ch >= 65 and ch not in _DP_SPACE:
+            prefix, length = [0, 0, 0], 0
+            while self.ch >= 65 and self.ch not in _DP_SPACE:
+                if length < 3:
+                    prefix[length] = self.ch | 0x20
+                length += 1
+                self._advance()
+            for letters, kind, value in _DP_KEYWORDS:
+                if all(prefix[j] == ord(letters[j]) for j in range(3)) and (length <= 3 or kind == "month"):
+                    return ("keyword", kind, value, length)
+            return ("keyword", "invalid", 0, length)
+        if ch in _DP_SPACE:
+            self._advance()
+            return ("space", self.index - before)
+        if ch == 40:  # (
+            balance = 0
+            while True:
+                if self.ch == 41:
+                    balance -= 1
+                elif self.ch == 40:
+                    balance += 1
+                self._advance()
+                if not (balance > 0 and self.ch):
+                    break
+            return ("unknown",)
+        self._advance()
+        return ("unknown",)
+
+    def next(self):
+        token = self.next_token
+        self.next_token = self._scan()
+        return token
+
+    def peek(self):
+        return self.next_token
+
+    def skip_symbol(self, symbol):
+        if self.next_token[0] == "symbol" and self.next_token[1] == symbol:
+            self.next_token = self._scan()
+            return True
+        return False
+
+def _dp_is_number(token, length=None):
+    return token[0] == "number" and (length is None or token[2] == length)
+
+def _dp_is_symbol(token, symbol):
+    return token[0] == "symbol" and token[1] == symbol
+
+def _dp_is_sign(token):
+    return token[0] == "symbol" and token[1] in ("+", "-")
+
+def _dp_is_z(token):
+    return token[0] == "keyword" and token[1] == "zone" and token[3] == 1
+
+def _dp_between(x, low, high):
+    return low <= x <= high
+
+def _dp_milliseconds(token):
+    number, length = token[1], token[2]
+    if length < 3:
+        if length == 1:
+            number *= 100
+        elif length == 2:
+            number *= 10
+    elif length > 3:
+        length = min(length, 9)
+        factor = 1
+        while True:
+            factor *= 10
+            length -= 1
+            if length <= 3:
+                break
+        number //= factor
+    return number
+
+class _DpTime:
+    def __init__(self):
+        self.parts = []
+        self.hour_offset = _DP_NONE
+
+    def expecting(self, n):
+        count = len(self.parts)
+        return (count == 1 and _dp_between(n, 0, 59)) or (count == 2 and _dp_between(n, 0, 59)) or (count == 3 and _dp_between(n, 0, 999))
+
+    def add(self, n):
+        if len(self.parts) < 4:
+            self.parts.append(n)
+            return True
+        return False
+
+    def add_final(self, n):
+        if not self.add(n):
+            return False
+        while len(self.parts) < 4:
+            self.parts.append(0)
+        return True
+
+    def write(self):
+        parts = self.parts + [0] * (4 - len(self.parts))
+        hour, minute, second, millisecond = parts
+        if self.hour_offset != _DP_NONE:
+            if not _dp_between(hour, 0, 12):
+                return None
+            hour = hour % 12 + self.hour_offset
+        if not (_dp_between(hour, 0, 23) and _dp_between(minute, 0, 59) and _dp_between(second, 0, 59) and _dp_between(millisecond, 0, 999)):
+            if hour != 24 or minute != 0 or second != 0 or millisecond != 0:
+                return None
+        return hour, minute, second, millisecond
+
+class _DpDay:
+    def __init__(self):
+        self.parts = []
+        self.named_month = _DP_NONE
+        self.iso = False
+
+    def add(self, n):
+        if len(self.parts) < 3:
+            self.parts.append(n)
+            return True
+        return False
+
+    def write(self):
+        if len(self.parts) < 1:
+            return None
+        parts = self.parts + [1] * (3 - len(self.parts))
+        year, month, day = 0, _DP_NONE, _DP_NONE
+        if self.named_month == _DP_NONE:
+            if self.iso or not _dp_between(parts[0], 1, 31):
+                year, month, day = parts[0], parts[1], parts[2]
+            else:
+                month, day, year = parts[0], parts[1], parts[2]
+        else:
+            month = self.named_month
+            if not _dp_between(parts[0], 1, 31):
+                year, day = parts[0], parts[1]
+            else:
+                day, year = parts[0], parts[1]
+        if not self.iso:
+            if _dp_between(year, 0, 49):
+                year += 2000
+            elif _dp_between(year, 50, 99):
+                year += 1900
+        if not (_dp_between(month, 1, 12) and _dp_between(day, 1, 31)):
+            return None
+        return year, month - 1, day
+
+class _DpZone:
+    def __init__(self):
+        self.sign = _DP_NONE
+        self.hour = _DP_NONE
+        self.minute = _DP_NONE
+
+    def set(self, hours):
+        self.sign = -1 if hours < 0 else 1
+        self.hour = hours * self.sign
+        self.minute = 0
+
+    def set_sign(self, sign):
+        self.sign = -1 if sign < 0 else 1
+
+    def expecting(self, n):
+        return self.hour != _DP_NONE and self.minute == _DP_NONE and _dp_between(n, 0, 59)
+
+    def is_utc(self):
+        return self.hour == 0 and self.minute == 0
+
+    def is_empty(self):
+        return self.hour == _DP_NONE
+
+    def write(self):
+        # the offset in seconds (None when no zone was written), or False when the text is no date
+        if self.sign == _DP_NONE:
+            return None
+        hour = 0 if self.hour == _DP_NONE else self.hour
+        minute = 0 if self.minute == _DP_NONE else self.minute
+        total = (hour * 3600 + minute * 60) & 0xFFFFFFFF
+        if total > 0x7FFFFFFF:
+            return False
+        if total > 0x3FFFFFFF:
+            raise NotImplementedError("A time zone of that many hours is read differently by different browsers. Run this step in the Browser runtime instead.")
+        return -total if self.sign < 0 else total
+
+def _dp_es5(scanner, day, time, zone):
+    # ParseES5DateTime: the token that was not handled (for the legacy reader), "invalid", or "end" when the whole text was an ES5 date and time
+    if _dp_is_sign(scanner.peek()):
+        sign_token = scanner.next()
+        if not _dp_is_number(scanner.peek(), 6):
+            return sign_token
+        sign = 1 if sign_token[1] == "+" else -1
+        year = scanner.next()[1]
+        if sign < 0 and year == 0:
+            return sign_token
+        day.add(sign * year)
+    elif _dp_is_number(scanner.peek(), 4):
+        day.add(scanner.next()[1])
+    else:
+        return scanner.next()
+    if scanner.skip_symbol("-"):
+        if not _dp_is_number(scanner.peek(), 2) or not _dp_between(scanner.peek()[1], 1, 12):
+            return scanner.next()
+        day.add(scanner.next()[1])
+        if scanner.skip_symbol("-"):
+            if not _dp_is_number(scanner.peek(), 2) or not _dp_between(scanner.peek()[1], 1, 31):
+                return scanner.next()
+            day.add(scanner.next()[1])
+    if not (scanner.peek()[0] == "keyword" and scanner.peek()[1] == "separator"):
+        if scanner.peek()[0] != "end":
+            return scanner.next()
+    else:
+        scanner.next()
+        if not _dp_is_number(scanner.peek(), 2) or not _dp_between(scanner.peek()[1], 0, 24):
+            return ("invalid",)
+        hour_is_24 = scanner.peek()[1] == 24
+        time.add(scanner.next()[1])
+        if not scanner.skip_symbol(":"):
+            return ("invalid",)
+        if not _dp_is_number(scanner.peek(), 2) or not _dp_between(scanner.peek()[1], 0, 59) or (hour_is_24 and scanner.peek()[1] > 0):
+            return ("invalid",)
+        time.add(scanner.next()[1])
+        if scanner.skip_symbol(":"):
+            if not _dp_is_number(scanner.peek(), 2) or not _dp_between(scanner.peek()[1], 0, 59) or (hour_is_24 and scanner.peek()[1] > 0):
+                return ("invalid",)
+            time.add(scanner.next()[1])
+            if scanner.skip_symbol("."):
+                if not _dp_is_number(scanner.peek()) or (hour_is_24 and scanner.peek()[1] > 0):
+                    return ("invalid",)
+                time.add(_dp_milliseconds(scanner.next()))
+        if _dp_is_z(scanner.peek()):
+            scanner.next()
+            zone.set(0)
+        elif _dp_is_symbol(scanner.peek(), "+") or _dp_is_symbol(scanner.peek(), "-"):
+            zone.set_sign(1 if scanner.next()[1] == "+" else -1)
+            if _dp_is_number(scanner.peek(), 4):
+                hourmin = scanner.next()[1]
+                hour, minute = hourmin // 100, hourmin % 100
+                if not _dp_between(hour, 0, 23) or not _dp_between(minute, 0, 59):
+                    return ("invalid",)
+                zone.hour = hour
+                zone.minute = minute
+            else:
+                if not _dp_is_number(scanner.peek(), 2) or not _dp_between(scanner.peek()[1], 0, 23):
+                    return ("invalid",)
+                zone.hour = scanner.next()[1]
+                if not scanner.skip_symbol(":"):
+                    return ("invalid",)
+                if not _dp_is_number(scanner.peek(), 2) or not _dp_between(scanner.peek()[1], 0, 59):
+                    return ("invalid",)
+                zone.minute = scanner.next()[1]
+        if scanner.peek()[0] != "end":
+            return ("invalid",)
+    if zone.is_empty() and not time.parts:
+        zone.set(0)
+    day.iso = True
+    return ("end",)
+
+def _dp_parse(text):
+    # DateParser::Parse: (year, month from 0, day, hour, minute, second, millisecond, offset in seconds or None) or None when the text is no date.
+    scanner = _DateScanner(text)
+    zone, time, day = _DpZone(), _DpTime(), _DpDay()
+    token = _dp_es5(scanner, day, time, zone)
+    if token[0] == "invalid":
+        return None
+    has_read_number = len(day.parts) > 0
+    while token[0] != "end":
+        kind = token[0]
+        if kind == "number":
+            has_read_number = True
+            n = token[1]
+            if scanner.skip_symbol(":"):
+                if scanner.skip_symbol(":"):
+                    if time.parts:
+                        return None
+                    time.add(n)
+                    time.add(0)
+                else:
+                    if not time.add(n):
+                        return None
+                    if _dp_is_symbol(scanner.peek(), "."):
+                        scanner.next()
+            elif scanner.skip_symbol(".") and time.expecting(n):
+                time.add(n)
+                if not _dp_is_number(scanner.peek()):
+                    return None
+                milliseconds = _dp_milliseconds(scanner.next())
+                if milliseconds < 0:
+                    return None
+                time.add_final(milliseconds)
+            elif zone.expecting(n):
+                zone.minute = n
+            elif time.expecting(n):
+                time.add_final(n)
+                after = scanner.peek()
+                if not (after[0] == "end" or after[0] == "space" or _dp_is_z(after) or _dp_is_sign(after)):
+                    return None
+            else:
+                if not day.add(n):
+                    return None
+                scanner.skip_symbol("-")
+        elif kind == "keyword":
+            _, word, value, _length = token
+            if word == "ampm" and time.parts:
+                time.hour_offset = value
+            elif word == "month":
+                day.named_month = value
+                scanner.skip_symbol("-")
+            elif word == "zone" and has_read_number:
+                zone.set(value)
+            else:
+                if has_read_number:
+                    return None
+                if scanner.peek()[0] == "number":
+                    return None
+        elif _dp_is_sign(token) and (zone.is_utc() or time.parts):
+            zone.set_sign(1 if token[1] == "+" else -1)
+            n, length = 0, 0
+            if scanner.peek()[0] == "number":
+                following = scanner.next()
+                length, n = following[2], following[1]
+            has_read_number = True
+            if _dp_is_symbol(scanner.peek(), ":"):
+                zone.hour = n
+                zone.minute = _DP_NONE
+            elif length in (1, 2):
+                zone.hour = n
+                zone.minute = 0
+            elif length in (3, 4):
+                zone.hour = n // 100
+                zone.minute = n % 100
+            else:
+                return None
+        elif (_dp_is_sign(token) or _dp_is_symbol(token, ")")) and has_read_number:
+            return None
+        token = scanner.next()
+    date = day.write()
+    clock = time.write() if date is not None else None
+    if date is None or clock is None:
+        return None
+    offset = zone.write()
+    if offset is False:
+        return None
+    return date + clock + (offset,)
+
+def _days_from_civil(year, month, day):
+    # days since 1970-01-01 of a day of the (proleptic Gregorian) calendar
+    year -= month <= 2
+    era = year // 400
+    yoe = year - era * 400
+    doy = (153 * (month + (-3 if month > 2 else 9)) + 2) // 5 + day - 1
+    doe = yoe * 365 + yoe // 4 - yoe // 100 + doy
+    return era * 146097 + doe - 719468
+
+def _civil_from_days(days):
+    days += 719468
+    era = days // 146097
+    doe = days - era * 146097
+    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+    year = yoe + era * 400
+    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)
+    mp = (5 * doy + 2) // 153
+    day = doy - (153 * mp + 2) // 5 + 1
+    month = mp + (3 if mp < 10 else -9)
+    return year + (month <= 2), month, day
+
+_DP_MAX_TIME = 8640000000000000
+
+def _dp_clock(text):
+    # (the written date and time as milliseconds on a clock with no zone, the offset in seconds or None) when Date.parse(text) is not NaN; None when it is.
+    fields = _dp_parse(text)
+    if fields is None:
+        return None
+    year, month, day, hour, minute, second, millisecond, offset = fields
+    if not -1000000 <= year <= 1000000:
+        return None
+    written = (_days_from_civil(year, month + 1, 1) + day - 1) * 86400000 + ((hour * 60 + minute) * 60 + second) * 1000 + millisecond
+    if offset is not None:
+        return (written, offset) if abs(written - offset * 1000) <= _DP_MAX_TIME else None
+    # a time with no zone is on the clock of the machine, which moves it by up to a day either way
+    if abs(written) > _DP_MAX_TIME + 86400000:
+        return None
+    if abs(written) > _DP_MAX_TIME - 86400000:
+        raise NotImplementedError("A date at the very end of what a browser holds depends on the time zone of the machine. Run this step in the Browser runtime instead.")
+    return written, None
+
+def _js_date_parses(text):
+    # Date.parse(text) is not NaN.
+    return _dp_clock(text) is not None
+
+# The reader of dates PrepFlow's steps use (readDate, extractDateParts.ts), as far as the question is whether a cell is a moment that can be written (moment.ts momentOf).
+_MOMENT_FIRST = -62135596800000
+_MOMENT_LAST = 253402300799999
+_JS_SPACE_CLASS = "\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff"
+_TOMS_ISO = re.compile(r"([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})(?:[T" + _JS_SPACE_CLASS + r"]([0-9]{1,2}):([0-9]{2})(?::([0-9]{2})(?:\.[0-9]+)?)?)?[" + _JS_SPACE_CLASS + r"]*(?:Z|[+-][0-9]{2}:?[0-9]{2})?")
+_TOMS_US = re.compile(r"([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})(?:[" + _JS_SPACE_CLASS + r"]+([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?)?")
+_LIKE_ISO = re.compile(r"[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[T" + _JS_SPACE_CLASS + r"]|\Z)")
+_LIKE_US = re.compile(r"[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}(?:[" + _JS_SPACE_CLASS + r"]|\Z)")
+_LIKE_YMD = re.compile(r"[0-9]{4}/[0-9]{1,2}/[0-9]{1,2}(?:[" + _JS_SPACE_CLASS + r"]|\Z)")
+_MONTH_WORD = re.compile(r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b", re.IGNORECASE | re.ASCII)
+_NAMED_ZONE = re.compile(r"(?:Z|GMT|UTC|[+-][0-9]{2}:?[0-9]{2})\Z", re.IGNORECASE | re.ASCII)
+
+def _calendar_day_exists(year, month, day, hour, minute, second):
+    # build() of the formula language's date reader (textDate.ts): a day that is in the calendar, a time of day that is on the clock; Date.UTC reads a year from 0 to 99 as 1900 to 1999.
+    if month < 1 or month > 12 or day < 1 or day > 31 or hour > 23 or minute > 59 or second > 59:
+        return False
+    full = year + 1900 if 0 <= year <= 99 else year
+    return day <= _civil_from_days(_days_from_civil(full + (month == 12), (month % 12) + 1, 1) - 1)[2]
+
+def _moment_in_range(ms):
+    # Date.UTC of the parts a date has on the clock (a year from 0 to 99 is read as 1900 to 1999), a whole number of milliseconds in the years 1 to 9999
+    days, rest = divmod(int(ms), 86400000)
+    year, month, day = _civil_from_days(days)
+    if 0 <= year <= 99:
+        year += 1900
+    moment = _days_from_civil(year, month, day) * 86400000 + (rest // 1000) * 1000
+    return _MOMENT_FIRST <= moment <= _MOMENT_LAST
+
+def _moment_kind(value):
+    # momentOf (moment.ts): "empty" for an empty cell (an empty or blank text too), "moment" for a cell the steps read as a date that can be written, "none" for anything else (a word, a number written as text,
+    # 30 February, a count of milliseconds with a fraction, true). It raises where it cannot say (a text a browser reads by the clock of its machine, a cell that is not text, a number or true/false).
+    if _is_missing(value):
+        return "empty"
+    if isinstance(value, (bool, np.bool_)):
+        return "none"
+    if isinstance(value, (int, float, np.integer, np.floating)):
+        number = float(value)
+        return "moment" if math.isfinite(number) and number.is_integer() and _MOMENT_FIRST <= number <= _MOMENT_LAST else "none"
+    if not isinstance(value, str):
+        raise NotImplementedError("A cell that is not text, a number or true/false is not read as a date in the Python runtime." + _BROWSER_RUNTIME)
+    text = value.strip(_JS_WHITESPACE)
+    if text == "":
+        return "empty"
+    found = _TOMS_ISO.fullmatch(text)
+    if found:
+        year, month, day, hour, minute, second = (int(part or 0) for part in found.groups())
+        return "moment" if _calendar_day_exists(year, month, day, hour, minute, second) else "none"
+    found = _TOMS_US.fullmatch(text)
+    if found:
+        month, day, year, hour, minute, second = (int(part or 0) for part in found.groups())
+        return "moment" if _calendar_day_exists(year, month, day, hour, minute, second) else "none"
+    if _LIKE_ISO.match(text) or _LIKE_US.match(text):
+        return "none"
+    # a browser reads almost any text with a number in it as a date ("12" is 1 December 2001, "Room 5" is 1 May 2001), so only text that names a month (with a day or a year) or is written year/month/day goes to it
+    if not (_MONTH_WORD.search(text) and re.search(r"[0-9]", text)) and not _LIKE_YMD.match(text):
+        return "none"
+    clock = _dp_clock(text)
+    if clock is None:
+        return "none"
+    written, offset = clock
+    named = _NAMED_ZONE.search(text) is not None
+    if offset is not None:
+        absolute = written - offset * 1000
+        if named:
+            return "moment" if _moment_in_range(absolute) else "none"
+        instants = [absolute - 86400000, absolute, absolute + 86400000]
+    elif named:
+        instants = [written - 86400000, written, written + 86400000]
+    else:
+        return "moment" if _moment_in_range(written) else "none"
+    # the parts are those of the clock of the machine (a zone the text names is not UTC, or a time with no zone that the text says is): only where every offset it may have gives one answer is it one
+    answers = set(_moment_in_range(instant) for instant in instants)
+    if len(answers) > 1:
+        raise NotImplementedError("A date a browser reads by the time zone of its machine is not decided in the Python runtime." + _BROWSER_RUNTIME)
+    return "moment" if answers.pop() else "none"
+
+def _js_number_text(value):
+    # String(number) for the numbers a column can hold next to text
+    if isinstance(value, (bool, np.bool_)):
+        return "true" if value else "false"
+    number = float(value)
+    if math.isinf(number):
+        return "Infinity" if number > 0 else "-Infinity"
+    if number != 0 and (abs(number) >= 1e21 or abs(number) < 1e-6):
+        raise NotImplementedError("A number that JavaScript writes with an exponent is not written in the Python runtime." + _BROWSER_RUNTIME)
+    return _js_string(value) if float(number).is_integer() or isinstance(value, (int, np.integer)) else repr(float(number))
+
+def _infer_type(cells):
+    # inferColumnType (database/rows.ts): what type the values say the column is. A truth value counts as a number (Number(true) is 1), which is why a column of them is called a decimal one.
+    filled = [v for v in cells if not (_is_missing(v) or (isinstance(v, str) and v == ""))]
+    if not filled:
+        return "unknown"
+    if any(isinstance(v, str) and _unsafe_integer_text(v) for v in filled):
+        return "string"
+    for v in filled:
+        if not isinstance(v, (str, bool, np.bool_, int, float, np.integer, np.floating)):
+            raise NotImplementedError("A column of cells that are not text, numbers or true/false is not typed in the Python runtime." + _BROWSER_RUNTIME)
+    if all(_looks_numeric(v) if isinstance(v, str) else True for v in filled):
+        return "float64"
+    # A column is one of dates when a browser reads every value as a date (Date.parse of its text)
+    if all(_js_date_parses(v if isinstance(v, str) else _js_number_text(v)) for v in filled):
+        return "datetime"
+    return "string"
+
+def _column_type(column):
+    # The type the step in the browser sees a column as: what the engine reports it as.
+    kind = column.dtype
+    if pd.api.types.is_bool_dtype(kind):
+        return "boolean"
+    if pd.api.types.is_integer_dtype(kind):
+        return "int64"
+    if pd.api.types.is_float_dtype(kind):
+        return "float64"
+    if pd.api.types.is_datetime64_any_dtype(kind):
+        return "datetime"
+    return "string"
+
+def _unchanged_by_conversion(cells, target):
+    # schemaDiscovery.ts: whether a column's values can be the type found without changing what any of them says: a number as a number, a text that is a plain number (no leading zero, sign but a minus, exponent, separator or space) as that number, a truth value as one.
+    filled = [v for v in cells if not (_is_missing(v) or (isinstance(v, str) and v.strip(_JS_WHITESPACE) == ""))]
+    if target == "float64":
+        plain = lambda v: isinstance(v, str) and re.fullmatch(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?", v) is not None
+        return all((isinstance(v, (int, float, np.integer, np.floating)) and not isinstance(v, (bool, np.bool_)) and math.isfinite(v)) or plain(v) for v in filled)
+    if target == "boolean":
+        return all(isinstance(v, (bool, np.bool_)) for v in filled)
+    return False
+
+_CONVERTED_TYPES = ("float64", "int64", "boolean", "string")
+# The types a person can give a column (the settings offer these); a column is never called anything else.
+_OFFERED_TYPES = ("string", "int64", "float64", "boolean", "datetime")
+
 def _ip_to_int(text):
     # ipToInt (ipConvert.ts) for an address written plainly: four groups of digits (spaces may surround the address or a group). The whole number, or None where the step finds none.
     # What JavaScript's Number() would read another way in a group (an empty group, a sign, a fraction, an exponent, 0x digits) is not written here.
@@ -761,6 +1376,258 @@ def _random_resample(frame, target, params, shrink):
     extra = [minor[int(math.floor(draw() * len(minor)))] for _ in range(needed)]
     return pd.concat([frame, frame.iloc[extra]], ignore_index=True), ["Duplicated " + str(needed) + " minority-class (" + _js_string(minority) + ") rows"]
 
+def _squared_from(features, vector):
+    # The squared distance of every row of features from vector, added up column by column in the order the browser adds it (so a tie breaks where it breaks there).
+    total = np.zeros(len(features))
+    for column in range(features.shape[1]):
+        total += (vector[column] - features[:, column]) ** 2
+    return total
+
+def _number_columns(frame):
+    return frame.select_dtypes(include=["number"]).fillna(0).to_numpy(dtype=float)
+
+def _smote(frame, target, params):
+    # SMOTE as the step in the browser does it (imbalance/smote.ts, not imbalanced-learn's): the minority class is the one with the fewest rows, the rows made up are drawn from the browser's stream
+    # (a row of the minority, one of its k nearest minority rows, a place between them), every number column is a feature (empty counts as 0) and the other columns are copied from the row it starts at.
+    labels = [None if _is_missing(v) else v for v in frame[target].tolist()]
+    counts = {}
+    for value in labels:
+        if value is not None:
+            counts[value] = counts.get(value, 0) + 1
+    minority, minority_count, majority_count = "", float("inf"), 0
+    for value, count in counts.items():
+        if count < minority_count:
+            minority, minority_count = value, count
+        if count > majority_count:
+            majority_count = count
+    ratio = 1.0 if params.get("targetRatio") is None else float(params.get("targetRatio"))
+    wanted = max(0, _js_round(majority_count * ratio) - minority_count) if counts else 0
+    if wanted <= 0:
+        return frame, minority, "SMOTE: trainingOnly no-op at inference"
+    rows = [i for i, v in enumerate(labels) if v == minority]
+    if len(rows) < 2:
+        return frame, minority, "SMOTE: fewer than 2 minority samples"
+    features = _number_columns(frame)
+    names = list(frame.select_dtypes(include=["number"]).columns)
+    k = min(5 if params.get("k") is None else int(params.get("k")), len(rows) - 1)
+    draw = _lcg(42 if params.get("randomSeed") is None else params.get("randomSeed"))
+    made = {name: [] for name in frame.columns}
+    for _ in range(wanted):
+        start = rows[int(math.floor(draw() * len(rows)))]
+        others = [i for i in rows if i != start]
+        nearest = np.argsort(np.sqrt(_squared_from(features[others], features[start])), kind="stable")[:k]
+        neighbor = others[int(nearest[int(math.floor(draw() * len(nearest)))])]
+        alpha = draw()
+        position = {name: j for j, name in enumerate(names)}
+        for name in frame.columns:
+            if name == target:
+                made[name].append(minority)
+            elif name in position:
+                j = position[name]
+                made[name].append(features[start, j] + alpha * (features[neighbor, j] - features[start, j]))
+            else:
+                made[name].append(frame[name].iloc[start])
+    return pd.concat([frame, pd.DataFrame(made, columns=list(frame.columns))], ignore_index=True), minority, "SMOTE: generated " + str(wanted) + " synthetic " + _js_string(minority) + " samples"
+
+def _edited_nearest(frame, target, k):
+    # SMOTE-ENN's second half (imbalance/smoteEnn.ts): a row goes when most of its k nearest rows (every number column, squared distance, ties to the earlier row) have another label.
+    labels = [None if _is_missing(v) else v for v in frame[target].tolist()]
+    features = _number_columns(frame)
+    remove = set()
+    for i in range(len(frame)):
+        others = [j for j in range(len(frame)) if j != i]
+        order = np.argsort(_squared_from(features[others], features[i]), kind="stable")[:k]
+        votes = {}
+        for position in order:
+            label = labels[others[int(position)]]
+            votes[label] = votes.get(label, 0) + 1
+        best, best_count = None, 0
+        for label, count in votes.items():
+            if count > best_count:
+                best, best_count = label, count
+        if best != labels[i]:
+            remove.add(i)
+    return frame[[i not in remove for i in range(len(frame))]].reset_index(drop=True), len(remove)
+
+def _tomek_links(frame, target, minority):
+    # SMOTE-Tomek's second half (imbalance/smoteTomek.ts): two rows that are each other's nearest row and have different labels are a link; the one that is not of the minority class goes.
+    labels = [None if _is_missing(v) else v for v in frame[target].tolist()]
+    features = _number_columns(frame)
+    remove = set()
+    for i in range(len(frame)):
+        if len(frame) < 2:
+            continue
+        away = _squared_from(features, features[i])
+        away[i] = np.inf
+        nearest = int(np.argmin(away))
+        back = _squared_from(features, features[nearest])
+        back[nearest] = np.inf
+        if int(np.argmin(back)) == i and labels[i] != labels[nearest]:
+            remove.add(i if labels[i] != minority else nearest)
+    return frame[[i not in remove for i in range(len(frame))]].reset_index(drop=True), len(remove)
+
+def _kmeans_fit(train, names, params):
+    # K-means as the step in the browser does it (featureEngineering/clusterFeatures.ts, not scikit-learn's): the first centre is a row drawn from the browser's stream, each next one is drawn in
+    # proportion to its squared distance from the nearest centre so far (k-means++), then rows go to the nearest centre (the earlier one on a tie) and centres move to the mean of their rows until they
+    # move less than 0.000001 in all or the iterations run out. Every sum is added in the browser's order.
+    features = train[names].fillna(0).to_numpy(dtype=float)
+    n = len(features)
+    k = min(8 if params.get("k") is None else int(params.get("k")), n)
+    max_iter = 100 if params.get("maxIter") is None else int(params.get("maxIter"))
+    draw = _lcg(42 if params.get("randomSeed") is None else params.get("randomSeed"))
+    centres = [features[int(math.floor(draw() * n))].copy()]
+    while len(centres) < k:
+        nearest = np.full(n, np.inf)
+        for centre in centres:
+            nearest = np.minimum(nearest, _squared_from(features, centre))
+        total = 0.0
+        for value in nearest.tolist():
+            total += value
+        left = draw() * total
+        chosen = 0
+        for i, value in enumerate(nearest.tolist()):
+            left -= value
+            if left <= 0:
+                chosen = i
+                break
+        centres.append(features[chosen].copy())
+    for _ in range(max_iter):
+        away = np.stack([np.sqrt(_squared_from(features, centre)) for centre in centres])
+        owner = np.argmin(away, axis=0)
+        sums = np.zeros((k, features.shape[1]))
+        np.add.at(sums, owner, features)
+        counts = np.bincount(owner, minlength=k)
+        moved = 0.0
+        for c in range(k):
+            if counts[c] == 0:
+                continue
+            fresh = sums[c] / counts[c]
+            moved += float(np.sqrt(_squared_from(fresh[None, :], centres[c])[0]))
+            centres[c] = fresh
+        if moved < 1e-6:
+            break
+    return [centre.tolist() for centre in centres]
+
+def _kmeans_apply(df, names, centres):
+    # The distance of every row to each centre and the nearest centre (the earlier on a tie), as the last columns.
+    features = df[names].fillna(0).to_numpy(dtype=float)
+    away = np.stack([np.sqrt(_squared_from(features, np.asarray(centre, dtype=float))) for centre in centres])
+    for c in range(len(centres)):
+        df["cluster_dist_" + str(c)] = away[c]
+    df["cluster_label"] = np.argmin(away, axis=0).astype("int64")
+    return df
+
+def _tokens(text):
+    # The step's words (text/tfidf.ts): lower case, split on anything that is not a letter, digit or underscore of ASCII (an accented letter splits a word).
+    return [word for word in re.split(r"[^A-Za-z0-9_]+", text.lower()) if word]
+
+def _tfidf_fit(train, name, params):
+    # The vocabulary and weights as the step in the browser learns them (not scikit-learn's): a term counts in a text once for the document frequency and every time for the corpus count; the
+    # vocabulary is the max_features terms used most (ties: alphabetical), and its columns are in alphabetical order.
+    n = len(train)
+    low = int(math.floor((0.0 if params.get("minDocFreq") is None else float(params.get("minDocFreq"))) * n))
+    high = int(math.ceil((1.0 if params.get("maxDocFreq") is None else float(params.get("maxDocFreq"))) * n))
+    in_texts, in_corpus = {}, {}
+    for value in train[name].tolist():
+        if not isinstance(value, str):
+            continue
+        words = _tokens(value)
+        for word in words:
+            in_corpus[word] = in_corpus.get(word, 0) + 1
+        for word in set(words):
+            in_texts[word] = in_texts.get(word, 0) + 1
+    kept = [(word, count) for word, count in in_texts.items() if not (count < low or count > high)]
+    kept.sort(key=lambda pair: (-in_corpus[pair[0]], pair[0]))
+    most = 1000 if params.get("maxFeatures") is None else int(params.get("maxFeatures"))
+    terms = sorted(word for word, _ in kept[:most])
+    counts = dict(kept)
+    weight = [math.log((1 + n) / (1 + counts[word])) + 1 for word in terms]
+    return terms, weight
+
+def _tfidf_apply(df, name, params, terms, weight):
+    if not terms:
+        return df, ["TF-IDF: empty vocabulary"]
+    place = {word: i for i, word in enumerate(terms)}
+    sublinear = True if params.get("sublinearTf") is None else bool(params.get("sublinearTf"))
+    scikit = params.get("sublinearForm") == "sklearn"
+    matrix = np.zeros((len(df), len(terms)))
+    for r, value in enumerate(df[name].tolist()):
+        if not isinstance(value, str):
+            continue
+        seen = {}
+        for word in _tokens(value):
+            if word in place:
+                seen[place[word]] = seen.get(place[word], 0) + 1
+        for t, raw in seen.items():
+            tf = (1 + math.log(raw) if scikit else math.log(1 + raw)) if sublinear else raw
+            matrix[r, t] = tf * weight[t]
+    if params.get("norm") == "l2":
+        total = np.zeros(len(df))
+        for t in range(len(terms)):
+            total += matrix[:, t] ** 2
+        length = np.sqrt(total)
+        safe = np.where(length > 0, length, 1.0)
+        matrix = matrix / safe[:, None]
+    prefix = "tfidf" if params.get("outputPrefix") is None else str(params.get("outputPrefix"))
+    taken = set(c for c in df.columns if c != name)
+    names = []
+    for i, word in enumerate(terms):
+        base = prefix + "_" + (re.sub(r"[^A-Za-z0-9]+", "_", word) or str(i))
+        fresh = base + "_" + str(i) if base in taken else base
+        taken.add(fresh)
+        names.append(fresh)
+    generated = pd.DataFrame(matrix, columns=names, index=df.index)
+    return pd.concat([df.drop(columns=[name]), generated], axis=1), ["TF-IDF: vocab=" + str(len(terms)) + ", rows=" + str(len(df))]
+
+def _numbers_json(values):
+    # JSON.stringify of numbers: no spaces, and a number that is not finite is null.
+    def clean(item):
+        if isinstance(item, (list, tuple, np.ndarray)):
+            return [clean(inner) for inner in item]
+        return None if item is None or not math.isfinite(float(item)) else float(item)
+    return json.dumps(clean(values), separators=(",", ":"))
+
+def _waveform(value):
+    # A waveform cell as the steps read it (JSON.parse of the text; any other cell is one sample); None when the text is not JSON, which the steps leave as it was.
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except ValueError:
+            return None
+    return [_js_number(value)]
+
+def _linear_resample(samples, source, target):
+    # The step's own resampler (audio/resampleWaveform.ts, not scipy's polyphase filter): the sample at a place between two is the line between them.
+    out_length = _js_round(len(samples) * target / source)
+    out = []
+    for i in range(out_length):
+        place = i * source / target
+        first = int(math.floor(place))
+        second = min(first + 1, len(samples) - 1)
+        fraction = place - first
+        low = samples[first] if first < len(samples) else float("nan")
+        high = samples[second] if 0 <= second < len(samples) else float("nan")
+        out.append(low * (1 - fraction) + high * fraction)
+    return out
+
+def _mel_filterbank(bins, rate, count, low, high):
+    # The step's triangular filters (audio/melSpectrogram.ts): the mel scale 2595 log10(1 + hz / 700), count + 2 points between the two edges, each filter rising to its middle point and falling to the next.
+    to_mel = lambda hz: 2595 * math.log10(1 + hz / 700)
+    to_hz = lambda mel: 700 * (10 ** (mel / 2595) - 1)
+    mel_low, mel_high = to_mel(low), to_mel(high)
+    points = [to_hz(mel_low + i * (mel_high - mel_low) / (count + 1)) for i in range(count + 2)]
+    edges = [int(math.floor((bins + 1) * hz / rate)) for hz in points]
+    bank = np.zeros((count, bins))
+    for m in range(count):
+        left, centre, right = edges[m], edges[m + 1], edges[m + 2]
+        for k in range(left, centre):
+            if k < bins:
+                bank[m, k] = (k - left) / ((centre - left) or 1)
+        for k in range(centre, right):
+            if k < bins:
+                bank[m, k] = (right - k) / ((right - centre) or 1)
+    return bank
+
 def _apply_step(step_id, frames, params, target_columns):
     if not frames:
         raise ValueError("Step has no resolved input")
@@ -803,46 +1670,12 @@ def _apply_step(step_id, frames, params, target_columns):
                 continue
             if target not in ("float64", "int64", "boolean", "string"):
                 raise NotImplementedError("Casting to " + target + " is not available in the Python runtime." + _BROWSER_RUNTIME)
-            failed = 0
-            made = []
-            for cell in df[name]:
-                if _is_missing(cell):
-                    made.append(None)
-                    continue
-                if target == "string":
-                    if isinstance(cell, (float, np.floating)) and math.isfinite(cell) and not float(cell).is_integer() and abs(cell) < 1e-4:
-                        raise NotImplementedError("A very small decimal as text is not written in the Python runtime." + _BROWSER_RUNTIME)
-                    made.append(_js_string(cell))
-                    continue
-                if target == "boolean":
-                    answer = _boolean_like(cell)
-                else:
-                    if isinstance(cell, str):
-                        _ascii_only(cell, "A cast of text")
-                        cleaned = cell.strip(_JS_SPACE).replace(",", "")
-                        if cleaned == "":
-                            made.append(None)
-                            continue
-                        number = _number_of_text(cleaned)
-                    elif isinstance(cell, (bool, np.bool_, int, float, np.integer, np.floating)):
-                        number = float(cell)
-                    else:
-                        raise NotImplementedError("A cast of a cell that is not text, a number or true/false is not written in the Python runtime." + _BROWSER_RUNTIME)
-                    answer = None if math.isnan(number) else number
-                    if answer is not None and target == "int64":
-                        if not math.isfinite(answer) or abs(answer) >= 2 ** 63:
-                            raise NotImplementedError("A whole number outside what 64 bits hold is not written in the Python runtime." + _BROWSER_RUNTIME)
-                        answer = int(answer)
-                if answer is None:
-                    failed += 1
-                    if on_failure == "keep_original":
-                        raise NotImplementedError("Keeping the original value of a cell that fails a cast is not available in the Python runtime." + _BROWSER_RUNTIME)
-                made.append(answer)
+            made, failed = _cast_values(df[name], target, on_failure)
             if failed and on_failure == "error":
                 raise ValueError('Cast of "' + str(name) + '" failed for ' + str(failed) + " value(s).")
             df[name] = pd.Series(made, index=df.index, dtype={"float64": "float64", "int64": "Int64", "boolean": "boolean", "string": "object"}[target])
             if failed:
-                notes.append('"' + str(name) + '": ' + str(failed) + " values failed cast to " + target + " (-> null)")
+                notes.append('"' + str(name) + '": ' + str(failed) + " values failed cast to " + target + " (\u2192 null)")
         return df, notes or ["Casted " + str(len(specs)) + " column(s)"]
     if step_id == "split-column":
         name = params.get("column")
@@ -1052,7 +1885,53 @@ def _apply_step(step_id, frames, params, target_columns):
         result = result.apply(_numeric_if_all)
         return result, ["Promoted row to header"]
     if step_id == "schema-discovery":
-        return df, ["Schema: " + json.dumps({name: str(dtype) for name, dtype in df.dtypes.items()})]
+        # Automated Schema Discovery as the step does it (schemaDiscovery.ts): each column is given the type its values say (or the type the person gave), a column of numbers written as text becomes numbers, a code with a leading
+        # zero, a separator or an exponent stays text, true/false stays what it is, and the values are cast as the Data type casting step casts them. A column called a date keeps its values (pandas has no label to put on them):
+        # a cell that is no moment (a word, a number written as text, 30 February) is empty and counted, as the step does, and a column is only found to be one of dates when every cell is a moment. A column with nothing in it
+        # keeps its type. What the Python runtime cannot say (a text a browser reads by the clock of its machine, a cell that is not text, a number or true/false) and the forms the cast does not write stop the step, as in cast-type.
+        overrides = params.get("overrideTypes", {})
+        if not isinstance(overrides, dict):
+            overrides = {}  # the step reads only a table of column -> type
+        found_types, kept = {}, []
+        for name in df.columns:
+            have = _column_type(df[name])
+            given = overrides.get(name)
+            if isinstance(given, str) and given in _OFFERED_TYPES:
+                found_types[name] = given
+                continue
+            cells = df[name].tolist()
+            found = have if have == "datetime" else _infer_type(cells)
+            if found == have or found == "unknown":
+                found_types[name] = have
+            elif all(_moment_kind(v) != "none" for v in cells) if found == "datetime" else (found not in _CONVERTED_TYPES or _unchanged_by_conversion(cells, found)):
+                found_types[name] = found
+            else:
+                found_types[name] = have
+                kept.append(name)
+        changes, cast_notes, date_notes = 0, [], []
+        for name in list(df.columns):
+            target = found_types[name]
+            if target == _column_type(df[name]):
+                continue
+            changes += 1
+            if target == "datetime":
+                read, failed = [], 0
+                for cell in df[name].tolist():
+                    kind = _moment_kind(cell)
+                    failed += kind == "none"
+                    read.append(cell if kind == "moment" else None)
+                df[name] = pd.Series(read, index=df.index)
+                if failed:
+                    date_notes.append('"' + str(name) + '": ' + str(failed) + " values failed cast to datetime (\u2192 null)")
+                continue
+            made, failed = _cast_values(df[name], target, "null")
+            df[name] = pd.Series(made, index=df.index, dtype={"float64": "float64", "int64": "Int64", "boolean": "boolean", "string": "object"}[target])
+            if failed:
+                cast_notes.append('"' + str(name) + '": ' + str(failed) + " values failed cast to " + target + " (\u2192 null)")
+        log = ["Updated types for " + str(changes) + " column" + ("" if changes == 1 else "s")] + cast_notes + date_notes
+        if kept:
+            log.append("Left as they were, because turning their values into the type found would change what they say: " + ", ".join(str(name) for name in kept))
+        return df, log
 
     if step_id == "trim-whitespace":
         mode = params.get("mode", "both")
@@ -1462,11 +2341,12 @@ def _apply_step(step_id, frames, params, target_columns):
         result = pd.concat([df, pd.DataFrame(made, index=df.index)], axis=1) if made else df
         return result, ["Generated " + str(len(pairs[:limit])) + " polynomial/interaction features"]
     if step_id == "cluster-features":
-        from sklearn.cluster import KMeans
-        chosen = _columns(df, params, kind="numeric")
-        model = KMeans(n_clusters=int(params.get("k", params.get("numClusters", 3))), n_init=10, random_state=int(params.get("randomSeed", 42)))
-        df[params.get("outputColumn", "cluster")] = model.fit(_train(df)[chosen].fillna(0)).predict(df[chosen].fillna(0))
-        return df, ["Added K-means cluster feature"]
+        # As the step in the browser (not scikit-learn's KMeans): learned from the train rows, a distance to each centre and the nearest centre as the last columns.
+        wanted = params.get("columns") or []
+        names = [c for c in df.columns if c in wanted] if wanted else df.select_dtypes(include=["number"]).columns.tolist()
+        centres = _kmeans_fit(_train(df).reset_index(drop=True), names, params)
+        df = _kmeans_apply(df, names, centres)
+        return df, ["K-Means k=" + str(len(centres)) + ": added " + str(len(centres)) + " distance columns + cluster_label"]
     if step_id == "relational-features":
         left, right = params.get("leftColumn"), params.get("rightColumn")
         op = params.get("operation", "ratio")
@@ -1623,13 +2503,14 @@ def _apply_step(step_id, frames, params, target_columns):
         df[name] = df[name].map(_stem_cell)
         return df, ["Stemmed text"]
     if step_id == "tfidf-vectorize":
-        from sklearn.feature_extraction.text import TfidfVectorizer
+        # As the step in the browser (not scikit-learn's TfidfVectorizer): its words, its vocabulary and weights learned from the train rows, a column for each term in place of the text.
         name = params.get("column")
-        vectorizer = TfidfVectorizer(max_features=int(params.get("maxFeatures", 1000)), sublinear_tf=bool(params.get("sublinearTf", True)), min_df=float(params.get("minDocFreq", 0.0)), max_df=float(params.get("maxDocFreq", 1.0)))
-        matrix = vectorizer.fit(_train(df)[name].fillna("").astype(str)).transform(df[name].fillna("").astype(str)).toarray()
-        prefix = params.get("outputPrefix", "tfidf")
-        generated = pd.DataFrame(matrix, columns=[str(prefix) + "_" + feature for feature in vectorizer.get_feature_names_out()], index=df.index)
-        return pd.concat([df.drop(columns=[name]), generated], axis=1), ["Generated TF-IDF features"]
+        if isinstance(name, list):
+            name = name[0] if name else None
+        if name not in df.columns:
+            return df, ['Column "' + str(name) + '" not found']
+        terms, weight = _tfidf_fit(_train(df), name, params)
+        return _tfidf_apply(df, name, {**params, "norm": params.get("norm") or "none"}, terms, weight)
     if step_id == "sentence-embed":
         try:
             from sentence_transformers import SentenceTransformer
@@ -1665,35 +2546,78 @@ def _apply_step(step_id, frames, params, target_columns):
             result = pd.concat([result, df[~keep][list(result.columns)]], ignore_index=True)
             log = ["Resampled the " + str(len(train_rows)) + " train rows (of " + str(len(df)) + "); the validation and test rows are left as they are"] + log
         return result, log
-    if step_id in ("smote", "smote-enn", "smote-tomek", "near-miss"):
-        from imblearn.combine import SMOTEENN, SMOTETomek
-        from imblearn.over_sampling import SMOTE
-        from imblearn.under_sampling import NearMiss
+    if step_id == "near-miss":
+        # As the step in the browser (not imblearn's NearMiss): the majority rows kept are chosen by the average distance to the n nearest (version 1) or farthest (version 2) minority rows, or are the n nearest of
+        # each minority row (version 3); every column is kept, and the rows of other classes stay. A table that has been split is cut down on its train rows only, and the other rows follow as they were.
         target = _target(params, target_columns)
         if not target or target not in df.columns:
             raise ValueError(step_id + " needs a target column selected in PrepFlow")
-        feature_names = [name for name in df.select_dtypes(include=["number"]).columns if name != target]
-        # A table that has been split is resampled on its train rows only; the validation and test rows are left as they were and follow the new train rows.
         keep = _train_mask(df)
         rest = df[~keep] if keep is not None else None
         original = df
-        df = df[keep] if keep is not None else df
-        X, y = df[feature_names].fillna(0), df[target]
-        seed = int(params.get("randomSeed", 42))
-        samplers = {
-            "smote": SMOTE(k_neighbors=int(params.get("k", 5)), random_state=seed),
-            "smote-enn": SMOTEENN(random_state=seed),
-            "smote-tomek": SMOTETomek(random_state=seed),
-            "near-miss": NearMiss(version=int(params.get("version", 1)), n_neighbors=int(params.get("n", 3))),
-        }
-        Xr, yr = samplers[step_id].fit_resample(X, y)
-        result = pd.DataFrame(Xr, columns=feature_names)
-        result[target] = np.asarray(yr)
+        df = (df[keep] if keep is not None else df).reset_index(drop=True)
+        labels = [None if (isinstance(v, float) and v != v) else v for v in df[target].tolist()]
+        counts = {}
+        for value in labels:
+            if value is not None:
+                counts[value] = counts.get(value, 0) + 1
+        majority, majority_count, minority, minority_count = None, 0, None, float("inf")
+        for value, count in counts.items():
+            if count < minority_count:
+                minority, minority_count = value, count
+            if count > majority_count:
+                majority, majority_count = value, count
+        feats = df.select_dtypes(include=["number"]).fillna(0).to_numpy(dtype=float)
+        majority_rows = [i for i, v in enumerate(labels) if v == majority]
+        minority_rows = [i for i, v in enumerate(labels) if v == minority and v != majority]
+        n, version = int(params.get("n", 3)), int(params.get("version", 1))
+        def distances(i, rows):
+            return np.sqrt(((feats[rows] - feats[i]) ** 2).sum(axis=1)) if len(rows) else np.zeros(0)
+        kept = set()
+        if majority_rows and minority_rows:
+            if version == 3:
+                for m in minority_rows:
+                    order = np.argsort(distances(m, majority_rows), kind="stable")[:n]
+                    kept.update(majority_rows[j] for j in order)
+            else:
+                scored = []
+                for i in majority_rows:
+                    d = sorted(distances(i, minority_rows).tolist(), reverse=(version == 2))[:n]
+                    scored.append((sum(d) / len(d), i))
+                scored.sort(key=lambda pair: pair[0])
+                kept.update(i for _, i in scored[:int(minority_count)])
+        if kept:
+            result = df[[(v != majority) or (i in kept) for i, v in enumerate(labels)]].reset_index(drop=True)
+        else:
+            result = df
+        removed = len(df) - len(result)
+        note = "NearMiss: kept " + str(len(kept)) + " majority samples, removed " + str(removed)
         if rest is not None:
-            result["split"] = "train"
-            result = pd.concat([result, rest[[name for name in result.columns if name in rest.columns]]], ignore_index=True)
-            return result, [step_id + " resampled the " + str(len(df)) + " train rows (of " + str(len(original)) + ") → " + str(int((result["split"] == "train").sum())) + "; the validation and test rows are unchanged"]
-        return result, [step_id + " resampled " + str(len(df)) + " → " + str(len(result)) + " rows"]
+            result = pd.concat([result, rest], ignore_index=True)
+            return result, ["Resampled the " + str(len(df)) + " train rows (of " + str(len(original)) + "); the validation and test rows are left as they are", note]
+        return result, [note]
+    if step_id in ("smote", "smote-enn", "smote-tomek"):
+        # As the steps in the browser (not imbalanced-learn's): the rows made up are the step's, every column is kept, and SMOTE-ENN and SMOTE-Tomek then clean the result as smoteEnn.ts and
+        # smoteTomek.ts do. A table that has been split is resampled on its train rows only; the validation and test rows are left as they were and follow the new train rows.
+        target = _target(params, target_columns)
+        if not target or target not in df.columns:
+            raise ValueError(step_id + " needs a target column selected in PrepFlow")
+        keep = _train_mask(df)
+        rest = df[~keep] if keep is not None else None
+        original = df
+        df = (df[keep] if keep is not None else df).reset_index(drop=True)
+        result, minority, note = _smote(df, target, params)
+        notes = [note]
+        if step_id == "smote-enn":
+            result, removed = _edited_nearest(result, target, 3 if params.get("ennK") is None else int(params.get("ennK")))
+            notes.append("ENN: removed " + str(removed) + " noisy samples")
+        elif step_id == "smote-tomek":
+            result, removed = _tomek_links(result, target, minority)
+            notes.append("Tomek: removed " + str(removed) + " borderline samples")
+        if rest is not None:
+            result = pd.concat([result, rest[list(result.columns)]], ignore_index=True)
+            return result, ["Resampled the " + str(len(df)) + " train rows (of " + str(len(original)) + "); the validation and test rows are left as they are"] + notes
+        return result, notes
     if step_id == "split-dataset":
         # As the step in the browser: rows are dealt to train, val and test from the browser's own stream (the same seed gives the same rows); stratified deals each class on its own.
         train = float(.7 if params.get("trainFraction") is None else params.get("trainFraction"))
@@ -1772,17 +2696,69 @@ def _apply_step(step_id, frames, params, target_columns):
     if step_id == "drift-detection":
         return df, ["Drift baseline profiled on remote kernel"]
     if step_id == "data-valuation":
+        # As the step in the browser: a KNN Shapley value of each row from the k nearest rows by the features (the columns named, or every number column; an empty cell is 0): with a target the share
+        # of neighbours with the row's own label (the recurrence over the neighbours in order of distance), without one the inverse of the average distance to them.
         target = _target(params, target_columns)
-        numeric = [name for name in df.select_dtypes(include=["number"]).columns if name != target]
-        df[params.get("outputColumn", "data_value")] = df[numeric].notna().mean(axis=1) if numeric else 1.0
-        return df, ["Added data-value score"]
+        chosen = params.get("columns") or []
+        columns = [name for name in df.columns if name in chosen] if chosen else list(df.select_dtypes(include=["number"]).columns)
+        feats = df[columns].fillna(0).to_numpy(dtype=float) if columns else np.zeros((len(df), 0))
+        n = len(df)
+        k = min(int(params.get("k", 10)), n - 1)
+        labels = [None if (isinstance(v, float) and v != v) else v for v in df[target].tolist()] if target and target in df.columns else None
+        scores = np.zeros(n)
+        for i in range(n):
+            others = np.delete(np.arange(n), i)
+            d = np.sqrt(((feats[others] - feats[i]) ** 2).sum(axis=1))
+            order = np.argsort(d, kind="stable")[:k]
+            if labels is not None:
+                value = 0.0
+                for t, j in enumerate(others[order]):
+                    value += ((1.0 if labels[j] == labels[i] else 0.0) - value) / (t + 1)
+                scores[i] = value
+            else:
+                average = float(sum(d[order].tolist())) / k if k else 0.0
+                scores[i] = 1 / average if average > 0 else 0
+        df["data_value"] = scores
+        return df, ["Added data_value column (KNN Shapley) for " + str(n) + " samples"]
     if step_id == "label-noise-diagnostics":
+        # As the step in the browser: the threshold of each class is the mean probability of that class's column over the rows labelled with it (an empty cell counts as 0, as the browser reads it); a row's quality is
+        # its probability of its own class over that threshold (at most 1), and it is an issue when the probability is below the threshold. Two columns, label_quality_score and is_label_issue.
         label = params.get("labelColumn")
         probabilities = params.get("probabilityColumns", [])
-        if label and probabilities:
-            predicted = np.asarray(probabilities)[df[probabilities].to_numpy().argmax(axis=1)]
-            df["label_noise_flag"] = predicted.astype(str) != df[label].astype(str)
-        return df, ["Added label-noise diagnostics"]
+        if not label or label not in df.columns:
+            return df, ["Label column " + str(label) + " not found"]
+        raw = [None if (isinstance(v, float) and v != v) else v for v in df[label].tolist()]
+        classes = sorted(set(str(v) for v in raw if v is not None))
+        if not classes:
+            return df, ["No classes found, skipped"]
+        def probability(column, i):
+            value = df[column].iloc[i]
+            return 0.0 if value is None or value != value else float(value)
+        thresholds = {}
+        for ci, cls in enumerate(classes):
+            if ci >= len(probabilities) or probabilities[ci] not in df.columns:
+                continue
+            chosen = [probability(probabilities[ci], i) for i in range(len(df)) if ("null" if raw[i] is None else str(raw[i])) == cls]
+            thresholds[cls] = sum(chosen) / len(chosen) if chosen else 0.5
+        scores, issues, count = [], [], 0
+        for i in range(len(df)):
+            true_class = "" if raw[i] is None else str(raw[i])
+            ci = classes.index(true_class) if true_class in classes else -1
+            if ci < 0:
+                scores.append(None)
+                issues.append(None)
+                continue
+            column = probabilities[ci] if ci < len(probabilities) and probabilities[ci] in df.columns else None
+            p = probability(column, i) if column is not None else None
+            threshold = thresholds.get(true_class, 0.5)
+            quality = min(1.0, p / max(threshold, 1e-6)) if p is not None else None
+            issue = quality is not None and quality < 1.0 and p < threshold
+            count += 1 if issue else 0
+            scores.append(quality)
+            issues.append(bool(issue))
+        df["label_quality_score"] = pd.Series(scores, dtype="float64")
+        df["is_label_issue"] = pd.Series(issues, dtype="object")
+        return df, ["Found " + str(count) + " potential label issues out of " + str(len(df)) + " rows"]
 
     if step_id == "url-parse":
         # The step's own columns: "<column>_<part>" for each part asked for (hostname, pathname, protocol, port, search, hash, origin, or "param:<key>" for a query value). Web addresses are read the way a browser reads the
@@ -1911,35 +2887,94 @@ def _apply_step(step_id, frames, params, target_columns):
             df[name] = codes
         return df, ["Generated phonetic fingerprints"]
     if step_id == "fuzzy-cluster":
-        from rapidfuzz import process
+        # As the step in the browser: the first maxUniqueValues different values of a column (in the order they are met) that are within the threshold in edits of one another make a group (a chain of them too), and each is
+        # written as the member of its group the column holds most often (the first of equals).
+        from rapidfuzz.distance import Levenshtein
         threshold = int(params.get("threshold", 2))
+        most = int(params.get("maxUniqueValues", 500))
+        replaced = 0
         for name in _columns(df, params, kind="string"):
-            canonical = []
-            def cluster(value):
-                text = str(value)
-                match = process.extractOne(text, canonical, score_cutoff=max(0, 100 - threshold * 10)) if canonical else None
-                if match: return match[0]
-                canonical.append(text); return text
-            df[name] = df[name].map(cluster)
-        return df, ["Fuzzy-clustered strings"]
+            values = df[name].tolist()
+            present = lambda v: v is not None and v == v
+            unique = list(dict.fromkeys(str(v) for v in values if present(v) and v != ""))[:most]
+            parent = list(range(len(unique)))
+            def find(x):
+                while parent[x] != x:
+                    parent[x] = parent[parent[x]]
+                    x = parent[x]
+                return x
+            for i in range(len(unique)):
+                for j in range(i + 1, len(unique)):
+                    if Levenshtein.distance(unique[i], unique[j], score_cutoff=threshold) <= threshold:
+                        parent[find(i)] = find(j)
+            frequency = {}
+            for v in values:
+                if present(v):
+                    frequency[str(v)] = frequency.get(str(v), 0) + 1
+            index = {text: i for i, text in enumerate(unique)}
+            canonical = {}
+            for text in unique:
+                root = find(index[text])
+                if not canonical.get(root) or frequency.get(text, 0) > frequency.get(canonical[root], 0):
+                    canonical[root] = text
+            mapping = {text: canonical[find(index[text])] for text in unique if canonical[find(index[text])] != text}
+            replaced += sum(1 for v in values if present(v) and mapping.get(str(v)))
+            df[name] = [mapping.get(str(v)) or v if present(v) else v for v in values]
+        return df, ["Normalized " + str(replaced) + " values"]
     if step_id == "resample-waveform":
-        from scipy.signal import resample_poly
+        # As the step in the browser (not scipy's resample_poly): linear interpolation between the two samples a new one falls between.
         name = params.get("column")
-        source, target = int(params.get("sourceSampleRate", 44100)), int(params.get("targetSampleRate", 16000))
-        df[name] = df[name].map(lambda value: json.dumps(resample_poly(np.asarray(json.loads(value) if isinstance(value, str) else value, dtype=float), target, source).tolist()))
-        return df, ["Resampled waveforms"]
+        if isinstance(name, list):
+            name = name[0] if name else None
+        if name not in df.columns:
+            return df, ['Column "' + str(name) + '" not found']
+        source, target = params.get("sourceSampleRate"), params.get("targetSampleRate")
+        done = [0]
+        def resampled(value):
+            if _is_missing(value):
+                return None
+            samples = _waveform(value)
+            if samples is None:
+                return value
+            done[0] += 1
+            return _numbers_json(_linear_resample(samples, source, target))
+        df[name] = df[name].map(resampled)
+        return df, ["Resampled " + str(done[0]) + " waveforms: " + _js_string(source) + "Hz → " + _js_string(target) + "Hz"]
     if step_id == "mel-spectrogram":
-        from scipy.signal import spectrogram
+        # As the step in the browser (not scipy's spectrogram): a Hann window, the discrete Fourier transform written out, the triangular mel filters, and log(x + 1e-6) unless the scale is turned off.
         name = params.get("column")
-        rate = int(params.get("sampleRate", 16000))
-        frame = int(params.get("frameLength", 512))
-        hop = int(params.get("hopLength", 160))
-        def spec(value):
-            samples = np.asarray(json.loads(value) if isinstance(value, str) else value, dtype=float)
-            _, _, power = spectrogram(samples, fs=rate, nperseg=frame, noverlap=max(0, frame - hop), mode="magnitude")
-            return json.dumps(np.log(power + 1e-6).tolist() if params.get("logScale", True) else power.tolist())
-        df[name] = df[name].map(spec)
-        return df, ["Generated spectrograms"]
+        if isinstance(name, list):
+            name = name[0] if name else None
+        if name not in df.columns:
+            return df, ['Column "' + str(name) + '" not found']
+        rate = 16000 if params.get("sampleRate") is None else params.get("sampleRate")
+        length = 512 if params.get("frameLength") is None else int(params.get("frameLength"))
+        hop = 160 if params.get("hopLength") is None else int(params.get("hopLength"))
+        count = 80 if params.get("numMels") is None else int(params.get("numMels"))
+        bins = length // 2 + 1
+        window = np.array([0.5 - 0.5 * math.cos(2 * math.pi * i / (length - 1)) for i in range(length)])
+        bank = _mel_filterbank(bins, rate, count, 0 if params.get("fMin") is None else params.get("fMin"), rate / 2 if params.get("fMax") is None else params.get("fMax"))
+        angle = (2 * np.pi * np.arange(bins)[:, None] * np.arange(length)[None, :]) / length
+        cosine, sine = np.cos(angle), np.sin(angle)
+        log_scale = True if params.get("logScale") is None else bool(params.get("logScale"))
+        done = [0]
+        def spectrogram(value):
+            if _is_missing(value):
+                return None
+            samples = _waveform(value)
+            if samples is None:
+                return value
+            samples = np.asarray(samples, dtype=float)
+            out = []
+            for start in range(0, len(samples) - length + 1, hop):
+                part = samples[start:start + length] * window
+                magnitude = np.sqrt((cosine @ part) ** 2 + (-(sine @ part)) ** 2)
+                mel = bank @ magnitude
+                out.append(np.log(mel + 1e-6) if log_scale else mel)
+            done[0] += 1
+            return _numbers_json(out)
+        df[name] = df[name].map(spectrogram)
+        return df, ["mel-spectrogram: processed " + str(done[0]) + " waveforms → [time × " + str(count) + "] log-mel"]
 
     if step_id == "custom-code":
         if params.get("language", "python") != "python":

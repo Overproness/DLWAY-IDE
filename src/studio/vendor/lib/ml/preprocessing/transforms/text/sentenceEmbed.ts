@@ -10,6 +10,9 @@ interface Params {
 }
 interface State { modelId: string; dimension: number; pooling: string; normalize: boolean; }
 
+/** The column the "column" setting names: a text, or a list of one (what a column picker keeps). */
+const columnNameOf = (value: unknown): string => (Array.isArray(value) ? String(value[0] ?? "") : typeof value === "string" ? value : "");
+
 // L2 normalize a vector in-place
 function l2Normalize(vec: number[]): number[] {
   let norm = 0;
@@ -18,9 +21,11 @@ function l2Normalize(vec: number[]): number[] {
   return vec.map(v => v / norm);
 }
 
-async function transformAsync(df: DataFrame, params: Params, state: State): Promise<TransformResult> {
-  const col = df.columns.find(c => c.name === params.column);
-  if (!col) return { df, diagnostics: [`Column "${params.column}" not found`] };
+/** The embeddings of the text column, and how many numbers each has. */
+async function embedTexts(df: DataFrame, params: Params, state: State): Promise<{ result: TransformResult; dimension: number }> {
+  const name = columnNameOf(params.column);
+  const col = df.columns.find(c => c.name === name);
+  if (!col) return { result: { df, diagnostics: [`Column "${name}" not found`] }, dimension: state.dimension };
 
   // Dynamically import @huggingface/transformers - available in worker context
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -28,7 +33,7 @@ async function transformAsync(df: DataFrame, params: Params, state: State): Prom
     ?? await import("@huggingface/transformers").catch(() => null);
 
   if (!hf) {
-    return { df, diagnostics: ["sentence-embed: @huggingface/transformers not available in this context"] };
+    return { result: { df, diagnostics: ["sentence-embed: @huggingface/transformers not available in this context"] }, dimension: state.dimension };
   }
   (await import("@/lib/ai/runtime-assets")).configureInternalModels(hf.env);
 
@@ -43,7 +48,6 @@ async function transformAsync(df: DataFrame, params: Params, state: State): Prom
     const outputs = await pipe(batch, { pooling: state.pooling, normalize: false });
     for (let i = 0; i < batch.length; i++) {
       // Output shape: [batch, seq_len, hidden] or [batch, hidden] depending on pooling
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let vec: number[] = Array.from(outputs[i]?.data ?? outputs[i] ?? []) as number[];
       if (state.normalize) vec = l2Normalize(vec);
       allEmbeds.push(vec);
@@ -53,7 +57,7 @@ async function transformAsync(df: DataFrame, params: Params, state: State): Prom
   const dimension = allEmbeds[0]?.length ?? 0;
 
   // Build one column per embedding dimension
-  const existingCols = df.columns.filter(c => c.name !== params.column);
+  const existingCols = df.columns.filter(c => c.name !== name);
   const embedCols = Array.from({ length: dimension }, (_, j) => ({
     name: `embed_${j}`,
     type: "float64" as const,
@@ -61,8 +65,11 @@ async function transformAsync(df: DataFrame, params: Params, state: State): Prom
   }));
 
   return {
-    df: { ...df, columns: [...existingCols, ...embedCols] },
-    diagnostics: [`Embedded ${texts.length} rows -> dim=${dimension} using ${state.modelId}`],
+    result: {
+      df: { ...df, columns: [...existingCols, ...embedCols] },
+      diagnostics: [`Embedded ${texts.length} rows -> dim=${dimension} using ${state.modelId}`],
+    },
+    dimension,
   };
 }
 
@@ -96,13 +103,27 @@ const sentenceEmbed: Transform<Params, State> = {
     };
   },
 
+  // The model is loaded and run in transformAsync / fitAsync, which the runner awaits (pipeline.ts, the worker, the graph): a model cannot be waited for here. This only checks the table.
+  // (Before, this returned the promise as if it were the result, so a run read `result.df` of a promise and found nothing.)
   transform(df: DataFrame, params: Params, state: State): TransformResult {
-    return transformAsync(df, params, state) as unknown as TransformResult;
+    if (!df.columns.some(c => c.name === columnNameOf(params.column))) return { df, diagnostics: [`Column "${columnNameOf(params.column)}" not found`] };
+    return { df, diagnostics: [`sentence-embed: ${state.modelId} embeds the texts when the flow runs`] };
   },
 
   fitTransform(df: DataFrame, params: Params) {
     const state = this.fit(df, params);
     return { result: this.transform(df, params, state), state };
+  },
+
+  async transformAsync(df: DataFrame, params: Params, state: State): Promise<TransformResult> {
+    return (await embedTexts(df, params, state)).result;
+  },
+
+  /** The embedding's size is learned from the first run and kept in the state. */
+  async fitAsync(df: DataFrame, params: Params) {
+    const state = this.fit(df, params);
+    const { result, dimension } = await embedTexts(df, params, state);
+    return { result, state: { ...state, dimension } };
   },
 
   describeFit(state: State) {

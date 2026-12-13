@@ -10,6 +10,9 @@
 //                                                prep_pandas_cases.json (the Data Hub's pandas code for each step, and PrepFlow's Python
 //                                                runtime), which scripts/parity/prep-pandas.py runs in a real pandas and holds to the same rows.
 //   node scripts/parity/prep-sql.mjs --defaults  print each foldable step's default settings (for writing cases)
+//
+// A case with `with: [tables]` is a step that reads two tables or more (Compare tables, Consolidate, ...): the first table is the case's `fixture`, the others are named in `with`, and the fold is foldMultiReport
+// (a report of values). Such cases are not run through pandas (`pandas: false`).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -58,11 +61,15 @@ const cell = (value) => {
     if (value instanceof Date) return value.toISOString();
     return String(value);
 };
-const rowsOfFrame = (frame) => {
+const rowsOfFrame = (frame, moment) => {
     const rows = [];
-    for (let r = 0; r < frame.rowCount; r++) rows.push(frame.columns.map((c) => cell(c.values[r])));
+    // `moment[k]`: column k is one both sides call a date, printed as the moment it names, in ms (a step in memory may hold the text of a date where the engine gives ms; D-65, docs/mvs/decisions.md).
+    const read = (value) => (value === null || value === undefined ? null : String(readDate(value, true)));
+    for (let r = 0; r < frame.rowCount; r++) rows.push(frame.columns.map((c, k) => (moment?.[k] ? read(c.values[r]) : cell(c.values[r]))));
     return { columns: frame.columns.map((c) => c.name), rows };
 };
+/** The columns that both frames call a date. */
+const datesOf = (a, b) => a.columns.map((c, k) => c.type === 'datetime' && b.columns[k]?.type === 'datetime');
 const same = (a, b) => {
     if (a === null || b === null) return a === b;
     const x = Number(a);
@@ -80,6 +87,7 @@ function compare(expected, actual, ordered) {
     return null;
 }
 
+let readDate;
 try {
     const load = (rel) => server.ssrLoadModule(join(VENDOR, rel));
     await load('lib/ml/preprocessing/transforms/index.ts');
@@ -96,7 +104,9 @@ try {
     const { foldTypedStep } = await load('lib/dataHub/transform/compileTypedSql.ts');
     const { PipelineRunner } = await load('lib/ml/preprocessing/pipeline.ts');
     const { engineResultToDataFrame } = await load('lib/dataHub/transform/loadDatasetSource.ts');
+    const { foldMultiReport } = await load('lib/dataHub/transform/foldReport.ts');
     const { tableRows } = await load('lib/dataHub/engine/duckdb.ts');
+    ({ readDate } = await load('lib/ml/preprocessing/transforms/datetime/extractDateParts.ts'));
 
     const db = await wasmDuckDb();
     const connection = db.connect();
@@ -111,8 +121,11 @@ try {
     };
     // The engine the typed folder probes column types with.
     const engine = { query: async (sql) => query(sql), registerFile: async () => {}, close: async () => {} };
-    for (const t of Object.values(tables)) {
-        t.base = `read_csv_auto('${t.file}')`;
+    for (const [key, t] of Object.entries(tables)) {
+        // the tables `textNumbers` and `lookalikes` are read with every column as text (a column of numbers written as text, which the engine would otherwise read as numbers); the others are read as the engine reads a file
+        const allText = key === 'textNumbers' || key === 'lookalikes';
+        t.base = allText ? `read_csv('${t.file}', all_varchar = true)` : `read_csv_auto('${t.file}')`;
+        t.allText = allText;
         t.frame = engineResultToDataFrame(query(`SELECT * FROM ${t.base}`));
     }
 
@@ -128,11 +141,22 @@ try {
         const { base, frame: baseFrame } = table;
         const step = { id: 's1', transformId: c.step, params: { ...registry.defaultParams(c.step), ...c.params }, enabled: true };
         let sql = null;
-        const compiled = compileSteps([step], base);
-        if (compiled.sql && compiled.blockedAtStepId === null) sql = compiled.sql;
-        else {
-            const typed = await foldTypedStep(step, `SELECT * FROM ${base}`, engine);
-            if (typed?.sql) sql = typed.sql;
+        // A case that names other tables with `with` is a step that reads two tables or more (D-62): the first is `fixture`, the others follow, and the result is a report of values, so the query needs no file.
+        const others = (c.with ?? []).map((name) => tables[name]);
+        if (others.some((o) => !o)) {
+            problems.push(`${c.name}: there is no table named ${c.with.join(', ')}`);
+            continue;
+        }
+        if (others.length > 0) {
+            const multi = await foldMultiReport(step, [table, ...others].map((t) => ({ sql: `SELECT * FROM ${t.base}` })), engine);
+            if (multi?.sql) sql = multi.sql;
+        } else {
+            const compiled = compileSteps([step], base);
+            if (compiled.sql && compiled.blockedAtStepId === null) sql = compiled.sql;
+            else {
+                const typed = await foldTypedStep(step, `SELECT * FROM ${base}`, engine);
+                if (typed?.sql) sql = typed.sql;
+            }
         }
         // A case that says `inMemory` is a step that must stay in memory with these settings (it is not folded, so no SQL is held to it); it is still run through pandas.
         const inMemory = c.inMemory === true;
@@ -145,24 +169,28 @@ try {
             continue;
         }
         const pipeline = { id: 'parity', name: 'parity', steps: [step], fittedStates: {}, version: 1, createdAt: 0, updatedAt: 0 };
-        const js = await PipelineRunner.fitTransform(pipeline, baseFrame, { strict: true });
+        const js = await PipelineRunner.fitTransform(pipeline, baseFrame, { strict: true, ...(others.length > 0 ? { secondaryInputs: { [step.id]: others.map((o) => o.frame) } } : {}) });
         if (js.failedStepId) {
             problems.push(`${c.name}: the JavaScript step failed: ${js.failedError}`);
             continue;
         }
-        const expected = rowsOfFrame(js.df);
+        const expectedText = rowsOfFrame(js.df);
         const ordered = c.ordered !== false;
+        let expected = expectedText;
         if (!inMemory) {
-            const wasm = rowsOfFrame(engineResultToDataFrame(query(sql)));
+            const wasmFrame = engineResultToDataFrame(query(sql));
+            const moments = datesOf(js.df, wasmFrame);
+            if (moments.some(Boolean)) expected = rowsOfFrame(js.df, moments);
+            const wasm = rowsOfFrame(wasmFrame, moments);
             const diff = compare(expected, wasm, ordered);
             if (diff) problems.push(`${c.name}: DuckDB-WASM differs from JavaScript: ${diff}`);
             // `expected` is the JavaScript step's result; `wasm` the browser engine's. The native engine is held to `wasm` (same
             // DuckDB), and to `expected` where the two agree; a JavaScript/SQL difference is the web's to settle (reported above).
-            out.push({ name: c.name, step: c.step, sql: sql.split(table.file).join('{fixture}'), ...(c.fixture ? { fixture: c.fixture } : {}), ordered, expected, wasm, wasmMatches: !diff });
+            out.push({ name: c.name, step: c.step, sql: sql.split(table.file).join('{fixture}'), ...(c.fixture ? { fixture: c.fixture } : {}), ...(c.with ? { with: c.with } : {}), ordered, expected, wasm, wasmMatches: !diff });
         }
         // The same step as pandas: the Data Hub's generated code (null when it does not write the step), and PrepFlow's runtime, which takes the step's settings.
         const generated = compilePandasSteps([step], `pd.read_csv("${table.file}")`);
-        if (c.pandas !== false) pandas.push({ name: c.name, step: c.step, params: step.params, fixture: table.file, ordered, expected, code: generated.blockedAtStepId === null ? generated.code : null, runtime: c.prepflowPython !== false });
+        if (c.pandas !== false) pandas.push({ name: c.name, step: c.step, params: step.params, fixture: table.file, ...(table.allText ? { allText: true } : {}), ordered, expected: expectedText, code: generated.blockedAtStepId === null ? generated.code : null, runtime: c.prepflowPython !== false });
     }
     connection.close();
     mkdirSync(dirname(OUT), { recursive: true });

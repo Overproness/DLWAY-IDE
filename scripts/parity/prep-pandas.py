@@ -39,6 +39,17 @@ def rows_of(frame):
     return {"columns": [str(c) for c in frame.columns], "rows": [[cell(v) for v in row] for row in frame.itertuples(index=False, name=None)]}
 
 
+def close(x, y):
+    # Two parsed JSON values (a waveform, a spectrogram) equal number by number to the same 1e-9 as a cell of numbers: Python writes 2.0 where JavaScript writes 2, and its libm may differ from JavaScript's by a unit in the last place.
+    if isinstance(x, list) and isinstance(y, list):
+        return len(x) == len(y) and all(close(p, q) for p, q in zip(x, y))
+    if x is None or y is None:
+        return x is y
+    if isinstance(x, (int, float)) and isinstance(y, (int, float)) and not isinstance(x, bool) and not isinstance(y, bool):
+        return abs(x - y) <= 1e-9 * max(1.0, abs(x), abs(y))
+    return x == y
+
+
 def same(a, b):
     if a is None or b is None:
         return a is b
@@ -48,7 +59,14 @@ def same(a, b):
             return abs(x - y) <= 1e-9 * max(1.0, abs(x), abs(y))
     except ValueError:
         pass
-    return a == b
+    if a == b:
+        return True
+    if a.startswith("[") and b.startswith("["):
+        try:
+            return close(json.loads(a), json.loads(b))
+        except ValueError:
+            pass
+    return False
 
 
 def compare(expected, actual, ordered):
@@ -75,7 +93,10 @@ runtime = {}
 exec(compile(data["runtime"], "prepflow-runtime", "exec"), runtime)
 
 # The steps whose Python was brought to the step's own table (D-56: Stemming, Regex extraction, Text Tokenization, Phonetic fingerprinting; D-57: IP address conversion, Data type casting): one that stops on a case is a difference, not a skipped step.
-STRICT = {"stem", "regex-extract", "tokenize", "phonetic-fingerprint", "ip-convert", "cast-type"}
+STRICT = {"stem", "regex-extract", "tokenize", "phonetic-fingerprint", "ip-convert", "cast-type", "schema-discovery"}
+# D-65, D-66: Automated Schema Discovery's Python. Its cases are ones the runtime writes (D-66: it reads the texts a browser reads as dates by V8's own rules, in the runtime; only a text whose reading depends on the machine's time zone, which has no case here, stops the step and asks for the Browser runtime), so a stop is a difference here too.
+# These cells are held numerically ("007" and 7.0 are the same number to `same`), so what a column's type is, text or number, is held by __tests__/live/prepflowPandasParity.live.test.ts in the web repo, which compares exactly.
+MUST_RUN = {"schema-discovery"}
 problems, ran, stopped = [], {"Data Hub code": 0, "PrepFlow runtime": 0}, []
 for case in data["cases"]:
     if case["code"]:
@@ -91,13 +112,16 @@ for case in data["cases"]:
     if case.get("runtime") is False:
         continue  # a case that PrepFlow's Python runtime is known to write another way (marked `prepflowPython: false` in prep-sql-cases.mjs, with the reason)
     try:
-        frame, _ = runtime["_apply_step"](case["step"], [pd.read_csv(case.get("fixture", FIXTURE))], case["params"], [])
+        # a table the cases read with every column as text (`allText`, the engine's all_varchar) is read the same way here
+        frame, _ = runtime["_apply_step"](case["step"], [pd.read_csv(case.get("fixture", FIXTURE), **({"dtype": str} if case.get("allText") else {}))], case["params"], [])
         diff = compare(case["expected"], rows_of(frame), case["ordered"])
         ran["PrepFlow runtime"] += 1
         if diff:
             problems.append(f"{case['name']}: PrepFlow's Python differs from JavaScript: {diff}")
-    except NotImplementedError:
-        pass  # a setting the runtime says the Browser runtime must run
+    except NotImplementedError as error:
+        # a setting the runtime says the Browser runtime must run; but a step in MUST_RUN has its cases chosen to be ones the runtime writes
+        if case["step"] in MUST_RUN:
+            problems.append(f"{case['name']}: PrepFlow's Python does not write it: {error}")
     except Exception as error:  # noqa: BLE001
         if isinstance(error, NameError) and "CUSTOM_STEPS" in str(error):
             continue  # a step the runtime does not run in pandas (it is not in the remote target)
