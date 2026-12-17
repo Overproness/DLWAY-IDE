@@ -5,12 +5,12 @@
 //
 //   node scripts/updater-manifest.mjs <owner/repository> <tag> [bundle folder] [--merge <latest.json>]
 //
-// It lists every platform whose installer the bundle folder holds: the NSIS installer (windows-x86_64) and, for Linux,
-// the AppImage, .deb and .rpm. An installed copy looks for "<os>-<arch>-<its package type>" first and then for
-// "<os>-<arch>" (tauri-plugin-updater), so a copy installed from the .deb gets the next .deb (installed with pkexec or
-// sudo, which asks for the password), and the plain linux-x86_64 names the AppImage, which replaces itself. With --merge,
-// the platforms of an existing latest.json of the same version are kept, so the Linux build adds itself to what the
-// Windows build wrote.
+// It lists every platform whose installer the bundle folder holds: the NSIS installer (windows-x86_64), the AppImage
+// (linux-x86_64, which replaces itself) and the packed .app for each kind of Mac (darwin-aarch64, darwin-x86_64). The
+// .deb and .rpm are not listed: copies installed from them update by installing the next package (the install command
+// again), and the release does not carry signatures for them. Only files of this version count, so an old installer
+// left in the folder cannot be named. With --merge, the platforms of an existing latest.json of the same version are
+// kept, so the Linux build adds itself to what the Windows build wrote.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -65,11 +65,13 @@ if (merge) {
 for (const kind of KINDS) {
   const folder = join(bundle, kind.folder);
   if (!existsSync(folder)) continue;
-  const found = readdirSync(folder).filter(kind.matches);
+  const found = readdirSync(folder).filter(
+    (name) => name.includes(`_${version}_`) && kind.matches(name),
+  );
   if (found.length === 0) continue;
   if (found.length > 1)
     throw new Error(
-      `Expected one ${kind.folder} package of version ${version} in ${folder}, found ${found.length}.`,
+      `Expected one ${kind.platform} installer of version ${version} in ${folder}, found ${found.length}.`,
     );
   const [installer] = found;
   // The signature is the text of the .sig file the build writes when it has the private key.
@@ -77,12 +79,10 @@ for (const kind of KINDS) {
     join(folder, `${installer}.sig`),
     "utf8",
   ).trim();
-  for (const platform of kind.platforms) {
-    platforms[platform] = {
-      signature,
-      url: `https://github.com/${repository}/releases/download/${tag}/${encodeURIComponent(installer)}`,
-    };
-  }
+  platforms[kind.platform] = {
+    signature,
+    url: `https://github.com/${repository}/releases/download/${tag}/${encodeURIComponent(installer)}`,
+  };
 }
 if (Object.keys(platforms).length === 0)
   throw new Error(`No installer of version ${version} in ${bundle}.`);

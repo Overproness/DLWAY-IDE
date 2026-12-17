@@ -1,6 +1,6 @@
 [package]
 name = "dlway"
-version = "0.2.2"
+version = "0.2.3"
 description = "DLWAY: a desktop IDE for machine learning"
 authors = ["DLWAY"]
 license-file = "../LICENSE.md"

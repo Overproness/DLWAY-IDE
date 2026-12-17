@@ -289,6 +289,8 @@ In this repository: **Settings > Secrets and variables > Actions > New repositor
 
 Leave the version empty for a trial build: nothing is tagged or released, and the installer is under the run's **Artifacts** for 3 days.
 
+**Why a release can take twice as long.** Each build restores a cache of compiled Rust dependencies. GitHub lets a run use only the caches saved on its own branch or tag and on `master`. A new tag (`v0.2.3`) has none of its own, and nothing builds on `master`, so a tag-started release compiles everything from scratch: about 70 minutes for Windows and over two hours for the Intel Mac, against 28 and 64 minutes with a warm cache. Starting the release from **Actions > Release > Run workflow** on `master` (with the version) saves the cache on `master`, so every later release starts warm; the workflow makes the tag itself.
+
 ### On a private repository
 
 If the repository is private again, each run takes minutes from the monthly allowance, and Windows runners use it up faster than Linux ones. One release run takes about an hour on Windows plus the Linux job, so it can use a large share of a month's free minutes. Build on your PC when the allowance is low. The allowance resets at the start of each billing cycle (your account's **Billing** settings show when).
