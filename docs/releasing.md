@@ -264,7 +264,7 @@ To install on a Linux PC:
 
 ## Release with GitHub Actions
 
-The [Release workflow](../.github/workflows/release.yml) does what the script does, on GitHub's machines, and also builds the Linux AppImage, .deb and .rpm, on Ubuntu 22.04. It is free on a public repository using GitHub's standard runners; Actions minutes only apply to private repositories. After the first run, check your GitHub account's **Billing** settings to confirm no minutes were used.
+The [Release workflow](../.github/workflows/release.yml) does what the script does, on GitHub's machines, for every platform: Windows, macOS (Apple silicon and Intel) and Linux (AppImage, .deb and .rpm on Ubuntu 22.04, and an Arch package). It starts when a version tag is pushed. This is the usual way to release. It is free on a public repository using GitHub's standard runners; Actions minutes only apply to private repositories. After the first run, check your GitHub account's **Billing** settings to confirm no minutes were used.
 
 ### Once: the secrets
 
@@ -280,10 +280,12 @@ In this repository: **Settings > Secrets and variables > Actions > New repositor
 
 ### Each release
 
-1. Set the version and push it: `node scripts/set-version.mjs 0.1.3`, then commit the four changed files and push.
-2. **Actions > Release > Run workflow**, branch `master`, version `0.1.3` (without the `v`). Untick Linux for a Windows-only release. With GitHub CLI, `npm run release -- -Version 0.1.3 -Cloud` does steps 1 and 2.
-3. Wait (about an hour or more). The workflow tags the commit `v0.1.3` only after the Windows build has worked, then makes a **draft** release with all the files, and the Linux job adds its own.
-4. Open **Releases**, check the draft, and publish it as in step 5 above.
+1. Push the web repository first: the workflow checks it out at the commit in `src/studio/VENDOR.json` (run `npm run studio:sync` from a clean web checkout, and commit the result).
+2. Set the version: `node scripts/set-version.mjs 0.2.2`, add `docs/releases/v0.2.2.md` (the release notes the draft gets), commit and push `master`.
+3. Run the checks locally before tagging, since a run takes about two hours: `npm run typecheck`, `npm run studio:typecheck`, `npm run studio:check`, `npm test`, `npm run build` and `cargo check --manifest-path src-tauri/Cargo.toml`.
+4. Tag and push the tag: `git tag v0.2.2 && git push origin v0.2.2`. (Or **Actions > Release > Run workflow** with the version `0.2.2`, without the `v`; with GitHub CLI, `npm run release -- -Version 0.2.2 -Cloud`.)
+5. Wait. The workflow checks the version and runs the tests, builds Windows, macOS (Apple silicon and Intel) and Linux (`.deb`, `.rpm`, AppImage and an Arch package), installs and starts each Linux package in a clean Debian, Ubuntu, Fedora and Arch container, and attaches everything, with `latest.json`, to a **draft** release. A failure is printed as an annotation on the run.
+6. Open **Releases**, check the draft, and publish it as a normal release (not a pre-release). Installed copies and the website's download page read the latest published release.
 
 Leave the version empty for a trial build: nothing is tagged or released, and the installer is under the run's **Artifacts** for 3 days.
 

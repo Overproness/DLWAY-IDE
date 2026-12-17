@@ -14,18 +14,20 @@ and ship them, with an AI agent beside you and everything on your own computer.
 
 <br>
 
-[![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-9A6CFF?style=flat-square&labelColor=16131F)](#download)
+[![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-9A6CFF?style=flat-square&labelColor=16131F)](#download)
 [![Tauri](https://img.shields.io/badge/Tauri-2-9A6CFF?style=flat-square&logo=tauri&logoColor=white&labelColor=16131F)](https://tauri.app)
 [![Rust](https://img.shields.io/badge/Rust-core-9A6CFF?style=flat-square&logo=rust&logoColor=white&labelColor=16131F)](src-tauri)
 [![React](https://img.shields.io/badge/React-19-9A6CFF?style=flat-square&logo=react&logoColor=white&labelColor=16131F)](src)
 [![PyTorch](https://img.shields.io/badge/PyTorch-CUDA-9A6CFF?style=flat-square&logo=pytorch&logoColor=white&labelColor=16131F)](#features)
 [![License](https://img.shields.io/badge/license-DLWAY%20Community-DE6EFE?style=flat-square&labelColor=16131F)](LICENSE.md)
 
-**[Download](https://github.com/Overproness/DLWAY-IDE/releases)** &nbsp;·&nbsp;
+**[Download](https://dlway.org/download)** &nbsp;·&nbsp;
 [Features](#features) &nbsp;·&nbsp;
 [Quick start](#quick-start) &nbsp;·&nbsp;
 [Build from source](#build-from-source) &nbsp;·&nbsp;
-[dlway.org](https://dlway.org)
+[dlway.org](https://dlway.org) &nbsp;·&nbsp;
+[X](https://x.com/dlwayorg) &nbsp;·&nbsp;
+[LinkedIn](https://www.linkedin.com/company/145281867/)
 
 </div>
 
@@ -39,7 +41,7 @@ and ship them, with an AI agent beside you and everything on your own computer.
 <br>
 
 > [!NOTE]
-> DLWAY is in early development (version 0.1) and still has rough edges. If something breaks or is missing, write to
+> DLWAY is in early development (version 0.2) and still has rough edges. If something breaks or is missing, write to
 > **support@dlway.org** or use the [feedback page](https://dlway.org/feedback). Every report is read.
 
 ## What is DLWAY?
@@ -101,7 +103,9 @@ spreadsheets, SQLite and NumPy files are imported whole.
 
 The agent reads your project, edits files, runs commands and uses the Studio's tools, with checkpoints to undo and MCP
 servers to extend it. Use a **local model through Ollama**, or OpenAI, Anthropic or Gemini with your own key. Keys stay
-in the system keychain. AI is optional: everything else works without it.
+in the system keychain. AI is optional: **Settings → AI access** has a switch for AI on this computer and one for cloud
+AI, and with both off nothing is looked for or started. A business can keep cloud AI off for everyone on a computer
+(`"offline_only": true` in `enterprise_policy.json`).
 
 </td>
 <td width="50%" valign="top">
@@ -110,7 +114,9 @@ in the system keychain. AI is optional: everything else works without it.
 
 Monaco with **VS Code keybindings** (or a Cursor preset), bundled language servers (Pyright, rust-analyzer, Bash, Lua),
 Run and Debug for Python, notebooks, Git and integrated terminals. Extensions come from **Open VSX**, checked before
-install: verified publisher, SHA-256 and Ed25519 signatures, and Microsoft's removed-packages list.
+install: verified publisher, SHA-256 and Ed25519 signatures, and Microsoft's removed-packages list. **Settings →
+Appearance → Interface Size** scales the whole window (80% to 175%, or Ctrl+= and Ctrl+-), and the activity bar opens
+on hover to name every view and module.
 
 </td>
 </tr>
@@ -118,7 +124,8 @@ install: verified publisher, SHA-256 and Ed25519 signatures, and Microsoft's rem
 
 ### The Studio, built in
 
-Every Studio module opens as a full page from the activity bar (or as an editor tab, if you prefer:
+Every Studio module opens as a full page from the activity bar (rest the pointer on it to see their names), or as an
+editor tab if you prefer (
 **Settings → Appearance → Layout**).
 
 | Module | What it does |
@@ -152,17 +159,29 @@ under **Help → DLWAY Help**).
 
 ## Download
 
-Get the latest installer from the **[Releases](https://github.com/Overproness/DLWAY-IDE/releases)** page.
+Download from **[dlway.org/download](https://dlway.org/download)**, or install with one command:
+
+```bash
+curl -fsSL https://dlway.org/install.sh | sh        # macOS and Linux
+```
+
+```powershell
+irm https://dlway.org/install.ps1 | iex             # Windows (PowerShell)
+```
+
+The script picks the right package for the system and, on a Mac, clears the first-launch warning. Every file is also on
+the **[Releases](https://github.com/Overproness/DLWAY-IDE/releases)** page.
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| **Windows 10 and 11** (x64) | `DLWAY_<version>_x64-setup.exe` | Installs for your user only, no administrator rights needed. DLWAY updates itself from the Releases page. |
-| **Linux** (x64) | `.AppImage` or `.deb` | Ubuntu 22.04 or newer, or any distribution with WebKitGTK 4.1. |
-| **macOS** | | Not released yet. |
+| **Windows 10 and 11** (x64) | `DLWAY_<version>_x64-setup.exe` | Installs for your user only, no administrator rights needed. DLWAY updates itself. |
+| **macOS 11 or later** | `.dmg` for Apple silicon or Intel | Drag DLWAY into Applications. DLWAY updates itself. |
+| **Linux** (x64) | `.deb`, `.rpm`, Arch package or `.AppImage` | Debian and Ubuntu 22.04 or newer, Fedora, RHEL and openSUSE, Arch and Manjaro, or any distribution with WebKitGTK 4.1. The AppImage updates itself; for the packages, run the install command again. |
 
 > [!IMPORTANT]
-> The Windows installer is not code-signed yet, so SmartScreen warns about it. Choose **More info → Run anyway**.
-> Updates are signed and checked by the app before they install.
+> The apps are not code-signed yet. On Windows, SmartScreen warns: choose **More info → Run anyway**. On a Mac
+> installed by hand, run `xattr -dr com.apple.quarantine /Applications/DLWAY.app` once (the install command does this
+> for you). Updates are signed and checked by the app before they install.
 
 **What you need:** no graphics card is required. For GPU training you need an NVIDIA driver; DLWAY can install PyTorch
 with CUDA into a project's environment for you (about 2.5 GB). AI features need either [Ollama](https://ollama.com) on
@@ -170,8 +189,9 @@ your computer or an API key, and are optional.
 
 ## Quick start
 
-1. **Start DLWAY.** The first-run setup asks for a theme, an AI model (or none), and checks Python and Git. Every step
-   can be skipped and run again later from **Help → Run First-Time Setup…**.
+1. **Start DLWAY.** The first-run setup asks for a theme, how to use AI (a model on this computer, a cloud model with
+   your own key, or none: change it any time in **Settings → AI access**), and checks Python and Git. Every step can be
+   skipped and run again later from **Help → Run First-Time Setup…**.
 2. **Open a project.** Choose **File → New Project…** and pick a template (*Iris* is a small, complete example), or
    **File → Open Folder…** for a folder you already have.
 3. **Add data.** Open the **Data Hub** from the activity bar and add a CSV or Parquet file, or right-click a data file
@@ -220,7 +240,7 @@ copies of the same code to maintain.
 
 | Layer | Technology |
 | --- | --- |
-| Shell | Tauri 2: WebView2 on Windows, WebKitGTK on Linux |
+| Shell | Tauri 2: WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux |
 | Interface | React 19, TypeScript, Vite, Tailwind CSS, Monaco, xterm.js, Zustand |
 | Core | Rust, DuckDB, ONNX Runtime, portable-pty |
 | Machine learning | PyTorch in the project's environment, TensorFlow.js, classical algorithms in Rust |
@@ -252,9 +272,11 @@ The first Rust build compiles DuckDB and takes several minutes; later builds are
 | `npm run test:rust` | Rust unit tests |
 | `npm run studio:sync` | Copy the Web Studio's code into `src/studio/vendor/` |
 | `npm run build:tauri` | Production build and installer |
+| `npm run studio:typecheck` | Type-check the Studio frame |
+| `npm run studio:check` | Confirm `src/studio/vendor/` was not edited by hand |
 
 Prerequisites in detail, every script and troubleshooting: **[RUN_GUIDE.md](RUN_GUIDE.md)**. How the code is
-organised: **[PROJECT_GUIDE.md](PROJECT_GUIDE.md)**.
+organised: **[PROJECT_GUIDE.md](PROJECT_GUIDE.md)**. Making a release: **[docs/releasing.md](docs/releasing.md)**.
 
 <details>
 <summary><b>Repository layout</b></summary>

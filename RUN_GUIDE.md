@@ -177,9 +177,11 @@ Other build scripts:
 | `npm run fetch:lsp` | Download language server binaries |
 | `npm run release` | Run `scripts/release.ps1` |
 
+A release for every platform is built by GitHub Actions when a version tag is pushed (`git tag v0.2.2 && git push origin v0.2.2`); see [docs/releasing.md](docs/releasing.md#release-with-github-actions).
+
 ## 6. Optional AI services
 
-Some AI features depend on Ollama and related services. Helper scripts in the repo root:
+AI is optional and is switched in the app under **Settings → AI access** (AI on this computer, cloud AI, or neither). Some AI features depend on Ollama and related services. Helper scripts in the repo root:
 
 - `setup-ollama.ps1`, `setup-cloud-ollama.ps1`
 - `start-all-services.ps1`, `start-background-services.ps1`

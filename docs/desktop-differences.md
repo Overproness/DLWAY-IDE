@@ -31,6 +31,10 @@ DLWAY Desktop is the DLWAY Studio from dlway.org inside a code editor, running o
 - **Settings → AI access** has two switches, AI on this computer and cloud AI, which you can change at any time. With both off, DLWAY does not look for, start or use any model: no Ollama request is made, nothing is picked for you, and inline completion stays quiet. Sending a message while the AI it needs is off opens the same switches. The first-run setup's choice sets them.
 - On a business installation, IT turns cloud AI off for everyone on that computer by setting `"offline_only": true` in `enterprise_policy.json` in DLWAY's configuration folder (`~/.config/com.dlway.desktop` on Linux, `%APPDATA%\com.dlway.desktop` on Windows, `~/Library/Application Support/com.dlway.desktop` on macOS). Cloud AI then shows as managed and cannot be turned on, and every model request is checked against it.
 
+## The window
+- **Settings → Appearance → Interface Size** makes everything larger or smaller, from 80% to 175%: text, icons, spacing, the editor and the modules together. **Ctrl+=**, **Ctrl+-** and **Ctrl+0** do the same. The web Studio follows the browser's own zoom instead.
+- The activity bar on the left opens when the pointer rests on it, naming every view and module with its shortcut, like the web Studio's sidebar.
+
 ## Not in DLWAY Desktop yet
 - Accounts, sharing, cloud projects and working together on a project: the desktop app works offline with one local user.
 - Signing in to Hugging Face.
