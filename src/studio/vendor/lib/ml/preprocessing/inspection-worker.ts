@@ -9,10 +9,12 @@ import {
 } from "./nodeInspection";
 import { requireTransform } from "./registry";
 import { runStepOnMainThread } from "./graph/graphRunner";
+import { unpackFrame } from "./packFrame";
 const send = (value: InspectionResponse) => self.postMessage(value);
 self.onmessage = async (event: MessageEvent<InspectionRequest>) => {
   try {
-    const request = event.data;
+    // The page sends its inputs packed (packFrame.ts).
+    const request = { ...event.data, inputs: event.data.inputs.map(unpackFrame) } as InspectionRequest;
     if (request.type === "profile") {
       const profiles = request.inputs.map((df, index) => {
         send({

@@ -31,9 +31,16 @@ export function featureColumns(rows: readonly (Row | null)[], headers: readonly 
   const skip = new Set(options.exclude ?? []);
   const maxDistinct = options.maxDistinctShare ?? 0.5;
   const out: FeatureColumn[] = [];
-  for (const name of headers) {
+  // Every column read in one pass over the rows: reading a wide table's records a column at a time is several times slower.
+  const columns: unknown[][] = headers.map(() => new Array(rows.length));
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r];
+    for (let c = 0; c < headers.length; c++) columns[c][r] = row ? row[headers[c]] : null;
+  }
+  for (let c = 0; c < headers.length; c++) {
+    const name = headers[c];
     if (skip.has(name)) continue;
-    const raw = rows.map((row) => (row ? row[name] : null));
+    const raw = columns[c];
     const present = raw.filter((v) => !isMissing(v));
     if (present.length === 0) continue;
     // An identifier (a column named id, key, index… whose every value differs) says nothing about why a row was wrong, and cutting it into ranges only adds candidates.

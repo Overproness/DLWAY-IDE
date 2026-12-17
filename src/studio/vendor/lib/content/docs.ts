@@ -143,6 +143,10 @@ Under the editor, one line says what the runner is doing: the epoch and loss whi
 ## Working with files
 The Files panel shows the project's tree. A dot marks unsaved changes and a letter marks what git sees since the last commit. You can filter the tree, make files and folders, rename with **F2**, and delete (it asks first). Open a folder from your computer and saving writes back to it. A project kept in the browser can move to a folder with **Keep in a folder…**, and from then on saving writes there and trained models go to its \`models/\` folder. DLWAY mirrors the project to a \`.dlway/project.json\` manifest so its state survives a refresh.
 
+The Explorer keeps up with the folder: a file another program adds, changes or deletes there shows up within a few seconds, and at once when you come back to the window. A file you have unsaved changes in is never replaced; DLWAY says the file changed on disk, and saving writes your version. The refresh button in the Files header reads the folder again now.
+
+To bring files in, drop files or whole folders onto the Files panel (onto a folder to put them inside it), paste them while the Files panel has focus, or use **Add files** in the header or a folder's menu. With the project in a folder they are copied into it as they are, images and datasets included. A project kept in the browser holds text files; keep it in a folder to add images and other binary files, or bring datasets in through the Data Hub. A name already taken gets a number, such as \`data (1).csv\`, so nothing is overwritten.
+
 ## Search, source control and Copilot
 While the Explorer is open, the sidebar shows its own tools: search across files, [source control](/docs/source-control), and the [AI Copilot](/docs/ai-copilot).
 
@@ -283,7 +287,7 @@ On the canvas, the **Select** tool (**V**) draws a selection box when you drag o
 - **Splitting:** train/test splits you can reproduce
 
 ## Seeing the effect of each step
-Preview the data as it flows through the graph, so a mistake is caught while you are still preparing instead of after a wasted training run.
+Preview the data as it flows through the graph, so a mistake is caught while you are still preparing instead of after a wasted training run. A step's settings show the columns, statistics and a preview of what goes into it as soon as they open, also when its input is another step: the steps before it run first, without running the whole flow.
 
 ## Keeping the result
 Save a flow's output in the [Data Hub](/docs/data-hub) as a new version of its dataset or as a new dataset, or reuse the whole flow as a step in a [pipeline](/docs/pipelines).

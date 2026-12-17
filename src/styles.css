@@ -5090,3 +5090,57 @@ button, input, textarea, select,
 body.resizing iframe {
   pointer-events: none;
 }
+
+/* ── DLWAY's own message, question and text-entry dialogs (components/AppDialogs.tsx) ── */
+.app-dialog-overlay {
+    z-index: 130000;
+    background: rgba(0, 0, 0, 0.55);
+}
+.app-dialog {
+    width: min(460px, 100%);
+    padding: 22px 24px;
+}
+.app-dialog-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.app-dialog-header h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+.app-dialog-header .codicon {
+    font-size: 20px;
+    color: var(--brand-primary, #8b6cf9);
+}
+.app-dialog-warning .app-dialog-header .codicon {
+    color: var(--vscode-editorWarning-foreground, #e5a33a);
+}
+.app-dialog-error .app-dialog-header .codicon {
+    color: var(--vscode-errorForeground, #f14c4c);
+}
+.app-dialog-message {
+    margin: 10px 0 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 13px;
+    line-height: 1.55;
+}
+.app-dialog-input {
+    width: 100%;
+    margin-top: 12px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--vscode-input-border, rgba(128, 128, 128, 0.35));
+    background: var(--vscode-input-background, rgba(255, 255, 255, 0.04));
+    color: var(--vscode-input-foreground, inherit);
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+}
+.app-dialog-input:focus {
+    border-color: var(--vscode-focusBorder, var(--brand-primary));
+}
+.app-dialog .ollama-wizard-actions {
+    margin-top: 18px;
+}

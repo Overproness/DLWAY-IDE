@@ -9,6 +9,7 @@ import { RUNBOOK_TEMPLATES, renderDrillReport } from '../../../application/modul
 import type { DrillState, RunbookMeta } from '../../../domain/modules/runbooks';
 import ModulePanelShell, { PanelEmptyState, PanelErrorBanner, PanelSpinner, PanelTabs } from '../ModulePanelShell';
 import PagePreview from '../knowledge-base/PagePreview';
+import { promptDialog } from '../../../application/ui/appDialogs';
 
 type View = 'edit' | 'preview' | 'drill';
 
@@ -83,7 +84,7 @@ const RunbooksPanel: React.FC = () => {
             setNewMenuOpen(false);
             const template = RUNBOOK_TEMPLATES.find((t) => t.id === templateId);
             if (!template) return;
-            const service = window.prompt('Service name', 'my-service');
+            const service = await promptDialog('Service name', 'my-service');
             if (!service) return;
             try {
                 const result = await runbooksRepository.create(activeRoot, template.build(service).match(/^title: (.+)$/m)?.[1] ?? service, template.build(service));

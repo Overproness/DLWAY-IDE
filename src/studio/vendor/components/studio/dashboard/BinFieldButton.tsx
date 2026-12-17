@@ -42,14 +42,16 @@ export function BinFieldButton({ field, sampleRows, onCreate }: BinFieldButtonPr
   const start = startText.trim() === "" ? null : Number(startText);
   const valid = Number.isFinite(size) && size > 0 && (start === null || Number.isFinite(start));
 
+  // Worked out only while the popover is open: the Fields list has this button on every numeric field, and computing every field's
+  // bins over every row on each render froze the Dashboard on a wide table (107 numeric fields after one-hot encoding).
   const preview = useMemo(() => {
-    if (!valid) return [];
+    if (!open || !valid) return [];
     const values = sampleRows.map((row) => toNumber(row[field.id])).filter((v): v is number => v !== null);
     if (values.length === 0) return [];
     const labels = [...new Set(values.map((v) => binLabelFor(v, size, start ?? 0, style)).filter((l): l is string => l !== null))];
     const keys = sequenceKeys(labels);
     return keys ? labels.map((label, i) => ({ label, key: keys[i] })).sort((a, b) => a.key - b.key).map((entry) => entry.label) : labels;
-  }, [valid, sampleRows, field.id, size, start, style]);
+  }, [open, valid, sampleRows, field.id, size, start, style]);
 
   const create = () => {
     if (!valid) return;

@@ -86,6 +86,28 @@ let checkpointsDirHandle = null;
 // rows this way instead of inlining them in the script text, which the import-stripping regexes
 // below would otherwise rewrite. Cleared when the run ends.
 let runPayload = null;
+
+// The Code editor's table rows for one run, packed by column (lib/ml/packedRows.ts, packRows): the script reads them as
+// hubData (globalThis.__dlwayHubData). Unpacked here, off the page's thread. Cleared when the run ends.
+// dlwayUnpackRows:start
+function dlwayUnpackRows(packed) {
+  const length = packed.length;
+  const keys = packed.keys;
+  const columns = packed.columns;
+  const records = new Array(length);
+  for (let row = 0; row < length; row++) {
+    const record = {};
+    for (let index = 0; index < keys.length; index++) {
+      const column = columns[index];
+      const how = column.missing ? column.missing[row] : 0;
+      if (how === 2) continue;
+      record[keys[index]] = how === 1 ? null : column.values[row];
+    }
+    records[row] = record;
+  }
+  return records;
+}
+// dlwayUnpackRows:end
 // When set, dlway.saveModel also posts the serialized model back to the main thread
 // ("model-artifact"), so a caller with no project folder can store it in browser storage.
 let captureModelArtifacts = false;
@@ -729,6 +751,7 @@ async function runUserCode(code, id, isTypeScript, filename) {
       self.postMessage({ type: "done", id });
       stopResourceReporting();
       runPayload = null;
+      globalThis.__dlwayHubData = null;
       captureModelArtifacts = false;
       activeRunId = null;
       return;
@@ -781,6 +804,7 @@ async function runUserCode(code, id, isTypeScript, filename) {
     stopResourceReporting();
     restoreMathRandom();
     runPayload = null;
+    globalThis.__dlwayHubData = null;
     captureModelArtifacts = false;
     activeRunId = null;
     for (const pending of pendingPulls.values()) pending.reject(new Error("The run ended before the page answered."));
@@ -815,6 +839,7 @@ self.onmessage = async (e) => {
     modelsDirHandle = e.data.modelsDirHandle || null;
     checkpointsDirHandle = e.data.checkpointsDirHandle || null;
     runPayload = e.data.payload === undefined ? null : e.data.payload;
+    globalThis.__dlwayHubData = e.data.hubRows ? dlwayUnpackRows(e.data.hubRows) : null;
     captureModelArtifacts = e.data.captureModelArtifacts === true;
     checkpointNoted = false;
     await runUserCode(code, id, isTypeScript, filename);

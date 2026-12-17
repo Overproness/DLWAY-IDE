@@ -36,6 +36,7 @@ import { readableTable } from "../engine/readableTable";
 import { isPartitionManifestAsset } from "../partitions/manifest";
 import { readManifest, registerPartitionsDetailed } from "../partitions/read";
 import type { EngineHandle } from "../engine/types";
+import { noteColumnTypes } from "../columnTypes";
 import { restoreDatabaseBinding } from "./databaseBinding";
 
 /**
@@ -85,6 +86,54 @@ function toDataHubCell(value: unknown): DataHubCell {
   if (value === null || value === undefined) return null;
   if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") return value;
   return String(value);
+}
+
+/** About how many cells are converted between pauses: a few tens of milliseconds of work, so the page keeps drawing while a large
+ *  table is read in (48,842 rows × 108 columns after one-hot encoding is over five million cells, which used to freeze the page for
+ *  seconds when a project opened). */
+const CELLS_PER_SLICE = 100_000;
+const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/** Every row of a query, read from the engine's columns in slices with a pause between them. */
+async function readAllRows(engine: EngineHandle, sql: string, knownHeaders: string[] | undefined): Promise<{ headers: string[]; rows: DataHubCell[][] }> {
+  if (typeof engine.queryArrow !== "function") {
+    const result = await engine.query(sql);
+    return { headers: knownHeaders?.length ? knownHeaders : result.columns.map((c) => c.name), rows: result.rows.map((row) => row.map(toDataHubCell)) };
+  }
+  const page = await engine.queryArrow(sql);
+  const columns = page.columns;
+  const width = columns.length;
+  const rows: DataHubCell[][] = new Array(page.rowCount);
+  const step = Math.max(1, Math.floor(CELLS_PER_SLICE / Math.max(1, width)));
+  for (let start = 0; start < page.rowCount; start += step) {
+    const end = Math.min(page.rowCount, start + step);
+    for (let r = start; r < end; r++) {
+      const row: DataHubCell[] = new Array(width);
+      for (let c = 0; c < width; c++) row[c] = toDataHubCell(columns[c].get(r));
+      rows[r] = row;
+    }
+    if (end < page.rowCount) await pause();
+  }
+  // The engine knows each column's type: kept with the rows so a reader need not look at every cell to learn it.
+  noteColumnTypes(rows, columns.map((c) => c.type));
+  return { headers: knownHeaders?.length ? knownHeaders : columns.map((c) => c.name), rows };
+}
+
+/** The rows as records (one object per row, by column name), made in slices with a pause between them. */
+async function recordsOf(headers: string[], rows: DataHubCell[][]): Promise<Record<string, DataHubCell>[]> {
+  const records: Record<string, DataHubCell>[] = new Array(rows.length);
+  const step = Math.max(1, Math.floor(CELLS_PER_SLICE / Math.max(1, headers.length)));
+  for (let start = 0; start < rows.length; start += step) {
+    const end = Math.min(rows.length, start + step);
+    for (let r = start; r < end; r++) {
+      const row = rows[r];
+      const record: Record<string, DataHubCell> = {};
+      for (let i = 0; i < headers.length; i++) record[headers[i]] = row[i];
+      records[r] = record;
+    }
+    if (end < rows.length) await pause();
+  }
+  return records;
 }
 
 /** A dataset too large to hold in the page, as a cursor the data engine reads a window of rows at a time (lib/dataHub/cursor.ts openEngineCursor). */
@@ -230,9 +279,7 @@ export async function datasetToDataSource(
             return engineReadSource(base, asset.blob.hash, asset.headers?.length ? asset.headers : described.columns.map((c) => c.name), counted);
           }
         }
-        const result = await engine.query(`SELECT * FROM ${reader}`);
-        headers = asset.headers?.length ? asset.headers : result.columns.map((c) => c.name);
-        rows = result.rows.map((row) => row.map(toDataHubCell));
+        ({ headers: headers, rows } = await readAllRows(engine, `SELECT * FROM ${reader}`, asset.headers));
       } catch {
         return null;
       } finally {
@@ -244,14 +291,7 @@ export async function datasetToDataSource(
   }
 
   if (!records) {
-    const columns = headers;
-    records = rows.map((row) => {
-      const record: Record<string, DataHubCell> = {};
-      columns.forEach((h, i) => {
-        record[h] = row[i];
-      });
-      return record;
-    });
+    records = await recordsOf(headers, rows);
     if (cacheKey) rowsCache?.set(cacheKey, { headers, rows, records });
   }
 

@@ -2,6 +2,7 @@ import { invoke, listen } from '../../tauri_bridge';
 import { showToast } from '../../components/ToastManager';
 import { useStore } from '../../store';
 import { get as getUiSetting } from '../../infrastructure/SettingsRepository';
+import { promptDialog } from '../ui/appDialogs';
 
 type Resolver = (value: unknown) => void;
 
@@ -184,7 +185,7 @@ async function handleExtHostMessage(raw: string): Promise<void> {
         case 'showInputBox': {
             const reqId = msg._reqId;
             const prompt = msg.options?.prompt ?? 'Input';
-            const value = window.prompt(prompt, msg.options?.value ?? '');
+            const value = (await promptDialog(prompt, msg.options?.value ?? ''));
             if (reqId) await extHostSend({ _reqId: reqId, result: value ?? undefined });
             break;
         }
@@ -195,7 +196,7 @@ async function handleExtHostMessage(raw: string): Promise<void> {
             );
             const choice = items.length === 1
                 ? items[0]
-                : window.prompt(`Choose:\n${items.map((x, i) => `${i + 1}. ${x}`).join('\n')}`, items[0]);
+                : (await promptDialog(`Choose:\n${items.map((x, i) => `${i + 1}. ${x}`).join('\n')}`, items[0]));
             if (reqId) await extHostSend({ _reqId: reqId, result: choice ?? undefined });
             break;
         }

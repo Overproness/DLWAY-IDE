@@ -7,6 +7,7 @@ import type {
   InspectionResponse,
   PreviewResult,
 } from "@/lib/ml/preprocessing/nodeInspection";
+import { packFrame } from "@/lib/ml/preprocessing/packFrame";
 
 const profileCache = new WeakMap<DataFrame, InputProfile>();
 export function startInspection(
@@ -40,8 +41,15 @@ export function startInspection(
           event.message ||
           "The preview worker could not start. Close and reopen these settings to try again.",
       });
-    // Structured cloning copies arrays; no user-owned buffers are detached.
-    worker.postMessage(request);
+    // The inputs go packed (lib/ml/preprocessing/packFrame.ts): their columns are moved into the worker as typed arrays instead of
+    // being copied cell by cell on this thread, which froze the page on a large table. The DataFrames themselves are not touched.
+    const transfer: Transferable[] = [];
+    const inputs = request.inputs.map((df) => {
+      const packed = packFrame(df);
+      transfer.push(...packed.transfer);
+      return packed.frame;
+    });
+    worker.postMessage({ ...request, inputs }, transfer);
   } catch (error) {
     worker?.terminate();
     queueMicrotask(() =>

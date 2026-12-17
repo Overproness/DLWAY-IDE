@@ -41,15 +41,20 @@ export const SOCIAL_IMAGE = {
 /**
  * DLWAY's own profiles on other sites. The footer and the contact page link to them, and the structured
  * data lists them as `sameAs`, which is how a search engine learns that those pages and this site are one
- * organisation. Add each profile's address here once it exists, e.g.
- * { label: "LinkedIn", href: "https://www.linkedin.com/company/<your-page>" }. Leave the list empty until
- * then: a link to a site's front page says nothing about DLWAY.
+ * organisation. Only a profile that exists belongs here: a link to a site's front page says nothing about
+ * DLWAY. Use the public address of a page, never its admin view (which visitors cannot open).
  */
 export interface SocialProfile {
-  label: "GitHub" | "LinkedIn" | "X";
+  label: "GitHub" | "LinkedIn" | "X" | "Instagram" | "YouTube";
   href: string;
 }
-export const SOCIAL_PROFILES: SocialProfile[] = [];
+export const SOCIAL_PROFILES: SocialProfile[] = [
+  { label: "X", href: "https://x.com/dlwayorg" },
+  { label: "LinkedIn", href: "https://www.linkedin.com/company/145281867/" },
+  // Not yet: uncomment with the real address once each profile exists.
+  // { label: "Instagram", href: "https://www.instagram.com/<handle>/" },
+  // { label: "YouTube", href: "https://www.youtube.com/@<handle>" },
+];
 
 /** The public contact address: the contact page, the privacy page, the structured data and the contact form's inbox. */
 export const CONTACT_EMAIL = "info@dlway.org";

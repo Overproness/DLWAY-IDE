@@ -11,6 +11,7 @@ import type { EngineHandle } from "@/lib/dataHub/engine/types";
 import type { DataSource } from "@/lib/dataHub/types";
 import type { DatasetVersion } from "./model/types";
 import { datasetToDataSource } from "./model/toLegacyDataSource";
+import { syncedRowsCache } from "./model/legacyDataRegistry";
 import { useDatasetStore } from "./store/datasetStore";
 
 export interface DatasetVersionChoice {
@@ -76,7 +77,9 @@ export async function readDatasetVersionSource(projectId: string, datasetId: str
     }
   };
   try {
-    return await datasetToDataSource(dataset, version, getEngine);
+    // A version the Data Hub already read (the current one, usually) is not parsed again: on a wide table that took seconds. A caller that
+    // brings its own engine reads with it.
+    return await datasetToDataSource(dataset, version, getEngine, using ? undefined : syncedRowsCache(projectId));
   } finally {
     await (engine as EngineHandle | null)?.close().catch(() => {});
   }

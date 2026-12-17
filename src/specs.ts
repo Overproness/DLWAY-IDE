@@ -1,5 +1,6 @@
 import { invoke } from './tauri_bridge.ts';
 import { openFile } from './editor.ts';
+import { promptDialog } from './application/ui/appDialogs';
 
 export interface Spec {
     name: string;
@@ -58,7 +59,7 @@ export async function refreshSpecs() {
 }
 
 async function createNewSpec() {
-    const name = prompt("Enter spec name (e.g. 'auth-system'):");
+    const name = (await promptDialog("Enter spec name (e.g. 'auth-system'):"));
     if (!name) return;
 
     const workspaceRoot = (window as any).activeRoot;
@@ -67,7 +68,7 @@ async function createNewSpec() {
         return;
     }
 
-    const type = prompt("Type (1: Feature, 2: Bugfix):", "1");
+    const type = (await promptDialog("Type (1: Feature, 2: Bugfix):", "1"));
     if (!type) return;
 
     const specPath = `${workspaceRoot}/.kiro/specs/${name}`;

@@ -11,6 +11,7 @@
 // itself is unaffected.
 
 import { getAsset, upsertAsset, type ProjectAsset } from "@/lib/project-store";
+import { featureMatrix } from "./recordRows";
 import { track } from "@/lib/analytics/track";
 import { asSeed } from "@/lib/repro/seed";
 import { HOLD_OUT_FRACTION, holdOutPositions } from "@/lib/portable/data/split";
@@ -285,7 +286,7 @@ export async function recordNeuralRunEvaluations(input: NeuralRunInput): Promise
     input.onProgress?.(`Scoring the ${partition} rows…`);
     let outputs: number[][];
     try {
-      const features = kept.map((k) => featureNames.map((h) => Number(k.row[h]) || 0));
+      const features = await featureMatrix(input.records, kept.map((k) => k.index), featureNames);
       outputs = input.predict
         ? await input.predict(features, head.index)
         : await predictRows({ artifact, headIndex: head.index, signal: input.signal, workerFactory: input.workerFactory, label: "Scoring a trained model", features });

@@ -24,6 +24,15 @@ const READ_CONCURRENCY = 4;
 /** Rows read back from engine-parsed blobs, per project; entries not used by the latest sync are dropped, so it holds what the registry itself holds and no more. */
 const rowsCaches = new Map<string, Map<string, LegacyRows>>();
 
+/** The rows the project's last sync read, for reading a version again without parsing it (lib/dataHub/versionSource.ts). Read only: what a
+ *  sync did not need is not kept. The rows are shared, so whoever reads them must not change them. */
+export function syncedRowsCache(projectId: string): LegacyRowsCache {
+  return {
+    get: (key) => rowsCaches.get(projectId)?.get(key),
+    set: () => undefined,
+  };
+}
+
 interface Sync {
   running: Promise<DataRegistry>;
   /** The run that follows `running`, built from the newest project handed in while it was waiting. */

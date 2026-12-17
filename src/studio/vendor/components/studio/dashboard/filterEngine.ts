@@ -193,11 +193,27 @@ export function conditionsForWidget(
 /** Distinct values for a field, sorted by frequency — powers slicers and the
  *  Filters well's value picker. Capped so a high-cardinality/free-text column
  *  doesn't render thousands of checkboxes. */
+// Answers by records array and field: the same distinct values are asked for on every render, and on a wide table of tens of
+// thousands of rows counting them again each time slowed every interaction. A dataset's records are never changed in place.
+const distinctMemo = new WeakMap<object, Map<string, (string | number)[]>>();
+
 export function getDistinctValues(
   records: Record<string, unknown>[],
   field: string,
   limit = 200,
 ): (string | number)[] {
+  let byField = distinctMemo.get(records);
+  if (!byField) distinctMemo.set(records, (byField = new Map()));
+  const key = `${limit}\u0000${field}`;
+  const hit = byField.get(key);
+  // a copy each time, so a caller that sorts or edits its list cannot change the kept one
+  if (hit) return hit.slice();
+  const out = countDistinct(records, field, limit);
+  byField.set(key, out);
+  return out.slice();
+}
+
+function countDistinct(records: Record<string, unknown>[], field: string, limit: number): (string | number)[] {
   const counts = new Map<string | number, number>();
   for (const row of records) {
     const raw = row[field];

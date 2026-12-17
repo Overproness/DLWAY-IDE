@@ -37,6 +37,9 @@ const oneHotEncode: Transform<Params, State> = {
     return { categories, dropFirst: params.dropFirst, handleUnknown: params.handleUnknown };
   },
 
+  // One pass over each column: every value is looked up once in a map of its categories, and the indicator columns are filled from
+  // that. (It used to scan the column again for every category and search the category list for every cell: on 48,842 rows with a
+  // 41-category column that is tens of millions of string comparisons, and it froze the page for seconds.)
   transform(df: DataFrame, _params: Params, state: State): TransformResult {
     const diagnostics: string[] = [];
     const newCols: Column[] = [];
@@ -45,20 +48,29 @@ const oneHotEncode: Transform<Params, State> = {
       if (!colsToDrop.has(col.name)) { newCols.push(col); continue; }
       const cats = state.categories[col.name];
       const start = state.dropFirst ? 1 : 0;
-      for (let ci = start; ci < cats.length; ci++) {
-        const cat = cats[ci];
-        const values: (number | null)[] = col.values.map(v => {
-          if (v == null) return null;
-          const s = String(v);
-          if (!cats.includes(s)) {
-            if (state.handleUnknown === "error") throw new Error(`Unknown category "${s}" in column "${col.name}"`);
-            return 0;
-          }
-          return s === cat ? 1 : 0;
-        });
-        newCols.push({ name: `${col.name}_${cat}`, type: "float64", values });
+      const index = new Map<string, number>();
+      cats.forEach((cat, i) => { if (!index.has(cat)) index.set(cat, i); });
+      const rows = col.values.length;
+      const outputs: (number | null)[][] = [];
+      for (let ci = start; ci < cats.length; ci++) outputs.push(new Array(rows).fill(0));
+      let unknowns = 0;
+      for (let r = 0; r < rows; r++) {
+        const v = col.values[r];
+        if (v == null) {
+          for (const out of outputs) out[r] = null;
+          continue;
+        }
+        const s = String(v);
+        const at = index.get(s);
+        if (at === undefined) {
+          if (state.handleUnknown === "error" && cats.length > start) throw new Error(`Unknown category "${s}" in column "${col.name}"`);
+          unknowns++;
+          continue;
+        }
+        // The same name can appear more than once only if two categories are equal, which a Set in fit() rules out.
+        if (at >= start) outputs[at - start][r] = 1;
       }
-      const unknowns = col.values.filter(v => v != null && !cats.includes(String(v))).length;
+      for (let ci = start; ci < cats.length; ci++) newCols.push({ name: `${col.name}_${cats[ci]}`, type: "float64", values: outputs[ci - start] });
       if (unknowns > 0) diagnostics.push(`"${col.name}": ${unknowns} unknown categories → all-zeros`);
     }
     return { df: { ...df, columns: newCols }, diagnostics: diagnostics.length ? diagnostics : [`One-hot encoded ${colsToDrop.size} columns`] };

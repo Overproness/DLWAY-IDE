@@ -98,6 +98,9 @@ export interface StepRun {
  * The node sheet's live preview and its Apply use this too, so what a step shows while it is being set up is what the graph then produces, not a version fitted on all the rows.
  * Null when a step that takes two or more tables has fewer than two.
  */
+/** A moment for the page to draw between two long pieces of work. */
+const breathe = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
 export async function runStepOnMainThread(
   transform: Transform,
   params: Record<string, unknown>,
@@ -131,12 +134,20 @@ export async function runStepOnMainThread(
     transform.fitsOnTrainRows && !transform.fitAsync
       ? trainRowsOf(input)
       : null;
+  // Finding the train rows, learning and applying each take a while on a large table (a few hundred milliseconds each on 48,842 rows ×
+  // 108 columns): the page gets a moment to draw between them instead of freezing for all three at once.
+  let fitted: unknown;
+  if (learnFrom) {
+    await breathe();
+    fitted = transform.fit(learnFrom.train, params as never);
+    await breathe();
+  }
   const { result } = learnFrom
     ? {
         result: transform.transform(
           input,
           params as never,
-          transform.fit(learnFrom.train, params as never),
+          fitted as never,
         ),
       }
     : transform.fitAsync

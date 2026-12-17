@@ -117,8 +117,32 @@ export function coerceDecimal(value: unknown, scale: number): unknown {
 }
 
 /** A query result as row-major JS cells, every column coerced by its own type (the shape of EngineQueryResult.rows). */
-export function tableRows(table: { schema: { fields: { type: unknown }[] }; [Symbol.iterator](): Iterator<{ toArray(): unknown[] }> }): unknown[][] {
+export function tableRows(table: {
+  schema: { fields: { type: unknown }[] };
+  numRows?: number;
+  getChildAt?: (index: number) => Iterable<unknown> | null;
+  [Symbol.iterator](): Iterator<{ toArray(): unknown[] }>;
+}): unknown[][] {
   const scales = table.schema.fields.map((field) => decimalScaleOf(field.type));
+  // Column by column: each column's own iterator (null where a cell is empty) is far quicker than making an object of every row,
+  // which froze the page for seconds on a table of a few million cells (48,842 rows × 108 columns after one-hot encoding).
+  const count = table.numRows;
+  const vectors = typeof table.getChildAt === "function" && typeof count === "number" ? scales.map((_, i) => table.getChildAt!(i)) : null;
+  if (vectors && count !== undefined && vectors.every(Boolean)) {
+    const width = scales.length;
+    const columnar: unknown[][] = new Array(count);
+    for (let r = 0; r < count; r++) columnar[r] = new Array(width);
+    for (let c = 0; c < width; c++) {
+      const scale = scales[c];
+      let r = 0;
+      for (const value of vectors[c] as Iterable<unknown>) {
+        if (r >= count) break;
+        columnar[r++][c] = scale > 0 ? coerceDecimal(value, scale) : coerceCell(value);
+      }
+      for (; r < count; r++) columnar[r][c] = null;
+    }
+    return columnar;
+  }
   const rows: unknown[][] = [];
   // row is a StructRowProxy — numeric indexing isn't defined on it, only name access and toArray()/toJSON();
   // toArray() preserves column order, matching the schema's.

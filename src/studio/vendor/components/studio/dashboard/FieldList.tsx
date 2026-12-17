@@ -1,5 +1,5 @@
 // dashboard/FieldList.tsx
-import { useState } from "react";
+import { memo, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { GripVertical, ArrowLeftRight, FunctionSquare, Plus } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -29,6 +29,103 @@ interface FieldListProps {
   unusedIds?: ReadonlySet<string>;
 }
 
+/** What a row calls, read when it is used: the Dashboard hands new functions on every render, and a row that took them as props
+ *  would be drawn again each time. */
+interface RowHandlers {
+  onDragStart: (field: Field) => void;
+  onToggleType?: (field: Field) => void;
+  onSaveCalculatedField?: FieldListProps["onSaveCalculatedField"];
+  onSaveBinField?: FieldListProps["onSaveBinField"];
+}
+
+const sameField = (a: Field, b: Field) =>
+  a === b ||
+  (a.id === b.id && a.name === b.name && a.type === b.type && a.calc === b.calc && a.agg === b.agg && a.formulaMeasure === b.formulaMeasure && (a.booleanWords ?? []).join("\u0000") === (b.booleanWords ?? []).join("\u0000"));
+const sameRows = (a: Record<string, unknown>[], b: Record<string, unknown>[]) => a === b || (a.length === b.length && a[0] === b[0] && a[a.length - 1] === b[b.length - 1]);
+
+interface FieldRowProps {
+  field: Field;
+  sampleRows: Record<string, unknown>[];
+  handlers: { current: RowHandlers };
+  canCalc: boolean;
+  canToggle: boolean;
+  canSaveOnDataset?: boolean;
+}
+
+/** One field that is a column of the dataset (not a calculation). Drawn again only when the field or the sample rows change: a wide table
+ *  has a hundred or more of them, and drawing them all on every Dashboard render made every drag and drop slow. */
+const FieldRow = memo(
+  function FieldRow({ field, sampleRows, handlers, canCalc, canToggle, canSaveOnDataset }: FieldRowProps): ReactElement {
+    const rawRow = (
+      <div
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.setData("application/json", JSON.stringify(field));
+          e.dataTransfer.effectAllowed = "copy";
+          handlers.current.onDragStart(field);
+        }}
+        className="group flex items-center gap-1.5 px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted/50 rounded cursor-grab active:cursor-grabbing transition-colors"
+      >
+        <GripVertical className="h-3 w-3 opacity-30 shrink-0" />
+        <div className={`h-2 w-2 rounded-sm shrink-0 ${field.type === "dimension" ? "bg-accent" : "bg-primary"}`} />
+        <span className="truncate flex-1">{field.name}</span>
+        {canCalc && field.type === "measure" && field.id !== ROWS_FIELD_ID && (
+          <BinFieldButton
+            field={field}
+            sampleRows={sampleRows}
+            onCreate={(name, expression, definition) => {
+              const h = handlers.current;
+              if (!h.onSaveBinField?.(field, name, definition)) h.onSaveCalculatedField?.(undefined, name, expression, "dimension");
+            }}
+          />
+        )}
+        {canCalc && field.type === "dimension" && (
+          <GroupMembersButton field={field} sampleRows={sampleRows} onCreate={(name, expression) => handlers.current.onSaveCalculatedField?.(undefined, name, expression, "dimension")} />
+        )}
+        {canToggle && field.id !== ROWS_FIELD_ID && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                className="opacity-0 group-hover:opacity-60 hover:!opacity-100 transition-opacity shrink-0"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handlers.current.onToggleType?.(field);
+                }}
+              >
+                <ArrowLeftRight className="h-3 w-3" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right" className="text-[10px]">
+              Convert to {field.type === "dimension" ? "measure" : "dimension"}
+            </TooltipContent>
+          </Tooltip>
+        )}
+      </div>
+    );
+    // Right-click a field: New quick measure, written for you (percent of total, running total, difference from the previous row, rank, average per category).
+    const quick = field.id !== ROWS_FIELD_ID && canCalc ? quickMeasuresForField(field) : [];
+    if (quick.length === 0) return rawRow;
+    return (
+      <ContextMenu>
+        <ContextMenuTrigger asChild>{rawRow}</ContextMenuTrigger>
+        <ContextMenuContent className="w-52">
+          <ContextMenuSub>
+            <ContextMenuSubTrigger className="text-xs">New quick measure</ContextMenuSubTrigger>
+            <ContextMenuSubContent className="w-56">
+              {quick.map((q) => (
+                <ContextMenuItem key={q.id} className="text-xs" onSelect={() => handlers.current.onSaveCalculatedField?.(undefined, q.name, q.expression, "measure", q.shape === "measure" && canSaveOnDataset ? "dataset" : "dashboard")}>
+                  {q.label}
+                </ContextMenuItem>
+              ))}
+            </ContextMenuSubContent>
+          </ContextMenuSub>
+        </ContextMenuContent>
+      </ContextMenu>
+    );
+  },
+  (a, b) => sameField(a.field, b.field) && sameRows(a.sampleRows, b.sampleRows) && a.handlers === b.handlers && a.canCalc === b.canCalc && a.canToggle === b.canToggle && a.canSaveOnDataset === b.canSaveOnDataset,
+);
+
 export function FieldList({
   dimensions,
   measures,
@@ -43,6 +140,10 @@ export function FieldList({
   unusedIds,
 }: FieldListProps) {
   const [hideUnused, setHideUnused] = useState(false);
+  const handlers = useRef<RowHandlers>({ onDragStart, onToggleType, onSaveCalculatedField, onSaveBinField });
+  useLayoutEffect(() => {
+    handlers.current = { onDragStart, onToggleType, onSaveCalculatedField, onSaveBinField };
+  });
   const canCreateCalc = !!onSaveCalculatedField;
   const unusedCount = unusedIds?.size ?? 0;
   if (hideUnused && unusedIds && unusedIds.size > 0) {
@@ -56,6 +157,18 @@ export function FieldList({
 
   const renderField = (field: Field) => {
     const calc = findCalc(field);
+    if (!calc)
+      return (
+        <FieldRow
+          key={field.id}
+          field={field}
+          sampleRows={sampleRows}
+          handlers={handlers}
+          canCalc={!!onSaveCalculatedField}
+          canToggle={!!onToggleType}
+          canSaveOnDataset={canSaveOnDataset}
+        />
+      );
     const rawRow = (
       <div
         key={field.id}

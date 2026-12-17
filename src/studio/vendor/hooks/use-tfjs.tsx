@@ -1,5 +1,6 @@
 import { useRef, useState, useCallback, useEffect } from "react";
 import { runtimeWorkerUrl } from "@/lib/ai/runtime-assets";
+import type { PackedRows } from "@/lib/ml/packedRows";
 import { describeHolder, tryAcquireTfjs, type TfjsLease } from "@/lib/runtime/tfjsLease";
 import { GPU_LOST_MESSAGE } from "@/lib/training/gpuLoss";
 import { answerPull, type PullHandler } from "@/lib/runtime/answerPull";
@@ -42,6 +43,8 @@ interface RunOptions {
   onRunInfo?: (info: Record<string, unknown>) => void;
   /** Answers what the script asks with `dlway.pull(request)`: a page of a table the run does not hold (lib/ml/wholeTableRun.ts). */
   onPull?: PullHandler;
+  /** The table's rows, packed by column (lib/ml/packedRows.ts); the script reads them as globalThis.__dlwayHubData. Their buffers are moved to the worker. */
+  hubRows?: { packed: PackedRows; transfer: ArrayBuffer[] } | null;
 }
 
 // FileSystemDirectoryHandle isn't fully covered by this project's TS DOM lib
@@ -209,7 +212,8 @@ export function useTFJS() {
         modelsDirHandle: diskHandles?.modelsDirHandle ?? null,
         checkpointsDirHandle: diskHandles?.checkpointsDirHandle ?? null,
         captureModelArtifacts: options.captureModelArtifacts === true,
-      });
+        hubRows: options.hubRows?.packed ?? null,
+      }, options.hubRows?.transfer ?? []);
       return id;
     },
     []

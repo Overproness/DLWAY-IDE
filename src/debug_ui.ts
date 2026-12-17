@@ -1,4 +1,5 @@
 import { invoke, listen } from './tauri_bridge.ts';
+import { promptDialog } from './application/ui/appDialogs';
 
 export function initDebugUI() {
     const startBtn = document.getElementById('start-debug');
@@ -8,7 +9,7 @@ export function initDebugUI() {
 
     if (startBtn) {
         startBtn.onclick = async () => {
-            const adapterPath = prompt('Path to debug adapter executable:');
+            const adapterPath = (await promptDialog('Path to debug adapter executable:'));
             if (!adapterPath) return;
             try {
                 await invoke('debug_start', { adapterPath });

@@ -6,6 +6,7 @@ import { installKeybindingDispatcher } from './application/keybindings/keybindin
 import { STUDIO_MODULES, openStudioModule } from './application/studio/studioViews';
 import { openPythonView, runActivePythonFile } from './application/python/runFile';
 import { usePythonStore } from './application/python/pythonStore';
+import { promptDialog } from './application/ui/appDialogs';
 
 export type Command = {
     id: string;
@@ -478,7 +479,7 @@ function registerCoreCommands() {
             run: async () => {
                 const path = getStore().activeRoot;
                 if (!path) return;
-                const name = window.prompt('Enter file name', 'untitled.txt');
+                const name = (await promptDialog('Enter file name', 'untitled.txt'));
                 if (!name) return;
                 await invoke('create_file', { path: `${path}/${name}` });
                 await store.refreshFileTree();
@@ -490,7 +491,7 @@ function registerCoreCommands() {
             run: async () => {
                 const path = getStore().activeRoot;
                 if (!path) return;
-                const name = window.prompt('Enter folder name', 'new_folder');
+                const name = (await promptDialog('Enter folder name', 'new_folder'));
                 if (!name) return;
                 await invoke('create_directory', { path: `${path}/${name}` });
                 await store.refreshFileTree();
@@ -514,7 +515,7 @@ function registerCoreCommands() {
                     return;
                 }
                 const defaultName = `${folders[0]?.name || 'workspace'}.code-workspace`;
-                const target = window.prompt('Save workspace as (full path):', defaultName);
+                const target = (await promptDialog('Save workspace as (full path):', defaultName));
                 if (!target) return;
                 const payload = {
                     folders: folders.map((f) => ({ path: f.path, name: f.name })),
@@ -529,7 +530,7 @@ function registerCoreCommands() {
             id: 'git.clone',
             label: 'Git: Clone Repository...',
             run: async () => {
-                const url = window.prompt('Enter Repository URL');
+                const url = (await promptDialog('Enter Repository URL'));
                 if (!url) return;
 
                 const result = await invoke<string | null>('open_folder');

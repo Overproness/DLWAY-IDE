@@ -24,6 +24,7 @@ const CommandPalette = lazy(() => import('./components/CommandPalette'));
 const MultiFileReview = lazy(() => import('./components/agent/MultiFileReview'));
 const OllamaFirstLaunchWizard = lazy(() => import('./components/onboarding/OllamaFirstLaunchWizard'));
 const FirstRunSetup = lazy(() => import('./components/onboarding/FirstRunSetup'));
+import { AppDialogs } from './components/AppDialogs';
 const AiAccessDialog = lazy(() => import('./components/settings/AiAccessPanel').then((m) => ({ default: m.AiAccessDialog })));
 const IdeTour = lazy(() => import('./components/onboarding/IdeTour'));
 const UpdateDialog = lazy(() => import('./components/updater/UpdateDialog'));
@@ -267,6 +268,7 @@ const App: React.FC = () => {
             )}
 
             <ContextMenu />
+            <AppDialogs />
             <TrustDialog />
             <Suspense fallback={null}>
                 <ToolPermissionDialog />

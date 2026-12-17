@@ -6,6 +6,7 @@ import { List } from 'react-window';
 import ErrorBoundary from './ErrorBoundary';
 import ProjectSpecsSidebar from './ProjectSpecsSidebar';
 import { confirmed } from '../infrastructure/tauri/confirm';
+import { promptDialog } from '../application/ui/appDialogs';
 
 const SearchView = lazy(() => import('./SearchView'));
 const ExtensionsView = lazy(() => import('./ExtensionsView'));
@@ -506,7 +507,7 @@ const Sidebar: React.FC = () => {
                     const ctx = (window as any).__explorerContext;
                     if (!ctx) return;
                     const baseDir = ctx.isDir ? ctx.path : ctx.path.substring(0, ctx.path.lastIndexOf('/'));
-                    const name = window.prompt('New file name:');
+                    const name = (await promptDialog('New file name:'));
                     if (!name) return;
                     try {
                         await invoke('create_file', { path: `${baseDir}/${name}` });
@@ -520,7 +521,7 @@ const Sidebar: React.FC = () => {
                     const ctx = (window as any).__explorerContext;
                     if (!ctx) return;
                     const baseDir = ctx.isDir ? ctx.path : ctx.path.substring(0, ctx.path.lastIndexOf('/'));
-                    const name = window.prompt('New folder name:');
+                    const name = (await promptDialog('New folder name:'));
                     if (!name) return;
                     try {
                         await invoke('create_directory', { path: `${baseDir}/${name}` });
@@ -534,7 +535,7 @@ const Sidebar: React.FC = () => {
                     const ctx = (window as any).__explorerContext;
                     if (!ctx) return;
                     const parent = ctx.path.includes('/') ? ctx.path.substring(0, ctx.path.lastIndexOf('/')) : '';
-                    const name = window.prompt('Rename to:', ctx.name);
+                    const name = (await promptDialog('Rename to:', ctx.name));
                     if (!name || name === ctx.name) return;
                     const newPath = parent ? `${parent}/${name}` : name;
                     try {

@@ -1,5 +1,6 @@
 import { invoke } from './tauri_bridge.ts';
 import { openFile } from './editor.ts';
+import { promptDialog } from './application/ui/appDialogs';
 
 export interface FileEntry {
     name: string;
@@ -88,7 +89,7 @@ export function initExplorer(contentElement: HTMLElement) {
 
     document.getElementById("explorer-new-file")?.addEventListener("click", async () => {
         if (!activeRoot) return;
-        const name = prompt("Enter file name:");
+        const name = (await promptDialog("Enter file name:"));
         if (name) {
             await createFile(`${activeRoot}/${name}`);
             await refreshExplorer();
@@ -97,7 +98,7 @@ export function initExplorer(contentElement: HTMLElement) {
 
     document.getElementById("explorer-new-folder")?.addEventListener("click", async () => {
         if (!activeRoot) return;
-        const name = prompt("Enter folder name:");
+        const name = (await promptDialog("Enter folder name:"));
         if (name) {
             await createDirectory(`${activeRoot}/${name}`);
             await refreshExplorer();

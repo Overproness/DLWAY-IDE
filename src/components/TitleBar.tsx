@@ -519,7 +519,9 @@ function executeMenuAction(item: string) {
             exec?.('dlway.help.checkForUpdates');
             break;
         case 'About':
-            alert(`DLWAY ${APP_VERSION}\nDeep Learning, Your Way.\n\n${AI_ENGINEER_TAGLINE}\n\ndlway.org`);
+            void import('../application/ui/appDialogs').then((m) =>
+                m.showMessage(`Deep Learning, Your Way.\n\n${AI_ENGINEER_TAGLINE}\n\ndlway.org`, { title: `DLWAY ${APP_VERSION}`, kind: 'info' }),
+            );
             break;
 
         default:

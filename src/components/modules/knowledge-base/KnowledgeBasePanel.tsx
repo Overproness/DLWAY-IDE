@@ -12,6 +12,7 @@ import ModulePanelShell, { PanelEmptyState, PanelErrorBanner, PanelSpinner } fro
 import PageEditor from './PageEditor';
 import PagePreview from './PagePreview';
 import { confirmed } from '../../../infrastructure/tauri/confirm';
+import { promptDialog } from '../../../application/ui/appDialogs';
 
 const KnowledgeBasePanel: React.FC = () => {
     const activeModulePanel = useStore((s) => s.activeModulePanel);
@@ -102,7 +103,7 @@ const KnowledgeBasePanel: React.FC = () => {
             setNewMenuOpen(false);
             const template = KB_TEMPLATES.find((t) => t.id === templateId);
             if (!template) return;
-            const title = window.prompt('Page title', 'Untitled page');
+            const title = (await promptDialog('Page title', 'Untitled page'));
             if (!title) return;
             try {
                 const result = await knowledgeBaseRepository.createPage(activeRoot, '', title, template.build(title));

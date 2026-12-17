@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { useStore } from '../store';
 import type * as MonacoType from 'monaco-editor';
 import { confirmed } from '../infrastructure/tauri/confirm';
+import { promptDialog } from '../application/ui/appDialogs';
 
 interface SteeringFile {
     name: string;
@@ -124,7 +125,7 @@ const SteeringPanel: React.FC = () => {
 
     const createBlank = async () => {
         if (!steeringDir) return;
-        const name = prompt('Steering file name (no spaces):');
+        const name = (await promptDialog('Steering file name (no spaces):'));
         if (!name) return;
         const safe = name.replace(/[^a-z0-9_-]/gi, '-').toLowerCase();
         const path = `${steeringDir}/${safe}.md`;

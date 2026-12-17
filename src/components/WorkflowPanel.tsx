@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useStore } from '../store';
 import { invoke } from '@tauri-apps/api/core';
 import type * as MonacoType from 'monaco-editor';
+import { promptDialog } from '../application/ui/appDialogs';
 
 type Tab = 'workflows' | 'rules' | 'tasks';
 
@@ -116,7 +117,7 @@ const WorkflowPanel: React.FC = () => {
 
     const createNew = async (type: 'workflow' | 'rule') => {
         if (!activeRoot) return;
-        const name = prompt(`Name for new ${type} (no spaces, no .md):`);
+        const name = (await promptDialog(`Name for new ${type} (no spaces, no .md):`));
         if (!name) return;
         const safeName = name.replace(/[^a-z0-9_-]/gi, '-').toLowerCase();
         const dir = type === 'workflow'
@@ -214,9 +215,9 @@ const WorkflowPanel: React.FC = () => {
                             <button
                                 onClick={async () => {
                                     if (!activeRoot) return;
-                                    const name = prompt('Spec name (e.g. "User Auth"):');
+                                    const name = (await promptDialog('Spec name (e.g. "User Auth"):'));
                                     if (!name) return;
-                                    const desc = prompt('Short description:') || name;
+                                    const desc = (await promptDialog('Short description:')) || name;
                                     try {
                                         await invoke('ag_create_spec', { root: activeRoot, slug: name, description: desc });
                                         await load();

@@ -9,7 +9,7 @@ import { capsuleOfRun } from "../capsule/read";
 import type { Capsule } from "../capsule/schema";
 import { capsuleCard } from "../card";
 import { methodsOf } from "../methods";
-import { currentDataHash, currentDataRows } from "../verify/data";
+import { currentDataHash, currentDataRowsHashed } from "../verify/data";
 import { verificationsOf } from "../verify/record";
 import { archiveName, capsuleZipBlob, packCapsule, readCapsuleZip, unpackCapsule, type CapsuleBundle } from "./capsuleArchive";
 
@@ -27,7 +27,7 @@ export async function exportRunCapsule(projectId: string, runAssetId: string, op
 
   let rows: CapsuleBundle["rows"] = null;
   if (options.includeData && capsule.data?.datasetId && capsule.data.versionId) {
-    const now = await currentDataRows(projectId, capsule.data.datasetId, capsule.data.versionId);
+    const now = await currentDataRowsHashed(projectId, capsule.data.datasetId, capsule.data.versionId);
     // Only the rows the run read go in: a version that changed since would make a capsule that says one thing and carries another.
     if (now.ok && (!capsule.data.contentHash || now.contentHash === capsule.data.contentHash)) rows = { columns: now.headers, rows: rowMatrix(now.headers, now.records) };
   }

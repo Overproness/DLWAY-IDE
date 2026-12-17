@@ -46,19 +46,33 @@ export function grainOf(name: string, values: readonly unknown[]): QaGrain | und
 
 export function schemaFromRecords(records: readonly Record<string, unknown>[], fields: readonly QaFieldInput[], options: QaSchemaOptions = {}): QaSchema {
   const max = options.maxValues ?? 200;
+  // Each question below needs only a little of a column (its first 40 values, up to `max` distinct ones, whether any value is a
+  // number), so the records are read only as far as needed instead of copying every column: on 48,842 rows × 108 columns the copies
+  // alone froze the Dashboard for seconds.
+  const firstValues = (id: string, count: number): unknown[] => {
+    const out: unknown[] = [];
+    for (const r of records) {
+      const v = r[id];
+      if (v === null || v === undefined || v === "") continue;
+      out.push(v);
+      if (out.length >= count) break;
+    }
+    return out;
+  };
   const out: QaField[] = fields.map((f) => {
-    const column = records.map((r) => r[f.id]);
-    const date = (options.dateFields ?? []).includes(f.id) || (f.type === "dimension" && looksLikeDates(column));
+    const head = firstValues(f.id, 40);
+    const date = (options.dateFields ?? []).includes(f.id) || (f.type === "dimension" && looksLikeDates(head));
     const kind = date ? "date" : f.type;
     const field: QaField = { id: f.id, name: f.name, kind, synonyms: options.synonyms?.[f.id] ?? [] };
-    if (kind === "date") field.dateAs = column.some((v) => typeof v === "number") ? "ms" : "text";
+    if (kind === "date") field.dateAs = records.some((r) => typeof r[f.id] === "number") ? "ms" : "text";
     if (f.type === "measure") field.agg = f.agg ?? "sum";
-    const grain = kind === "measure" ? undefined : grainOf(f.name, column);
+    const grain = kind === "measure" ? undefined : grainOf(f.name, head);
     if (grain) field.grain = grain;
     if (kind === "dimension") {
       const distinct: string[] = [];
       const seen = new Set<string>();
-      for (const v of column) {
+      for (const r of records) {
+        const v = r[f.id];
         if (v === null || v === undefined || v === "") continue;
         const s = String(v);
         if (!seen.has(s)) {
@@ -100,6 +114,11 @@ export function fieldPhrases(field: QaField): FieldPhrase[] {
 }
 
 /** Names a question could use for a field, worked out from its name: the written-out form of a short one (qty → quantity), the words that mean the same (revenue for sales), and the thing an id stands for (cust_id → customer). */
+// The stems of every word of every synonym group, worked out once: suggestSynonyms runs for every field of a dataset (108 of them after
+// one-hot encoding), and working the stems out again for each field made opening the Dashboard slow.
+let groupStemsMemo: string[][] | null = null;
+const groupStems = (): string[][] => (groupStemsMemo ??= SYNONYM_GROUPS.map((g) => g.map((w) => stems(w).join(" "))));
+
 export function suggestSynonyms(name: string): string[] {
   const words = name.toLowerCase().replace(/[_\-./]+/g, " ").split(/\s+/).filter(Boolean);
   const found = new Set<string>();
@@ -109,12 +128,16 @@ export function suggestSynonyms(name: string): string[] {
   // an id or a name (cust_id, order_no, product_name) is named by the thing it identifies
   const base = words.length > 1 && ["id", "key", "code", "no", "number", "name", "title", "label"].includes(words[words.length - 1]) ? expanded.slice(0, -1).join(" ") : "";
   if (base) found.add(base);
-  const group = (phrase: string) => SYNONYM_GROUPS.find((g) => g.some((w) => stems(w).join(" ") === stems(phrase).join(" ")));
+  const group = (phrase: string) => {
+    const key = stems(phrase).join(" ");
+    return SYNONYM_GROUPS.find((_, i) => groupStems()[i].includes(key));
+  };
   for (const candidate of [expanded.join(" "), base]) {
     if (!candidate) continue;
     for (const word of group(candidate) ?? []) found.add(word);
   }
-  return [...found].filter((x) => x && stems(x).join(" ") !== stems(whole).join(" "));
+  const wholeKey = stems(whole).join(" ");
+  return [...found].filter((x) => x && stems(x).join(" ") !== wholeKey);
 }
 
 /** The field a question means when it does not name a measure: sales, revenue, amount or total if there is one, else the first. */

@@ -871,7 +871,7 @@ On a remote kernel, steps that read browser-only media cannot run. See the limit
 **Custom Code** runs your own Python on the data inside the graph when no built-in step fits. For something you will use more than once, write a step of your own.
 
 ## Your own steps
-In the palette, choose **Your steps: write your own, or manage them**. A step you write has a name, the settings it asks for, and code in **Python** or **JavaScript**. Saved, it sits in the palette under **Your steps** and works like any other step: you add it to a flow, fill in its form, see its result, save the flow, and run the flow in a pipeline. Steps belong to the project; **Download** one as a file and **Import a step file** in another project to share it.
+In the palette, choose **Your steps** (under the search box). A step you write has a name, the settings it asks for, and code in **Python** or **JavaScript**. Saved, it sits in the palette under **Your steps** and works like any other step: you add it to a flow, fill in its form, see its result, save the flow, and run the flow in a pipeline. Steps belong to the project; **Download** one as a file and **Import a step file** in another project to share it.
 
 Write two functions, or one:
 - **transform(df, params, state)** is always there. df is the rows, each a dict (Python) or an object (JavaScript) of column name to value. Return the rows, a pandas DataFrame in Python, or a dict or object with rows, notes and passed. A step may return any table: rows added or taken away, columns added, changed or dropped.

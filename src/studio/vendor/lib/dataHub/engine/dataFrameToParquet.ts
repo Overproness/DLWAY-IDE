@@ -48,11 +48,49 @@ function csvCell(value: unknown, type: ColumnType): string {
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
+/** One row of the CSV, without its line break. A finite number or a true/false never needs quoting, so those skip the check. */
+function csvRow(columns: DataFrame["columns"], r: number): string {
+  let line = "";
+  for (let c = 0; c < columns.length; c++) {
+    const column = columns[c];
+    const value = column.values[r];
+    let cell: string;
+    if (typeof value === "number" && column.type !== "datetime") cell = Number.isFinite(value) ? String(value) : "";
+    else if (typeof value === "boolean") cell = value ? "true" : "false";
+    else cell = csvCell(value, column.type);
+    line = c === 0 ? cell : line + "," + cell;
+  }
+  return line;
+}
+
 export function dataFrameCsvForParquet(df: DataFrame): string {
   const header = df.columns.map((_, i) => `c${i}`).join(",");
   const lines = [header];
-  for (let r = 0; r < df.rowCount; r++) lines.push(df.columns.map((c) => csvCell(c.values[r], c.type)).join(","));
+  for (let r = 0; r < df.rowCount; r++) lines.push(csvRow(df.columns, r));
   return lines.join("\n") + "\n";
+}
+
+/** How many cells are written between pauses: about a few tens of milliseconds of work, so the page stays responsive. */
+const CELLS_PER_SLICE = 200_000;
+
+/** The same CSV as `dataFrameCsvForParquet`, as parts for a File, made in slices with a pause between them so a large table does
+ *  not freeze the page while it is written. */
+export async function dataFrameCsvPartsForParquet(df: DataFrame): Promise<string[]>;
+export async function dataFrameCsvPartsForParquet(df: DataFrame, options: { encode: true }): Promise<Uint8Array[]>;
+export async function dataFrameCsvPartsForParquet(df: DataFrame, options?: { encode: true }): Promise<(string | Uint8Array)[]> {
+  // Encoded slice by slice when asked: making a File from one large string encodes it all at once, which blocks the page.
+  const encoder = options?.encode ? new TextEncoder() : null;
+  const out = (text: string) => (encoder ? encoder.encode(text) : text);
+  const parts: (string | Uint8Array)[] = [out(df.columns.map((_, i) => `c${i}`).join(",") + "\n")];
+  const rowsPerSlice = Math.max(1, Math.floor(CELLS_PER_SLICE / Math.max(1, df.columns.length)));
+  for (let start = 0; start < df.rowCount; start += rowsPerSlice) {
+    const end = Math.min(df.rowCount, start + rowsPerSlice);
+    const lines: string[] = [];
+    for (let r = start; r < end; r++) lines.push(csvRow(df.columns, r));
+    parts.push(out(lines.join("\n") + "\n"));
+    if (end < df.rowCount) await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  }
+  return parts;
 }
 
 const MAGIC = [0x50, 0x41, 0x52, 0x31];
@@ -82,8 +120,8 @@ export async function dataFrameToParquet(engine: EngineHandle, df: DataFrame): P
 
   const source = `df2pq-${crypto.randomUUID()}.csv`;
   const target = `df2pq-${crypto.randomUUID()}.parquet`;
-  const csv = dataFrameCsvForParquet(df);
-  await engine.registerFile(source, new File([csv], source, { type: "text/csv" }));
+  const csv = await dataFrameCsvPartsForParquet(df, { encode: true });
+  await engine.registerFile(source, new File(csv as BlobPart[], source, { type: "text/csv" }));
   try {
     const names = df.columns.map((_, i) => quoteLiteral(`c${i}`)).join(", ");
     const formats = (df.metadata?.columnFormats ?? {}) as Record<string, { kind?: string }>;

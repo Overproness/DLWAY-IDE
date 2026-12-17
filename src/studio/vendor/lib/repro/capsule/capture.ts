@@ -2,6 +2,7 @@
 // environment it ran in and the model it made). Pure apart from hashing and the blob store it is given: what a run reports and what the browser knows come in as arguments.
 
 import { canonicalJson } from "@/lib/portable/hash";
+import { recordRowsOf } from "@/lib/ml/recordRows";
 import { asSeed } from "../seed";
 import type { CapsuleBlobs } from "./blobs";
 import { hashJson, hashOf, plain, sealCapsule } from "./hash";
@@ -55,9 +56,73 @@ export async function matrixHash(columns: string[], matrix: unknown[][]): Promis
   return hashOf(canonicalJson({ columns, rows: matrix }));
 }
 
-/** The hash of the rows a run read, in column order. */
+/** One cell as canonicalJson(plain(cell)) writes it. A number, string or boolean is written as JSON writes it, without the round trip through JSON. */
+const SMALL_INTEGERS = Array.from({ length: 256 }, (_, index) => String(index));
+function cellJson(value: unknown): string {
+  const type = typeof value;
+  if (value === null || value === undefined) return "null";
+  // Most cells of a one-hot encoded table are 0 or 1: written from a table, without making a new string each time.
+  if (type === "number" && (value as number) >= 0 && (value as number) < 256 && Number.isInteger(value)) return SMALL_INTEGERS[value as number];
+  if (type === "number" || type === "string" || type === "boolean") return JSON.stringify(value);
+  return canonicalJson(plain(value));
+}
+
+const ROWS_PER_SLICE = 2000;
+const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/** Text written as UTF-8 into one growing buffer, a piece at a time. */
+class Utf8Buffer {
+  private bytes = new Uint8Array(1 << 16);
+  private used = 0;
+  private readonly encoder = new TextEncoder();
+  write(text: string) {
+    // UTF-8 takes at most three bytes for each UTF-16 unit.
+    const need = this.used + text.length * 3;
+    if (need > this.bytes.length) {
+      const grown = new Uint8Array(Math.max(need, this.bytes.length * 2));
+      grown.set(this.bytes.subarray(0, this.used));
+      this.bytes = grown;
+    }
+    this.used += this.encoder.encodeInto(text, this.bytes.subarray(this.used)).written;
+  }
+  result(): Uint8Array {
+    return this.bytes.subarray(0, this.used);
+  }
+}
+
+/** The hash of the rows a run read, in column order: the same text matrixHash(headers, rowMatrix(headers, records)) hashes, written and
+ *  encoded a slice of rows at a time with a pause between slices, so a big table does not hold the page still. */
 export async function rowsHash(headers: string[], records: Record<string, unknown>[]): Promise<string> {
-  return matrixHash(headers, rowMatrix(headers, records));
+  const out = new Utf8Buffer();
+  out.write(`{"columns":${canonicalJson(headers)},"rows":[`);
+  // Records made from row arrays in these headers' order are read from the arrays, which is much quicker on a wide table (lib/ml/recordRows.ts).
+  const known = recordRowsOf(records);
+  const matrix = known && known.headers.length === headers.length && known.headers.every((header, index) => header === headers[index]) ? known.rows : null;
+  for (let start = 0; start < records.length; start += ROWS_PER_SLICE) {
+    if (start > 0) await pause();
+    const end = Math.min(records.length, start + ROWS_PER_SLICE);
+    const lines: string[] = new Array(end - start);
+    for (let index = start; index < end; index++) {
+      let line = "[";
+      if (matrix) {
+        const cells = matrix[index];
+        for (let column = 0; column < headers.length; column++) {
+          if (column > 0) line += ",";
+          line += cellJson(cells[column]);
+        }
+      } else {
+        const record = records[index];
+        for (let column = 0; column < headers.length; column++) {
+          if (column > 0) line += ",";
+          line += cellJson(record[headers[column]]);
+        }
+      }
+      lines[index - start] = line + "]";
+    }
+    out.write((start > 0 ? "," : "") + lines.join(","));
+  }
+  out.write("]}");
+  return hashOf(out.result());
 }
 
 /** The classes of a target column, when it has few enough to be classes. */

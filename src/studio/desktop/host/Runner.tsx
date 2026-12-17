@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useTFJS } from '@/hooks/use-tfjs';
+import { packRows } from '@/lib/ml/packedRows';
 import { bundleForWorker } from '@/components/studio/explorer/bundle';
 import {
     RUN_GENERATED_EVENT,
@@ -80,7 +81,8 @@ function preambleFor(data: RunDataset | null): string {
     const projectId = getActiveProjectId() ?? '';
     const value = (v: unknown) => JSON.stringify(v);
     return [
-        `const hubData = ${value(data?.records ?? [])};`,
+        // The rows go with the run message, packed by column (lib/ml/packedRows.ts), not written into the script as JSON.
+        'const hubData = globalThis.__dlwayHubData || [];',
         `const dataHeaders = ${value(data?.headers ?? [])};`,
         `const dataName = ${value(data?.name ?? '')};`,
         `const dataQueryBacked = ${data?.queryBacked ? 'true' : 'false'};`,
@@ -280,10 +282,20 @@ export function Runner({ activeDataset, root }: { activeDataset: DataSource | nu
                 }
             }
 
+            let hubRows: Awaited<ReturnType<typeof packRows>> | null = null;
+            if (data && data.records.length > 0) {
+                try {
+                    hubRows = await packRows(data.records);
+                } catch (error) {
+                    append(`[warn] the dataset could not be passed to the run: ${error instanceof Error ? error.message : String(error)}`);
+                }
+            }
+
             runCode(
                 preambleFor(data) + start + bundleForWorker(code, filename, { [filename]: code }),
                 {
                     ...(data?.pull ? { onPull: data.pull } : null),
+                    hubRows,
                     onOutput: (text) => {
                         if (/Epoch\s+\d+/i.test(text) && /loss/i.test(text)) trained = true;
                         append(text);

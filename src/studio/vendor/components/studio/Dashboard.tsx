@@ -35,7 +35,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { toPng } from "html-to-image";
 import { FieldList } from "./dashboard/FieldList";
 import { canRepeatValue, defaultAggFor, nextAggFor, ROWS_FIELD, ROWS_FIELD_ID, shelfItemId } from "./dashboard/aggFns";
-import { booleanCategoryOrder, booleanWordsOf, isBooleanLikeColumn } from "@/lib/ml/preprocessing/booleanWords";
+import { booleanCategoryOrder } from "@/lib/ml/preprocessing/booleanWords";
+import { columnKindOf } from "./dashboard/columnKinds";
 import { Shelf } from "./dashboard/Shelf";
 import { MarksPanel } from "./dashboard/MarksPanel";
 import { ChartTypePalette } from "./dashboard/ChartTypePalette";
@@ -177,6 +178,9 @@ import { useLiveModelSources } from "@/components/studio/dashboard/liveModelSour
 
 const NO_DATASET = "__none__";
 
+/** Q&A schemas by the records they describe (see qaSchemaFor). */
+const qaSchemaMemo = new WeakMap<object, Map<string, QaSchema>>();
+
 function inlineToShared(
   source: Extract<DataSource, { access: "inline" }>,
 ): SharedDataset {
@@ -204,46 +208,6 @@ async function cursorToShared(
   return { name: source.name, headers: cursor.headers, rows, records };
 }
 
-function detectColType(
-  dataset: SharedDataset,
-  header: string,
-): "float64" | "str" | "mixed" {
-  // Blank/missing cells are excluded from the ratio (not just from the numerator) — a real-world
-  // CSV column like Latitude/Longitude that's numeric everywhere it HAS a value but has a handful
-  // of blank rows (missing geodata, trailing empty rows, …) used to count every blank against the
-  // numeric ratio and fall all the way to "str", silently reclassifying it as a dimension — which
-  // then made it undroppable on any measure-only shelf well (e.g. Azure Map's Latitude/Longitude,
-  // scatter's X/Y) even though downstream aggregation already treats blanks as 0/ignorable
-  // (`Number(row[m]) || 0`) everywhere else.
-  const vals = dataset.records
-    .map((r) => r[header])
-    .filter((v) => v !== "" && v != null);
-  if (vals.length === 0) return "str";
-  // True/false columns (real booleans, or Yes/No text) are categories: Number(true) is 1, so without this a boolean column was a measure.
-  if (isBooleanLikeColumn(vals)) return "str";
-  const numericCount = vals.filter(
-    (v) => typeof v === "number" || !isNaN(Number(v)),
-  ).length;
-  if (numericCount === vals.length) return "float64";
-  if (numericCount === 0) return "str";
-  return "str";
-}
-
-/** Year-like integer columns (e.g. "year", or a plain 4-digit-year column
- *  regardless of name) read as fully numeric via detectColType, but they're
- *  a category/date axis, not something to SUM — Tableau/Power BI both treat
- *  them as a discrete field by default. Caught here so e.g. Gapminder's
- *  "year" lands in Dimensions and can be dropped straight onto a Columns/
- *  Rows well without the user having to manually flip its type first. */
-function looksLikeYearColumn(dataset: SharedDataset, header: string): boolean {
-  if (/\byear\b/i.test(header)) return true;
-  const vals = dataset.records.map((r) => r[header]).filter((v) => v !== "" && v != null);
-  if (vals.length === 0) return false;
-  return vals.every((v) => {
-    const n = Number(v);
-    return Number.isInteger(n) && n >= 1000 && n <= 2100;
-  });
-}
 
 // ── PNG export helpers ────────────────────────────────────────────────────
 // Each chart tile renders inside a sandboxed, cross-origin iframe (see
@@ -1443,12 +1407,14 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
     const meas: Field[] = [];
     selectedDataset.headers.forEach((h) => {
       const override = fieldTypeOverrides[`${datasetId}:${h}`];
-      const autoIsMeasure = detectColType(selectedDataset, h) === "float64" && !looksLikeYearColumn(selectedDataset, h);
+      // Worked out once per dataset version (dashboard/columnKinds.ts), not on every render.
+      const kind = columnKindOf(selectedDataset, h);
+      const autoIsMeasure = kind.numeric && !kind.year;
       const t = override ?? (autoIsMeasure ? "measure" : "dimension");
       if (t === "measure") meas.push({ name: h, type: "measure", id: h });
       else {
         // A true/false column (Yes/No, true/false) can be counted as Yes, as a share of Yes or as No, and keeps the words the data uses.
-        const words = booleanWordsOf(selectedDataset.records.map((r) => r[h]));
+        const words = kind.booleanWords;
         dims.push({ name: h, type: "dimension", id: h, ...(words ? { booleanWords: words } : {}) });
       }
     });
@@ -1479,8 +1445,20 @@ export function DashboardView({ dataRegistry, active = true }: DashboardViewProp
       const { activeDimensions: dims, activeMeasures: meas } = fieldsFor(datasetId);
       const fields = [...dims, ...meas].filter((f) => !f.calc && f.id !== ROWS_FIELD_ID).map((f) => ({ id: f.id, name: f.name, type: f.type, agg: f.agg }));
       const name = sources.find((s) => s.id === datasetId)?.name ?? "data";
-      const schema = schemaFromRecords(dataset.records as Record<string, unknown>[], fields, { datasetId, tableName: name.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase() || "data", synonyms: qaSynonyms, terms: qaTerms });
-      const entry = { schema, records: dataset.records as Record<string, unknown>[] };
+      const tableName = name.replace(/[^A-Za-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase() || "data";
+      // Kept with the records (a dataset version), by what the schema is made of: the map above is rebuilt whenever anything it
+      // depends on is a new object, which is most renders, and remaking the schema each time slowed every interaction on wide tables.
+      const key = JSON.stringify([datasetId, tableName, fields, qaSynonyms, qaTerms]);
+      const records = dataset.records as Record<string, unknown>[];
+      let byKey = qaSchemaMemo.get(records);
+      if (!byKey) qaSchemaMemo.set(records, (byKey = new Map()));
+      let schema = byKey.get(key);
+      if (!schema) {
+        schema = schemaFromRecords(records, fields, { datasetId, tableName, synonyms: qaSynonyms, terms: qaTerms });
+        if (byKey.size > 20) byKey.clear();
+        byKey.set(key, schema);
+      }
+      const entry = { schema, records };
       // eslint-disable-next-line react-hooks/immutability -- the cache is a map that is filled as schemas are made
       qaCache.set(datasetId, entry);
       return entry;
