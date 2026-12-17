@@ -284,3 +284,39 @@ export function comparabilityNotes(results: readonly ModelResultRow[]): string[]
   if (targets.size > 1) notes.push(`These models predict different columns (${[...targets].join(", ")}); only models with the same target should be compared.`);
   return notes;
 }
+
+// ---- ROC curves ------------------------------------------------------------------------------------------------------------------------------
+
+export interface RocSeries {
+  model: string;
+  /** The area under this curve: the recorded ROC-AUC when the class has one, else worked out from the curve's own points. */
+  auc: number | null;
+  points: { x: number; y: number }[];
+}
+
+/** Each model's ROC curve on one part of the data, for one class (two classes: the positive class; more: one class against the rest), with the
+ *  classes that have curves there. `cls` defaults to the first of them. */
+export function rocCurves(tables: Pick<ModelTables, "curves" | "results">, split: SplitName, cls?: string): { classes: string[]; cls: string | null; series: RocSeries[] } {
+  const here = tables.curves.filter((c) => c.curve === "roc" && c.split === split);
+  const classes = [...new Set(here.map((c) => c.class))];
+  const chosen = cls && classes.includes(cls) ? cls : classes[0] ?? null;
+  if (chosen === null) return { classes, cls: null, series: [] };
+  const byModel = new Map<string, { x: number; y: number }[]>();
+  for (const c of here) {
+    if (c.class !== chosen) continue;
+    const points = byModel.get(c.model) ?? [];
+    points.push({ x: c.x, y: c.y });
+    byModel.set(c.model, points);
+  }
+  const series = [...byModel].map(([model, points]) => {
+    points.sort((a, b) => a.x - b.x || a.y - b.y);
+    const recorded = lookup(tables.results, model, split, "ROC-AUC", chosen);
+    // From (0, 0) to (1, 1), as the curve is drawn.
+    const path = [{ x: 0, y: 0 }, ...points, { x: 1, y: 1 }];
+    let area = 0;
+    for (let i = 1; i < path.length; i++) area += (path[i].x - path[i - 1].x) * (path[i].y + path[i - 1].y) / 2;
+    return { model, auc: recorded ?? (points.length > 1 ? area : null), points };
+  });
+  series.sort((a, b) => (b.auc ?? -1) - (a.auc ?? -1) || a.model.localeCompare(b.model));
+  return { classes, cls: chosen, series };
+}

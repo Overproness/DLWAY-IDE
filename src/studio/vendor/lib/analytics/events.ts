@@ -12,8 +12,9 @@ type PropKind = "module" | "label" | "message" | "seconds" | "kind" | "flag" | "
 /** Event name -> the details it may carry. */
 export const EVENT_PROPS = {
   /** A page or Studio module was opened. The first of a visit also says where the visit came from: the referring site's host and the
-   *  campaign tags in the address (never the address itself). `page` names a website page from a fixed list. */
-  module_view: { module: "module", from: "module", page: "kind", ref: "host", utm_source: "token", utm_medium: "token", utm_campaign: "token" },
+   *  campaign tags in the address (never the address itself; utm_content names the post a link was in). `page` names a website page
+   *  from a fixed list. */
+  module_view: { module: "module", from: "module", page: "kind", ref: "host", utm_source: "token", utm_medium: "token", utm_campaign: "token", utm_content: "token" },
   /** How long a module was actually in use before the person left it. */
   module_time: { module: "module", seconds: "seconds" },
   /** A click on a button, link, tab or menu item: what kind of thing, and its short label. */

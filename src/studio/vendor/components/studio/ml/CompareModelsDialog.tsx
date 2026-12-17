@@ -14,6 +14,7 @@ import { COMPARE_MODELS_PAGE_ID, ensureCompareModelsPage } from "@/lib/ml/compar
 import { currentDashboardDocument } from "@/lib/dashboard-store";
 import { modelConfusionTable, modelCurvesTable, modelResultsTable } from "@/lib/ml/modelTables";
 import { saveTableCopy } from "@/lib/ml/saveTableCopy";
+import { RocCurveChart } from "./RocCurveChart";
 import {
   OVERFITTING_GAP,
   allMetrics,
@@ -21,6 +22,7 @@ import {
   comparabilityNotes,
   modelsIn,
   precisionRecallF1,
+  rocCurves,
   trainVersusValidation,
   trainVersusValidationChart,
   type SplitName,
@@ -94,6 +96,8 @@ export function CompareModelsView({ projectId, active = true, onOpenDashboard }:
   const models = useMemo(() => modelsIn(results), [results]);
 
   const m1 = useMemo(() => precisionRecallF1(results, split, "macro"), [results, split]);
+  const [rocClass, setRocClass] = useState<string | undefined>(undefined);
+  const roc = useMemo(() => (tables ? rocCurves(tables, split, rocClass) : { classes: [], cls: null, series: [] }), [tables, split, rocClass]);
   const overfit = useMemo(() => trainVersusValidation(results, "ROC-AUC", "macro"), [results]);
   const m2 = useMemo(() => trainVersusValidationChart(overfit), [overfit]);
   const everything = useMemo(() => allMetrics(results, split, "macro"), [results, split]);
@@ -159,6 +163,30 @@ export function CompareModelsView({ projectId, active = true, onOpenDashboard }:
                 />
               </div>
               <p className="mt-1 text-[10px] text-muted-foreground">Each class averaged equally (macro). Pick another part of the data above.</p>
+            </section>
+
+            <section aria-label="ROC curves">
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold">ROC curves</h3>
+                {roc.classes.length > 1 && (
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    Class
+                    <select className="h-7 rounded-md border border-input bg-background px-2 text-xs" value={roc.cls ?? ""} onChange={(e) => setRocClass(e.target.value)} aria-label="Class the curves are for">
+                      {roc.classes.map((c) => (
+                        <option key={c} value={c}>
+                          {c} against the rest
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+              <div className="h-72 rounded-md border">
+                <RocCurveChart series={roc.series} emptyHint={`No classification model has an ROC curve on the ${SPLITS.find((s) => s.value === split)!.label} yet. Models that predict a number have none.`} />
+              </div>
+              <p className="mt-1 text-[10px] text-muted-foreground">
+                {roc.classes.length > 1 ? "More than two classes: one curve per class, that class against all the others." : "Two classes: the curve is for the positive class."} Scored on the {SPLITS.find((s) => s.value === split)!.label} picked above. The closer a curve hugs the top left, the better.
+              </p>
             </section>
 
             <section aria-label="Train against validation ROC-AUC">

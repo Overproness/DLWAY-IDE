@@ -269,6 +269,8 @@ interface AuthState {
       github?: { username: string };
       google?: { email: string };
     };
+    /** The account has seen the Studio's first-run tour (on any browser). Absent from servers that predate it. */
+    onboarded?: boolean;
   } | null;
 
   fetchProfile: () => Promise<void>;

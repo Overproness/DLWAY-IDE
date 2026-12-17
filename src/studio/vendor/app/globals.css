@@ -1,6 +1,14 @@
 @import "tailwindcss";
 
 /* A small mechanical flywheel: only the rotor moves, leaving the mark and copy steady. */
+/* The bar at the top of the page while another page of the site loads (components/layout/RouteProgress.tsx). */
+.route-progress { position: fixed; left: 0; top: 0; z-index: 110; height: 3px; width: 0; background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--accent))); box-shadow: 0 0 10px hsl(var(--primary) / 0.6); animation: route-progress-grow 10s cubic-bezier(.1,.7,.2,1) forwards; pointer-events: none; }
+.route-progress-done { width: 100%; animation: none; opacity: 0; transition: width .2s ease-out, opacity .3s ease .15s; }
+@keyframes route-progress-grow { 0% { width: 0; } 10% { width: 30%; } 100% { width: 88%; } }
+/* The website's loading screen waits a moment before showing, so a fast load never flashes it. */
+.page-loading { animation: page-loading-in .25s ease .35s both; }
+@keyframes page-loading-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .route-progress { animation-duration: 0s; width: 60%; } .page-loading { animation: none; } }
 .studio-loader { position: relative; width: 88px; height: 88px; }
 .studio-loader-track { position: absolute; inset: 0; border: 1px solid hsl(var(--border)); border-radius: 50%; box-shadow: inset 0 2px 5px hsl(var(--foreground) / 0.06), 0 5px 12px hsl(var(--foreground) / 0.06); }
 .studio-loader-core { position: absolute; inset: 17px; display: grid; place-items: center; border-radius: 50%; background: hsl(var(--card)); box-shadow: 0 2px 6px hsl(var(--foreground) / 0.1); }

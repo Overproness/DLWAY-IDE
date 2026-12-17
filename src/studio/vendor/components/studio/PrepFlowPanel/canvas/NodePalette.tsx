@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Search, X, Plus, ArrowRight, Code2 } from "lucide-react";
+import { Search, X, Plus, ArrowRight, Code2, ChevronRight } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { getTransformsForSurface } from "@/lib/ml/preprocessing/surfaces";
 import {
@@ -21,6 +21,7 @@ export function NodePalette({
   const [manageSteps, setManageSteps] = useState(false);
   // The steps people wrote come and go while the palette is open: it is drawn again when they do.
   const customRevision = useCustomSteps((s) => s.revision);
+  const customCount = useCustomSteps((s) => s.steps.length);
   const insertStep = usePrepFlowStore((s) => s.insertStep);
   const afterId = usePrepFlowStore((s) => s.addingAfterId);
   const setAddingAfter = usePrepFlowStore((s) => s.setAddingAfter);
@@ -94,10 +95,24 @@ export function NodePalette({
         <button
           type="button"
           onClick={() => setManageSteps(true)}
-          className="flex h-9 w-full items-center gap-2 rounded-md border border-dashed px-3 text-[13px] text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+          aria-label="Your steps: write your own, or manage them"
+          className="group flex w-full min-w-0 items-center gap-2.5 rounded-lg border bg-gradient-to-r from-primary/[0.07] to-transparent px-2.5 py-2 text-left transition-colors hover:border-primary/50 hover:from-primary/[0.12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
-          <Code2 className="h-4 w-4" />
-          Your steps: write your own, or manage them
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-primary/15 text-primary">
+            <Code2 className="h-4 w-4" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-1.5 text-[13px] font-medium leading-tight text-foreground">
+              Your steps
+              {customCount > 0 && (
+                <span className="rounded-full bg-primary/15 px-1.5 font-mono text-[10px] font-normal text-primary">{customCount}</span>
+              )}
+            </span>
+            <span className="line-clamp-2 block text-[11.5px] leading-snug text-muted-foreground">
+              {customCount > 0 ? "Write or manage yours" : "Write your own in Python or JS"}
+            </span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
         </button>
         <select
           aria-label="Filter steps by task"

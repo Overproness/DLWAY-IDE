@@ -190,6 +190,11 @@ export function insertIntoFolder(items: FileItem[], parent: string | null, item:
   });
 }
 
+/** The tree with a label set on one file ("binary · 54 MB"). */
+export function setTreeNote(items: FileItem[], path: string, note: string): FileItem[] {
+  return items.map((item) => (item.name === path ? { ...item, note } : item.children ? { ...item, children: setTreeNote(item.children, path, note) } : item));
+}
+
 export function removePathFromTree(items: FileItem[], path: string): FileItem[] {
   return items.flatMap((item) => {
     if (item.name === path) return [];
