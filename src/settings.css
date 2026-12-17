@@ -827,3 +827,92 @@
 .layout-sketch-body span.short {
     width: 35%;
 }
+
+/* ── Appearance → Interface Size ─────────────────────────────────────────── */
+.ui-scale-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+.ui-scale-value {
+    font-size: 20px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--vscode-foreground);
+}
+.ui-scale-presets {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+    gap: 8px;
+}
+.ui-scale-preset {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    min-height: 74px;
+    padding: 10px 6px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--vscode-foreground);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+.ui-scale-preset:hover {
+    border-color: rgba(255, 255, 255, 0.24);
+}
+.ui-scale-preset.selected {
+    border-color: var(--brand-primary);
+    background: color-mix(in srgb, var(--brand-primary) 10%, transparent);
+}
+.ui-scale-preset:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: 2px;
+}
+.ui-scale-sample {
+    font-weight: 600;
+    line-height: 1;
+}
+.ui-scale-label {
+    font-size: 11px;
+    color: var(--vscode-descriptionForeground);
+    white-space: nowrap;
+}
+.ui-scale-preset {
+    position: relative;
+}
+.ui-scale-default {
+    position: absolute;
+    top: 5px;
+    right: 6px;
+    font-size: 9px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    color: var(--vscode-descriptionForeground);
+    opacity: 0.8;
+}
+.ui-scale-preset.selected .ui-scale-label {
+    color: var(--brand-primary);
+}
+.ui-scale-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+}
+.ui-scale-foot kbd {
+    padding: 0 5px;
+    border-radius: 4px;
+    font-size: 11px;
+    background: rgba(128, 128, 128, 0.18);
+}
+body.vscode-light .ui-scale-preset {
+    border-color: rgba(0, 0, 0, 0.12);
+}
+body.vscode-light .ui-scale-preset:hover {
+    border-color: rgba(0, 0, 0, 0.25);
+}

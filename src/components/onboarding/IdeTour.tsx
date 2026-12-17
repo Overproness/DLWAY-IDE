@@ -12,7 +12,7 @@ import { openStudioModule } from '../../application/studio/studioViews';
 
 const run = (command: string) => (window as any).executeCommand?.(command);
 const module = (id: string) => `[data-dlway-module="${id}"]`;
-const view = (title: string) => `#activity-bar .activity-item[title^="${title}"]`;
+const view = (title: string) => `#activity-bar .activity-item[data-title^="${title}"]`;
 
 const STEPS: TourStep[] = [
     {

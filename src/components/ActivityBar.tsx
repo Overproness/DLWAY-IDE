@@ -11,6 +11,24 @@ import { invoke } from '../tauri_bridge';
 // React logs "The result of getSnapshot should be cached".
 const EMPTY_EXTENSION_ITEMS: any[] = [];
 
+/** "Explorer (Ctrl+Shift+E)" → the name the open rail shows and the shortcut beside it; "Canvases — …" → "Canvases". */
+function labelOf(title: string): { label: string; shortcut?: string } {
+    const shortcut = /\(([^)]*(?:Ctrl|Cmd|Alt|Shift)[^)]*)\)\s*$/.exec(title)?.[1];
+    const label = title.replace(/\s*\([^)]*\)\s*$/, '').split(/\s[—:-]\s|:\s/)[0].trim();
+    return { label: label || title, shortcut };
+}
+
+/** The name and shortcut shown beside an icon while the rail is open (it opens on hover, as the web Studio's does). */
+const RailLabel: React.FC<{ title: string; label?: string }> = ({ title, label }) => {
+    const parts = labelOf(title);
+    return (
+        <span className="activity-item-label" aria-hidden>
+            <span className="activity-item-label-text">{label ?? parts.label}</span>
+            {parts.shortcut && <kbd>{parts.shortcut}</kbd>}
+        </span>
+    );
+};
+
 const ActivityBar: React.FC = () => {
     const activeView = useStore(state => state.activeSidebarView);
     const layoutMode = useStore(state => state.layoutMode);
@@ -72,7 +90,11 @@ const ActivityBar: React.FC = () => {
         <div
             key={item.id}
             className={`activity-item ${(activeView === item.id && isSidebarOpen && !onStudioPage) || ((item as any).isBrowser && externalBrowserActive) ? 'active' : ''}`}
-            title={item.title}
+            data-title={item.title}
+            aria-label={labelOf(item.title).label}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (e.currentTarget as HTMLElement).click(); } }}
             onClick={() => {
                 if ((item as any).isBrowser) {
                     import('../application/browser/openBrowserPanel').then(m => m.toggleExternalBrowser());
@@ -99,11 +121,32 @@ const ActivityBar: React.FC = () => {
                     <i className={`codicon codicon-${item.icon}`} style={{ fontFamily: 'codicon', fontStyle: 'normal' }}></i>
                 )}
             </div>
+            <RailLabel title={item.title} />
+        </div>
+    );
+
+    const bottomItem = (title: string, icon: string, onClick: () => void, id?: string) => (
+        <div
+            className="activity-item"
+            data-title={title}
+            aria-label={labelOf(title).label}
+            role="button"
+            tabIndex={0}
+            id={id}
+            onClick={onClick}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
+        >
+            <div className="activity-item-icon">
+                <i className={`codicon codicon-${icon}`} style={{ fontFamily: 'codicon', fontStyle: 'normal' }} />
+            </div>
+            <RailLabel title={title} />
         </div>
     );
 
     return (
-        <aside className="activity-bar" id="activity-bar">
+        // The rail keeps its narrow slot in the layout; the panel inside opens over what is beside it, so nothing moves.
+        <div className="activity-rail">
+        <aside className="activity-bar" id="activity-bar" aria-label="Views and modules">
             <div className="activity-bar-top">
                 {coreItems.map(renderViewItem)}
                 <div className="activity-separator" role="separator" />
@@ -111,49 +154,31 @@ const ActivityBar: React.FC = () => {
                     <div
                         key={item.id}
                         className={`activity-item ${item.active ? 'active' : ''}`}
-                        title={item.title}
+                        data-title={item.title}
                         role="button"
+                        tabIndex={0}
                         aria-label={item.label}
                         aria-pressed={item.active}
                         data-dlway-module={item.id}
                         onClick={item.open}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); item.open(); } }}
                     >
                         <div className="activity-item-icon">
                             <item.icon className="module-icon" size={20} strokeWidth={1.6} aria-hidden />
                         </div>
+                        <RailLabel title={item.title} label={item.label} />
                     </div>
                 ))}
                 <div className="activity-separator" role="separator" />
                 {otherItems.map(renderViewItem)}
             </div>
             <div className="activity-bar-bottom">
-                <div
-                    className="activity-item"
-                    title="Accounts & Subscription"
-                    onClick={() => (window as any).useStore?.getState().openSettings?.('user')}
-                >
-                    <div className="activity-item-icon">
-                        <i className="codicon codicon-account" style={{ fontFamily: 'codicon', fontStyle: 'normal' }}></i>
-                    </div>
-                </div>
-                <div className="activity-item" title="Color Theme (Ctrl+K Ctrl+T)" onClick={openThemePicker}>
-                    <div className="activity-item-icon">
-                        <i className="codicon codicon-paintcan" style={{ fontFamily: 'codicon', fontStyle: 'normal' }}></i>
-                    </div>
-                </div>
-                <div
-                    className="activity-item"
-                    title="Settings (Manage)"
-                    id="activity-settings"
-                    onClick={() => (window as any).useStore?.getState().openSettings()}
-                >
-                    <div className="activity-item-icon">
-                        <i className="codicon codicon-gear" style={{ fontFamily: 'codicon', fontStyle: 'normal' }} />
-                    </div>
-                </div>
+                {bottomItem('Accounts & Subscription', 'account', () => (window as any).useStore?.getState().openSettings?.('user'))}
+                {bottomItem('Color Theme (Ctrl+K Ctrl+T)', 'paintcan', openThemePicker)}
+                {bottomItem('Settings', 'gear', () => (window as any).useStore?.getState().openSettings(), 'activity-settings')}
             </div>
-
         </aside>
+        </div>
     );
 };
 

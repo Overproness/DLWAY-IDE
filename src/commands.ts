@@ -574,22 +574,13 @@ function registerCoreCommands() {
         {
             id: 'workbench.action.zoomIn',
             label: 'View: Zoom In',
-            run: () => {
-                try {
-                    const el = document.documentElement;
-                    el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) + 1}px`;
-                } catch {}
-            },
+            // The whole window, as Settings → Appearance → Interface size (application/layout/uiScale.ts).
+            run: () => { void import('./application/layout/uiScale').then(m => m.zoomUi(1)); },
         },
         {
             id: 'workbench.action.zoomOut',
             label: 'View: Zoom Out',
-            run: () => {
-                try {
-                    const el = document.documentElement;
-                    el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) - 1}px`;
-                } catch {}
-            },
+            run: () => { void import('./application/layout/uiScale').then(m => m.zoomUi(-1)); },
         },
         {
             id: 'editor.action.gotoLine',
@@ -741,7 +732,7 @@ function registerCoreCommands() {
         {
             id: 'workbench.action.zoomReset',
             label: 'View: Reset Zoom',
-            run: () => { document.documentElement.style.fontSize = ''; },
+            run: () => { void import('./application/layout/uiScale').then(m => m.zoomUi(0)); },
         },
         {
             id: 'agent.action.focusChat',

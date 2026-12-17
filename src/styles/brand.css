@@ -319,6 +319,128 @@ button, input, textarea, select {
     background: var(--vscode-panel-border);
 }
 
+/* ── The rail opens on hover, as the web Studio's sidebar does ─────────────
+      The slot (.activity-rail) keeps its narrow width in the layout; the bar
+      inside is placed over what is beside it and widens to show each icon's
+      name, so opening it never moves the sidebar or the editor. Keyboard focus
+      inside opens it too. */
+.activity-rail {
+    position: relative;
+    flex: none;
+    width: var(--activity-bar-width);
+    height: 100%;
+    min-height: 0;
+    z-index: 120;
+}
+
+.activity-rail > .activity-bar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--activity-bar-width);
+    overflow: hidden;
+    transition: width 0.18s ease, box-shadow 0.18s ease;
+}
+
+.activity-rail > .activity-bar:hover {
+    width: var(--activity-rail-open-width, 264px);
+    box-shadow: 10px 0 28px -14px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* With a mouse, a short pause first, so passing over the rail on the way to the sidebar does not open it. */
+@media (hover: hover) {
+    .activity-rail > .activity-bar:hover {
+        transition-delay: 0.12s;
+    }
+}
+
+.activity-rail > .activity-bar:has(:focus-visible) {
+    width: var(--activity-rail-open-width, 264px);
+    box-shadow: 10px 0 28px -14px rgba(0, 0, 0, 0.55) !important;
+}
+
+.activity-rail .activity-bar-top,
+.activity-rail .activity-bar-bottom {
+    align-items: stretch;
+    padding-left: 5px;
+    padding-right: 5px;
+}
+
+.activity-rail .activity-bar .activity-item {
+    width: auto;
+    justify-content: flex-start;
+    overflow: hidden;
+}
+
+.activity-rail .activity-bar .activity-item:focus-visible {
+    outline: 1px solid var(--vscode-focusBorder);
+    outline-offset: -1px;
+}
+
+.activity-rail .activity-item-icon {
+    flex: none;
+    width: 38px;
+}
+
+.activity-rail .activity-separator {
+    width: auto;
+    margin: 4px 9px;
+}
+
+.activity-item-label {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    padding-right: 10px;
+    font-family: var(--font-ui);
+    font-size: 13px;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+    pointer-events: none;
+}
+
+.activity-item-label-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.activity-item-label kbd {
+    margin-left: auto;
+    flex: none;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: var(--font-mono, monospace);
+    font-size: 10px;
+    color: var(--vscode-descriptionForeground);
+    background: var(--vscode-keybindingLabel-background, rgba(128, 128, 128, 0.17));
+}
+
+.activity-rail > .activity-bar:hover .activity-item-label {
+    opacity: 1;
+}
+
+@media (hover: hover) {
+    .activity-rail > .activity-bar:hover .activity-item-label {
+        transition-delay: 0.12s;
+    }
+}
+
+.activity-rail > .activity-bar:has(:focus-visible) .activity-item-label {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .activity-rail > .activity-bar,
+    .activity-item-label {
+        transition: none !important;
+    }
+}
+
 /* Dimmed by colour, like the codicons beside them, not by colour and opacity both. */
 .activity-bar .activity-item .activity-item-icon > svg.module-icon {
     opacity: 1;

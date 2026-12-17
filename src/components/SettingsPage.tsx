@@ -37,7 +37,7 @@ import HardwarePanel from './settings/HardwarePanel';
 import { StudioAiPanel, StudioDataPanel, StudioDataSourcesPanel } from './settings/StudioPanels';
 import {
     ChatPanel, ModelsPanel, ProvidersPanel,
-    ApexSettingsPanel, PrivacyPanel, WorkflowPanel, EditorPanel, ThemePanel, LayoutPanel,
+    ApexSettingsPanel, PrivacyPanel, WorkflowPanel, EditorPanel, ThemePanel, LayoutPanel, InterfaceSizePanel,
     type VsCodeSettings,
 } from './settings/panels';
 import '../settings.css';
@@ -55,6 +55,7 @@ function renderPanel(
         case 'editor': return <EditorPanel vsSettings={vsSettings} handleVsSettingChange={onVsChange} />;
         case 'theme': return <ThemePanel vsSettings={vsSettings} handleVsSettingChange={onVsChange} />;
         case 'layout': return <LayoutPanel />;
+        case 'interface-size': return <InterfaceSizePanel />;
         case 'workspace': return <WorkspaceSettingsPanel />;
         case 'models': return <><ModelsPanel /><ProvidersPanel /></>;
         case 'model-selection': return <ModelSelectorPanel />;

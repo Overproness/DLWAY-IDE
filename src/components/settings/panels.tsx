@@ -7,6 +7,8 @@ import { invoke } from '../../tauri_bridge';
 import { useStore } from '../../store';
 import type { StudioOpenMode } from '../../store/editorSlice';
 import { applyColorTheme, getCurrentColorThemeId, listColorThemes, type ColorThemeEntry } from '../../application/theme/themeService';
+import { getUiScale, setUiScale, UI_SCALE_EVENT } from '../../application/layout/uiScale';
+import { UI_SCALE_PRESETS, percentOf } from '../../domain/layout/uiScale';
 import { type FeatureName, type ProviderName, defaultModelSelectionOfFeature } from '../../model_capabilities';
 
 export /** The name Rust keeps a provider's key under (Settings ids → api key names). */
@@ -941,6 +943,54 @@ export function LayoutPanel() {
                     ))}
                 </div>
             </div>
+        </div>
+    );
+}
+
+/** Settings → Appearance → Interface Size: the whole window larger or smaller, text, icons and editor together. */
+export function InterfaceSizePanel() {
+    const [scale, setScale] = useState(getUiScale);
+    useEffect(() => {
+        const onChange = (e: Event) => setScale((e as CustomEvent<{ scale: number }>).detail?.scale ?? getUiScale());
+        window.addEventListener(UI_SCALE_EVENT, onChange);
+        return () => window.removeEventListener(UI_SCALE_EVENT, onChange);
+    }, []);
+    const choose = (next: number) => { void setUiScale(next).then(setScale); };
+    return (
+        <div style={{ maxWidth: 680 }}>
+            <SectionTitle>Interface Size</SectionTitle>
+            <p className="settings-section-subtitle">Make everything in DLWAY larger or smaller: text, icons, spacing and the editor, together, so nothing is cut off.</p>
+            <div className="settings-card">
+                <div className="ui-scale-head">
+                    <div className="settings-card-title" style={{ margin: 0 }}>Size</div>
+                    <span className="ui-scale-value" aria-live="polite">{percentOf(scale)}</span>
+                </div>
+                <div className="ui-scale-presets" role="radiogroup" aria-label="Interface size">
+                    {UI_SCALE_PRESETS.map(preset => (
+                        <button
+                            key={preset}
+                            type="button"
+                            role="radio"
+                            aria-checked={Math.abs(scale - preset) < 0.001}
+                            className={`ui-scale-preset${Math.abs(scale - preset) < 0.001 ? ' selected' : ''}`}
+                            onClick={() => choose(preset)}
+                        >
+                            <span className="ui-scale-sample" style={{ fontSize: `${Math.round(13 * preset)}px` }}>Aa</span>
+                            <span className="ui-scale-label">{percentOf(preset)}</span>
+                            {preset === 1 && <span className="ui-scale-default">Default</span>}
+                        </button>
+                    ))}
+                </div>
+                <div className="ui-scale-foot">
+                    <span className="settings-row-description">
+                        Shortcuts: <kbd>Ctrl</kbd> <kbd>=</kbd> larger, <kbd>Ctrl</kbd> <kbd>-</kbd> smaller, <kbd>Ctrl</kbd> <kbd>0</kbd> back to 100%. Kept on this computer.
+                    </span>
+                    {scale !== 1 && <button type="button" className="settings-button" style={{ whiteSpace: 'nowrap', flex: 'none' }} onClick={() => choose(1)}>Reset to 100%</button>}
+                </div>
+            </div>
+            <p className="settings-row-description">
+                The editor's own font size (Settings → Editor) still applies on top of this, for when only the code should change.
+            </p>
         </div>
     );
 }

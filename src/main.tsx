@@ -4,6 +4,10 @@ import App from './App';
 import { initMonaco } from './monaco_setup';
 import { guardFileDrop } from './infrastructure/dnd/guardFileDrop';
 import { hydrate as hydrateUiSettings } from './infrastructure/SettingsRepository';
+import { initUiScale } from './application/layout/uiScale';
+
+// The interface size chosen in Settings, before anything is drawn.
+initUiScale();
 
 initMonaco();
 

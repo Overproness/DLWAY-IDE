@@ -21,6 +21,7 @@
     "core:window:allow-set-title",
     "core:window:allow-is-fullscreen",
     "core:window:allow-set-fullscreen",
+    "core:webview:allow-set-webview-zoom",
     "shell:allow-spawn",
     "shell:allow-execute",
     "core:event:allow-listen",

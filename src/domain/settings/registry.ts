@@ -58,6 +58,7 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
 
     // ── Appearance ──────────────────────────────────────────────────────
     { id: 'theme', label: 'Theme', section: 'appearance', icon: 'symbol-color', panel: 'theme', keywords: ['color', 'dark', 'light', 'high contrast'] },
+    { id: 'interface-size', label: 'Interface Size', section: 'appearance', icon: 'zoom-in', panel: 'interface-size', keywords: ['zoom', 'scale', 'scaling', 'font size', 'text size', 'bigger', 'smaller', 'dpi', 'readability'] },
     { id: 'layout', label: 'Layout', section: 'appearance', icon: 'layout', panel: 'layout', keywords: ['modules', 'studio', 'tabs', 'pages', 'data hub', 'prepflow', 'web studio', 'website'] },
 
     // ── AI Models ───────────────────────────────────────────────────────
