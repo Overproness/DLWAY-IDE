@@ -28,6 +28,8 @@ DLWAY Desktop is the DLWAY Studio from dlway.org inside a code editor, running o
 ## AI
 - AI is optional. A model on this computer (Ollama) or a cloud model with your own key serves both the IDE's agent and the Studio's AI features. The agent uses its tools (the IDE's and the Studio's) with Ollama, OpenAI, Gemini and Anthropic models; a provider with no saved key says so before it is asked anything.
 - Keys are kept in the system keychain, never in the app's page storage.
+- **Settings → AI access** has two switches, AI on this computer and cloud AI, which you can change at any time. With both off, DLWAY does not look for, start or use any model: no Ollama request is made, nothing is picked for you, and inline completion stays quiet. Sending a message while the AI it needs is off opens the same switches. The first-run setup's choice sets them.
+- On a business installation, IT turns cloud AI off for everyone on that computer by setting `"offline_only": true` in `enterprise_policy.json` in DLWAY's configuration folder (`~/.config/com.dlway.desktop` on Linux, `%APPDATA%\com.dlway.desktop` on Windows, `~/Library/Application Support/com.dlway.desktop` on macOS). Cloud AI then shows as managed and cannot be turned on, and every model request is checked against it.
 
 ## Not in DLWAY Desktop yet
 - Accounts, sharing, cloud projects and working together on a project: the desktop app works offline with one local user.

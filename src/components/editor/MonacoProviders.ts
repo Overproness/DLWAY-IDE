@@ -3,6 +3,8 @@
  * Call registerMonacoProviders from handleMount; dispose returned handles on cleanup.
  */
 
+import { completionAllowed } from '../../domain/ai/aiAccess';
+
 function lspKindToMonaco(k: number): number {
     const map: Record<number, number> = {
         1: 17, 2: 0, 3: 1, 4: 2, 5: 3, 6: 4, 7: 6, 8: 7, 9: 8,
@@ -156,6 +158,8 @@ export function registerMonacoProviders(
             const st = (window as any).useStore?.getState?.() || {};
             if (st.tabPredictionEnabled === false || st.voidGlobalSettings?.enableAutocomplete === false)
                 return { items: [] };
+                // Settings → AI access: no completion request while the AI it would use is turned off.
+                if (!completionAllowed(st)) return { items: [] };
             if (inlineTimer) clearTimeout(inlineTimer);
             const suggestion = await new Promise<string | null>(resolve => {
                 inlineTimer = setTimeout(async () => {

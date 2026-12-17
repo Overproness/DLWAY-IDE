@@ -280,6 +280,10 @@ pub fn run() {
             if !state.config_dir.exists() {
                 fs::create_dir_all(&state.config_dir).ok();
             }
+            // A business installation's policy blocks cloud AI from the first request on (domain/ai/access.rs).
+            crate::domain::ai::access::set_policy_blocks_cloud(
+                crate::domain::services::enterprise_audit::load_policy(&state.config_dir).offline_only,
+            );
 
             // Potato mode: <9GB RAM (or DLWAY_LITE=1) defers/disables non-essential boot work.
             let profile = system_profile::get();
@@ -562,6 +566,7 @@ pub fn run() {
             // ═══ Account / Subscription / ToS ═══
             // ═══ Enterprise (audit + org policy) ═══
             enterprise_audit::enterprise_get_policy,
+            crate::domain::ai::access::set_ai_access,
             enterprise_audit::enterprise_set_policy,
             enterprise_audit::enterprise_audit_list,
             enterprise_audit::enterprise_audit_export,

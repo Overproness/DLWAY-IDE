@@ -4,6 +4,7 @@
 //! NOTE: ai_engine.rs (7.2K LOC) and ai_tools.rs (8.5K LOC) are slated to be
 //! split into focused submodules — see docs/overhaul/MASTER_PLAN.md §A1.
 
+pub mod access;
 pub mod agent_harness;
 pub mod engine;
 pub mod ai_prompts;

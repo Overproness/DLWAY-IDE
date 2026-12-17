@@ -8,14 +8,13 @@ import { pyenv, type PyEnvironment } from '../../infrastructure/pyenv/api';
 import { FIRST_RUN_CLOSED_EVENT } from '../../application/onboarding/tour';
 import { sendInstallPing, setSharingInstallCount } from '../../application/telemetry/installPing';
 import { gitInfo, ollamaModels as listOllamaModels, ollamaRunning, saveProviderKey, type GitInfo } from '../../infrastructure/onboarding/setupRepository';
+import { getAiAccess, setAiAccess } from '../../application/ai/aiAccessService';
 import {
-    aiSkipped,
     CLOUD_PROVIDERS,
     FIRST_RUN_EVENT,
     markFirstRunDone,
     OLLAMA_SETUP_CLOSED_EVENT,
     openOllamaSetup,
-    setAiSkipped,
     shouldShowFirstRun,
 } from '../../application/onboarding/firstRun';
 
@@ -42,7 +41,9 @@ const FirstRunSetup: React.FC = () => {
     const [ollamaUp, setOllamaUp] = useState<boolean | null>(null);
     const [ollamaModels, setOllamaModels] = useState<string[]>([]);
     const [ollamaModel, setOllamaModel] = useState('');
-    const [ai, setAi] = useState<AiChoice>(() => (aiSkipped() ? 'none' : 'ollama'));
+    // Starts from what the person chose before; a business installation never offers cloud AI.
+    const [access] = useState(getAiAccess);
+    const [ai, setAi] = useState<AiChoice>(() => (access.local ? 'ollama' : access.cloud ? 'cloud' : 'none'));
     const [provider, setProvider] = useState(CLOUD_PROVIDERS[0].id);
     const [key, setKey] = useState('');
     const [share, setShare] = useState(true);
@@ -101,10 +102,14 @@ const FirstRunSetup: React.FC = () => {
     // are usually ready when the person reaches them.
     useEffect(() => {
         if (!open) return;
-        void checkOllama();
         void checkPython();
         void checkGit();
-    }, [open, checkOllama, checkPython, checkGit]);
+    }, [open, checkPython, checkGit]);
+
+    // Ollama is only looked for once the person picks a model on this computer: "no AI" means nothing is searched for.
+    useEffect(() => {
+        if (open && ai === 'ollama' && ollamaUp === null) void checkOllama();
+    }, [open, ai, ollamaUp, checkOllama]);
 
     const close = () => {
         markFirstRunDone();
@@ -123,7 +128,7 @@ const FirstRunSetup: React.FC = () => {
     const applyAi = async (): Promise<boolean> => {
         setAiNote('');
         if (ai === 'none') {
-            setAiSkipped(true);
+            await setAiAccess({ local: false, cloud: false });
             return true;
         }
         if (ai === 'ollama') {
@@ -142,8 +147,8 @@ const FirstRunSetup: React.FC = () => {
             } catch {
                 /* the choice still holds for this session */
             }
+            await setAiAccess({ local: true, cloud: false });
             void store.refreshAvailableModels?.('ollama');
-            setAiSkipped(false);
             return true;
         }
         const chosen = CLOUD_PROVIDERS.find((p) => p.id === provider)!;
@@ -158,8 +163,8 @@ const FirstRunSetup: React.FC = () => {
             return false;
         }
         setKey('');
+        await setAiAccess({ local: false, cloud: true });
         void (useStore.getState() as any).refreshAvailableModels?.(chosen.id);
-        setAiSkipped(false);
         return true;
     };
 
@@ -245,7 +250,7 @@ const FirstRunSetup: React.FC = () => {
                 {step === 'ai' && (
                     <div className="ollama-wizard-body">
                         <p className="ollama-wizard-sub">
-                            The same choice serves the IDE's agent and the Studio's AI features. You can change it later in Settings → AI Models.
+                            The same choice serves the IDE's agent and the Studio's AI features. You can change it at any time in Settings → AI access.{access.cloudLocked ? ' Cloud AI is turned off by your organization.' : ''}
                         </p>
                         <div className="ollama-wizard-models">
                             <button type="button" className={`ollama-wizard-model${ai === 'ollama' ? ' is-selected' : ''}`} onClick={() => setAi('ollama')}>
@@ -260,10 +265,12 @@ const FirstRunSetup: React.FC = () => {
                                           : 'Ollama is not running on this computer.'}
                                 </span>
                             </button>
-                            <button type="button" className={`ollama-wizard-model${ai === 'cloud' ? ' is-selected' : ''}`} onClick={() => setAi('cloud')}>
-                                <span className="ollama-wizard-model-name">A cloud model with your own key</span>
-                                <span className="ollama-wizard-model-desc">Anthropic, OpenAI, Google and others. The key stays in the system keychain.</span>
-                            </button>
+                            {!access.cloudLocked && (
+                                <button type="button" className={`ollama-wizard-model${ai === 'cloud' ? ' is-selected' : ''}`} onClick={() => setAi('cloud')}>
+                                    <span className="ollama-wizard-model-name">A cloud model with your own key</span>
+                                    <span className="ollama-wizard-model-desc">Anthropic, OpenAI, Google and others. The key stays in the system keychain.</span>
+                                </button>
+                            )}
                             <button type="button" className={`ollama-wizard-model${ai === 'none' ? ' is-selected' : ''}`} onClick={() => setAi('none')}>
                                 <span className="ollama-wizard-model-name">No AI for now</span>
                                 <span className="ollama-wizard-model-desc">The editor, Python, notebooks and the Studio's data tools all work without it.</span>

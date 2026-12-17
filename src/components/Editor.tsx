@@ -1,3 +1,4 @@
+import { completionAllowed } from '../domain/ai/aiAccess';
 import React, { useCallback, useEffect, useRef } from 'react';
 import MonacoEditor from '@monaco-editor/react';
 import type { OnMount, OnChange } from '@monaco-editor/react';
@@ -620,6 +621,8 @@ const Editor: React.FC<EditorProps> = React.memo(({ tabId: forcedTabId }) => {
                     const autocompleteOn = st.tabPredictionEnabled !== false
                         && st.voidGlobalSettings?.enableAutocomplete !== false;
                     if (!autocompleteOn) return { items: [] };
+                    // Settings → AI access: no completion request while the AI it would use is turned off.
+                    if (!completionAllowed(st)) return { items: [] };
 
                     if (inlineTimer) clearTimeout(inlineTimer);
                     const suggestion = await new Promise<string | null>(resolve => {

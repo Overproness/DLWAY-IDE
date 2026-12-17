@@ -3,6 +3,7 @@
 // router — settings content belongs in components/settings/* panels and
 // new generic rows belong in the registry.
 
+import { ErrorBoundary } from './ErrorBoundary';
 import React, { useState, useEffect, useMemo } from 'react';
 import { invoke } from '../tauri_bridge';
 import {
@@ -31,6 +32,7 @@ import LspLanguagesPanel from './settings/LspLanguagesPanel';
 import ModuleInstallerPanel from './settings/ModuleInstallerPanel';
 import AneAccelerationPanel from './AneAccelerationPanel';
 import ModelSelectorPanel from './ModelSelectorPanel';
+import { AiAccessPanel } from './settings/AiAccessPanel';
 import HardwarePanel from './settings/HardwarePanel';
 import { StudioAiPanel, StudioDataPanel, StudioDataSourcesPanel } from './settings/StudioPanels';
 import {
@@ -56,6 +58,7 @@ function renderPanel(
         case 'workspace': return <WorkspaceSettingsPanel />;
         case 'models': return <><ModelsPanel /><ProvidersPanel /></>;
         case 'model-selection': return <ModelSelectorPanel />;
+        case 'ai-access': return <AiAccessPanel />;
         case 'inference-backend': return <InferenceBackendPanel />;
         case 'chat': return <ChatPanel />;
         case 'permissions': return <AgentPermissionsPanel />;
@@ -221,7 +224,10 @@ const SettingsPage: React.FC = () => {
                             ))}
                         </div>
                     )}
-                    {renderPanel(activeItem.panel, vsSettings, handleVsSettingChange)}
+                    {/* One panel that fails must not blank the whole Settings page; `key` resets the boundary per section. */}
+                    <ErrorBoundary key={activeItem.id} fallback={<div style={{ padding: 16, opacity: 0.8 }}>This section could not be shown. Pick another section on the left.</div>}>
+                        {renderPanel(activeItem.panel, vsSettings, handleVsSettingChange)}
+                    </ErrorBoundary>
                 </div>
             </div>
         </div>

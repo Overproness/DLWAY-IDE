@@ -1,3 +1,4 @@
+import { currentAiAccess, providerListed } from '../domain/ai/aiAccess';
 import type { StateCreator } from 'zustand';
 import { invoke } from '@tauri-apps/api/core';
 import type { AppState } from './index';
@@ -183,6 +184,7 @@ export const createInferenceSlice: StateCreator<AppState, [], [], InferenceSlice
         set({ ollamaConnectionMode: mode, ollamaUrl: url });
         (async () => {
             try { await invoke('set_ollama_url', { url }); } catch { }
+            if (!currentAiAccess().local) return;
             try { await get().refreshAvailableModels?.('ollama'); } catch { }
             try { await get().checkOllamaStatus?.(); } catch { }
         })();
@@ -216,6 +218,8 @@ export const createInferenceSlice: StateCreator<AppState, [], [], InferenceSlice
         }
     },
     syncOllamaEndpoint: async () => {
+        // AI on this computer turned off: Ollama is not asked anything.
+        if (!currentAiAccess().local) return;
         const mode = get().ollamaServerMode;
         const url = resolveOllamaUrlForMode(mode, get().customOllamaUrl || '');
         set({ ollamaUrl: url, ollamaMode: mode === 'local' ? 'local' : 'cloud' });
@@ -234,6 +238,7 @@ export const createInferenceSlice: StateCreator<AppState, [], [], InferenceSlice
         if (get().ollamaServerMode === 'remote') get().setOllamaServerMode?.('remote');
     },
     checkOllamaStatus: async () => {
+        if (!currentAiAccess().local) { set({ ollamaStatus: 'error' }); return; }
         set({ ollamaStatus: 'checking' });
         try { const isRunning = await invoke<boolean>('check_ollama_status'); set({ ollamaStatus: isRunning ? 'running' : 'error' }); }
         catch { set({ ollamaStatus: 'error' }); }
@@ -316,10 +321,13 @@ export const createInferenceSlice: StateCreator<AppState, [], [], InferenceSlice
                 try { return localStorage.getItem('provider.enabled.' + p.toLowerCase()) !== 'false'; } catch { return true; }
             };
             let allModels: { id: string; provider: string }[] = [];
+            // The person's AI choice (Settings → AI access) and a business policy decide which kinds are listed at all.
+            const access = currentAiAccess();
+            const allowed = (p: string) => providerListed(p, access, get().ollamaUrl);
             const activeProviders = (targetProvider
                 ? [targetProvider.charAt(0).toUpperCase() + targetProvider.slice(1).toLowerCase()]
                 : providers
-            ).filter(isEnabled);
+            ).filter(isEnabled).filter(allowed);
 
             for (const p of activeProviders) {
                 try {

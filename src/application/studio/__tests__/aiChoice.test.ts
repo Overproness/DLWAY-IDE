@@ -26,4 +26,15 @@ describe('the IDE AI choice', () => {
         expect(aiChoiceFrom({ agentModel: 'Ollama|qwen3.5:9b', availableModels: models }, {})).toMatchObject({ model: 'qwen3.5:9b', provider: 'ollama', ollamaModels: ['qwen3.5:9b'] });
         expect(aiChoiceFrom({ agentModel: 'Anthropic|claude-sonnet-5-5', availableModels: models }, {})).toMatchObject({ model: 'claude-sonnet-5-5', provider: 'anthropic' });
     });
+    it('tells the Studio only what Settings → AI access allows', async () => {
+        const { aiChoiceFrom } = await import('../aiChoice');
+        const state = { agentModel: 'Ollama|phi4-mini:latest', ollamaUrl: 'http://127.0.0.1:11434', availableModels: [{ id: 'phi4-mini:latest', provider: 'ollama' }] };
+        const keys = { anthropic: '••••1234' };
+        // No AI: no model, no Ollama (so the Studio clears its own local model), no keys.
+        expect(aiChoiceFrom(state, keys, { local: false, cloud: false })).toEqual({ ollamaUrl: '', model: '', provider: '', ollamaModels: [], keys: [], baseUrls: {} });
+        // Cloud only: the keys, but not the local model.
+        expect(aiChoiceFrom(state, keys, { local: false, cloud: true })).toMatchObject({ model: '', ollamaModels: [], keys: ['anthropic'] });
+        // Local only (a business installation): the local model, no keys.
+        expect(aiChoiceFrom(state, keys, { local: true, cloud: false })).toMatchObject({ model: 'phi4-mini:latest', provider: 'ollama', keys: [] });
+    });
 });

@@ -174,6 +174,7 @@ pub async fn enterprise_set_policy(
     policy: EnterprisePolicy,
 ) -> Result<(), String> {
     save_policy(&state.config_dir, &policy)?;
+    crate::domain::ai::access::set_policy_blocks_cloud(policy.offline_only);
     let _ = append_audit(
         &state.config_dir,
         "admin",
@@ -230,24 +231,20 @@ pub async fn enterprise_seed_cyber_policy(
     state: State<'_, EditorState>,
     org_name: Option<String>,
 ) -> Result<EnterprisePolicy, String> {
-    let mut policy = crate::enterprise_governance::default_cyber_enterprise_policy(
-        org_name.as_deref().unwrap_or("Governance Team"),
-    );
+    // A policy already saved (by IT, or an earlier start) is kept as it is: seeding used to write the defaults over it
+    // on every start, which turned `offline_only` and the other settings an administrator chose back off.
     if let Some(existing) = std::fs::read_to_string(policy_path(&state.config_dir))
         .ok()
         .and_then(|s| serde_json::from_str::<EnterprisePolicy>(&s).ok())
     {
-        if !existing.org_name.is_empty() {
-            policy.org_name = existing.org_name;
-        }
-        if !existing.engagement_targets.is_empty() {
-            policy.engagement_targets = existing.engagement_targets;
-        }
-        if !existing.engagement_id.is_empty() {
-            policy.engagement_id = existing.engagement_id;
-        }
+        crate::domain::ai::access::set_policy_blocks_cloud(existing.offline_only);
+        return Ok(existing);
     }
+    let policy = crate::enterprise_governance::default_cyber_enterprise_policy(
+        org_name.as_deref().unwrap_or("Governance Team"),
+    );
     save_policy(&state.config_dir, &policy)?;
+    crate::domain::ai::access::set_policy_blocks_cloud(policy.offline_only);
     let _ = append_audit(
         &state.config_dir,
         "admin",

@@ -200,7 +200,7 @@ export const ModelFlyout: React.FC<FlyoutBase> = ({ open, onClose, anchorRef, ed
                     <Icon name={refreshing ? 'loading' : 'refresh'} spin={refreshing} />Refresh
                 </button>
                 <span className="cx-grow" />
-                <button type="button" className="cx-btn is-quiet" onClick={() => { useStore.getState().openSettings('agent'); onClose(); }}>
+                <button type="button" className="cx-btn is-quiet" onClick={() => { useStore.getState().openSettings('models'); onClose(); }}>
                     <Icon name="gear" />Providers
                 </button>
             </div>

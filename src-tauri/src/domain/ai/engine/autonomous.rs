@@ -12,6 +12,8 @@ impl Sentient {
         req: AiRequest,
         on_chunk: Option<Arc<dyn Fn(&str) + Send + Sync>>,
     ) -> Result<String> {
+        // The person's AI choice and a business policy are checked before any model is asked (domain/ai/access.rs).
+        crate::domain::ai::access::check(&req.provider, req.ollama_url.as_deref()).map_err(anyhow::Error::msg)?;
         if self.wants_tool_loop(&req) {
             return self.agent_tool_loop(req).await;
         }

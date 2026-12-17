@@ -1,6 +1,7 @@
 import { invoke } from '../../tauri_bridge';
 import { useStore } from '../../store';
 import { applyLocalOllamaAgentDefaults } from '../../lib/localOllamaAgentDefaults';
+import { currentAiAccess } from '../../domain/ai/aiAccess';
 
 const MIGRATION_KEY = 'ide.offline-agent-boot-v1';
 
@@ -65,7 +66,9 @@ export async function bootstrapOfflineAgentStack(opts?: { heavy?: boolean }): Pr
 
     if (!opts?.heavy) return;
 
-    if (store.ollamaServerMode === 'local') {
+    // No Ollama probe and no model pick when the person turned AI on this computer off.
+    const localAllowed = currentAiAccess().local;
+    if (localAllowed && store.ollamaServerMode === 'local') {
         void store.syncOllamaEndpoint?.();
     }
 
@@ -88,7 +91,7 @@ export async function bootstrapOfflineAgentStack(opts?: { heavy?: boolean }): Pr
     }
 
     const currentModel = (store.agentModel || '').trim();
-    if (!currentModel && store.inferenceBackend === 'ollama' && store.ollamaServerMode === 'local') {
+    if (localAllowed && !currentModel && store.inferenceBackend === 'ollama' && store.ollamaServerMode === 'local') {
         try {
             const best = await invoke<string>('detect_best_model');
             if (best) {

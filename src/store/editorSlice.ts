@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { computeDiffBlocks, patchContentSelective } from '../domain/editor/DiffService';
 import { beginLoadingSplash } from '../application/layout/loadingSplash';
 import type { AppState } from './index';
+import { findItem } from '../domain/settings/registry';
 import type { EditorTab, FileEntry, PendingChange, WorkspaceFolder } from './types';
 
 export interface EditorSlice {
@@ -51,7 +52,9 @@ export interface EditorSlice {
     removeWorkspaceFolder: (path: string) => Promise<void>;
     removeRecentWorkspace: (path: string) => void;
     getFlattenedFiles: () => FileEntry[];
-    openSettings: (tab?: 'user' | 'workspace' | 'agent') => void;
+    /** Opens Settings at a section: an item id from domain/settings/registry.ts ('models', 'ai-access', …) or one of the
+     *  older names 'user', 'workspace' and 'agent'. */
+    openSettings: (section?: string) => void;
     openMcpStore: (view?: 'store' | 'manage') => void;
     /** Show a DLWAY module, as a page or as a tab depending on `studioOpenMode`. */
     openStudio: (view: import('../studio/desktop/bridge').StudioViewName, title: string) => void;
@@ -337,9 +340,15 @@ export const createEditorSlice: StateCreator<AppState, [], [], EditorSlice> = (s
         }
     },
 
-    openSettings: (tab?) => {
-        try { if (tab) sessionStorage.setItem('settings.initialTab', tab); } catch { }
-        try { window.dispatchEvent(new CustomEvent('settings:focus-tab', { detail: { tab } })); } catch { }
+    openSettings: (section?) => {
+        // The page opens at the section saved under settings.item and moves to one named by settings:open-item when it is
+        // already open. (The older settings.initialTab and settings:focus-tab were never read, so every link opened
+        // wherever the page was last.)
+        const item = section ? ({ user: 'editor', agent: 'chat' } as Record<string, string>)[section] ?? section : undefined;
+        if (item && findItem(item)) {
+            try { localStorage.setItem('settings.item', item); } catch { /* storage unavailable */ }
+            try { window.dispatchEvent(new CustomEvent('settings:open-item', { detail: { item } })); } catch { /* no window */ }
+        }
         const settingsTab = get().tabs.find((t: any) => t.type === 'settings');
         if (settingsTab) { set({ activeTabId: settingsTab.id }); return; }
         const id = 'settings-tab';

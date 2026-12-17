@@ -3,11 +3,14 @@
 import { invoke } from '../../tauri_bridge';
 import { useStore } from '../../store';
 import type { IdeAiChoice } from '../../studio/desktop/bridge';
+import { currentAiAccess, isLocalProvider, type AiAccess } from '../../domain/ai/aiAccess';
 
 /** Settings that are addresses or ids, not keys (Rust: domain/services/ai_keys.rs `is_secret`). */
 const NOT_A_KEY = /(_base_url|_url|_voice_id|_model|_region|_project|_endpoint|_version|_mode)$/i;
 
-export function aiChoiceFrom(state: { agentModel?: string; ollamaUrl?: string; availableModels?: { id: string; provider: string }[] }, saved: Record<string, unknown>): IdeAiChoice {
+/** What the Studio may use follows Settings → AI access: with local AI off it is told of no Ollama (and so clears its own
+ *  model on this computer); with cloud AI off it is told of no keys. */
+export function aiChoiceFrom(state: { agentModel?: string; ollamaUrl?: string; availableModels?: { id: string; provider: string }[] }, saved: Record<string, unknown>, access: AiAccess = currentAiAccess()): IdeAiChoice {
     const models = state.availableModels ?? [];
     // The agent's model is kept as "Provider|model" ("Ollama|qwen3.5:9b"), or as a bare model id (an Ollama one).
     const stored = state.agentModel ?? '';
@@ -17,13 +20,15 @@ export function aiChoiceFrom(state: { agentModel?: string; ollamaUrl?: string; a
     const provider = (bar >= 0 ? stored.slice(0, bar).trim() : (found?.provider ?? (model ? 'ollama' : ''))).toLowerCase();
     const keys = Object.entries(saved).filter(([name, value]) => typeof value === 'string' && value !== '' && !NOT_A_KEY.test(name)).map(([name]) => name);
     const baseUrls = Object.fromEntries(Object.entries(saved).filter(([name, value]) => /_base_url$/i.test(name) && typeof value === 'string' && value !== '')) as Record<string, string>;
+    const ollamaUrl = state.ollamaUrl || 'http://localhost:11434';
+    const modelOk = model !== '' && (isLocalProvider(provider, ollamaUrl) ? access.local : access.cloud);
     return {
-        ollamaUrl: state.ollamaUrl || 'http://localhost:11434',
-        model,
-        provider,
-        ollamaModels: models.filter((m) => m.provider?.toLowerCase() === 'ollama').map((m) => m.id),
-        keys,
-        baseUrls,
+        ollamaUrl: access.local ? ollamaUrl : '',
+        model: modelOk ? model : '',
+        provider: modelOk ? provider : '',
+        ollamaModels: access.local ? models.filter((m) => m.provider?.toLowerCase() === 'ollama').map((m) => m.id) : [],
+        keys: access.cloud ? keys : [],
+        baseUrls: access.cloud ? baseUrls : {},
     };
 }
 
@@ -51,6 +56,8 @@ export function watchAiChoice(changed: () => void): () => void {
             later();
         }
     });
+    // Settings → AI access changed (application/ai/aiAccessService.ts AI_ACCESS_EVENT).
+    window.addEventListener('dlway:ai-access', later);
     let stopKeys: (() => void) | undefined;
     let stopped = false;
     void import('@tauri-apps/api/event')
@@ -61,6 +68,7 @@ export function watchAiChoice(changed: () => void): () => void {
         stopped = true;
         clearTimeout(timer);
         stopStore();
+        window.removeEventListener('dlway:ai-access', later);
         stopKeys?.();
     };
 }

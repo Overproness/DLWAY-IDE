@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { invoke } from '../tauri_bridge';
+import { currentAiAccess } from '../domain/ai/aiAccess';
 
 interface ModelInfo {
     name: string;
@@ -19,7 +20,11 @@ const ModelSelectorPanel: React.FC = () => {
         loadModels();
     }, []);
 
+    // Settings → AI access: with AI on this computer off, Ollama is not asked for its models.
+    const [localOff] = useState(() => !currentAiAccess().local);
+
     const loadModels = async () => {
+        if (localOff) { setLoading(false); return; }
         setLoading(true);
         try {
             const [modelList, current] = await Promise.all([
@@ -57,6 +62,14 @@ const ModelSelectorPanel: React.FC = () => {
             setError(`Auto-detection failed: ${err}`);
         }
     };
+
+    if (localOff) {
+        return (
+            <div style={{ padding: 16, opacity: 0.8 }}>
+                AI on this computer is turned off, so DLWAY does not look for Ollama models. Turn it on in Settings → AI access.
+            </div>
+        );
+    }
 
     if (loading) {
         return <div style={{ padding: 16, opacity: 0.6 }}>Loading Ollama models...</div>;

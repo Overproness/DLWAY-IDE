@@ -13,6 +13,13 @@ import { scheduleDeferredInit } from '../../memory_budget';
  * sends a message.
  */
 export async function bootstrapAgentRuntime(): Promise<void> {
+    // The person's AI choice first: nothing below may pick or probe a model it does not allow.
+    try {
+        const { initAiAccess } = await import('../ai/aiAccessService');
+        await initAiAccess();
+    } catch (e) {
+        console.warn('[bootstrapAgentRuntime] AI access not loaded:', e);
+    }
     scheduleDeferredHeavyStacks();
     console.log('[bootstrapAgentRuntime] attaching stream subscriber');
     registerAgentKeyboardShortcuts();

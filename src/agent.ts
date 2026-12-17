@@ -36,6 +36,19 @@ export async function sendAgentMessage(
     const store = (window as any).useStore || useStore;
     if (!store) return;
 
+    // The person's AI choice (Settings → AI access) and a business policy come first: a message never goes to a
+    // model that is turned off, and the choices open so AI can be turned on right away.
+    {
+        const { aiSendBlocked } = await import('./application/ai/aiAccessService');
+        const blocked = aiSendBlocked();
+        if (blocked) {
+            store.getState().updateLastAgentMessage?.(blocked);
+            store.getState().setIsAgentThinking?.(false);
+            store.getState().setAiStatus?.('idle');
+            return;
+        }
+    }
+
     let userPrompt = prompt;
     let preflightOllamaUrlOverride = '';
 

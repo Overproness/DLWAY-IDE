@@ -1,6 +1,7 @@
 import { invoke } from '../../tauri_bridge';
 import { useStore } from '../../store';
 import { isHighwayApiModel } from '../../domain/agent/promptHeuristics';
+import { currentAiAccess } from '../../domain/ai/aiAccess';
 
 const CLOUD_PROVIDERS = new Set([
     'google', 'gemini', 'anthropic', 'openai', 'azure', 'bedrock', 'vertex',
@@ -40,8 +41,11 @@ export async function validateStartupModel(): Promise<void> {
             try { localStorage.setItem('agentModel', normalized); } catch { /* */ }
         }
 
+        // With AI on this computer turned off (or no AI at all), no local model is looked up or picked.
+        const localAllowed = currentAiAccess().local;
         if (
-            modelTag
+            localAllowed
+            && modelTag
             && st.inferenceBackend === 'ollama'
             && !CLOUD_PROVIDERS.has(providerPrefix)
             && !isHighwayApiModel(modelTag)
@@ -54,7 +58,8 @@ export async function validateStartupModel(): Promise<void> {
                 try { localStorage.setItem('agentModel', `Ollama|${resolved}`); } catch { /* */ }
             }
         } else if (
-            !modelTag
+            localAllowed
+            && !modelTag
             && st.inferenceBackend === 'ollama'
             && st.ollamaServerMode === 'local'
         ) {

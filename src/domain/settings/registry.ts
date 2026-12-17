@@ -61,6 +61,7 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
     { id: 'layout', label: 'Layout', section: 'appearance', icon: 'layout', panel: 'layout', keywords: ['modules', 'studio', 'tabs', 'pages', 'data hub', 'prepflow', 'web studio', 'website'] },
 
     // ── AI Models ───────────────────────────────────────────────────────
+    { id: 'ai-access', label: 'AI access', section: 'ai-models', icon: 'shield', panel: 'ai-access', keywords: ['no ai', 'turn off ai', 'disable ai', 'local ai', 'cloud ai', 'ollama', 'offline', 'organization', 'business'] },
     { id: 'models', label: 'Models & API Keys', section: 'ai-models', icon: 'circuit-board', panel: 'models', keywords: ['provider', 'anthropic', 'openai', 'gemini', 'groq', 'openrouter', 'deepseek', 'mistral', 'api key', 'base url'] },
     { id: 'model-selection', label: 'Model Selection', section: 'ai-models', icon: 'chip', panel: 'model-selection', keywords: ['auto-detect', 'engines', 'apply to all'] },
     { id: 'ollama', label: 'Ollama', section: 'ai-models', icon: 'server-environment', panel: 'agent-view:ollama', keywords: ['local', 'offline', 'qwen', 'llama', 'pull'] },

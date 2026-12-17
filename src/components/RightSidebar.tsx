@@ -666,7 +666,7 @@ const RightSidebar: React.FC = () => {
     }, [mode, customModes]);
 
     const onModelClick = () => {
-        useStore.getState().openSettings('agent');
+        useStore.getState().openSettings('models');
     };
 
     const modelLabel = useMemo(() => {

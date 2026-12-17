@@ -247,6 +247,7 @@ impl Sentient {
     /// Bypasses tool loading, autonomous verification, and memory injection.
     #[allow(unused_assignments)] // has_google_base_url flag is set in a vestigial branch
     pub async fn single_shot_completion(&self, req: AiRequest) -> Result<String> {
+        crate::domain::ai::access::check(&req.provider, req.ollama_url.as_deref()).map_err(anyhow::Error::msg)?;
         let effective_provider = if req.model.to_lowercase().contains("claude-opus-4-8") {
             "highwayapi"
         } else {
