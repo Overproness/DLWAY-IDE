@@ -169,6 +169,9 @@ const bundle =
 const KINDS = [
   { folder: "nsis", matches: (name) => name.endsWith("-setup.exe") },
   { folder: "appimage", matches: (name) => name.endsWith(".AppImage") },
+  // A copy installed from the .deb or .rpm updates by installing the next one, so they are signed too.
+  { folder: "deb", matches: (name) => name.endsWith(".deb") },
+  { folder: "rpm", matches: (name) => name.endsWith(".rpm") },
   { folder: "macos", matches: (name) => name.endsWith(".app.tar.gz") },
 ];
 

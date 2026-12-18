@@ -880,6 +880,7 @@ pub fn run() {
             mcp_commands::write_mcp_config,
             // ═══ System ═══
             system_commands::backend_ping,
+            system_commands::installed_bundle_type,
             system_commands::respond_tool_permission,
             system_commands::get_config_path,
             system_commands::install_info,

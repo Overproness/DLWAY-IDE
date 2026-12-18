@@ -5,11 +5,12 @@
 //
 //   node scripts/updater-manifest.mjs <owner/repository> <tag> [bundle folder] [--merge <latest.json>]
 //
-// It lists every platform whose installer the bundle folder holds: the NSIS installer (windows-x86_64), the AppImage
-// (linux-x86_64, which replaces itself) and the packed .app for each kind of Mac (darwin-aarch64, darwin-x86_64). The
-// .deb and .rpm are not listed: copies installed from them update by installing the next package (the install command
-// again), and the release does not carry signatures for them. Only files of this version count, so an old installer
-// left in the folder cannot be named. With --merge, the platforms of an existing latest.json of the same version are
+// It lists every platform whose installer the bundle folder holds: the NSIS installer (windows-x86_64), the packed .app
+// for each kind of Mac (darwin-aarch64, darwin-x86_64) and, for Linux, one entry per kind of package. The updater looks
+// for "<os>-<arch>-<how this copy was installed>" first and "<os>-<arch>" after it, so a copy installed from the .rpm
+// must find linux-x86_64-rpm: given only linux-x86_64 (the AppImage) it downloaded the AppImage and refused to install
+// it ("invalid updater binary format"). linux-x86_64 stays the AppImage, for copies too old to say how they were
+// installed. Only files of this version count, so an old installer left in the folder cannot be named. With --merge, the platforms of an existing latest.json of the same version are
 // kept, so the Linux build adds itself to what the Windows build wrote.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -40,6 +41,21 @@ const KINDS = [
     folder: "appimage",
     matches: (name) => name.endsWith(".AppImage"),
   },
+  {
+    platform: "linux-x86_64-appimage",
+    folder: "appimage",
+    matches: (name) => name.endsWith(".AppImage"),
+  },
+  {
+    platform: "linux-x86_64-deb",
+    folder: "deb",
+    matches: (name) => name.endsWith("_amd64.deb"),
+  },
+  {
+    platform: "linux-x86_64-rpm",
+    folder: "rpm",
+    matches: (name) => name.endsWith(".x86_64.rpm"),
+  },
   // macOS updates itself from the packed .app, not the .dmg.
   {
     platform: "darwin-aarch64",
@@ -66,7 +82,8 @@ for (const kind of KINDS) {
   const folder = join(bundle, kind.folder);
   if (!existsSync(folder)) continue;
   const found = readdirSync(folder).filter(
-    (name) => name.includes(`_${version}_`) && kind.matches(name),
+    // DLWAY_1.2.3_amd64.deb, DLWAY_1.2.3_x64-setup.exe …; the .rpm is DLWAY-1.2.3-1.x86_64.rpm.
+    (name) => (name.includes(`_${version}_`) || name.includes(`-${version}-`)) && kind.matches(name),
   );
   if (found.length === 0) continue;
   if (found.length > 1)

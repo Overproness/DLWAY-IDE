@@ -79,6 +79,8 @@ export async function buildLineIndex(
 ): Promise<LineIndexResult> {
   const state = createLineIndexState(options);
   const reader = file.stream().getReader();
+  // Progress at least every quarter second, so a caller can tell a slow file from a reader that stopped.
+  let lastReport = Date.now();
   while (true) {
     if (isCancelled?.()) {
       await reader.cancel();
@@ -87,7 +89,9 @@ export async function buildLineIndex(
     const { value, done } = await reader.read();
     if (done) break;
     feedLineIndexChunk(state, value);
-    if (state.totalRows > 0 && state.totalRows % 50000 === 0) {
+    const now = Date.now();
+    if (now - lastReport >= 250) {
+      lastReport = now;
       onProgress?.(state.totalRows);
     }
   }

@@ -125,3 +125,14 @@ mod install_info_tests {
         assert_eq!(linux_family("ID=\"opensuse-tumbleweed\"\nID_LIKE=\"opensuse suse\"\n").1, "rpm");
     }
 }
+
+/// How this copy was installed, for the updater (src/infrastructure/updater/updaterRepository.ts): "deb", "rpm",
+/// "appimage", "nsis", "app" and so on, or "unknown" for a package made some other way. The Arch package
+/// (packaging/arch/PKGBUILD) marks itself unknown: pacman updates it, not the app.
+#[tauri::command]
+pub fn installed_bundle_type() -> String {
+    match tauri::utils::platform::bundle_type() {
+        Some(kind) => format!("{kind:?}").to_lowercase(),
+        None => "unknown".to_string(),
+    }
+}

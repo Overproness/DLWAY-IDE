@@ -366,9 +366,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           # linuxdeploy's strip cannot read some of the bundled binaries.
           NO_STRIP: "true"
-      - name: Sign the AppImage for the updater
+      - name: Sign the AppImage, .deb and .rpm for the updater
         run: |
-          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then echo "::warning::TAURI_SIGNING_PRIVATE_KEY is not set: the AppImage is not signed for updates."; exit 0; fi
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then echo "::warning::TAURI_SIGNING_PRIVATE_KEY is not set: the Linux packages are not signed for updates."; exit 0; fi
           set -o pipefail
           node scripts/sign-installers.mjs 2>&1 | tee -a "$RUNNER_TEMP/build.log"
         env:
@@ -381,7 +381,9 @@ jobs:
             DLWAY-IDE/src-tauri/target/release/bundle/appimage/*.AppImage
             DLWAY-IDE/src-tauri/target/release/bundle/appimage/*.AppImage.sig
             DLWAY-IDE/src-tauri/target/release/bundle/deb/*.deb
+            DLWAY-IDE/src-tauri/target/release/bundle/deb/*.deb.sig
             DLWAY-IDE/src-tauri/target/release/bundle/rpm/*.rpm
+            DLWAY-IDE/src-tauri/target/release/bundle/rpm/*.rpm.sig
           if-no-files-found: error
           retention-days: 5
       - if: failure()

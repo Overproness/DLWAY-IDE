@@ -15,4 +15,9 @@ options=('!strip' '!debug')
 
 package() {
     bsdtar -xf "$srcdir"/data.tar.* -C "$pkgdir"
+    # The program records which kind of package it came in, and the .deb's copy says "deb", so it would try to update
+    # itself with dpkg. Marked as packaged some other way, it leaves updates to pacman and says so
+    # (src/infrastructure/updater/updaterRepository.ts). Same length, so nothing else in the file moves.
+    LC_ALL=C sed -i 's/__TAURI_BUNDLE_TYPE_VAR_DEB/__TAURI_BUNDLE_TYPE_VAR_UNK/g' "$pkgdir/usr/bin/dlway"
+    grep -aq '__TAURI_BUNDLE_TYPE_VAR_UNK' "$pkgdir/usr/bin/dlway"
 }

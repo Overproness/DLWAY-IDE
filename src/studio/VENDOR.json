@@ -1,6 +1,6 @@
 {
  "web": {
-  "commit": "ba610ae0fb56426aa35ab80715b02677e4d6a290",
+  "commit": "db4e4b582a9ce33e47104eb79db32193593018b9",
   "dirty": false
  },
  "files": {
@@ -750,7 +750,7 @@
   "components/ui/tooltip.tsx": "bd9361649477cf9496f4b48415a2eafb9ae1ebca81af58a29b61b1516adc88c1",
   "hooks/use-attached-datasets-bridge.tsx": "77215fa7f28c4bad3f6dc44c4f13c0b58c0064def24f572ceb734cad844d37e4",
   "hooks/use-data-saver.ts": "7ec0723eac199f6193d0952d73119fb618a40c1caf6d69b848bdabbbf354f00d",
-  "hooks/use-format-parser.tsx": "b05d7466891dde217462ab74a2f908b08c82bb24e7fd8496e2867b4d9a0a6d44",
+  "hooks/use-format-parser.tsx": "2f094f3f388699d16194a51f822631a9715a93e01fd8e921ba015f17a1347cc6",
   "hooks/use-gpu-adapter.ts": "2a95cdce6bbcc191c0d2188511a2541ffbd3455f531f0d9642d9a508ef7f73ac",
   "hooks/use-prepflow-project.ts": "f739b548017a472a77e8fbb6169b44cc87732deb06d1e1f38abc679bd50c8ec9",
   "hooks/use-preprocessing-worker.tsx": "d03deb35d319ed9246830b77031bc9efabdba3338001f68d887d7ac0f6da9f67",
@@ -978,7 +978,7 @@
   "lib/dataHub/parse/jsonl.ts": "bd815f57f772c78fae66c3009d17654116308568027954bc968406c0bc275dd0",
   "lib/dataHub/parse/kml.ts": "411b179a1df213811187b40e050b195186de995da200a8300adcb6c881e5453a",
   "lib/dataHub/parse/kmz.ts": "28a320dfe33a63c1f5032ba57aa041ec5df2f482101c9bd7328c2ff90bbf12eb",
-  "lib/dataHub/parse/lineIndex.ts": "1e8d05e1a9408c52cfc832e8fabd9a982308e95f91083001cfa3f369b15f2977",
+  "lib/dataHub/parse/lineIndex.ts": "da9ebc4d41c4a03e98863935785376958e9accdf52aaaf9f600a05a0599d79a3",
   "lib/dataHub/parse/lzma.ts": "a530737fc24c12bc5411cb7d138c8a22aba43de3c4e2d79e93c82ee470b1d106",
   "lib/dataHub/parse/mainThreadDispatch.ts": "69e67a3ce5bfd0e34a055eb2dad326029b38e0d0b0619ddbfff87ba2504b9959",
   "lib/dataHub/parse/manifestRows.ts": "01bdffef070c83d42d18c86383fbd4c283d9dd3e2c75b389f35cd1a085af76d4",
@@ -2240,7 +2240,7 @@
   "lib/xray/rules.ts": "756182e2da7a77ed4f7c4341ac5cd4709febf3f93ae8e5a5e64661ac4ea16aad",
   "lib/xray/store.ts": "18775f266da2c9aaf281f532b8dd274bf4473152d7a7ebf2b86861b3616a14a2",
   "lib/xray/view.ts": "e1316c860358cf9afb54a5b8298e2437422c13a74f22db7f95092e23ad2077f7",
-  "public/version.json": "bb252a29ce0ec44ddba6113c1c0f5783754d08772ccd0add70ffb7ca37f64011"
+  "public/version.json": "11340e322735f59955fc1889e940acbef53912b24641a9f03d657eaecb41f30f"
  },
  "overridden": {
   "components/studio/builder/memoryBudget.ts": "ed6c35924d7e0df6b828ab26e14efdffaabb59d32941ded5ef80f2711c579572",

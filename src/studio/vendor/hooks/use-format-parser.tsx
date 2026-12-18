@@ -9,6 +9,7 @@ import type {
   ParseBinaryOptions,
 } from "@/lib/dataHub/workers/protocol";
 import type { DataHubCell, RowIndex } from "@/lib/dataHub/types";
+import { buildLineIndex } from "@/lib/dataHub/parse/lineIndex";
 
 interface PendingTask {
   resolve: (data: ParsedResult) => void;
@@ -64,6 +65,18 @@ export interface MediaMeta {
 // worker if it doesn't respond in time, so one bad file can't wedge future imports.
 const PARSE_BINARY_TIMEOUT_MS = 30_000;
 
+// The worker reports indexing progress every quarter second. This long with no word from it means it
+// crashed, never loaded (a page left open across a site update can point at a worker file that is gone)
+// or was stopped, and the file is indexed on this thread instead of waiting forever.
+const INDEX_SILENCE_MS = 20_000;
+
+/** Fails every request still waiting on a worker that will not answer them. */
+function failAll(pendingRef: React.MutableRefObject<Map<string, PendingTask>>, message: string): void {
+  const waiting = [...pendingRef.current.values()];
+  pendingRef.current.clear();
+  for (const task of waiting) task.reject(new Error(message));
+}
+
 function wireWorker(
   worker: Worker,
   pendingRef: React.MutableRefObject<Map<string, PendingTask>>,
@@ -102,11 +115,23 @@ export function useFormatParser() {
   const archiveIdCounter = useRef(0);
 
   const spawnWorker = useCallback(() => {
-    const worker = new Worker(new URL("../lib/dataHub/workers/tabular.worker", import.meta.url));
-    workerRef.current = worker;
-    wireWorker(worker, pendingRef, () => setReady(true));
-    worker.onerror = () => setReady(false);
-    return worker;
+    const start = (): Worker => {
+      const worker = new Worker(new URL("../lib/dataHub/workers/tabular.worker", import.meta.url));
+      workerRef.current = worker;
+      wireWorker(worker, pendingRef, () => setReady(true));
+      worker.onerror = (event) => {
+        // Only a worker that failed as a whole: a parser error inside it is answered as an "error" message.
+        if (workerRef.current !== worker) return;
+        event.preventDefault?.();
+        setReady(false);
+        worker.terminate();
+        workerRef.current = null;
+        failAll(pendingRef, "The file reader stopped unexpectedly. Please try again.");
+        start();
+      };
+      return worker;
+    };
+    return start();
   }, []);
 
   useEffect(() => {
@@ -114,6 +139,7 @@ export function useFormatParser() {
     return () => {
       workerRef.current?.terminate();
       workerRef.current = null;
+      failAll(pendingRef, "The import was interrupted. Please try again.");
       archiveWorkerRef.current?.terminate();
       archiveWorkerRef.current = null;
     };
@@ -274,28 +300,69 @@ export function useFormatParser() {
 
   const indexFile = useCallback(
     (file: File, onProgress?: (done: number, total?: number) => void, formatId?: string): Promise<RowIndex> => {
-      return new Promise((resolve, reject) => {
-        if (!workerRef.current) {
+      const options = { quoteAware: formatId !== "jsonl", ignoreEmptyLines: formatId === "jsonl" };
+      // Here, on this thread: reading is streamed, so the page stays responsive.
+      const indexHere = () =>
+        buildLineIndex(file, (rows) => onProgress?.(rows), undefined, options).then((r) => ({
+          offsets: r.offsets,
+          totalRows: r.totalRows,
+        }));
+      const inWorker = new Promise<RowIndex>((resolve, reject) => {
+        const worker = workerRef.current;
+        if (!worker) {
           reject(new Error("Format parser worker not ready"));
           return;
         }
         const id = nextId();
+        let watchdog: ReturnType<typeof setTimeout> | undefined;
+        const settle = () => {
+          if (watchdog) clearTimeout(watchdog);
+          pendingRef.current.delete(id);
+        };
+        const arm = () => {
+          if (watchdog) clearTimeout(watchdog);
+          watchdog = setTimeout(() => {
+            if (!pendingRef.current.has(id)) return;
+            settle();
+            // A worker that went quiet may be stuck on this file: start a fresh one for what comes next.
+            if (workerRef.current === worker) {
+              worker.terminate();
+              failAll(pendingRef, "The file reader stopped answering. Please try again.");
+              spawnWorker();
+            }
+            reject(new Error("The file reader stopped answering"));
+          }, INDEX_SILENCE_MS);
+        };
         pendingRef.current.set(id, {
           resolve: (data) => {
+            settle();
             if (data.kind !== "index") {
               reject(new Error(`Unexpected result kind "${data.kind}" for index`));
               return;
             }
             resolve({ offsets: data.offsets, totalRows: data.totalRows });
           },
-          reject,
-          onProgress,
+          reject: (err) => {
+            settle();
+            reject(err);
+          },
+          onProgress: (done, total) => {
+            arm();
+            onProgress?.(done, total);
+          },
         });
+        arm();
         const req: ParseRequest = { type: "index", id, file, formatId };
-        workerRef.current.postMessage(req);
+        worker.postMessage(req);
+      });
+      // Whatever went wrong with the worker, the file itself can still be indexed.
+      return inWorker.catch((err) => {
+        if (err instanceof Error && err.message === "Cancelled") throw err;
+        console.warn("[dataHub] indexing in the worker failed, indexing here instead:", err);
+        return indexHere();
       });
     },
-    [],
+    [spawnWorker],
   );
 
   const extractArchive = useCallback(
