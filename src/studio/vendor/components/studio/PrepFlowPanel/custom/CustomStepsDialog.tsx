@@ -18,6 +18,7 @@ import { useCustomSteps } from "@/lib/ml/preprocessing/customSteps/store";
 import { buildCustomTransform } from "@/lib/ml/preprocessing/customSteps/transform";
 import { newCustomStepId, paramsSchemaOf, validateDefinition, type CustomParam, type CustomParamType, type CustomStepDefinition } from "@/lib/ml/preprocessing/customSteps/types";
 import { dfFromRecords, type DataFrame } from "@/lib/ml/preprocessing/types";
+import { askConfirm } from "@/lib/askDialogs";
 
 type Draft = Omit<CustomStepDefinition, "version" | "createdAt" | "updatedAt">;
 
@@ -142,7 +143,7 @@ export function CustomStepsDialog({ open, onOpenChange }: { open: boolean; onOpe
                       variant="ghost"
                       aria-label={`Delete ${step.name}`}
                       onClick={() => {
-                        if (window.confirm(`Delete “${step.name}”? Flows that use it will show it as missing until it is added again.`)) void useCustomSteps.getState().remove(step.id);
+                        void askConfirm("Flows that use it will show it as missing until it is added again.", { title: `Delete “${step.name}”?`, kind: "danger", okLabel: "Delete" }).then((ok) => { if (ok) void useCustomSteps.getState().remove(step.id); });
                       }}
                     >
                       <Trash2 className="h-4 w-4" />

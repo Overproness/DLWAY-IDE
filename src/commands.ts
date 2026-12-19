@@ -499,9 +499,23 @@ function registerCoreCommands() {
         },
         {
             id: 'workbench.action.closeFolder',
-            label: 'File: Close Folder',
+            label: 'File: Close Project',
+            run: () => void import('./application/workspace/projects').then((m) => m.closeProject()),
+        },
+        {
+            id: 'dlway.project.reveal',
+            label: 'Project: Show in File Manager',
             run: () => {
-                store.closeFolder();
+                const root = useStore.getState().activeRoot;
+                if (root) void import('./application/workspace/projects').then((m) => m.revealProject(root));
+            },
+        },
+        {
+            id: 'dlway.project.delete',
+            label: 'Project: Move to Trash...',
+            run: () => {
+                const root = useStore.getState().activeRoot;
+                if (root) void import('./application/workspace/projects').then((m) => m.deleteProject(root));
             },
         },
         {

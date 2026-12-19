@@ -532,7 +532,7 @@ export function ProgressBar({ pct, className, tone = "gradient" }: { pct: number
       <span
         style={{ width: `${Math.max(0, Math.min(100, pct))}%` }}
         className={cn(
-          "block h-full rounded-full",
+          "block h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none",
           tone === "gradient" && "hub-gradient",
           tone === "success" && "bg-hub-success",
           tone === "warn" && "bg-hub-warn",

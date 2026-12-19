@@ -346,6 +346,33 @@ const PATCHES = [
 ];
 
 /** The vendored files the build edits (studio-sync.mjs asks for a review when one of them changes in the web). */
+/**
+ * Wording for the desktop app. The web Studio says "in this browser" in hundreds of places (where models, checkpoints, keys
+ * and settings are kept); in the desktop app that is DLWAY on this computer, and "browser" reads as a fault. Rewritten in the
+ * vendored code's text as it is built, longest phrases first, keeping a capital where the sentence starts. The phrases all
+ * contain spaces, so no name in the code can match. Not applied under Vitest (npm run studio:test runs the web's own tests,
+ * which read the web's wording).
+ */
+const DESKTOP_WORDING = [
+    [/\b([Ii])n this browser's storage\b/g, (_m, i) => `${i === 'I' ? 'I' : 'i'}n DLWAY's storage`],
+    [/\b([Tt])his browser's storage\b/g, (_m, t) => `${t === 'T' ? 'D' : 'D'}LWAY's storage`],
+    [/\b([Ii])n this browser tab\b/g, (_m, i) => `${i}n DLWAY`],
+    [/\b([Ii])n this browser\b/g, (_m, i) => `${i === 'I' ? 'O' : 'o'}n this computer`],
+    [/\b([Oo])n this browser\b/g, (_m, o) => `${o}n this computer`],
+    [/\b([Ii])nto this browser\b/g, (_m, i) => `${i}nto DLWAY`],
+    [/\bto this browser\b/g, () => 'to this computer'],
+    [/\b[Tt]his browser\b/g, () => 'DLWAY'],
+];
+const DESKTOP_WORDING_ON = !process.env.VITEST;
+
+/** The desktop wording, applied to one vendored file's text. */
+export function desktopWording(code) {
+    if (!code.includes('this browser') && !code.includes('This browser')) return code;
+    let next = code;
+    for (const [pattern, replace] of DESKTOP_WORDING) next = next.replace(pattern, replace);
+    return next;
+}
+
 export const PATCHED_FILES = [...new Set([...PATCHES.map((p) => p.file.join('/')), 'lib/dataHub/engine/duckdb.ts'])];
 
 export function studioResolver() {
@@ -369,6 +396,7 @@ ${DUCKDB_LOCAL_EXTENSIONS}`);
                 if (!next.includes(patch.find)) this.error(`${patch.file.join('/')} changed: the patch for "${patch.why}" needs updating (scripts/vite-studio.mjs)`);
                 next = next.replace(patch.find, () => patch.replace);
             }
+            if (DESKTOP_WORDING_ON) next = desktopWording(next);
             return next === code ? null : { code: next, map: null };
         },
         resolveId(source, importer) {

@@ -106,7 +106,7 @@ const DOCK_KEY = "dlway:builder:dock";
 const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 const isDockState = (value: unknown): value is DockState => {
   const state = value as Partial<DockState> | null;
-  return !!state && typeof state.open === "boolean" && typeof state.height === "number" && ["run", "runs", "resources", "problems", "code", "compare", "explain", "errors", "tune"].includes(String(state.tab));
+  return !!state && typeof state.open === "boolean" && typeof state.height === "number" && ["run", "runs", "monitor", "resources", "problems", "code", "compare", "explain", "errors", "tune"].includes(String(state.tab));
 };
 
 interface BuilderCanvasProps {

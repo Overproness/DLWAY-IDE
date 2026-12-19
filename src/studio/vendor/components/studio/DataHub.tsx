@@ -72,6 +72,7 @@ import type { MediaMeta } from "@/hooks/use-format-parser";
 import { useFormatParser } from "@/hooks/use-format-parser";
 import { useToast } from "@/hooks/use-toast";
 import { bumpCounter, logActivity, useAccountStore } from "@/lib/account-store";
+import { askConfirm } from "@/lib/askDialogs";
 import type {
   DatabaseConnectionPublic,
   DatabaseDatasetBinding,
@@ -836,7 +837,7 @@ export const DataHubView = memo(function DataHubView({
   // ─── Delete connection ─────────────────────────────────────────────────────
   const deleteConnection = useCallback(
     async (connectionId: string) => {
-      if (!window.confirm("Are you sure you want to delete this connection?"))
+      if (!(await askConfirm("Delete this connection? The saved details for it are removed; the database itself is not touched.", { title: "Delete this connection?", kind: "danger", okLabel: "Delete" })))
         return;
       setDatabaseBusy(true);
       try {

@@ -684,7 +684,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | zustand | 5.0.11 | MIT |
 | zwitch | 2.0.4 | MIT |
 
-## Rust crates (1037)
+## Rust crates (1043)
 
 | Package | Version | Licence |
 | --- | --- | --- |
@@ -1516,6 +1516,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | tracing-core | 0.1.36 | MIT |
 | tracing-log | 0.2.0 | MIT |
 | tracing-subscriber | 0.3.23 | MIT |
+| trash | 5.2.4 | MIT |
 | tray-icon | 0.21.3 | MIT OR Apache-2.0 |
 | tree_magic_mini | 3.2.2 | MIT |
 | tree-sitter | 0.26.6 | MIT |
@@ -1601,6 +1602,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | winapi-x86_64-pc-windows-gnu | 0.4.0 | MIT/Apache-2.0 |
 | window-vibrancy | 0.6.0 | Apache-2.0 OR MIT |
 | windows | 0.52.0 | MIT OR Apache-2.0 |
+| windows | 0.56.0 | MIT OR Apache-2.0 |
 | windows | 0.58.0 | MIT OR Apache-2.0 |
 | windows | 0.61.3 | MIT OR Apache-2.0 |
 | windows_aarch64_gnullvm | 0.42.2 | MIT OR Apache-2.0 |
@@ -1635,18 +1637,22 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | windows_x86_64_msvc | 0.53.1 | MIT OR Apache-2.0 |
 | windows-collections | 0.2.0 | MIT OR Apache-2.0 |
 | windows-core | 0.52.0 | MIT OR Apache-2.0 |
+| windows-core | 0.56.0 | MIT OR Apache-2.0 |
 | windows-core | 0.58.0 | MIT OR Apache-2.0 |
 | windows-core | 0.61.2 | MIT OR Apache-2.0 |
 | windows-core | 0.62.2 | MIT OR Apache-2.0 |
 | windows-future | 0.2.1 | MIT OR Apache-2.0 |
+| windows-implement | 0.56.0 | MIT OR Apache-2.0 |
 | windows-implement | 0.58.0 | MIT OR Apache-2.0 |
 | windows-implement | 0.60.2 | MIT OR Apache-2.0 |
+| windows-interface | 0.56.0 | MIT OR Apache-2.0 |
 | windows-interface | 0.58.0 | MIT OR Apache-2.0 |
 | windows-interface | 0.59.3 | MIT OR Apache-2.0 |
 | windows-link | 0.1.3 | MIT OR Apache-2.0 |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 |
 | windows-numerics | 0.2.0 | MIT OR Apache-2.0 |
 | windows-registry | 0.5.3 | MIT OR Apache-2.0 |
+| windows-result | 0.1.2 | MIT OR Apache-2.0 |
 | windows-result | 0.2.0 | MIT OR Apache-2.0 |
 | windows-result | 0.3.4 | MIT OR Apache-2.0 |
 | windows-result | 0.4.1 | MIT OR Apache-2.0 |

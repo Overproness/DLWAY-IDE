@@ -1,6 +1,6 @@
 [package]
 name = "dlway"
-version = "0.2.5"
+version = "0.2.6"
 description = "DLWAY: a desktop IDE for machine learning"
 authors = ["DLWAY"]
 license-file = "../LICENSE.md"
@@ -44,6 +44,8 @@ boa_engine = "0.20"
 memmap2 = "0.9.10"
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-opener = "2"
+# Deleting a project moves its folder to the system Trash (src/application/commands/project_folders.rs).
+trash = "5"
 tauri-plugin-shell = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-process = "2"

@@ -271,7 +271,12 @@ export const createEditorSlice: StateCreator<AppState, [], [], EditorSlice> = (s
 
     closeFolder: () => {
         invoke('set_active_root', { path: null });
-        set({ activeRoot: null, activeRootName: null, fileTree: [] });
+        // Forgotten as the folder to reopen at start, or a closed project came back the next time DLWAY started.
+        try {
+            localStorage.removeItem('activeRoot');
+            localStorage.removeItem('activeRootName');
+        } catch { /* storage unavailable */ }
+        set({ activeRoot: null, activeRootName: null, fileTree: [], fileTreeError: null, activeProjectSpec: null });
     },
 
     openFile: async (path: string) => {

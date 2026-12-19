@@ -81,6 +81,7 @@ function postRunInfo(id, extra) {
 // project folder is open on the main thread.
 let modelsDirHandle = null;
 let checkpointsDirHandle = null;
+let checkpointsToPage = false;
 
 // Data handed to one run alongside its code (dlway.payload) — the Pipelines module passes training
 // rows this way instead of inlining them in the script text, which the import-stripping regexes
@@ -648,10 +649,27 @@ const dlway = {
 
   /** Writes a single rolling checkpoint to <project>/checkpoints/<name>/latest.json (overwritten each call). */
   async saveCheckpoint(model, name, epoch, totalEpochs, metrics) {
+    if (!checkpointsDirHandle && checkpointsToPage) {
+      try {
+        const artifact = await dlwaySerializeModel(model, {
+          modelName: name,
+          kind: "checkpoint",
+          trainingState: { epoch, totalEpochs, metrics: metrics || {}, optimizerNote: "weights-and-topology-only" },
+        });
+        self.postMessage({ type: "checkpoint-artifact", id: activeRunId, name, epoch, artifact });
+        return true;
+      } catch (e) {
+        self.console.error(`Failed to save checkpoint "${name}": ${e && e.message ? e.message : e}`);
+        return null;
+      }
+    }
     if (!checkpointsDirHandle) {
       if (!checkpointNoted) {
         checkpointNoted = true;
-        self.console.warn("No checkpoints are saved for this run: there is no project folder, and saving progress in this browser is off or not available here (Training → Save progress in this browser). The trained model itself is still kept in this browser.");
+        // The desktop app's worker (studio-tfjs-worker.js) says it is one: there, "this browser" is DLWAY itself.
+        self.console.warn(self.__dlwayDesktop === true
+          ? "No checkpoints are saved for this run: no project folder is open. Open one (File → Open Folder) to keep checkpoints in its checkpoints folder. The trained model is still kept in DLWAY."
+          : "No checkpoints are saved for this run: there is no project folder, and saving progress in this browser is off or not available here (Training → Save progress in this browser). The trained model itself is still kept in this browser.");
       }
       return null;
     }
@@ -803,6 +821,7 @@ async function runUserCode(code, id, isTypeScript, filename) {
   } finally {
     stopResourceReporting();
     restoreMathRandom();
+    checkpointsToPage = false;
     runPayload = null;
     globalThis.__dlwayHubData = null;
     captureModelArtifacts = false;
@@ -838,6 +857,8 @@ self.onmessage = async (e) => {
     // first epoch, before any later postMessage could arrive.
     modelsDirHandle = e.data.modelsDirHandle || null;
     checkpointsDirHandle = e.data.checkpointsDirHandle || null;
+    // The page writes checkpoints itself (the desktop app: its folders are not reachable from a worker).
+    checkpointsToPage = e.data.checkpointsToPage === true;
     runPayload = e.data.payload === undefined ? null : e.data.payload;
     globalThis.__dlwayHubData = e.data.hubRows ? dlwayUnpackRows(e.data.hubRows) : null;
     captureModelArtifacts = e.data.captureModelArtifacts === true;

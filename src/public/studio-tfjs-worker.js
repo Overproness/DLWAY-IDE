@@ -93,4 +93,6 @@
   };
 })();
 
+// The web worker words a few messages for the desktop app when it knows it runs in one ("this browser" is DLWAY here).
+self.__dlwayDesktop = true;
 importScripts(`/tfjs-worker.js${self.location.search}`);

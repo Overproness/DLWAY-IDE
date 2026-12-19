@@ -5,6 +5,7 @@ import { Database, FileText, RefreshCw, Trash2 } from "lucide-react";
 import { usePrepFlowStore } from "../../../../lib/ml/preprocessing/prepFlowStore";
 import { useDatasetStore } from "../../../../lib/dataHub/store/datasetStore";
 import { refreshAttachedDataset } from "../../../../hooks/use-attached-datasets-bridge";
+import { askConfirm } from "@/lib/askDialogs";
 import type {
   PrepFlowNode,
   SourceNodeData,
@@ -69,13 +70,13 @@ export const SourceNode = memo(function SourceNode({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              if (
-                window.confirm(
-                  `Remove "${data.datasetName}" from this PrepFlow? Any steps built on it will need to be reconfigured.`,
-                )
-              ) {
-                detachDataset(data.datasetId);
-              }
+              void askConfirm(`Any steps built on it will need to be set up again. The dataset itself stays in the Data Hub.`, {
+                title: `Remove “${data.datasetName}” from this PrepFlow?`,
+                kind: "danger",
+                okLabel: "Remove",
+              }).then((ok) => {
+                if (ok) detachDataset(data.datasetId);
+              });
             }}
             title="Remove from PrepFlow"
             aria-label="Remove dataset from this flow"

@@ -17,6 +17,7 @@ import { FolderMirrorButton } from "./FolderMirrorDialog";
 import { ImportPipelineButton } from "./PortabilityActions";
 import { TablesButton } from "./TablesDialog";
 import { TemplatesButton } from "./TemplatesDialog";
+import { askText, tell } from "@/lib/askDialogs";
 
 const STATUS_TONE: Record<PipelineRunStatus, "accent" | "neutral" | "success" | "warn" | "danger"> = {
   queued: "neutral",
@@ -166,7 +167,7 @@ export function PipelinesLibrary({ projectId, onOpen }: PipelinesLibraryProps) {
             {c.name}
           </Pill>
         ))}
-        <button type="button" className="rounded-full border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground" aria-label="New collection" onClick={() => { const name = window.prompt("Name of the collection"); if (name) try { library.createCollection(name); } catch (e) { window.alert(e instanceof Error ? e.message : String(e)); } }}>
+        <button type="button" className="rounded-full border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground" aria-label="New collection" onClick={() => { void askText("", "", { title: "New collection", placeholder: "Name of the collection", okLabel: "Create" }).then((name) => { if (name) try { library.createCollection(name); } catch (e) { void tell(e instanceof Error ? e.message : String(e), { title: "The collection was not created", kind: "warning" }); } }); }}>
           ＋ Collection
         </button>
         {(archivedCount > 0 || showArchived) && (

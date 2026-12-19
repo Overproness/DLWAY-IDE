@@ -1,7 +1,9 @@
-// A yes/no question to the person. In the app window the dialog plugin replaces `window.confirm` with a version that
-// returns a promise (tauri-plugin-dialog's init script), and a promise is always truthy: `if (confirm(...))` went
-// ahead whatever the answer was. Awaiting the result works for both the plugin's version and the browser's own.
-export async function confirmed(message: string): Promise<boolean> {
-    const answer = window.confirm(message) as unknown as boolean | Promise<boolean>;
-    return Boolean(await answer);
+// A yes/no question to the person, in DLWAY's own dialog (application/ui/appDialogs.ts, drawn by components/AppDialogs.tsx).
+// `window.confirm` here is the operating system's dialog (GTK, WebView2 or Cocoa), which looks nothing like DLWAY, and in the app
+// window the dialog plugin even replaces it with a version that returns a promise, which `if (confirm(...))` read as yes.
+import { confirmDialog } from '../../application/ui/appDialogs';
+
+export async function confirmed(message: string, options: { title?: string; okLabel?: string; cancelLabel?: string; danger?: boolean } = {}): Promise<boolean> {
+    const destructive = options.danger ?? /\b(delete|remove|discard|throw away|overwrite|revert|reset|erase|uninstall|close without saving)\b/i.test(message);
+    return confirmDialog(message, { title: options.title, okLabel: options.okLabel, cancelLabel: options.cancelLabel, kind: destructive ? 'error' : 'warning' });
 }

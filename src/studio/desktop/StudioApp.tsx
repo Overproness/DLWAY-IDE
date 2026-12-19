@@ -4,6 +4,8 @@ import React, { Component, Suspense, useCallback, useEffect, useMemo, useRef, us
 import { ThemeProvider, useTheme } from '@/hooks/use-theme';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/sonner';
+import { AppDialogHost } from '@/components/ui/app-dialogs';
+import { tell } from '@/lib/askDialogs';
 import { Button } from '@/components/ui/button';
 import { JobToasts } from '@/components/studio/jobs/JobToasts';
 import { useFolderWatch } from '@/components/studio/useFolderWatch';
@@ -24,6 +26,9 @@ import { installKeyForwarding } from './host/keys';
 import { applyIdeColours } from './host/theme';
 import { Runner, PYTHON_CHANGED_EVENT } from './host/Runner';
 import { preloadable, preloadAll } from './host/preload';
+
+// An alert in this frame is the operating system's dialog (GTK, WebView2, Cocoa); the Studio's own is drawn instead (AppDialogHost below).
+if (typeof window !== 'undefined') window.alert = (message?: unknown) => void tell(String(message ?? ''));
 
 const DataHubView = preloadable(() => import('@/components/studio/DataHub').then((m) => m.DataHubView));
 const PrepFlowPanel = preloadable(() => import('@/components/studio/PrepFlowPanel').then((m) => m.PrepFlowPanel));
@@ -477,6 +482,7 @@ export function StudioApp() {
                 {active ? <Shell view={view} workspaceRoot={workspaceRoot} navigate={navigate} /> : <Loading />}
             </TooltipProvider>
             <Toaster />
+            <AppDialogHost />
         </ThemeProvider>
     );
 }

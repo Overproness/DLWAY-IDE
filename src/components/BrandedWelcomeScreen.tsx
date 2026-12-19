@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import DlwayAppIcon from './DlwayAppIcon';
 import { version as APP_VERSION } from '../../package.json';
 import { getKeybindingLabel } from '../application/keybindings/keybindingService';
+import { deleteProject, missingProjects, openProject, removeFromRecent, revealProject } from '../application/workspace/projects';
 
 const DISMISS_KEY = 'welcome.dismissed';
 const PILLARS = AI_ENGINEER_PILLARS;
@@ -29,7 +30,6 @@ export interface BrandedWelcomeScreenProps {
 const BrandedWelcomeScreen: React.FC<BrandedWelcomeScreenProps> = ({ compact = false }) => {
     const tabs = useStore(s => s.tabs);
     const activeRoot = useStore(s => s.activeRoot);
-    const setActiveRoot = useStore(s => s.setActiveRoot);
     const recentWorkspaces = useStore(s => s.recentWorkspaces);
     const welcomeForceVisible = useStore(s => s.welcomeForceVisible);
     const setWelcomeForceVisible = useStore(s => s.setWelcomeForceVisible);
@@ -39,6 +39,7 @@ const BrandedWelcomeScreen: React.FC<BrandedWelcomeScreenProps> = ({ compact = f
     });
     const [neverShowOnStartup, setNeverShowOnStartup] = useState(false);
     const [recent, setRecent] = useState<string[]>([]);
+    const [missing, setMissing] = useState<Set<string>>(new Set());
 
     useEffect(() => {
         try {
@@ -57,6 +58,13 @@ const BrandedWelcomeScreen: React.FC<BrandedWelcomeScreenProps> = ({ compact = f
         window.addEventListener('welcome:show', onShow);
         return () => window.removeEventListener('welcome:show', onShow);
     }, [setWelcomeForceVisible]);
+
+    // Folders on the recent list that are not there any more are marked, not opened.
+    useEffect(() => {
+        let current = true;
+        void missingProjects([...recentWorkspaces.map((r) => r.path), ...recent]).then((gone) => { if (current) setMissing(gone); });
+        return () => { current = false; };
+    }, [recentWorkspaces, recent]);
 
     const runAction = (cmd: string) => {
         if (cmd === 'specs.newProject') {
@@ -163,22 +171,42 @@ const BrandedWelcomeScreen: React.FC<BrandedWelcomeScreenProps> = ({ compact = f
                             </div>
                         ) : (
                             <div className="welcome-simple-recents">
-                                {recentList.map(ws => (
-                                    <button
-                                        key={ws.path}
-                                        type="button"
-                                        className="welcome-simple-recent"
-                                        onClick={() => setActiveRoot(ws.path)}
-                                    >
-                                        <span className="welcome-action-icon">
-                                            <i className="codicon codicon-folder" />
-                                        </span>
-                                        <span>
-                                            <span className="welcome-simple-action-label">{ws.name}</span>
-                                            <span className="welcome-simple-action-desc">{ws.path}</span>
-                                        </span>
-                                    </button>
-                                ))}
+                                {recentList.map(ws => {
+                                    const gone = missing.has(ws.path);
+                                    return (
+                                        <div key={ws.path} className={`welcome-simple-recent-row${gone ? ' gone' : ''}`}>
+                                            <button
+                                                type="button"
+                                                className="welcome-simple-recent"
+                                                onClick={() => void openProject(ws.path)}
+                                                title={gone ? `${ws.path} (not found)` : ws.path}
+                                            >
+                                                <span className="welcome-action-icon">
+                                                    <i className={`codicon codicon-${gone ? 'warning' : 'folder'}`} />
+                                                </span>
+                                                <span>
+                                                    <span className="welcome-simple-action-label">{ws.name}{gone ? ' · not found' : ''}</span>
+                                                    <span className="welcome-simple-action-desc">{ws.path}</span>
+                                                </span>
+                                            </button>
+                                            <span className="welcome-recent-actions">
+                                                {!gone && (
+                                                    <button type="button" title="Show in folder" aria-label={`Show ${ws.name} in its folder`} onClick={() => void revealProject(ws.path)}>
+                                                        <i className="codicon codicon-folder-library" aria-hidden />
+                                                    </button>
+                                                )}
+                                                <button type="button" title="Remove from this list" aria-label={`Remove ${ws.name} from the recent projects`} onClick={() => removeFromRecent(ws.path)}>
+                                                    <i className="codicon codicon-close" aria-hidden />
+                                                </button>
+                                                {!gone && (
+                                                    <button type="button" className="danger" title="Move to Trash" aria-label={`Move ${ws.name} to the Trash`} onClick={() => void deleteProject(ws.path)}>
+                                                        <i className="codicon codicon-trash" aria-hidden />
+                                                    </button>
+                                                )}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
                             </div>
                         )}
                     </section>

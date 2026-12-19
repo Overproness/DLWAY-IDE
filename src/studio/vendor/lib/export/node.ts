@@ -79,7 +79,7 @@ const dlway = {
     if (metrics?.kind === "epoch") {
       const shown = ["loss", "accuracy", "valLoss", "valAccuracy"].filter((k) => typeof metrics[k] === "number").map((k) => k + "=" + metrics[k].toFixed(4));
       console.log("Epoch " + metrics.epoch + "/" + metrics.totalEpochs + ": " + shown.join(" "));
-    } else if (metrics?.kind !== "xray") console.log(JSON.stringify(metrics));
+    } else if (metrics?.kind !== "xray" && metrics?.kind !== "batch") console.log(JSON.stringify(metrics));
   },
   seedRandom(seed) { Math.random = seeded(seed); },
   saveModel: async (model, name) => save(model, path.join(here, "out", String(name).replace(/[^\w.-]+/g, "_"))),

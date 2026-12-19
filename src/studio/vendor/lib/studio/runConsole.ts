@@ -21,6 +21,26 @@ export interface RunEpoch {
   at?: number;
 }
 
+/** What TF.js holds while the runner works (tf.memory(), sent by the worker about once a second). */
+export interface RunResources {
+  numTensors: number;
+  numBytes: number;
+  numBytesInGPU: number;
+  backend: string;
+  unreliable?: boolean;
+}
+
+/** Where the running epoch is, as the generated code reports it a few times a second (kind "batch"). */
+export interface RunProgress {
+  /** The epoch under way, counted from 1. */
+  epoch: number;
+  totalEpochs?: number;
+  /** Batches (or pages) of this epoch done, of `totalBatches`. */
+  batch: number;
+  totalBatches: number;
+  at: number;
+}
+
 export interface RunConsole {
   /** The Code editor is mounted, so a run request has a listener. */
   mounted: boolean;
@@ -36,6 +56,10 @@ export interface RunConsole {
   /** The run's output, oldest first, starting with its command line. */
   lines: string[];
   epochs: RunEpoch[];
+  /** The latest report from inside an epoch; null before the first one. */
+  progress: RunProgress | null;
+  /** The TF.js worker's memory, as it last reported it; null before it has. */
+  resources: RunResources | null;
   /** The last structured result that was not a per-epoch report (a classical model's metrics). */
   result: Record<string, unknown> | null;
   /** What the run ran on and the seed it was seeded with, as the worker said at the start (backend, TensorFlow.js version, flags, seed). Null for a run that said nothing. */
@@ -57,6 +81,8 @@ const EMPTY: RunConsole = {
   command: null,
   lines: [],
   epochs: [],
+  progress: null,
+  resources: null,
   result: null,
   runInfo: null,
   xray: [],
@@ -88,7 +114,7 @@ export function useRunConsole(): RunConsole {
 // ── Published by the Code editor ────────────────────────────────────────────
 
 /** Mirrors the editor's own state. `running` going false stamps when the run ended. */
-export function publishRunConsole(patch: Partial<Pick<RunConsole, "mounted" | "tfjs" | "python" | "running" | "lines">>): void {
+export function publishRunConsole(patch: Partial<Pick<RunConsole, "mounted" | "tfjs" | "python" | "running" | "lines" | "resources">>): void {
   const changed = (Object.keys(patch) as (keyof typeof patch)[]).some((key) => snapshot[key] !== patch[key]);
   if (!changed) return;
   const ended = patch.running === false && snapshot.running;
@@ -107,6 +133,7 @@ export function beginRun(runner: "tfjs" | "python", command: string, projectId: 
     running: true,
     lines: [`$ ${command}`],
     epochs: [],
+    progress: null,
     result: null,
     runInfo: null,
     xray: [],
@@ -129,11 +156,19 @@ export function reportRunMetrics(metrics: unknown): void {
     commit({ ...snapshot, xray: [...snapshot.xray, payload] });
     return;
   }
+  const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
+  if (payload.kind === "batch") {
+    const epoch = number(payload.epoch);
+    const batch = number(payload.batch);
+    const totalBatches = number(payload.totalBatches);
+    if (epoch === undefined || batch === undefined || !totalBatches) return;
+    commit({ ...snapshot, progress: { epoch, totalEpochs: number(payload.totalEpochs), batch: Math.min(batch, totalBatches), totalBatches, at: Date.now() } });
+    return;
+  }
   if (payload.kind !== "epoch") {
     commit({ ...snapshot, result: payload });
     return;
   }
-  const number = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
   const epoch = number(payload.epoch);
   if (epoch === undefined) return;
   commit({
@@ -151,6 +186,21 @@ export function reportRunMetrics(metrics: unknown): void {
       },
     ],
   });
+}
+
+/** Where a run is: the epoch under way (or the last one done) and the fraction of the whole run behind it, counting the batches of the
+ *  epoch under way when the script reports them (kind "batch"). Null before anything says how many epochs there are. */
+export function trainingProgress(run: Pick<RunConsole, "running" | "progress">, epochs: RunEpoch[]): { epoch: number; totalEpochs: number; fraction: number; batch?: number; totalBatches?: number; at?: number } | null {
+  const latest = epochs[epochs.length - 1];
+  const within = run.running ? run.progress : null;
+  const totalEpochs = latest?.totalEpochs ?? within?.totalEpochs;
+  if (!totalEpochs) return null;
+  const done = latest?.epoch ?? 0;
+  if (within && within.epoch > done) {
+    const share = within.totalBatches > 0 ? Math.min(1, within.batch / within.totalBatches) : 0;
+    return { epoch: within.epoch, totalEpochs, fraction: Math.min(1, (within.epoch - 1 + share) / totalEpochs), batch: within.batch, totalBatches: within.totalBatches, at: within.at };
+  }
+  return { epoch: done, totalEpochs, fraction: Math.min(1, done / totalEpochs), at: latest?.at };
 }
 
 // ── Asked by other views ────────────────────────────────────────────────────

@@ -608,6 +608,18 @@ export function headUnitsAndActivation(head: OutputHeadConfig, labelValuesVar: s
 const EPOCH_METRICS_LINE =
   '        dlway.reportMetrics({ kind: "epoch", epoch: epoch + 1, totalEpochs: TOTAL_EPOCHS, loss: logs.loss, valLoss: logs.val_loss, accuracy: logs.acc ?? logs.accuracy, valAccuracy: logs.val_acc ?? logs.val_accuracy });';
 
+/** Progress within an epoch, for the Model Builder's progress bar (lib/studio/runConsole.ts): which batch of how many, a few
+ *  times a second at most, and always the last one. Between two epoch reports a long epoch otherwise shows nothing moving. */
+export const PROGRESS_HELPER = [
+  "let __progressAt = 0;",
+  "function __progress(epoch, done, total) {",
+  "  const now = Date.now();",
+  "  if (done < total && now - __progressAt < 200) return;",
+  "  __progressAt = now;",
+  "  dlway.reportMetrics({ kind: 'batch', epoch: epoch + 1, totalEpochs: TOTAL_EPOCHS, batch: done, totalBatches: total });",
+  "}",
+];
+
 /** Chooses the validation rows when the data does not say which they are: a fraction of the rows, at
  *  random, from every class — so a file sorted by class is not validated on its last class only — and the
  *  same rows on every run, so two runs' validation numbers can be compared. Rows keep their order in both
@@ -740,6 +752,10 @@ export function generateTFJSCode(
     "let __xrayEpoch = 0, __xraySince = 0;",
     `async function __xrayNow(epoch) { const __frame = await __xray.probe(model, ${xs}, ${ys}, ${JSON.stringify(xrayLoss)}, epoch, __xraySince); __xraySince = 0; if (__frame) dlway.reportMetrics(__frame); }`,
   ]);
+  /** Batches in one epoch of a fit() on `xs`, `heldOut` of its rows going to validation. */
+  const progressFit = (xs: string, heldOut = 0) => [`const __progressSteps = Math.max(1, Math.ceil(${xs}.shape[0] * ${1 - heldOut} / ${batchSize}));`];
+  /** Reports where the epoch is. TF.js calls onYield on its own timer, so the loss is not read back after every batch for it. */
+  const progressCallback = () => ["      onYield: async (epoch, batch) => { __progress(epoch, batch + 1, __progressSteps); },"];
   const xrayCallbacks = () => (xrayLoss === null ? [] : [
     "      onEpochBegin: async (epoch) => { __xrayEpoch = epoch; },",
     `      onBatchEnd: async (batch) => { __xraySince++; if ((${options?.xrayDetailed === true} || (TOTAL_EPOCHS < 5 && __xrayEpoch === 0)) && (batch + 1) % __xrayEvery === 0 && batch + 1 < __xraySteps) await __xrayNow(__xrayEpoch + (batch + 1) / __xraySteps); },`,
@@ -786,6 +802,7 @@ export function generateTFJSCode(
   lines.push("// ─── Auto-generated TensorFlow.js Model ──────────────────────────────────────");
   lines.push("// This file is regenerated automatically from Model Builder.");
   lines.push("// Edit the graph in the Model Builder tab to update this code.");
+  if (!buildOnly) lines.push(...PROGRESS_HELPER);
   if (options?.encoder) {
     lines.push(`// A head on ${options.encoder.modelId}: each row's inputs are that encoder's ${options.encoder.dimension} numbers for its ${options.encoder.kind === "text" ? "text" : "picture"}, which the Model Builder`);
     lines.push(`// made before this ran (the columns of the table below), and the layers after the encoder are what is trained. Training starts at a learning rate`);
@@ -1039,6 +1056,7 @@ export function generateTFJSCode(
       else lines.push("    ys.dispose();");
       lines.push("    epochLoss += history.history.loss?.[0] ?? 0;");
       lines.push("    batches++;");
+      lines.push("    __progress(epoch, batches, Math.ceil(__trainRows.length / BATCH_SIZE));");
       lines.push("  }");
       lines.push("  const __avgLoss = epochLoss / Math.max(1, batches);");
       lines.push("  console.log(`Epoch ${epoch + 1}: loss=${__avgLoss.toFixed(4)}`);");
@@ -1104,7 +1122,7 @@ export function generateTFJSCode(
       lines.push("    const page = await __page(split, offset);");
       lines.push("    if (!page) break;");
       lines.push(`    const result = await model.evaluate(page.xs, page.ys, { batchSize: ${batchSize} });`);
-      lines.push("    const values = (Array.isArray(result) ? result : [result]).map((t) => { const v = t.dataSync()[0]; t.dispose(); return v; });");
+      lines.push("    const values = await Promise.all((Array.isArray(result) ? result : [result]).map(async (t) => { const v = (await t.data())[0]; t.dispose(); return v; }));");
       lines.push("    loss += values[0] * page.rows;");
       lines.push("    if (values.length === 2 && Number.isFinite(values[1])) { accuracy += values[1] * page.rows; hasAccuracy = true; }");
       lines.push("    rows += page.rows;");
@@ -1116,7 +1134,7 @@ export function generateTFJSCode(
       if (earlyStoppingEnabled) lines.push("let __bestLoss = Infinity, __patienceCount = 0;");
       if (xrayLoss !== null) lines.push("const __probePage = await __page('train', 0);");
       lines.push("for (let epoch = __startEpoch; epoch < TOTAL_EPOCHS; epoch++) {");
-      lines.push("  let epochLoss = 0, epochAccuracy = 0, seen = 0, hasAccuracy = false;");
+      lines.push("  let epochLoss = 0, epochAccuracy = 0, seen = 0, hasAccuracy = false, __pagesDone = 0;");
       lines.push("  for (const pageIndex of __shuffled(__TRAIN_PAGES)) {");
       lines.push("    const page = await __page('train', pageIndex * __PAGE_ROWS);");
       lines.push("    if (!page) continue;");
@@ -1126,6 +1144,7 @@ export function generateTFJSCode(
       lines.push("    if (typeof acc === 'number') { epochAccuracy += acc * page.rows; hasAccuracy = true; }");
       lines.push("    seen += page.rows;");
       lines.push("    __free(page);");
+      lines.push("    __progress(epoch, ++__pagesDone, __TRAIN_PAGES);");
       lines.push("  }");
       lines.push("  const __avgLoss = epochLoss / Math.max(1, seen);");
       lines.push(`  const __val = ${paged.valRows > 0 ? `await __evaluate('val', ${paged.valRows})` : "null"};`);
@@ -1254,6 +1273,7 @@ export function generateTFJSCode(
           lines.push(`  const valYs_${head.name} = ${ysExpr(head, "valRows", `labelValues_${head.name}`)};`);
         });
         lines.push(...xrayFit("xs", `{ ${outputHeads.map((h) => `${h.name}: ys_${h.name}`).join(", ")} }`).map((line) => `  ${line}`));
+        lines.push(...progressFit("xs").map((line) => `  ${line}`));
         lines.push(`  await model.fit(xs, { ${outputHeads.map((h) => `${h.name}: ys_${h.name}`).join(", ")} }, {`);
         lines.push("    epochs: TOTAL_EPOCHS,");
         lines.push("    initialEpoch: __startEpoch,");
@@ -1262,6 +1282,7 @@ export function generateTFJSCode(
         lines.push(`    validationData: [valXs, { ${outputHeads.map((h) => `${h.name}: valYs_${h.name}`).join(", ")} }],`);
         lines.push(callbacksOpen("    "));
         lines.push(...xrayCallbacks());
+        lines.push(...progressCallback());
         lines.push("      onEpochEnd: async (epoch, logs) => {");
         lines.push("        console.log(`Epoch ${epoch + 1}: loss=${logs.loss.toFixed(4)} val_loss=${logs.val_loss?.toFixed(4)}`);");
         lines.push(EPOCH_METRICS_LINE);
@@ -1277,6 +1298,7 @@ export function generateTFJSCode(
         lines.push(`  valXs.dispose(); ${outputHeads.map((h) => `valYs_${h.name}.dispose();`).join(" ")}`);
         lines.push("} else {");
         lines.push(...xrayFit("xs", `{ ${outputHeads.map((h) => `${h.name}: ys_${h.name}`).join(", ")} }`).map((line) => `  ${line}`));
+        lines.push(...progressFit("xs", FALLBACK_VALIDATION_SPLIT).map((line) => `  ${line}`));
         lines.push(`  await model.fit(xs, { ${outputHeads.map((h) => `${h.name}: ys_${h.name}`).join(", ")} }, {`);
         lines.push("    epochs: TOTAL_EPOCHS,");
         lines.push("    initialEpoch: __startEpoch,");
@@ -1285,6 +1307,7 @@ export function generateTFJSCode(
         lines.push(`    validationSplit: ${FALLBACK_VALIDATION_SPLIT},`);
         lines.push(callbacksOpen("    "));
         lines.push(...xrayCallbacks());
+        lines.push(...progressCallback());
         lines.push("      onEpochEnd: async (epoch, logs) => {");
         lines.push("        console.log(`Epoch ${epoch + 1}: loss=${logs.loss.toFixed(4)} val_loss=${logs.val_loss?.toFixed(4)}`);");
         lines.push(EPOCH_METRICS_LINE);
@@ -1305,6 +1328,7 @@ export function generateTFJSCode(
         lines.push("  const valXs = tf.tensor2d(valRows.map((r) => featureHeaders.map((h) => Number(r[h]) || 0)));");
         lines.push(`  const valYs = ${ysExpr(singleHead ?? { name: "output", targetColumn: labelHeader!, taskType: "classification", lossFn: "categorical_crossentropy", lossWeight: 1 }, "valRows", "labelValues")};`);
         lines.push(...xrayFit("xs", "ys").map((line) => `  ${line}`));
+        lines.push(...progressFit("xs").map((line) => `  ${line}`));
         lines.push("  await model.fit(xs, ys, {");
         lines.push("    epochs: TOTAL_EPOCHS,");
         lines.push("    initialEpoch: __startEpoch,");
@@ -1313,6 +1337,7 @@ export function generateTFJSCode(
         lines.push("    validationData: [valXs, valYs],");
         lines.push(callbacksOpen("    "));
         lines.push(...xrayCallbacks());
+        lines.push(...progressCallback());
         lines.push("      onEpochEnd: async (epoch, logs) => {");
         lines.push("        console.log(`Epoch ${epoch + 1}: loss=${logs.loss.toFixed(4)} val_loss=${logs.val_loss?.toFixed(4)}`);");
         lines.push(EPOCH_METRICS_LINE);
@@ -1328,6 +1353,7 @@ export function generateTFJSCode(
         lines.push("  valXs.dispose(); valYs.dispose();");
         lines.push("} else {");
         lines.push(...xrayFit("xs", "ys").map((line) => `  ${line}`));
+        lines.push(...progressFit("xs", FALLBACK_VALIDATION_SPLIT).map((line) => `  ${line}`));
         lines.push("  await model.fit(xs, ys, {");
         lines.push("    epochs: TOTAL_EPOCHS,");
         lines.push("    initialEpoch: __startEpoch,");
@@ -1336,6 +1362,7 @@ export function generateTFJSCode(
         lines.push(`    validationSplit: ${FALLBACK_VALIDATION_SPLIT},`);
         lines.push(callbacksOpen("    "));
         lines.push(...xrayCallbacks());
+        lines.push(...progressCallback());
         lines.push("      onEpochEnd: async (epoch, logs) => {");
         lines.push("        console.log(`Epoch ${epoch + 1}: loss=${logs.loss.toFixed(4)} val_loss=${logs.val_loss?.toFixed(4)}`);");
         lines.push(EPOCH_METRICS_LINE);
@@ -1385,9 +1412,11 @@ export function generateTFJSCode(
       // an array, one per metric — normalizing to an array here lets one generic log line + one
       // generic dispose loop cover both shapes instead of duplicating this again per branch.
       lines.push("  const __testMetrics = Array.isArray(__testResult) ? __testResult : [__testResult];");
-      lines.push("  console.log(`Test evaluation (${testRows.length} held-out rows): ${__testMetrics.map((t) => t.dataSync()[0].toFixed(4)).join(', ')}`);");
+      // Read back without blocking (dataSync stalls the GPU, and WebGPU warns about it in the run's output).
+      lines.push("  const __testValues = await Promise.all(__testMetrics.map(async (t) => (await t.data())[0]));");
+      lines.push("  console.log(`Test evaluation (${testRows.length} held-out rows): ${__testValues.map((v) => v.toFixed(4)).join(', ')}`);");
       // Reported as well as logged, so a tuning search can read the number: [0] is the loss, [1] the accuracy the model is compiled with.
-      lines.push('  dlway.reportMetrics({ kind: "test", rows: testRows.length, loss: __testMetrics[0].dataSync()[0], accuracy: __testMetrics[1] ? __testMetrics[1].dataSync()[0] : undefined });');
+      lines.push('  dlway.reportMetrics({ kind: "test", rows: testRows.length, loss: __testValues[0], accuracy: __testValues[1] });');
       lines.push("  __testMetrics.forEach((t) => t.dispose());");
       lines.push("  testXs.dispose();");
       lines.push("}");

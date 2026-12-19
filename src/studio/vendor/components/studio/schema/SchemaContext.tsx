@@ -2,6 +2,7 @@
 import { createContext, useContext, useMemo } from "react";
 import type { DatasetSchema } from "../../../lib/ml/preprocessing/columnSchema";
 import type { RecipeRef } from "../../../lib/ml/preprocessing/subRecipe";
+import { askConfirm } from "@/lib/askDialogs";
 
 /**
  * Decouples the shared params-form stack (ParamsForm + fields/*) from PrepFlow's
@@ -51,7 +52,7 @@ export function useSchemaContext(): SchemaContextValue {
 
 async function defaultConfirmExpensive(message: string): Promise<boolean> {
   if (typeof window === "undefined") return true;
-  return window.confirm(message);
+  return askConfirm(message);
 }
 
 /** Resolves the effective confirm function: the host's override, or the window.confirm fallback. */

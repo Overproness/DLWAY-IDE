@@ -5144,3 +5144,62 @@ body.resizing iframe {
 .app-dialog .ollama-wizard-actions {
     margin-top: 18px;
 }
+
+/* ── Project switcher (components/ProjectSwitcher.tsx): the open project, beside the menus ── */
+.project-switcher { position: relative; display: flex; align-items: center; margin-left: 6px; }
+.project-switcher-button {
+  display: flex; align-items: center; gap: 6px; height: 22px; max-width: 220px; padding: 0 8px;
+  border: 1px solid var(--vscode-commandCenter-border, rgba(255,255,255,0.1)); border-radius: 6px;
+  background: var(--vscode-commandCenter-background, rgba(255,255,255,0.04));
+  color: var(--vscode-titleBar-activeForeground, #ccc); font-size: 11.5px; cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.project-switcher-button:hover, .project-switcher-button.open { background: var(--vscode-toolbar-hoverBackground, rgba(255,255,255,0.08)); border-color: var(--dlway-accent); }
+.project-switcher-button.empty { color: var(--dlway-accent); }
+.project-switcher-button .codicon { font-size: 13px; }
+.project-switcher-button .codicon-chevron-down { font-size: 11px; opacity: 0.6; }
+.project-switcher-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.project-switcher-menu {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 100000; width: 340px; max-height: 70vh; overflow-y: auto; padding: 4px;
+  background: var(--vscode-menu-background, #252526); color: var(--vscode-menu-foreground, #ccc);
+  border: 1px solid var(--vscode-menu-border, #454545); border-radius: 8px; box-shadow: var(--shadow-menu, 0 12px 32px rgba(0,0,0,0.45));
+  animation: project-switcher-in 120ms ease-out;
+}
+@keyframes project-switcher-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .project-switcher-menu { animation: none; } }
+.project-switcher-current { padding: 8px 10px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--vscode-menu-separatorBackground, rgba(255,255,255,0.08)); }
+.project-switcher-current-name { font-size: 13px; font-weight: 600; }
+.project-switcher-current-path { margin-top: 2px; font-size: 11px; opacity: 0.6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-switcher-current-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.project-switcher-current-actions button {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 5px; font-size: 11.5px; cursor: pointer;
+  border: 1px solid var(--vscode-menu-border, rgba(255,255,255,0.12)); background: transparent; color: inherit;
+}
+.project-switcher-current-actions button:hover { background: var(--vscode-menu-selectionBackground, rgba(255,255,255,0.08)); }
+.project-switcher-current-actions button.danger:hover, .project-switcher-recent-actions button.danger:hover { color: var(--vscode-errorForeground, #f48771); border-color: currentColor; }
+.project-switcher-item, .project-switcher-recent-open {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border: 0; border-radius: 5px; text-align: left;
+  background: transparent; color: inherit; font-size: 12px; cursor: pointer;
+}
+.project-switcher-item:hover, .project-switcher-recent:hover { background: var(--vscode-menu-selectionBackground, rgba(255,255,255,0.08)); }
+.project-switcher-heading { padding: 8px 10px 4px; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.55; }
+.project-switcher-recent { display: flex; align-items: center; border-radius: 5px; }
+.project-switcher-recent .project-switcher-recent-open { min-width: 0; flex: 1; }
+.project-switcher-recent-text { display: flex; min-width: 0; flex-direction: column; }
+.project-switcher-recent-name, .project-switcher-recent-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-switcher-recent-path { font-size: 10.5px; opacity: 0.55; }
+.project-switcher-recent.gone .project-switcher-recent-name { color: var(--vscode-editorWarning-foreground, #cca700); }
+.project-switcher-recent-actions { display: flex; gap: 2px; padding-right: 6px; opacity: 0; transition: opacity 100ms ease; }
+.project-switcher-recent:hover .project-switcher-recent-actions, .project-switcher-recent:focus-within .project-switcher-recent-actions { opacity: 1; }
+.project-switcher-recent-actions button { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+.project-switcher-recent-actions button:hover { background: var(--vscode-toolbar-hoverBackground, rgba(255,255,255,0.1)); }
+
+/* Recent projects on the welcome screen: actions on hover, a mark on a folder that is gone */
+.welcome-simple-recent-row { position: relative; display: flex; align-items: stretch; }
+.welcome-simple-recent-row .welcome-simple-recent { flex: 1; min-width: 0; }
+.welcome-simple-recent-row.gone .welcome-simple-action-label { color: var(--vscode-editorWarning-foreground, #cca700); }
+.welcome-recent-actions { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; gap: 2px; opacity: 0; transition: opacity 100ms ease; }
+.welcome-simple-recent-row:hover .welcome-recent-actions, .welcome-simple-recent-row:focus-within .welcome-recent-actions { opacity: 1; }
+.welcome-recent-actions button { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid transparent; border-radius: 6px; background: var(--vscode-editor-background, #1e1e1e); color: inherit; cursor: pointer; }
+.welcome-recent-actions button:hover { border-color: var(--vscode-menu-border, rgba(255,255,255,0.15)); }
+.welcome-recent-actions button.danger:hover { color: var(--vscode-errorForeground, #f48771); border-color: currentColor; }

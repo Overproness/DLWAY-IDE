@@ -27,7 +27,8 @@ import { getActiveProjectId, noteActivity } from '@/lib/project-store';
 import type { DataHubCell, DataSource } from '@/lib/dataHub/types';
 import { pyenv } from '../../../infrastructure/pyenv/api';
 import { KernelClient } from '../platform/python/kernelClient';
-import { fsx, joinPath } from '../platform/fs';
+import { directoryHandleFor, fsx, joinPath } from '../platform/fs';
+import { hostIde } from '../bridge';
 import { nativeClassicalJob, trainClassicalNatively } from './nativeClassical';
 
 /** The IDE tells the frame when the project's Python environment changes. */
@@ -94,8 +95,25 @@ function preambleFor(data: RunDataset | null): string {
     ].join('\n');
 }
 
+/** Writes a checkpoint the worker handed over into <project>/checkpoints/<model>/latest.json, replacing the last one. The path
+ *  written, or null when it could not be. */
+async function writeCheckpoint(root: string | null, checkpoint: { name: string; artifact: unknown }): Promise<string | null> {
+    if (!root) return null;
+    try {
+        const safe = checkpoint.name.replace(/[^\w.-]+/g, '_') || 'model';
+        const folder = await (await (await directoryHandleFor(root)).getDirectoryHandle('checkpoints', { create: true })).getDirectoryHandle(safe, { create: true });
+        const file = await folder.getFileHandle('latest.json', { create: true });
+        const writable = await file.createWritable();
+        await writable.write(JSON.stringify(checkpoint.artifact));
+        await writable.close();
+        return `checkpoints/${safe}/latest.json`;
+    } catch {
+        return null;
+    }
+}
+
 export function Runner({ activeDataset, root }: { activeDataset: DataSource | null; root: string | null }) {
-    const { status, runCode, stop } = useTFJS();
+    const { status, runCode, stop, resourceStats } = useTFJS();
     const kernel = useRef<KernelClient | null>(null);
     const [pythonState, setPythonState] = useState<'absent' | 'ready' | 'running' | 'error'>('absent');
     const [lines, setLines] = useState<string[]>([]);
@@ -138,6 +156,8 @@ export function Runner({ activeDataset, root }: { activeDataset: DataSource | nu
     useEffect(() => publishRunConsole({ tfjs: status }), [status]);
     useEffect(() => publishRunConsole({ lines }), [lines]);
     useEffect(() => publishRunConsole({ running }), [running]);
+    // The TF.js worker's memory, for the Model Builder's Monitor tab.
+    useEffect(() => publishRunConsole({ resources: resourceStats }), [resourceStats]);
 
     const append = useCallback((text: string) => setLines((previous) => [...previous, text]), []);
 
@@ -303,7 +323,10 @@ export function Runner({ activeDataset, root }: { activeDataset: DataSource | nu
                     onError: (text) => append(`[error] ${text}`),
                     onRunInfo: (info) => reportRunInfo(info),
                     onMetrics,
-                    // No project folder access yet: the trained model is kept in the Studio's storage.
+                    // Checkpoints go into the project folder, checkpoints/<model>/latest.json, as on the web (the worker cannot reach
+                    // the folder itself, so it hands them here). Without a project folder there is nowhere to put them.
+                    ...(hostIde()?.getWorkspaceRoot() ? { onCheckpointArtifact: (checkpoint: { name: string; epoch: number; artifact: unknown }) => void writeCheckpoint(hostIde()?.getWorkspaceRoot() ?? null, checkpoint).then((path) => append(path ? `✓ Checkpoint saved: ${path} (epoch ${checkpoint.epoch})` : `[warn] The checkpoint for epoch ${checkpoint.epoch} could not be written.`)) } : null),
+                    // The trained model is kept in the project's own store.
                     captureModelArtifacts: true,
                     onModelArtifact: ({ name, artifact }) => {
                         void keepTrainedModel(artifact, { filename, datasetName, context, module: /^generated_model\./.test(filename) ? 'modelBuilder' : 'code' }).then((kept) => {

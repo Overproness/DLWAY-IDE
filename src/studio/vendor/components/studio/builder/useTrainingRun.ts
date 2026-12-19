@@ -19,7 +19,7 @@ const RUNNER_NAME = { tfjs: "TF.js", python: "Python" } as const;
 
 /** The shared console as a project that did not start the run sees it: the runtimes' state is shared, the run is not. */
 function withoutRun(shared: RunConsole): RunConsole {
-  return { ...shared, running: false, runner: null, command: null, lines: [], epochs: [], result: null, startedAt: null, finishedAt: null };
+  return { ...shared, running: false, runner: null, command: null, lines: [], epochs: [], progress: null, resources: null, result: null, startedAt: null, finishedAt: null };
 }
 
 export function useTrainingRun() {

@@ -40,6 +40,8 @@ pub mod remote;
 pub mod specs;
 pub mod studio;
 pub mod system;
+pub mod system_usage;
+pub mod project_folders;
 pub mod terminal;
 pub mod test;
 pub mod trust;

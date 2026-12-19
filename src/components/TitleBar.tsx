@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import DlwayAppIcon from './DlwayAppIcon';
 import { version as APP_VERSION } from '../../package.json';
 import { AI_ENGINEER_TAGLINE } from '../lib/aiEngineerManifesto';
+import ProjectSwitcher from './ProjectSwitcher';
 
 // ---------------------------------------------------------------------------
 // Tauri window helpers
@@ -736,6 +737,7 @@ const TitleBar: React.FC = () => {
                         </div>
                     ))}
                 </div>
+                <ProjectSwitcher />
             </div>
 
             {/* ── Center: command palette trigger ── */}

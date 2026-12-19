@@ -54,6 +54,17 @@ fn is_wsl() -> bool {
             .unwrap_or(false)
 }
 
+/// Whether accelerated compositing must be off for the window to draw at all: NVIDIA's proprietary driver (its module is
+/// loaded), WSLg, or no GPU render node to draw with.
+#[cfg(target_os = "linux")]
+fn needs_software_compositing() -> bool {
+    let nvidia = std::path::Path::new("/sys/module/nvidia").exists() || std::path::Path::new("/proc/driver/nvidia").exists();
+    let render_node = std::fs::read_dir("/dev/dri")
+        .map(|entries| entries.flatten().any(|e| e.file_name().to_string_lossy().starts_with("renderD")))
+        .unwrap_or(false);
+    nvidia || is_wsl() || !render_node
+}
+
 #[cfg(target_os = "linux")]
 fn configure_display_backend() -> Option<String> {
     fn set_if_unset(key: &str, value: &str) -> bool {
@@ -69,7 +80,10 @@ fn configure_display_backend() -> Option<String> {
     if set_if_unset("WEBKIT_DISABLE_DMABUF_RENDERER", "1") {
         applied.push("WEBKIT_DISABLE_DMABUF_RENDERER=1");
     }
-    if set_if_unset("WEBKIT_DISABLE_COMPOSITING_MODE", "1") {
+    // Without accelerated compositing every animation, transition and scroll is painted by the CPU, frame by frame, which is
+    // what made the window feel slow. It is turned off only where it is known to leave the window blank: NVIDIA's own driver,
+    // WSLg, and a machine with no GPU render node (software rendering). Export WEBKIT_DISABLE_COMPOSITING_MODE=1 to force it off.
+    if needs_software_compositing() && set_if_unset("WEBKIT_DISABLE_COMPOSITING_MODE", "1") {
         applied.push("WEBKIT_DISABLE_COMPOSITING_MODE=1");
     }
     // WSLg (Windows' bridge for Linux GUI apps) takes the taskbar icon from an

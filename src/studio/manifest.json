@@ -19,6 +19,7 @@
     "components/ui/portal-container.tsx",
     "components/ui/tooltip.tsx",
     "components/ui/sonner.tsx",
+    "components/ui/app-dialogs.tsx",
     "lib/studio/views.ts",
     "lib/studio/projectRequests.ts",
     "lib/studio/runConsole.ts",
