@@ -71,11 +71,21 @@ jobs:
         with:
           node-version: 24
       - name: The version agrees everywhere, and is not released yet
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           version=$(node -p "require('./package.json').version")
           cargo=$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' src-tauri/Cargo.toml | head -n 1)
           [ "$cargo" = "$version" ] || { echo "::error::package.json says $version but src-tauri/Cargo.toml says $cargo. Run: node scripts/set-version.mjs $version"; exit 1; }
           if [ -n "$TAG" ]; then [ "$TAG" = "v$version" ] || { echo "::error::Asked to release $TAG, but this commit's package.json says $version."; exit 1; }; fi
+          if [ -n "$TAG" ]; then
+            draft=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .draft")
+            [ "$draft" != "false" ] || { echo "::error::$TAG is already published. Use a new version; published releases must not be replaced."; exit 1; }
+            # A manual run must build the same commit as an existing tag, including an annotated tag.
+            remote_tag=$(git ls-remote --tags origin "refs/tags/$TAG" "refs/tags/$TAG^{}" | tail -n 1 | cut -f1)
+            [ -z "$remote_tag" ] || [ "$remote_tag" = "$GITHUB_SHA" ] || { echo "::error::$TAG points to $remote_tag, but this run builds $GITHUB_SHA. See docs/releasing.md before retrying an unpublished version."; exit 1; }
+          fi
       - name: Install, type check and test
         run: |
           set -o pipefail
@@ -266,7 +276,6 @@ jobs:
   macos-intel-dmg:
     name: macOS (x86_64) disk image
     needs: macos
-    if: ${{ !cancelled() }}
     runs-on: macos-15
     timeout-minutes: 45
     defaults:
@@ -464,11 +473,10 @@ jobs:
       - if: failure()
         run: node scripts/ci-annotate.mjs build.log "Start on ${{ matrix.name }}"
 
-  # The draft release, from whatever was built: a platform that failed is left out and the run says so.
+  # Only replace the draft once every platform and install/start check has passed.
   release:
     name: Draft release
     needs: [check, windows, macos, macos-intel-dmg, linux, arch, smoke]
-    if: ${{ !cancelled() && needs.check.result == 'success' && (needs.windows.result == 'success' || needs.linux.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -499,5 +507,7 @@ jobs:
           set -euo pipefail
           git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null || { git tag "$TAG" "$GITHUB_SHA" && git push origin "$TAG"; }
           mapfile -t files < <(find release -type f)
-          gh release view "$TAG" >/dev/null 2>&1 && gh release delete "$TAG" --yes || true
+          draft=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .draft")
+          [ "$draft" != "false" ] || { echo "::error::$TAG was published while this run was building; refusing to replace it."; exit 1; }
+          if [ "$draft" = "true" ]; then gh release delete "$TAG" --yes; fi
           gh release create "$TAG" "${files[@]}" --draft --verify-tag --title "DLWAY ${TAG#v}" --notes-file "docs/releases/${TAG}.md"

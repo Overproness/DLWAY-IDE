@@ -284,12 +284,36 @@ In this repository: **Settings > Secrets and variables > Actions > New repositor
 2. Set the version: `node scripts/set-version.mjs 0.2.2`, add `docs/releases/v0.2.2.md` (the release notes the draft gets), commit and push `master`.
 3. Run the checks locally before tagging, since a run takes about two hours: `npm run typecheck`, `npm run studio:typecheck`, `npm run studio:check`, `npm test`, `npm run build` and `cargo check --manifest-path src-tauri/Cargo.toml`.
 4. Tag and push the tag: `git tag v0.2.2 && git push origin v0.2.2`. (Or **Actions > Release > Run workflow** with the version `0.2.2`, without the `v`; with GitHub CLI, `npm run release -- -Version 0.2.2 -Cloud`.)
-5. Wait. The workflow checks the version and runs the tests, builds Windows, macOS (Apple silicon and Intel) and Linux (`.deb`, `.rpm`, AppImage and an Arch package), installs and starts each Linux package in a clean Debian, Ubuntu, Fedora and Arch container, and attaches everything, with `latest.json`, to a **draft** release. A failure is printed as an annotation on the run.
+5. Wait. The workflow checks the version and runs the tests, builds Windows, macOS (Apple silicon and Intel) and Linux (`.deb`, `.rpm`, AppImage and an Arch package), installs and starts each Linux package in a clean Debian, Ubuntu, Fedora and Arch container, and attaches everything, with `latest.json`, to a **draft** release. Every build and install/start check must pass before the draft is created or replaced. A failure is printed as an annotation on the run; successful builds remain available as run artifacts.
 6. Open **Releases**, check the draft, and publish it as a normal release (not a pre-release). Installed copies and the website's download page read the latest published release.
 
 Leave the version empty for a trial build: nothing is tagged or released, and the installer is under the run's **Artifacts** for 3 days.
 
 **Why a release can take twice as long.** Each build restores a cache of compiled Rust dependencies. GitHub lets a run use only the caches saved on its own branch or tag and on `master`. A new tag (`v0.2.3`) has none of its own, and nothing builds on `master`, so a tag-started release compiles everything from scratch: about 70 minutes for Windows and over two hours for the Intel Mac, against 28 and 64 minutes with a warm cache. Starting the release from **Actions > Release > Run workflow** on `master` (with the version) saves the cache on `master`, so every later release starts warm; the workflow makes the tag itself.
+
+### Retrying a failed, unpublished version
+
+Check the failed run's annotations first. If its commit needs no changes, use **Re-run failed jobs**. If code needs fixing,
+commit and push the fixes before starting another run: rerunning the old run builds the old commit again.
+
+The same version can be retried only while its release is absent or still a **draft**. Never move a tag for a published
+release, including a pre-release. An older workflow could create a partial draft even when some platforms failed;
+the current workflow replaces that draft only after every platform passes, and refuses to replace a published release.
+
+When the unpublished version already has a tag, record its current remote commit, then move it to the tested fix using
+an explicit lease. For example, for a failed `0.2.6`:
+
+```bash
+git fetch origin master
+git merge --ff-only origin/master
+old_tag=$(git ls-remote --tags origin refs/tags/v0.2.6 | cut -f1)
+test -n "$old_tag"
+git tag -f v0.2.6 HEAD
+git push --force-with-lease="refs/tags/v0.2.6:$old_tag" origin refs/tags/v0.2.6
+```
+
+Pushing the updated tag starts the release again. A manual run with an existing tag must build exactly that tag's commit;
+the version check rejects a mismatch so the installers cannot silently differ from their source tag.
 
 ### On a private repository
 

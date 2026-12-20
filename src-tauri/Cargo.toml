@@ -45,7 +45,8 @@ memmap2 = "0.9.10"
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-opener = "2"
 # Deleting a project moves its folder to the system Trash (src/application/commands/project_folders.rs).
-trash = "5"
+# 5.2.5 requires the macOS bindings its API uses (5.2.4 also accepted incompatible objc2-foundation 0.3.1).
+trash = "=5.2.5"
 tauri-plugin-shell = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-process = "2"

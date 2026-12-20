@@ -321,10 +321,14 @@ button, input, textarea, select {
 
 /* ── The rail opens on hover, as the web Studio's sidebar does ─────────────
       The slot (.activity-rail) keeps its narrow width in the layout; the bar
-      inside is placed over what is beside it and widens to show each icon's
-      name, so opening it never moves the sidebar or the editor. Keyboard focus
-      inside opens it too. */
+      inside slides open over what is beside it. Its contents translate the
+      same distance back, keeping icons and text still while the edge reveals
+      them. No widths, text layout or editor layout change during the motion.
+      Keyboard focus opens it immediately. */
 .activity-rail {
+    --activity-rail-open-width: 264px;
+    --activity-rail-offset: calc(var(--activity-rail-open-width) - var(--activity-bar-width));
+    --activity-rail-motion: 150ms cubic-bezier(0.23, 1, 0.32, 1);
     position: relative;
     flex: none;
     width: var(--activity-bar-width);
@@ -338,25 +342,29 @@ button, input, textarea, select {
     top: 0;
     bottom: 0;
     left: 0;
-    width: var(--activity-bar-width);
+    width: var(--activity-rail-open-width);
     overflow: hidden;
-    transition: width 0.18s ease, box-shadow 0.18s ease;
-}
-
-.activity-rail > .activity-bar:hover {
-    width: var(--activity-rail-open-width, 264px);
-    box-shadow: 10px 0 28px -14px rgba(0, 0, 0, 0.55) !important;
+    transform: translateX(calc(-1 * var(--activity-rail-offset)));
+    transition: transform var(--activity-rail-motion);
 }
 
 /* With a mouse, a short pause first, so passing over the rail on the way to the sidebar does not open it. */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
     .activity-rail > .activity-bar:hover {
+        transform: translateX(0);
+        box-shadow: 10px 0 28px -14px rgba(0, 0, 0, 0.55) !important;
+        transition-delay: 0.12s;
+    }
+    .activity-rail > .activity-bar:hover .activity-bar-top,
+    .activity-rail > .activity-bar:hover .activity-bar-bottom {
+        transform: translateX(0);
         transition-delay: 0.12s;
     }
 }
 
 .activity-rail > .activity-bar:has(:focus-visible) {
-    width: var(--activity-rail-open-width, 264px);
+    transform: translateX(0);
+    transition: none;
     box-shadow: 10px 0 28px -14px rgba(0, 0, 0, 0.55) !important;
 }
 
@@ -365,6 +373,14 @@ button, input, textarea, select {
     align-items: stretch;
     padding-left: 5px;
     padding-right: 5px;
+    transform: translateX(var(--activity-rail-offset));
+    transition: transform var(--activity-rail-motion);
+}
+
+.activity-rail > .activity-bar:has(:focus-visible) .activity-bar-top,
+.activity-rail > .activity-bar:has(:focus-visible) .activity-bar-bottom {
+    transform: translateX(0);
+    transition: none;
 }
 
 .activity-rail .activity-bar .activity-item {
@@ -384,7 +400,7 @@ button, input, textarea, select {
 }
 
 .activity-rail .activity-separator {
-    width: auto;
+    width: 22px;
     margin: 4px 9px;
 }
 
@@ -420,22 +436,22 @@ button, input, textarea, select {
     background: var(--vscode-keybindingLabel-background, rgba(128, 128, 128, 0.17));
 }
 
-.activity-rail > .activity-bar:hover .activity-item-label {
-    opacity: 1;
-}
-
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
     .activity-rail > .activity-bar:hover .activity-item-label {
+        opacity: 1;
         transition-delay: 0.12s;
     }
 }
 
 .activity-rail > .activity-bar:has(:focus-visible) .activity-item-label {
     opacity: 1;
+    transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
     .activity-rail > .activity-bar,
+    .activity-rail .activity-bar-top,
+    .activity-rail .activity-bar-bottom,
     .activity-item-label {
         transition: none !important;
     }

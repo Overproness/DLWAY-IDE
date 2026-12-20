@@ -1171,7 +1171,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | objc2-encode | 4.1.0 | MIT |
 | objc2-exception-helper | 0.1.1 | Zlib OR Apache-2.0 OR MIT |
 | objc2-foundation | 0.2.2 | MIT |
-| objc2-foundation | 0.3.1 | MIT |
+| objc2-foundation | 0.3.2 | MIT |
 | objc2-io-surface | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-metal | 0.2.2 | MIT |
 | objc2-osa-kit | 0.3.1 | Zlib OR Apache-2.0 OR MIT |
@@ -1516,7 +1516,7 @@ The website's typefaces, in `src/public/fonts` (variable woff2, latin subset).
 | tracing-core | 0.1.36 | MIT |
 | tracing-log | 0.2.0 | MIT |
 | tracing-subscriber | 0.3.23 | MIT |
-| trash | 5.2.4 | MIT |
+| trash | 5.2.5 | MIT |
 | tray-icon | 0.21.3 | MIT OR Apache-2.0 |
 | tree_magic_mini | 3.2.2 | MIT |
 | tree-sitter | 0.26.6 | MIT |
